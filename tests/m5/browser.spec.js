@@ -113,9 +113,22 @@ test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and
     expect(initialStats.edgeKinds).toContain('references');
 
     // Click actual Cytoscape node `thm-ftc` on canvas.
-    const pos = await page.evaluate(() => window.texelCy.getElementById('thm-ftc').renderedPosition());
-    const box = await page.locator('#tx-graph-canvas').boundingBox();
-    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    // Force-directed `cose` can place `thm-ftc` near the bottom of the 540px canvas,
+    // which sits below the 720px default viewport unless scrolled into view first.
+    const canvas = page.locator('#tx-graph-canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const pos = await page.evaluate(() => {
+      const cy = window.texelCy;
+      cy.resize();
+      const rp = cy.getElementById('thm-ftc').renderedPosition();
+      const el = document.getElementById('tx-graph-canvas');
+      const cs = getComputedStyle(el);
+      return {
+        x: el.clientLeft + parseFloat(cs.paddingLeft) + rp.x,
+        y: el.clientTop + parseFloat(cs.paddingTop) + rp.y,
+      };
+    });
+    await canvas.click({ position: pos });
     await expect(page.locator('#tx-graph-selected-id')).toHaveText('thm-ftc');
     await expect(page.locator('#tx-graph-open')).toHaveAttribute('href', 'pages/sec-integral.html#thm-ftc');
 
