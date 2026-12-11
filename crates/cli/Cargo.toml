@@ -13,3 +13,4 @@ texel-core = { path = "../core" }
 texel-compiler = { path = "../compiler" }
 texel-render-html = { path = "../render-html" }
 serde_json.workspace = true
+clap.workspace = true

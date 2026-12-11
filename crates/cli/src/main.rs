@@ -1,5 +1,7 @@
-//! Texel CLI: init, trust, check, and build using std argument parsing.
+//! Texel CLI: init, trust, check, build, graph, watch, and serve powered by clap.
 
+use clap::error::ErrorKind;
+use clap::{Args, Parser, Subcommand};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::io::Write as _;
@@ -15,70 +17,256 @@ use texel_compiler::{
 use texel_core::{Diagnostic, Severity, parse_config};
 use texel_render_html::HtmlBackend;
 
+#[derive(Debug, Parser)]
+#[command(
+    name = "texel",
+    version,
+    about = "Compile structured math notes (Markdown + Jupyter) into an offline HTML site"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Create a new Texel project in an empty or non-existent directory
+    Init(InitArgs),
+    /// Explicitly trust a notebook path for `--execute`
+    Trust(TrustArgs),
+    /// Parse, number, resolve references, and validate without writing output
+    Check(CompileArgs),
+    /// Build offline HTML site into `project.output`
+    Build(CompileArgs),
+    /// Query the compiled knowledge graph and backlinks
+    Graph(GraphArgs),
+    /// Watch source files and incrementally rebuild on changes
+    Watch(WatchArgs),
+    /// Start a local loopback preview server
+    Serve(ServeArgs),
+}
+
+#[derive(Debug, Args)]
+struct InitArgs {
+    /// Target directory (defaults to current directory)
+    #[arg(value_name = "PATH")]
+    path: Option<PathBuf>,
+
+    /// Emit machine-readable JSON output
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct TrustArgs {
+    /// Notebook path relative to the project root
+    #[arg(value_name = "NOTEBOOK_REL_PATH")]
+    notebook: String,
+
+    /// Project root directory
+    #[arg(long, value_name = "PATH", default_value = ".")]
+    project: PathBuf,
+
+    /// Emit machine-readable JSON output
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct CompileArgs {
+    /// Project root directory
+    #[arg(long, value_name = "PATH", default_value = ".")]
+    project: PathBuf,
+
+    /// Execute trusted Jupyter notebooks before rendering
+    #[arg(long)]
+    execute: bool,
+
+    /// Bypass incremental and notebook execution caches
+    #[arg(long)]
+    no_cache: bool,
+
+    /// Override `math.renderer` (e.g. `katex` or `mathjax`)
+    #[arg(long, value_name = "RENDERER")]
+    renderer: Option<String>,
+
+    /// Emit machine-readable JSON output
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct GraphArgs {
+    /// Project root directory
+    #[arg(long, value_name = "PATH", default_value = ".")]
+    project: PathBuf,
+
+    /// Center local subgraph on node ID
+    #[arg(long, value_name = "ID")]
+    focus: Option<String>,
+
+    /// Local subgraph traversal depth (1, 2, or 3)
+    #[arg(long, default_value_t = 2, value_parser = parse_depth)]
+    depth: usize,
+
+    /// Maximum number of nodes in local subgraph (>= 1)
+    #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
+    max_nodes: Option<usize>,
+
+    /// Filter visible node kinds (comma-separated or repeatable)
+    #[arg(long = "kind", value_name = "KIND", value_delimiter = ',')]
+    kinds: Vec<String>,
+
+    /// Filter visible edge relations (comma-separated or repeatable)
+    #[arg(long = "relation", value_name = "REL", value_delimiter = ',')]
+    relations: Vec<String>,
+
+    /// Include structural `contains` edges
+    #[arg(long)]
+    include_contains: bool,
+
+    /// Query backlinks targeting node ID
+    #[arg(long, value_name = "ID")]
+    backlinks: Option<String>,
+
+    /// Emit machine-readable JSON output
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct WatchArgs {
+    /// Project root directory
+    #[arg(long, value_name = "PATH", default_value = ".")]
+    project: PathBuf,
+
+    /// Debounce interval in milliseconds
+    #[arg(long, value_name = "MS", default_value_t = 300)]
+    debounce_ms: u64,
+
+    /// Override `math.renderer` (e.g. `katex` or `mathjax`)
+    #[arg(long, value_name = "RENDERER")]
+    renderer: Option<String>,
+
+    /// Bypass incremental and notebook execution caches
+    #[arg(long)]
+    no_cache: bool,
+
+    /// Run a single build cycle and exit
+    #[arg(long)]
+    once: bool,
+
+    /// Exit after N build cycles (>= 1)
+    #[arg(long, value_name = "N", value_parser = parse_positive_usize)]
+    max_cycles: Option<usize>,
+
+    /// Emit machine-readable JSON output (one JSON object per line)
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Debug, Args)]
+struct ServeArgs {
+    /// Project root directory
+    #[arg(long, value_name = "PATH", default_value = ".")]
+    project: PathBuf,
+
+    /// Loopback bind address (`127.0.0.1`, `localhost`, or `::1`)
+    #[arg(long, default_value = "127.0.0.1", value_parser = parse_loopback_host)]
+    host: String,
+
+    /// Listen port (0–65535)
+    #[arg(long, default_value_t = 8765)]
+    port: u16,
+
+    /// Watch source files and rebuild while serving
+    #[arg(long)]
+    watch: bool,
+
+    /// Override `math.renderer` (e.g. `katex` or `mathjax`)
+    #[arg(long, value_name = "RENDERER")]
+    renderer: Option<String>,
+
+    /// Emit machine-readable JSON output
+    #[arg(long)]
+    json: bool,
+}
+
+fn parse_depth(raw: &str) -> Result<usize, String> {
+    match raw.parse::<usize>() {
+        Ok(d) if (1..=3).contains(&d) => Ok(d),
+        _ => Err("--depth 必须为 1、2 或 3".to_owned()),
+    }
+}
+
+fn parse_positive_usize(raw: &str) -> Result<usize, String> {
+    match raw.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err("必须为正整数（>= 1）".to_owned()),
+    }
+}
+
+fn parse_loopback_host(raw: &str) -> Result<String, String> {
+    if raw == "127.0.0.1" || raw == "localhost" || raw == "::1" {
+        Ok(raw.to_owned())
+    } else {
+        Err("serve 仅允许绑定本地回环地址（127.0.0.1 / localhost / ::1）".to_owned())
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     run_cli(&args)
 }
 
 fn run_cli(args: &[String]) -> ExitCode {
-    let Some(cmd) = args.first().map(String::as_str) else {
-        print_usage();
-        return ExitCode::from(2);
+    let argv = std::iter::once("texel".to_owned()).chain(args.iter().cloned());
+    let cli = match Cli::try_parse_from(argv) {
+        Ok(cli) => cli,
+        Err(err) => return handle_clap_error(args, err),
     };
 
-    match cmd {
-        "-h" | "--help" | "help" => {
-            print_usage();
+    match cli.command {
+        Commands::Init(a) => handle_init(a),
+        Commands::Trust(a) => handle_trust(a),
+        Commands::Check(a) => handle_compile("check", BuildMode::Check, a),
+        Commands::Build(a) => handle_compile("build", BuildMode::Build, a),
+        Commands::Graph(a) => handle_graph(a),
+        Commands::Watch(a) => handle_watch(a),
+        Commands::Serve(a) => handle_serve(a),
+    }
+}
+
+fn handle_clap_error(args: &[String], err: clap::Error) -> ExitCode {
+    match err.kind() {
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+            let _ = err.print();
             ExitCode::SUCCESS
         }
-        "-V" | "--version" => {
-            println!("texel {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
-        "init" => handle_init(&args[1..]),
-        "trust" => handle_trust(&args[1..]),
-        "check" => handle_compile("check", BuildMode::Check, &args[1..]),
-        "build" => handle_compile("build", BuildMode::Build, &args[1..]),
-        "graph" => handle_graph(&args[1..]),
-        "watch" => handle_watch(&args[1..]),
-        "serve" => handle_serve(&args[1..]),
-        other => {
+        _ => {
             let as_json = args.iter().any(|a| a == "--json");
-            let diag = Diagnostic::error("E0002", format!("未知子命令：{other}"), None);
-            emit_simple_error(other, &diag, as_json);
+            if as_json {
+                let cmd = args
+                    .first()
+                    .filter(|a| !a.starts_with('-'))
+                    .map(String::as_str)
+                    .unwrap_or("texel");
+                let msg = err.render().to_string();
+                let diag = Diagnostic::error("E0002", msg.trim(), None);
+                emit_simple_error(cmd, &diag, true);
+            } else {
+                let _ = err.print();
+            }
             ExitCode::from(2)
         }
     }
 }
 
-fn handle_init(args: &[String]) -> ExitCode {
-    let mut target: Option<PathBuf> = None;
-    let mut as_json = false;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--json" => as_json = true,
-            flag if flag.starts_with('-') => {
-                let diag = Diagnostic::error("E0002", format!("init 不支持参数：{flag}"), None);
-                emit_simple_error("init", &diag, as_json);
-                return ExitCode::from(2);
-            }
-            path => {
-                if target.is_some() {
-                    let diag = Diagnostic::error("E0002", "init 最多接受一个目录参数", None);
-                    emit_simple_error("init", &diag, as_json);
-                    return ExitCode::from(2);
-                }
-                target = Some(PathBuf::from(path));
-            }
-        }
-        i += 1;
-    }
-
-    let dir = target.unwrap_or_else(|| PathBuf::from("."));
+fn handle_init(args: InitArgs) -> ExitCode {
+    let dir = args.path.unwrap_or_else(|| PathBuf::from("."));
     match init_project(&dir) {
         Ok(()) => {
-            if as_json {
+            if args.json {
                 let payload = json!({
                     "schema_version": 1,
                     "command": "init",
@@ -98,62 +286,21 @@ fn handle_init(args: &[String]) -> ExitCode {
         }
         Err(diag) => {
             let exit_code = if diag.code == "E0002" { 2 } else { 1 };
-            emit_simple_error("init", &diag, as_json);
+            emit_simple_error("init", &diag, args.json);
             ExitCode::from(exit_code)
         }
     }
 }
 
-fn handle_trust(args: &[String]) -> ExitCode {
-    let mut project_root = PathBuf::from(".");
-    let mut notebook_rel: Option<String> = None;
-    let mut as_json = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--project 缺少路径参数", None);
-                    emit_simple_error("trust", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                project_root = PathBuf::from(val);
-            }
-            "--json" => as_json = true,
-            flag if flag.starts_with('-') => {
-                let diag = Diagnostic::error("E0002", format!("trust 不支持参数：{flag}"), None);
-                emit_simple_error("trust", &diag, as_json);
-                return ExitCode::from(2);
-            }
-            rel => {
-                if notebook_rel.is_some() {
-                    let diag =
-                        Diagnostic::error("E0002", "trust 每次仅接受一个 Notebook 路径", None);
-                    emit_simple_error("trust", &diag, as_json);
-                    return ExitCode::from(2);
-                }
-                notebook_rel = Some(rel.to_owned());
-            }
-        }
-        i += 1;
-    }
-
-    let Some(rel) = notebook_rel else {
-        let diag = Diagnostic::error("E0002", "trust 缺少 Notebook 相对路径参数", None);
-        emit_simple_error("trust", &diag, as_json);
-        return ExitCode::from(2);
-    };
-
-    match trust_notebook(&project_root, &rel) {
+fn handle_trust(args: TrustArgs) -> ExitCode {
+    match trust_notebook(&args.project, &args.notebook) {
         Ok(()) => {
-            if as_json {
+            if args.json {
                 let payload = json!({
                     "schema_version": 1,
                     "command": "trust",
                     "status": "ok",
-                    "notebook": rel,
+                    "notebook": args.notebook,
                     "diagnostics": [],
                     "manifest": null,
                     "stats": { "sections": 0, "blocks": 0, "errors": 0, "warnings": 0 }
@@ -163,72 +310,35 @@ fn handle_trust(args: &[String]) -> ExitCode {
                     serde_json::to_string_pretty(&payload).unwrap_or_default()
                 );
             } else {
-                println!("Trusted notebook: {rel} (note: explicit trust is not a sandbox)");
+                println!(
+                    "Trusted notebook: {} (note: explicit trust is not a sandbox)",
+                    args.notebook
+                );
             }
             ExitCode::SUCCESS
         }
         Err(diag) => {
             let exit_code = if diag.code == "E0002" { 2 } else { 1 };
-            emit_simple_error("trust", &diag, as_json);
+            emit_simple_error("trust", &diag, args.json);
             ExitCode::from(exit_code)
         }
     }
 }
 
-fn handle_compile(command: &str, mode: BuildMode, args: &[String]) -> ExitCode {
-    let mut project_root = PathBuf::from(".");
-    let mut execute = false;
-    let mut no_cache = false;
-    let mut renderer_override: Option<String> = None;
-    let mut as_json = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--project 缺少路径参数", None);
-                    emit_simple_error(command, &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                project_root = PathBuf::from(val);
-            }
-            "--execute" => execute = true,
-            "--no-cache" => no_cache = true,
-            "--renderer" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--renderer 缺少参数值", None);
-                    emit_simple_error(command, &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                renderer_override = Some(val.clone());
-            }
-            "--json" => as_json = true,
-            other => {
-                let diag =
-                    Diagnostic::error("E0002", format!("{command} 不支持参数：{other}"), None);
-                emit_simple_error(command, &diag, as_json);
-                return ExitCode::from(2);
-            }
-        }
-        i += 1;
-    }
-
+fn handle_compile(command: &str, mode: BuildMode, args: CompileArgs) -> ExitCode {
     let request = BuildRequest {
-        project_root,
+        project_root: args.project,
         mode,
-        execute,
-        no_cache,
-        renderer_override,
+        execute: args.execute,
+        no_cache: args.no_cache,
+        renderer_override: args.renderer,
         job_id: 1,
         generation: 1,
         cancel: None,
         progress: None,
     };
     let report = Compiler::run(&request, &HtmlBackend);
-    emit_report(command, &report, as_json);
+    emit_report(command, &report, args.json);
 
     match report.status {
         BuildStatus::Ok => ExitCode::SUCCESS,
@@ -243,74 +353,15 @@ fn handle_compile(command: &str, mode: BuildMode, args: &[String]) -> ExitCode {
     }
 }
 
-fn handle_watch(args: &[String]) -> ExitCode {
-    let mut project_root = PathBuf::from(".");
-    let mut debounce_ms = 300u64;
-    let mut renderer_override: Option<String> = None;
-    let mut no_cache = false;
-    let mut max_cycles: Option<usize> = None;
-    let mut as_json = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--project 缺少路径参数", None);
-                    emit_simple_error("watch", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                project_root = PathBuf::from(val);
-            }
-            "--debounce-ms" => {
-                i += 1;
-                let Some(val) = args.get(i).and_then(|v| v.parse::<u64>().ok()) else {
-                    let diag = Diagnostic::error("E0002", "--debounce-ms 必须为非负整数", None);
-                    emit_simple_error("watch", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                debounce_ms = val;
-            }
-            "--renderer" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--renderer 缺少参数值", None);
-                    emit_simple_error("watch", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                renderer_override = Some(val.clone());
-            }
-            "--no-cache" => no_cache = true,
-            "--once" => max_cycles = Some(1),
-            "--max-cycles" => {
-                i += 1;
-                let Some(val) = args
-                    .get(i)
-                    .and_then(|v| v.parse::<usize>().ok())
-                    .filter(|&n| n >= 1)
-                else {
-                    let diag = Diagnostic::error("E0002", "--max-cycles 必须为正整数", None);
-                    emit_simple_error("watch", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                max_cycles = Some(val);
-            }
-            "--json" => as_json = true,
-            other => {
-                let diag = Diagnostic::error("E0002", format!("watch 不支持参数：{other}"), None);
-                emit_simple_error("watch", &diag, as_json);
-                return ExitCode::from(2);
-            }
-        }
-        i += 1;
-    }
+fn handle_watch(args: WatchArgs) -> ExitCode {
+    let max_cycles = if args.once { Some(1) } else { args.max_cycles };
+    let as_json = args.json;
 
     let options = WatchOptions {
-        project_root,
-        debounce_ms,
-        renderer_override,
-        no_cache,
+        project_root: args.project,
+        debounce_ms: args.debounce_ms,
+        renderer_override: args.renderer,
+        no_cache: args.no_cache,
         max_cycles,
         cancel: None,
     };
@@ -357,79 +408,14 @@ fn handle_watch(args: &[String]) -> ExitCode {
     }
 }
 
-fn handle_serve(args: &[String]) -> ExitCode {
-    let mut project_root = PathBuf::from(".");
-    let mut host = "127.0.0.1".to_owned();
-    let mut port = 8765u16;
-    let mut with_watch = false;
-    let mut renderer_override: Option<String> = None;
-    let mut as_json = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--project 缺少路径参数", None);
-                    emit_simple_error("serve", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                project_root = PathBuf::from(val);
-            }
-            "--host" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--host 缺少参数值", None);
-                    emit_simple_error("serve", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                if val != "127.0.0.1" && val != "localhost" && val != "::1" {
-                    let diag = Diagnostic::error(
-                        "E0002",
-                        "serve 仅允许绑定本地回环地址（127.0.0.1 / localhost / ::1）",
-                        None,
-                    );
-                    emit_simple_error("serve", &diag, as_json);
-                    return ExitCode::from(2);
-                }
-                host = val.clone();
-            }
-            "--port" => {
-                i += 1;
-                let Some(val) = args.get(i).and_then(|v| v.parse::<u16>().ok()) else {
-                    let diag = Diagnostic::error("E0002", "--port 必须为 0–65535 整数", None);
-                    emit_simple_error("serve", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                port = val;
-            }
-            "--watch" => with_watch = true,
-            "--renderer" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--renderer 缺少参数值", None);
-                    emit_simple_error("serve", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                renderer_override = Some(val.clone());
-            }
-            "--json" => as_json = true,
-            other => {
-                let diag = Diagnostic::error("E0002", format!("serve 不支持参数：{other}"), None);
-                emit_simple_error("serve", &diag, as_json);
-                return ExitCode::from(2);
-            }
-        }
-        i += 1;
-    }
-
+fn handle_serve(args: ServeArgs) -> ExitCode {
+    let as_json = args.json;
     let req = BuildRequest {
-        project_root: project_root.clone(),
+        project_root: args.project.clone(),
         mode: BuildMode::Build,
         execute: false,
         no_cache: false,
-        renderer_override: renderer_override.clone(),
+        renderer_override: args.renderer.clone(),
         job_id: 1,
         generation: 1,
         cancel: None,
@@ -445,14 +431,14 @@ fn handle_serve(args: &[String]) -> ExitCode {
         };
     }
 
-    let canon_root = match check_root_dir(&project_root) {
+    let canon_root = match check_root_dir(&args.project) {
         Ok(p) => p,
         Err(d) => {
             emit_simple_error("serve", &d, as_json);
             return ExitCode::from(1);
         }
     };
-    let cfg_raw = match read_safe_utf8(&project_root, &canon_root, "texel.toml") {
+    let cfg_raw = match read_safe_utf8(&args.project, &canon_root, "texel.toml") {
         Ok(s) => s,
         Err(d) => {
             emit_simple_error("serve", &d, as_json);
@@ -466,12 +452,12 @@ fn handle_serve(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let dist_dir = project_root.join(
+    let dist_dir = args.project.join(
         cfg.project
             .output
             .replace('/', std::path::MAIN_SEPARATOR_STR),
     );
-    let server = match PreviewServer::start(dist_dir, &host, port) {
+    let server = match PreviewServer::start(dist_dir, &args.host, args.port) {
         Ok(s) => s,
         Err(d) => {
             emit_simple_error("serve", &d, as_json);
@@ -486,7 +472,7 @@ fn handle_serve(args: &[String]) -> ExitCode {
             "status": "serving",
             "url": server.url(),
             "port": server.port(),
-            "watch": with_watch,
+            "watch": args.watch,
         });
         println!("{}", serde_json::to_string(&ready).unwrap_or_default());
         let _ = std::io::stdout().flush();
@@ -495,12 +481,12 @@ fn handle_serve(args: &[String]) -> ExitCode {
         let _ = std::io::stdout().flush();
     }
 
-    if with_watch {
+    if args.watch {
         let cancel = Arc::new(AtomicBool::new(false));
         let watch_opts = WatchOptions {
-            project_root,
+            project_root: args.project,
             debounce_ms: 300,
-            renderer_override,
+            renderer_override: args.renderer,
             no_cache: false,
             max_cycles: None,
             cancel: Some(cancel),
@@ -515,113 +501,24 @@ fn handle_serve(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn handle_graph(args: &[String]) -> ExitCode {
-    let mut project_root = PathBuf::from(".");
-    let mut focus: Option<String> = None;
-    let mut depth: usize = 2;
-    let mut max_nodes: Option<usize> = None;
-    let mut node_kinds: BTreeSet<String> = BTreeSet::new();
-    let mut edge_kinds: BTreeSet<String> = BTreeSet::new();
-    let mut include_contains = false;
-    let mut backlinks_target: Option<String> = None;
-    let mut as_json = false;
+fn handle_graph(args: GraphArgs) -> ExitCode {
+    let as_json = args.json;
+    let node_kinds: BTreeSet<String> = args
+        .kinds
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let edge_kinds: BTreeSet<String> = args
+        .relations
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
 
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--project 缺少路径参数", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                project_root = PathBuf::from(val);
-            }
-            "--focus" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--focus 缺少节点 ID 参数", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                focus = Some(val.clone());
-            }
-            "--depth" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--depth 缺少整数参数（1..=3）", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                match val.parse::<usize>() {
-                    Ok(d) if (1..=3).contains(&d) => depth = d,
-                    _ => {
-                        let diag = Diagnostic::error("E0002", "--depth 必须为 1、2 或 3", None);
-                        emit_simple_error("graph", &diag, as_json);
-                        return ExitCode::from(2);
-                    }
-                }
-            }
-            "--max-nodes" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--max-nodes 缺少正整数参数", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                match val.parse::<usize>() {
-                    Ok(n) if n >= 1 => max_nodes = Some(n),
-                    _ => {
-                        let diag = Diagnostic::error("E0002", "--max-nodes 必须为正整数", None);
-                        emit_simple_error("graph", &diag, as_json);
-                        return ExitCode::from(2);
-                    }
-                }
-            }
-            "--kind" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--kind 缺少节点类型参数", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                for part in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    node_kinds.insert(part.to_owned());
-                }
-            }
-            "--relation" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--relation 缺少边类型参数", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                for part in val.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    edge_kinds.insert(part.to_owned());
-                }
-            }
-            "--include-contains" => include_contains = true,
-            "--backlinks" => {
-                i += 1;
-                let Some(val) = args.get(i) else {
-                    let diag = Diagnostic::error("E0002", "--backlinks 缺少目标节点 ID", None);
-                    emit_simple_error("graph", &diag, as_json);
-                    return ExitCode::from(2);
-                };
-                backlinks_target = Some(val.clone());
-            }
-            "--json" => as_json = true,
-            other => {
-                let diag = Diagnostic::error("E0002", format!("graph 不支持参数：{other}"), None);
-                emit_simple_error("graph", &diag, as_json);
-                return ExitCode::from(2);
-            }
-        }
-        i += 1;
-    }
-
-    let request = BuildRequest::simple(project_root, BuildMode::Check);
+    let request = BuildRequest::simple(args.project, BuildMode::Check);
     let report = Compiler::run(&request, &HtmlBackend);
     if report.status == BuildStatus::Failed {
         emit_report("graph", &report, as_json);
@@ -638,16 +535,16 @@ fn handle_graph(args: &[String]) -> ExitCode {
         return ExitCode::from(1);
     };
 
-    let selected_graph = if let Some(focus_id) = &focus {
-        let limit = max_nodes.unwrap_or(resolved.graph.max_local_nodes);
+    let selected_graph = if let Some(focus_id) = &args.focus {
+        let limit = args.max_nodes.unwrap_or(resolved.graph.max_local_nodes);
         match query_local_graph(
             &resolved.graph,
             focus_id,
-            depth,
+            args.depth,
             limit,
             (!node_kinds.is_empty()).then_some(&node_kinds),
             (!edge_kinds.is_empty()).then_some(&edge_kinds),
-            include_contains,
+            args.include_contains,
         ) {
             Ok(g) => g,
             Err(diag) => {
@@ -660,8 +557,8 @@ fn handle_graph(args: &[String]) -> ExitCode {
         resolved.graph.clone()
     };
 
-    let backlinks = if let Some(target) = &backlinks_target {
-        match query_backlinks(&resolved.graph, target, include_contains) {
+    let backlinks = if let Some(target) = &args.backlinks {
+        match query_backlinks(&resolved.graph, target, args.include_contains) {
             Ok(list) => Some(list),
             Err(diag) => {
                 let code = if diag.code == "E0002" { 2 } else { 1 };
@@ -694,7 +591,7 @@ fn handle_graph(args: &[String]) -> ExitCode {
         if let Some(list) = backlinks {
             let payload = json!({
                 "schema_version": 1,
-                "target": backlinks_target,
+                "target": args.backlinks,
                 "backlinks": list,
             });
             println!(
@@ -780,8 +677,157 @@ fn print_diagnostic(diag: &Diagnostic) {
     }
 }
 
-fn print_usage() {
-    eprintln!(
-        "Usage:\n  texel init [PATH] [--json]\n  texel trust <NOTEBOOK_REL_PATH> [--project PATH] [--json]\n  texel check [--project PATH] [--renderer katex|mathjax] [--execute] [--no-cache] [--json]\n  texel build [--project PATH] [--renderer katex|mathjax] [--execute] [--no-cache] [--json]\n  texel graph [--project PATH] [--focus ID] [--depth 1|2|3] [--max-nodes N] [--kind KIND] [--relation REL] [--include-contains] [--backlinks ID] [--json]\n  texel watch [--project PATH] [--debounce-ms MS] [--renderer katex|mathjax] [--no-cache] [--once] [--max-cycles N] [--json]\n  texel serve [--project PATH] [--host 127.0.0.1] [--port PORT] [--watch] [--renderer katex|mathjax] [--json]"
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from(std::iter::once("texel").chain(args.iter().copied()))
+    }
+
+    #[test]
+    fn verify_clap_command_definition() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn parse_subcommands_and_equals_syntax() {
+        let init = parse(&["init", "my-notes", "--json"]).expect("init");
+        assert!(matches!(
+            init.command,
+            Commands::Init(InitArgs {
+                path: Some(ref p),
+                json: true
+            }) if p == &PathBuf::from("my-notes")
+        ));
+
+        let trust = parse(&["trust", "notes/a.ipynb", "--project=proj"]).expect("trust");
+        assert!(matches!(
+            trust.command,
+            Commands::Trust(TrustArgs {
+                ref notebook,
+                ref project,
+                json: false
+            }) if notebook == "notes/a.ipynb" && project == &PathBuf::from("proj")
+        ));
+
+        let build = parse(&[
+            "build",
+            "--project=demo",
+            "--renderer=mathjax",
+            "--execute",
+            "--no-cache",
+            "--json",
+        ])
+        .expect("build");
+        assert!(matches!(
+            build.command,
+            Commands::Build(CompileArgs {
+                ref project,
+                execute: true,
+                no_cache: true,
+                renderer: Some(ref r),
+                json: true
+            }) if project == &PathBuf::from("demo") && r == "mathjax"
+        ));
+
+        let graph = parse(&[
+            "graph",
+            "--focus",
+            "thm-ftc",
+            "--depth",
+            "3",
+            "--max-nodes",
+            "50",
+            "--kind",
+            "theorem,definition",
+            "--relation",
+            "depends_on,references",
+            "--include-contains",
+            "--backlinks",
+            "def-continuity",
+        ])
+        .expect("graph");
+        match graph.command {
+            Commands::Graph(g) => {
+                assert_eq!(g.focus.as_deref(), Some("thm-ftc"));
+                assert_eq!(g.depth, 3);
+                assert_eq!(g.max_nodes, Some(50));
+                assert_eq!(g.kinds, vec!["theorem", "definition"]);
+                assert_eq!(g.relations, vec!["depends_on", "references"]);
+                assert!(g.include_contains);
+                assert_eq!(g.backlinks.as_deref(), Some("def-continuity"));
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        let watch = parse(&[
+            "watch",
+            "--debounce-ms",
+            "150",
+            "--max-cycles",
+            "2",
+            "--no-cache",
+        ])
+        .expect("watch");
+        assert!(matches!(
+            watch.command,
+            Commands::Watch(WatchArgs {
+                debounce_ms: 150,
+                max_cycles: Some(2),
+                no_cache: true,
+                once: false,
+                ..
+            })
+        ));
+
+        let serve =
+            parse(&["serve", "--host", "localhost", "--port", "9000", "--watch"]).expect("serve");
+        assert!(matches!(
+            serve.command,
+            Commands::Serve(ServeArgs {
+                ref host,
+                port: 9000,
+                watch: true,
+                ..
+            }) if host == "localhost"
+        ));
+    }
+
+    #[test]
+    fn reject_invalid_arguments() {
+        assert!(parse(&["graph", "--depth", "0"]).is_err());
+        assert!(parse(&["graph", "--depth", "4"]).is_err());
+        assert!(parse(&["graph", "--max-nodes", "0"]).is_err());
+        assert!(parse(&["watch", "--max-cycles", "0"]).is_err());
+        assert!(parse(&["serve", "--host", "0.0.0.0"]).is_err());
+        assert!(parse(&["serve", "--port", "70000"]).is_err());
+        assert!(parse(&["trust"]).is_err());
+        assert!(parse(&["nonexistent-subcmd"]).is_err());
+    }
+
+    #[test]
+    fn exit_codes_for_help_version_and_errors() {
+        assert_eq!(run_cli(&["--help".into()]), ExitCode::SUCCESS);
+        assert_eq!(run_cli(&["--version".into()]), ExitCode::SUCCESS);
+        assert_eq!(
+            run_cli(&["build".into(), "--help".into()]),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(run_cli(&[]), ExitCode::from(2));
+        assert_eq!(
+            run_cli(&["nonexistent".into(), "--json".into()]),
+            ExitCode::from(2)
+        );
+        assert_eq!(
+            run_cli(&[
+                "serve".into(),
+                "--host".into(),
+                "0.0.0.0".into(),
+                "--json".into()
+            ]),
+            ExitCode::from(2)
+        );
+    }
 }
