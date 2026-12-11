@@ -66,7 +66,7 @@ def main() -> int:
     copy_tree(ROOT / "docs/manual", stage / "docs/manual")
     (stage / "docs/assets").mkdir(parents=True)
     shutil.copy2(ROOT / "docs/assets/texel-logo.svg", stage / "docs/assets/texel-logo.svg")
-    for f in ("README.md", "LICENSE"):
+    for f in ("README.md", "README.zh-CN.md", "README.ja.md", "LICENSE"):
         shutil.copy2(ROOT / f, stage / f)
     shutil.copy2(ROOT / "docs/milestones/m0/LICENSES.md", stage / "THIRD-PARTY-LICENSES.md")
 
