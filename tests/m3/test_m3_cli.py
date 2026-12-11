@@ -201,12 +201,15 @@ def test_t12_katex_and_mathjax_share_identical_anchors_and_numbers(tmp_path):
     out = tmp_path / "dist/html"
     sym_katex = json.loads((out / "symbols.json").read_text(encoding="utf-8"))
     html_katex = (out / "pages/sec-main.html").read_text(encoding="utf-8")
-    assert (out / "assets/katex/katex.min.js").exists()
+    assert not (out / "assets/katex").exists()
+    assert "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" in html_katex
+    assert "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/copy-tex.min.js" in html_katex
 
     assert run("build", "--project", tmp_path, "--renderer", "mathjax").returncode == 0
     sym_mj = json.loads((out / "symbols.json").read_text(encoding="utf-8"))
     html_mj = (out / "pages/sec-main.html").read_text(encoding="utf-8")
-    assert (out / "assets/mathjax/startup.js").exists()
+    assert not (out / "assets/mathjax").exists()
+    assert "https://cdn.jsdelivr.net/npm/mathjax@4.1.3" in (out / "assets/texel.js").read_text(encoding="utf-8")
     assert sym_katex == sym_mj
     assert 'id="thm-ftc"' in html_katex and 'id="thm-ftc"' in html_mj
     assert 'id="eq-ftc"' in html_katex and 'id="eq-ftc"' in html_mj

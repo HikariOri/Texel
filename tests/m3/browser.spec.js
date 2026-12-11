@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installMathCdnRoute } from '../browser/cdn_mock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIN = process.env.TEXEL_BIN || path.join(ROOT, 'target', 'debug', process.platform === 'win32' ? 'texel.exe' : 'texel');
@@ -107,13 +108,7 @@ for (const renderer of ['katex', 'mathjax']) {
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
-      await page.route('**/*', route => {
-        if (new URL(route.request().url()).hostname !== '127.0.0.1') {
-          external.push(route.request().url());
-          return route.abort();
-        }
-        return route.continue();
-      });
+      const cdnReqs = await installMathCdnRoute(page, external);
 
       await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
       await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true')
@@ -151,6 +146,7 @@ for (const renderer of ['katex', 'mathjax']) {
       await expect(page).toHaveURL(/\/references\.html#bib-[0-9a-f]{12}$/);
       await expect(page.locator('.tx-bib-list li')).toHaveCount(2);
 
+      expect(cdnReqs.length).toBeGreaterThan(0);
       expect(external).toEqual([]);
       expect(failed).toEqual([]);
       expect(errors).toEqual([]);
@@ -160,3 +156,214 @@ for (const renderer of ['katex', 'mathjax']) {
     }
   });
 }
+
+async function setupMathProject(tmp, renderer, mode) {
+  await fs.mkdir(path.join(tmp, 'notes'), { recursive: true });
+  await fs.writeFile(
+    path.join(tmp, 'texel.toml'),
+    [
+      'schema_version = 1',
+      '[project]',
+      'title = "Math Modes"',
+      'language = "zh-CN"',
+      'output = "dist/html"',
+      '[math]',
+      `renderer = "${renderer}"`,
+      `mode = "${mode}"`,
+      'strict = true',
+      '[math.macros]',
+      'RR = "\\\\mathbb{R}"',
+    ].join('\n') + '\n',
+    'utf-8',
+  );
+  await fs.writeFile(
+    path.join(tmp, 'book.toml'),
+    'schema_version = 1\n[[parts]]\nid = "part-main"\ntitle = "正文"\n[[parts.chapters]]\nid = "ch-one"\ntitle = "第一章"\n[[parts.chapters.sections]]\nid = "sec-main"\ntitle = "主节"\nsource = "notes/main.md"\n',
+    'utf-8',
+  );
+  await fs.writeFile(
+    path.join(tmp, 'notes/main.md'),
+    [
+      '# 主节',
+      '',
+      '设 $x \\in \\RR$，则',
+      '',
+      '$$',
+      '\\int_a^b f(x)\\,dx = F(b) - F(a)',
+      '$$ {#eq-ftc}',
+    ].join('\n') + '\n',
+    'utf-8',
+  );
+}
+
+test('MathJax dynamic mode enables native ui/menu context menu under strict CSP', async ({ page }) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-mj-menu-'));
+  let srv;
+  try {
+    await setupMathProject(tmp, 'mathjax', 'dynamic');
+    execFileSync(BIN, ['build', '--project', tmp], { stdio: 'pipe' });
+    srv = await serveDir(path.join(tmp, 'dist', 'html'));
+
+    const external = [];
+    const failed = [];
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+    const cdnReqs = await installMathCdnRoute(page, external);
+
+    await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
+
+    // Right-click MathJax formula -> native MathJax context menu opens with Show Math As / Copy to Clipboard.
+    await page.locator('mjx-container').first().click({ button: 'right' });
+    const menu = page.locator('.CtxtMenu_Menu').first();
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText('Show Math As');
+    await expect(menu).toContainText('Copy to Clipboard');
+
+    expect(cdnReqs.some(u => u.includes('mathjax@4.1.3/ui/menu.js'))).toBe(true);
+    expect(cdnReqs.some(u => u.includes('@mathjax/mathjax-tex-font@4.1.3/svg.js'))).toBe(true);
+    expect(external).toEqual([]);
+    expect(failed).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    if (srv) await srv.close();
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('KaTeX dynamic mode enables official copy-tex selection copy', async ({ page }) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-katex-copy-'));
+  let srv;
+  try {
+    await setupMathProject(tmp, 'katex', 'dynamic');
+    execFileSync(BIN, ['build', '--project', tmp], { stdio: 'pipe' });
+    srv = await serveDir(path.join(tmp, 'dist', 'html'));
+
+    const external = [];
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const cdnReqs = await installMathCdnRoute(page, external);
+
+    await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await expect(page.locator('.katex')).toHaveCount(2);
+    expect(cdnReqs.some(u => u.includes('katex@0.19.1/dist/contrib/copy-tex.min.js'))).toBe(true);
+    expect(external).toEqual([]);
+
+    const copied = await page.evaluate(() => {
+      const p = document.querySelector('article p');
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const dt = new DataTransfer();
+      const evt = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
+      p.dispatchEvent(evt);
+      return dt.getData('text/plain');
+    });
+    expect(copied).toContain('$x \\in \\RR$');
+    expect(errors).toEqual([]);
+  } finally {
+    if (srv) await srv.close();
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('MathJax static mode precompiles pure inline SVG readable with JavaScript disabled and byte-deterministic', async ({ browser }) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-mj-static-'));
+  let srv;
+  let context;
+  try {
+    await setupMathProject(tmp, 'mathjax', 'static');
+    execFileSync(BIN, ['build', '--project', tmp], { stdio: 'pipe' });
+    const firstHtml = await fs.readFile(path.join(tmp, 'dist', 'html', 'pages', 'sec-main.html'));
+
+    // Zero MathJax JS runtime shipped in static mode.
+    await expect(fs.access(path.join(tmp, 'dist', 'html', 'assets', 'mathjax'))).rejects.toThrow();
+
+    // Fresh --no-cache rebuild produces byte-identical HTML.
+    execFileSync(BIN, ['build', '--project', tmp, '--no-cache'], { stdio: 'pipe' });
+    const secondHtml = await fs.readFile(path.join(tmp, 'dist', 'html', 'pages', 'sec-main.html'));
+    expect(secondHtml.equals(firstHtml)).toBe(true);
+
+    srv = await serveDir(path.join(tmp, 'dist', 'html'));
+    context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-mode', 'static');
+    await expect(page.locator('span.tx-math[data-prerendered="true"] > svg')).toHaveCount(2);
+    const box = await page.locator('span.tx-math[data-prerendered="true"] > svg').first().boundingBox();
+    expect(box.width).toBeGreaterThan(5);
+    expect(box.height).toBeGreaterThan(5);
+  } finally {
+    if (context) await context.close();
+    if (srv) await srv.close();
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('KaTeX static mode precompiles static HTML readable without JS and keeps copy-tex active', async ({ browser }) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-katex-static-'));
+  let srv;
+  let noJsCtx;
+  let jsCtx;
+  try {
+    await setupMathProject(tmp, 'katex', 'static');
+    execFileSync(BIN, ['build', '--project', tmp], { stdio: 'pipe' });
+
+    // No local assets/katex/ emitted; HTML references CDN CSS + copy-tex.min.js and omits katex.min.js.
+    await expect(fs.access(path.join(tmp, 'dist', 'html', 'assets', 'katex'))).rejects.toThrow();
+    const html = await fs.readFile(path.join(tmp, 'dist', 'html', 'pages', 'sec-main.html'), 'utf-8');
+    expect(html).not.toContain('katex.min.js');
+    expect(html).toContain('https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css');
+    expect(html).toContain('https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/copy-tex.min.js');
+
+    srv = await serveDir(path.join(tmp, 'dist', 'html'));
+
+    // Readable with JS completely disabled.
+    noJsCtx = await browser.newContext({ javaScriptEnabled: false });
+    const noJsPage = await noJsCtx.newPage();
+    const noJsExternal = [];
+    await installMathCdnRoute(noJsPage, noJsExternal);
+    await noJsPage.goto(`${srv.baseUrl}/pages/sec-main.html`);
+    await expect(noJsPage.locator('span.tx-math[data-prerendered="true"] .katex')).toHaveCount(2);
+    expect(noJsExternal).toEqual([]);
+
+    // copy-tex still works when JS is enabled even without katex.min.js.
+    jsCtx = await browser.newContext({ javaScriptEnabled: true });
+    const jsPage = await jsCtx.newPage();
+    const jsExternal = [];
+    const errors = [];
+    jsPage.on('pageerror', e => errors.push(e.message));
+    jsPage.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const jsCdn = await installMathCdnRoute(jsPage, jsExternal);
+    await jsPage.goto(`${srv.baseUrl}/pages/sec-main.html`);
+    await expect(jsPage.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    expect(jsCdn.some(u => u.includes('copy-tex.min.js'))).toBe(true);
+    expect(jsCdn.some(u => u.includes('katex.min.js'))).toBe(false);
+    expect(jsExternal).toEqual([]);
+    const copied = await jsPage.evaluate(() => {
+      const p = document.querySelector('article p');
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      const dt = new DataTransfer();
+      p.dispatchEvent(new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true }));
+      return dt.getData('text/plain');
+    });
+    expect(copied).toContain('$x \\in \\RR$');
+    expect(errors).toEqual([]);
+  } finally {
+    if (noJsCtx) await noJsCtx.close();
+    if (jsCtx) await jsCtx.close();
+    if (srv) await srv.close();
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});

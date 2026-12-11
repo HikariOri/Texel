@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installMathCdnRoute } from '../browser/cdn_mock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIN = process.env.TEXEL_BIN || path.join(ROOT, 'target', 'debug', process.platform === 'win32' ? 'texel.exe' : 'texel');
@@ -59,14 +60,7 @@ test('M1 offline published HTML renders default MathJax, macros, and navigation 
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
-    await page.route('**/*', route => {
-      const host = new URL(route.request().url()).hostname;
-      if (host !== '127.0.0.1') {
-        external.push(route.request().url());
-        return route.abort();
-      }
-      return route.continue();
-    });
+    await installMathCdnRoute(page, external);
 
     await page.goto(`${srv.baseUrl}/index.html`);
     const link = page.locator('a[href="pages/sec-intro.html"]');
@@ -106,13 +100,7 @@ test('M1 offline HTML displays explicit TeX render error with source location an
     srv = await serveDir(path.join(tmp, 'dist', 'html'));
 
     const external = [];
-    await page.route('**/*', route => {
-      if (new URL(route.request().url()).hostname !== '127.0.0.1') {
-        external.push(route.request().url());
-        return route.abort();
-      }
-      return route.continue();
-    });
+    await installMathCdnRoute(page, external);
 
     await page.goto(`${srv.baseUrl}/pages/sec-intro.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');

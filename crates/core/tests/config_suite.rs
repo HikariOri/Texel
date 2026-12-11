@@ -136,6 +136,16 @@ inputs = ["data/a.csv"]
     let default_cfg =
         parse_config("schema_version = 1\n[project]\ntitle = \"Default\"\n").expect("default cfg");
     assert_eq!(default_cfg.math.renderer, "mathjax");
+    assert_eq!(default_cfg.math.mode, MathMode::Dynamic);
+
+    let static_cfg = parse_config(
+        "schema_version = 1\n[project]\ntitle = \"Static\"\n[math]\nmode = \"static\"\n",
+    )
+    .expect("static math mode");
+    assert_eq!(static_cfg.math.mode, MathMode::Static);
+
+    let bad_mode = "schema_version = 1\n[project]\ntitle = \"Bad\"\n[math]\nmode = \"hybrid\"\n";
+    assert_eq!(parse_config(bad_mode).unwrap_err().code, "E0002");
 
     let mathjax = "schema_version = 1\n[project]\ntitle = \"A\"\n[math]\nrenderer = \"mathjax\"\n[bibliography]\nsources = [\"references.bib\"]\nstyle = \"apa\"\nscope = \"chapter\"\n";
     let mj_cfg = parse_config(mathjax).expect("M3 supports mathjax and bibliography");

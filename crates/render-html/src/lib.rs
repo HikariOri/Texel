@@ -6,7 +6,8 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use texel_core::*;
 
-const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'";
+const CSP_SELF: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'";
+const CSP_MATH_CDN: &str = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'none'";
 
 pub struct HtmlBackend;
 
@@ -66,7 +67,7 @@ impl OutputBackend for HtmlBackend {
         let backlinks_by_target = build_backlinks_map(&resolved.graph);
         let global_render_hash = compute_global_render_hash(config, resolved);
 
-        let mut artifacts = assets::static_assets(&config.math.renderer, resolved.uses_bundled_csl);
+        let mut artifacts = assets::static_assets(resolved.uses_bundled_csl);
         let graph_json = serde_json::to_string(&resolved.graph)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
         let search_json = serde_json::to_string(&resolved.search)
@@ -195,11 +196,25 @@ fn sha256_str(input: &[u8]) -> String {
 }
 
 fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> String {
+    let mut pre_hasher = Sha256::new();
+    for (k, v) in &resolved.precompiled_math {
+        pre_hasher.update(k.as_bytes());
+        pre_hasher.update([0u8]);
+        pre_hasher.update(v.as_bytes());
+        pre_hasher.update([0u8]);
+    }
+    let precompiled_digest: String = pre_hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let payload = serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "title": &config.project.title,
         "language": &config.project.language,
         "renderer": &config.math.renderer,
+        "math_mode": config.math.mode.as_str(),
+        "precompiled_math": precompiled_digest,
         "strict": config.math.strict,
         "macros": &config.math.macros,
         "theme": &config.theme.name,
@@ -642,6 +657,7 @@ fn render_section(
         "..",
         Some(MathPageMeta {
             renderer: &config.math.renderer,
+            mode: config.math.mode,
             strict: config.math.strict,
             macros_json: &macros_json,
         }),
@@ -714,6 +730,7 @@ fn render_section(
         cites_by_occ,
         backlinks_by_target,
         inline_bib,
+        precompiled_math: &resolved.precompiled_math,
         ref_ordinal: 0,
         cite_ordinal: 0,
         zh,
@@ -759,6 +776,7 @@ fn render_section(
 
 struct MathPageMeta<'a> {
     renderer: &'a str,
+    mode: MathMode,
     strict: bool,
     macros_json: &'a str,
 }
@@ -790,10 +808,18 @@ fn write_head(
     math: Option<MathPageMeta<'_>>,
     is_graph_page: bool,
 ) {
+    let needs_math_cdn = math
+        .as_ref()
+        .is_some_and(|m| m.mode == MathMode::Dynamic || m.renderer == "katex");
+    let csp = if needs_math_cdn {
+        CSP_MATH_CDN
+    } else {
+        CSP_SELF
+    };
     w.raw("<!doctype html>\n<html lang=\"");
     w.attr_val(lang);
     w.raw("\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"");
-    w.attr_val(CSP);
+    w.attr_val(csp);
     w.raw("\">\n<title>");
     w.text(title);
     w.raw("</title>\n");
@@ -801,8 +827,8 @@ fn write_head(
         && m.renderer == "katex"
     {
         w.raw("<link rel=\"stylesheet\" href=\"");
-        w.attr_val(assets_prefix);
-        w.raw("/katex/katex.min.css\">\n");
+        w.attr_val(assets::KATEX_CDN_CSS);
+        w.raw("\">\n");
     }
     w.raw("<link rel=\"stylesheet\" href=\"");
     w.attr_val(assets_prefix);
@@ -814,9 +840,14 @@ fn write_head(
     if let Some(m) = &math
         && m.renderer == "katex"
     {
+        if m.mode == MathMode::Dynamic {
+            w.raw("<script defer src=\"");
+            w.attr_val(assets::KATEX_CDN_JS);
+            w.raw("\"></script>\n");
+        }
         w.raw("<script defer src=\"");
-        w.attr_val(assets_prefix);
-        w.raw("/katex/katex.min.js\"></script>\n");
+        w.attr_val(assets::KATEX_CDN_COPY_TEX_JS);
+        w.raw("\"></script>\n");
     }
     w.raw("<script defer src=\"");
     w.attr_val(assets_prefix);
@@ -844,6 +875,9 @@ fn write_head(
         w.raw("\" data-math-macros=\"");
         w.attr_val(m.macros_json);
         w.raw("\"");
+        if m.mode == MathMode::Static {
+            w.raw(" data-math-mode=\"static\" data-math-ready=\"true\" data-math-errors=\"0\"");
+        }
     }
     w.raw(">\n");
 }
@@ -933,6 +967,7 @@ struct RenderCtx<'a> {
     cites_by_occ: &'a BTreeMap<&'a str, &'a ResolvedCitation>,
     backlinks_by_target: &'a BTreeMap<String, Vec<Backlink>>,
     inline_bib: Option<&'a BibliographyOutput>,
+    precompiled_math: &'a BTreeMap<String, String>,
     ref_ordinal: usize,
     cite_ordinal: usize,
     zh: bool,
@@ -1027,8 +1062,17 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
                 "{}-{}",
                 block.meta.span.start, block.meta.span.end
             ));
-            w.raw("\">");
-            w.text(tex.trim());
+            w.raw("\"");
+            let key = math_fragment_key(true, tex.trim());
+            if ctx.config.math.mode == MathMode::Static
+                && let Some(pre) = ctx.precompiled_math.get(&key)
+            {
+                w.raw(" data-prerendered=\"true\">");
+                w.raw(pre);
+            } else {
+                w.raw(">");
+                w.text(tex.trim());
+            }
             w.raw("</span>");
             if let Some(n) = &number {
                 w.raw("<span class=\"tx-equation-number\">(");
@@ -1311,8 +1355,17 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                 w.attr_val(&inline.span.source);
                 w.raw("\" data-span=\"");
                 w.raw(&format!("{}-{}", inline.span.start, inline.span.end));
-                w.raw("\">");
-                w.text(tex);
+                w.raw("\"");
+                let key = math_fragment_key(false, tex);
+                if ctx.config.math.mode == MathMode::Static
+                    && let Some(pre) = ctx.precompiled_math.get(&key)
+                {
+                    w.raw(" data-prerendered=\"true\">");
+                    w.raw(pre);
+                } else {
+                    w.raw(">");
+                    w.text(tex);
+                }
                 w.raw("</span>");
             }
             InlineKind::Emphasis { children } => {
@@ -1671,7 +1724,7 @@ mod tests {
 
     #[test]
     fn ships_light_dark_theme_assets_and_toggle() {
-        let arts = assets::static_assets("katex", false);
+        let arts = assets::static_assets(false);
         let get = |p: &str| {
             let a = arts.iter().find(|a| a.path == p).expect(p);
             String::from_utf8(a.bytes.clone()).unwrap()
@@ -1681,6 +1734,17 @@ mod tests {
         assert!(css.contains("prefers-color-scheme: dark"));
         let js = get("assets/theme.js");
         assert!(js.contains("tx-theme-change") && js.contains("localStorage"));
+        let texel_js = get("assets/texel.js");
+        assert!(texel_js.contains("https://cdn.jsdelivr.net/npm/mathjax@4.1.3"));
+        assert!(texel_js.contains("https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3"));
+        // KaTeX and MathJax runtimes are loaded from pinned CDN, not bundled locally.
+        assert!(!arts.iter().any(|a| a.path.starts_with("assets/katex/")));
+        assert!(!arts.iter().any(|a| a.path.starts_with("assets/mathjax/")));
+        // Cytoscape stays bundled locally.
+        assert!(
+            arts.iter()
+                .any(|a| a.path == "assets/cytoscape/cytoscape.min.js")
+        );
         let mut w = HtmlWriter::new();
         write_nav_tools(&mut w, ".", None, false);
         assert!(w.finish().contains("tx-theme-toggle"));

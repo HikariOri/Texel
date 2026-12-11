@@ -1,7 +1,7 @@
 //! Texel CLI: init, trust, check, build, graph, watch, and serve powered by clap.
 
 use clap::error::ErrorKind;
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::io::Write as _;
@@ -14,7 +14,7 @@ use texel_compiler::{
     BuildMode, BuildReport, BuildRequest, BuildStatus, Compiler, PreviewServer, WatchOptions,
     init_project, query_backlinks, query_local_graph, run_watch, trust_notebook,
 };
-use texel_core::{Diagnostic, Severity, parse_config};
+use texel_core::{Diagnostic, MathMode, Severity, parse_config};
 use texel_render_html::HtmlBackend;
 
 #[derive(Debug, Parser)]
@@ -72,6 +72,21 @@ struct TrustArgs {
     json: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum CliMathMode {
+    Dynamic,
+    Static,
+}
+
+impl From<CliMathMode> for MathMode {
+    fn from(m: CliMathMode) -> Self {
+        match m {
+            CliMathMode::Dynamic => MathMode::Dynamic,
+            CliMathMode::Static => MathMode::Static,
+        }
+    }
+}
+
 #[derive(Debug, Args)]
 struct CompileArgs {
     /// Project root directory
@@ -89,6 +104,10 @@ struct CompileArgs {
     /// Override `math.renderer` (e.g. `katex` or `mathjax`)
     #[arg(long, value_name = "RENDERER")]
     renderer: Option<String>,
+
+    /// Override `math.mode` (`dynamic` client rendering or `static` build-time precompilation)
+    #[arg(long, value_enum)]
+    math_mode: Option<CliMathMode>,
 
     /// Emit machine-readable JSON output
     #[arg(long)]
@@ -148,6 +167,10 @@ struct WatchArgs {
     #[arg(long, value_name = "RENDERER")]
     renderer: Option<String>,
 
+    /// Override `math.mode` (`dynamic` or `static`)
+    #[arg(long, value_enum)]
+    math_mode: Option<CliMathMode>,
+
     /// Bypass incremental and notebook execution caches
     #[arg(long)]
     no_cache: bool,
@@ -186,6 +209,10 @@ struct ServeArgs {
     /// Override `math.renderer` (e.g. `katex` or `mathjax`)
     #[arg(long, value_name = "RENDERER")]
     renderer: Option<String>,
+
+    /// Override `math.mode` (`dynamic` or `static`)
+    #[arg(long, value_enum)]
+    math_mode: Option<CliMathMode>,
 
     /// Emit machine-readable JSON output
     #[arg(long)]
@@ -332,6 +359,7 @@ fn handle_compile(command: &str, mode: BuildMode, args: CompileArgs) -> ExitCode
         execute: args.execute,
         no_cache: args.no_cache,
         renderer_override: args.renderer,
+        math_mode_override: args.math_mode.map(MathMode::from),
         job_id: 1,
         generation: 1,
         cancel: None,
@@ -361,6 +389,7 @@ fn handle_watch(args: WatchArgs) -> ExitCode {
         project_root: args.project,
         debounce_ms: args.debounce_ms,
         renderer_override: args.renderer,
+        math_mode_override: args.math_mode.map(MathMode::from),
         no_cache: args.no_cache,
         max_cycles,
         cancel: None,
@@ -416,6 +445,7 @@ fn handle_serve(args: ServeArgs) -> ExitCode {
         execute: false,
         no_cache: false,
         renderer_override: args.renderer.clone(),
+        math_mode_override: args.math_mode.map(MathMode::from),
         job_id: 1,
         generation: 1,
         cancel: None,
@@ -487,6 +517,7 @@ fn handle_serve(args: ServeArgs) -> ExitCode {
             project_root: args.project,
             debounce_ms: 300,
             renderer_override: args.renderer,
+            math_mode_override: args.math_mode.map(MathMode::from),
             no_cache: false,
             max_cycles: None,
             cancel: Some(cancel),
@@ -728,8 +759,18 @@ mod tests {
                 execute: true,
                 no_cache: true,
                 renderer: Some(ref r),
+                math_mode: None,
                 json: true
             }) if project == &PathBuf::from("demo") && r == "mathjax"
+        ));
+
+        let build_static = parse(&["build", "--math-mode", "static"]).expect("build static");
+        assert!(matches!(
+            build_static.command,
+            Commands::Build(CompileArgs {
+                math_mode: Some(CliMathMode::Static),
+                ..
+            })
         ));
 
         let graph = parse(&[
@@ -804,6 +845,7 @@ mod tests {
         assert!(parse(&["serve", "--host", "0.0.0.0"]).is_err());
         assert!(parse(&["serve", "--port", "70000"]).is_err());
         assert!(parse(&["trust"]).is_err());
+        assert!(parse(&["build", "--math-mode", "hybrid"]).is_err());
         assert!(parse(&["nonexistent-subcmd"]).is_err());
     }
 

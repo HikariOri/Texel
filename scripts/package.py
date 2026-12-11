@@ -62,6 +62,8 @@ def main() -> int:
     shutil.copy2(binary, stage / "bin" / EXE)
     copy_tree(ROOT / "workers/python/texel_worker", stage / "workers/python/texel_worker")
     shutil.copy2(ROOT / "workers/python/requirements.in", stage / "workers/python/requirements.in")
+    (stage / "workers/math").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "workers/math/render_math.mjs", stage / "workers/math/render_math.mjs")
     copy_tree(ROOT / "examples/demo", stage / "examples/demo")
     copy_tree(ROOT / "docs/manual", stage / "docs/manual")
     (stage / "docs/assets").mkdir(parents=True)

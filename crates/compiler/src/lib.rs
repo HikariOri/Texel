@@ -6,6 +6,7 @@ pub mod fs_safe;
 mod graph;
 mod incremental;
 mod lower;
+mod math_static;
 mod notebook;
 mod notebook_proc;
 mod notebook_trust;
@@ -54,6 +55,7 @@ pub struct BuildRequest {
     pub execute: bool,
     pub no_cache: bool,
     pub renderer_override: Option<String>,
+    pub math_mode_override: Option<MathMode>,
     pub job_id: u64,
     pub generation: u64,
     pub cancel: Option<Arc<AtomicBool>>,
@@ -68,6 +70,7 @@ impl BuildRequest {
             execute: false,
             no_cache: false,
             renderer_override: None,
+            math_mode_override: None,
             job_id: 0,
             generation: 0,
             cancel: None,
@@ -182,6 +185,9 @@ impl Compiler {
         };
         if let Some(renderer) = &request.renderer_override {
             config.math.renderer = renderer.clone();
+        }
+        if let Some(math_mode) = request.math_mode_override {
+            config.math.mode = math_mode;
         }
         let book_cfg = match parse_book(&book_raw) {
             Ok(b) => b,
@@ -339,7 +345,7 @@ impl Compiler {
             schema_version: 1,
             parts: ir_parts,
         };
-        let (resolved, resolve_diags) =
+        let (mut resolved, resolve_diags) =
             resolve::resolve_book(book_ir.clone(), &config, &request.project_root, &canon_root);
         diagnostics.extend(resolve_diags);
 
@@ -395,6 +401,54 @@ impl Compiler {
                 stats,
                 is_config_error: false,
             };
+        }
+
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+        if config.math.mode == MathMode::Static {
+            request.emit_progress("precompile_math", 0, 1);
+            match math_static::precompile_book_math(
+                &request.project_root,
+                &resolved.book,
+                &config,
+                request.no_cache,
+                request.cancel.as_deref(),
+            ) {
+                Ok(precompiled) => {
+                    resolved.precompiled_math = precompiled;
+                }
+                Err(mut math_diags) => {
+                    let is_config_error = math_diags.iter().any(|d| d.code == "E0002");
+                    for d in &mut math_diags {
+                        if d.position.is_none()
+                            && let Some(span) = &d.primary
+                            && let Some(sf) = source_files.get(&span.source)
+                        {
+                            d.position = sf.position(span.start);
+                        }
+                    }
+                    let added_errors = math_diags
+                        .iter()
+                        .filter(|d| d.severity == Severity::Error)
+                        .count();
+                    diagnostics.extend(math_diags);
+                    sort_diagnostics(&mut diagnostics);
+                    return BuildReport {
+                        status: BuildStatus::Failed,
+                        diagnostics,
+                        ir: Some(book_ir),
+                        resolved: Some(resolved),
+                        manifest: None,
+                        stats: BuildStats {
+                            errors: errors + added_errors,
+                            ..stats
+                        },
+                        is_config_error,
+                    };
+                }
+            }
+            request.emit_progress("precompile_math", 1, 1);
         }
 
         if request.is_cancelled() {

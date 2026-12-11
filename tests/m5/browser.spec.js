@@ -5,6 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installMathCdnRoute } from '../browser/cdn_mock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BIN = process.env.TEXEL_BIN || path.join(ROOT, 'target', 'debug', process.platform === 'win32' ? 'texel.exe' : 'texel');
@@ -60,13 +61,7 @@ test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.route('**/*', route => {
-      if (new URL(route.request().url()).hostname !== '127.0.0.1') {
-        external.push(route.request().url());
-        return route.abort();
-      }
-      return route.continue();
-    });
+    await installMathCdnRoute(page, external);
 
     // 1. Open limit page: check backlinks + 250ms hover preview + offline Unicode search.
     await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
@@ -215,13 +210,7 @@ test('M5 offline reader: local graph truncation, custom environment escaping, an
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.route('**/*', route => {
-      if (new URL(route.request().url()).hostname !== '127.0.0.1') {
-        external.push(route.request().url());
-        return route.abort();
-      }
-      return route.continue();
-    });
+    await installMathCdnRoute(page, external);
 
     // Check custom environment rendering and XSS escaping on section page.
     await page.goto(`${srv.baseUrl}/pages/sec-main.html`);

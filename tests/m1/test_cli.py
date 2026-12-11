@@ -42,10 +42,9 @@ def test_init_check_build_and_failed_publish(tmp_path):
     assert "pages/sec-intro.html" in before
     assert "ir.json" in before
     assert "manifest.json" in before
-    assert "assets/mathjax/startup.js" in before
-    assert "assets/mathjax/output/svg.js" in before
-    assert "assets/mathjax/LICENSE" in before
-    assert "assets/mathjax/newcm/svg.js" in before
+    assert not any(p.startswith("assets/mathjax/") for p in before)
+    assert not any(p.startswith("assets/katex/") for p in before)
+    assert "https://cdn.jsdelivr.net/npm/mathjax@4.1.3" in (output / "assets/texel.js").read_text(encoding="utf-8")
     assert source.read_bytes() == original
 
     # Re-building is byte-for-byte deterministic.

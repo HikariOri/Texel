@@ -1,181 +1,11 @@
-//! Embedded offline KaTeX 0.19.1, MathJax 4.1.3 SVG, Cytoscape 3.35.1, Hayagriva notice, CSS, and reader JS.
+//! Embedded Cytoscape 3.35.1, Hayagriva notice, CSS, and reader JS (KaTeX/MathJax load from pinned CDN).
 
 use texel_core::Artifact;
 
-macro_rules! katex_font {
-    ($name:literal) => {
-        (
-            concat!("assets/katex/fonts/", $name),
-            include_bytes!(concat!("../assets/katex/fonts/", $name)).as_slice(),
-        )
-    };
-}
-
-const KATEX_ASSETS: &[(&str, &[u8])] = &[
-    (
-        "assets/katex/LICENSE",
-        include_bytes!("../assets/katex/LICENSE"),
-    ),
-    (
-        "assets/katex/katex.min.css",
-        include_bytes!("../assets/katex/katex.min.css"),
-    ),
-    (
-        "assets/katex/katex.min.js",
-        include_bytes!("../assets/katex/katex.min.js"),
-    ),
-    katex_font!("KaTeX_AMS-Regular.ttf"),
-    katex_font!("KaTeX_AMS-Regular.woff"),
-    katex_font!("KaTeX_AMS-Regular.woff2"),
-    katex_font!("KaTeX_Caligraphic-Bold.ttf"),
-    katex_font!("KaTeX_Caligraphic-Bold.woff"),
-    katex_font!("KaTeX_Caligraphic-Bold.woff2"),
-    katex_font!("KaTeX_Caligraphic-Regular.ttf"),
-    katex_font!("KaTeX_Caligraphic-Regular.woff"),
-    katex_font!("KaTeX_Caligraphic-Regular.woff2"),
-    katex_font!("KaTeX_Fraktur-Bold.ttf"),
-    katex_font!("KaTeX_Fraktur-Bold.woff"),
-    katex_font!("KaTeX_Fraktur-Bold.woff2"),
-    katex_font!("KaTeX_Fraktur-Regular.ttf"),
-    katex_font!("KaTeX_Fraktur-Regular.woff"),
-    katex_font!("KaTeX_Fraktur-Regular.woff2"),
-    katex_font!("KaTeX_Main-Bold.ttf"),
-    katex_font!("KaTeX_Main-Bold.woff"),
-    katex_font!("KaTeX_Main-Bold.woff2"),
-    katex_font!("KaTeX_Main-BoldItalic.ttf"),
-    katex_font!("KaTeX_Main-BoldItalic.woff"),
-    katex_font!("KaTeX_Main-BoldItalic.woff2"),
-    katex_font!("KaTeX_Main-Italic.ttf"),
-    katex_font!("KaTeX_Main-Italic.woff"),
-    katex_font!("KaTeX_Main-Italic.woff2"),
-    katex_font!("KaTeX_Main-Regular.ttf"),
-    katex_font!("KaTeX_Main-Regular.woff"),
-    katex_font!("KaTeX_Main-Regular.woff2"),
-    katex_font!("KaTeX_Math-BoldItalic.ttf"),
-    katex_font!("KaTeX_Math-BoldItalic.woff"),
-    katex_font!("KaTeX_Math-BoldItalic.woff2"),
-    katex_font!("KaTeX_Math-Italic.ttf"),
-    katex_font!("KaTeX_Math-Italic.woff"),
-    katex_font!("KaTeX_Math-Italic.woff2"),
-    katex_font!("KaTeX_SansSerif-Bold.ttf"),
-    katex_font!("KaTeX_SansSerif-Bold.woff"),
-    katex_font!("KaTeX_SansSerif-Bold.woff2"),
-    katex_font!("KaTeX_SansSerif-Italic.ttf"),
-    katex_font!("KaTeX_SansSerif-Italic.woff"),
-    katex_font!("KaTeX_SansSerif-Italic.woff2"),
-    katex_font!("KaTeX_SansSerif-Regular.ttf"),
-    katex_font!("KaTeX_SansSerif-Regular.woff"),
-    katex_font!("KaTeX_SansSerif-Regular.woff2"),
-    katex_font!("KaTeX_Script-Regular.ttf"),
-    katex_font!("KaTeX_Script-Regular.woff"),
-    katex_font!("KaTeX_Script-Regular.woff2"),
-    katex_font!("KaTeX_Size1-Regular.ttf"),
-    katex_font!("KaTeX_Size1-Regular.woff"),
-    katex_font!("KaTeX_Size1-Regular.woff2"),
-    katex_font!("KaTeX_Size2-Regular.ttf"),
-    katex_font!("KaTeX_Size2-Regular.woff"),
-    katex_font!("KaTeX_Size2-Regular.woff2"),
-    katex_font!("KaTeX_Size3-Regular.ttf"),
-    katex_font!("KaTeX_Size3-Regular.woff"),
-    katex_font!("KaTeX_Size3-Regular.woff2"),
-    katex_font!("KaTeX_Size4-Regular.ttf"),
-    katex_font!("KaTeX_Size4-Regular.woff"),
-    katex_font!("KaTeX_Size4-Regular.woff2"),
-    katex_font!("KaTeX_Typewriter-Regular.ttf"),
-    katex_font!("KaTeX_Typewriter-Regular.woff"),
-    katex_font!("KaTeX_Typewriter-Regular.woff2"),
-];
-
-const MATHJAX_ASSETS: &[(&str, &[u8])] = &[
-    (
-        "assets/mathjax/LICENSE",
-        include_bytes!("../assets/mathjax/LICENSE"),
-    ),
-    (
-        "assets/mathjax/startup.js",
-        include_bytes!("../assets/mathjax/startup.js"),
-    ),
-    (
-        "assets/mathjax/core.js",
-        include_bytes!("../assets/mathjax/core.js"),
-    ),
-    (
-        "assets/mathjax/loader.js",
-        include_bytes!("../assets/mathjax/loader.js"),
-    ),
-    (
-        "assets/mathjax/input/tex-base.js",
-        include_bytes!("../assets/mathjax/input/tex-base.js"),
-    ),
-    (
-        "assets/mathjax/input/tex/extensions/ams.js",
-        include_bytes!("../assets/mathjax/input/tex/extensions/ams.js"),
-    ),
-    (
-        "assets/mathjax/input/tex/extensions/newcommand.js",
-        include_bytes!("../assets/mathjax/input/tex/extensions/newcommand.js"),
-    ),
-    (
-        "assets/mathjax/input/tex/extensions/configmacros.js",
-        include_bytes!("../assets/mathjax/input/tex/extensions/configmacros.js"),
-    ),
-    (
-        "assets/mathjax/output/svg.js",
-        include_bytes!("../assets/mathjax/output/svg.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg.js",
-        include_bytes!("../assets/mathjax/newcm/svg.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/accents.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/accents.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/arrows.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/arrows.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/calligraphic.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/calligraphic.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/double-struck.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/double-struck.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/fraktur.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/fraktur.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/marrows.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/marrows.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/math.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/math.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/monospace.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/monospace.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/mshapes.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/mshapes.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/script.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/script.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/symbols.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/symbols.js"),
-    ),
-    (
-        "assets/mathjax/newcm/svg/dynamic/variants.js",
-        include_bytes!("../assets/mathjax/newcm/svg/dynamic/variants.js"),
-    ),
-];
+pub const KATEX_CDN_CSS: &str = "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css";
+pub const KATEX_CDN_JS: &str = "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js";
+pub const KATEX_CDN_COPY_TEX_JS: &str =
+    "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/copy-tex.min.js";
 
 const CYTOSCAPE_ASSETS: &[(&str, &[u8])] = &[
     (
@@ -877,29 +707,63 @@ const TEXEL_JS: &str = r#"(function () {
   }
 
   async function renderMathJax(nodes, rawMacros) {
-    var rootPrefix = document.body.dataset.rootPrefix || '..';
+    var mjBase = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3';
+    var mjFontBase = 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3';
     var mjMacros = {};
     Object.keys(rawMacros).forEach(function (key) {
       mjMacros[key] = rawMacros[key];
     });
     window.MathJax = {
       loader: {
-        load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg'],
+        load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg', 'ui/menu'],
         paths: {
-          mathjax: rootPrefix + '/assets/mathjax',
-          'mathjax-newcm': rootPrefix + '/assets/mathjax/newcm',
+          mathjax: mjBase,
+          'mathjax-tex': mjFontBase,
         },
+      },
+      output: {
+        font: 'mathjax-tex',
       },
       tex: {
         packages: ['base', 'ams', 'newcommand', 'configmacros'],
         tags: 'none',
         macros: mjMacros,
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']],
       },
-      startup: { typeset: false },
+      options: {
+        enableMenu: true,
+        ignoreHtmlClass: '.*',
+        processHtmlClass: 'tx-math',
+        menuOptions: {
+          settings: {
+            renderer: 'SVG',
+            enrich: false,
+            collapsible: false,
+            speech: false,
+            braille: false,
+            assistiveMml: false,
+          },
+        },
+      },
+      startup: {
+        typeset: false,
+        ready: function () {
+          try {
+            var svgMath = window.MathJax._ && window.MathJax._.output && window.MathJax._.output.svg
+              && window.MathJax._.output.svg.Wrappers && window.MathJax._.output.svg.Wrappers.math
+              && window.MathJax._.output.svg.Wrappers.math.SvgMath;
+            if (svgMath && svgMath.styles) {
+              delete svgMath.styles['@font-face /* zero */'];
+            }
+          } catch (_e) { /* ignore */ }
+          window.MathJax.startup.defaultReady();
+        },
+      },
     };
     var errorCount = 0;
     try {
-      await loadScript(rootPrefix + '/assets/mathjax/startup.js');
+      await loadScript(mjBase + '/startup.js');
       await window.MathJax.startup.promise;
     } catch (err) {
       nodes.forEach(function (el) {
@@ -913,13 +777,14 @@ const TEXEL_JS: &str = r#"(function () {
       var tex = el.dataset.tex || '';
       var displayMode = el.dataset.display === 'true';
       try {
-        var rendered = await window.MathJax.tex2svgPromise(tex, { display: displayMode });
-        if (rendered.querySelector('[data-mml-node="merror"]')) {
+        if (typeof window.MathJax.texReset === 'function') {
+          window.MathJax.texReset();
+        }
+        el.textContent = displayMode ? ('\\[' + tex + '\\]') : ('\\(' + tex + '\\)');
+        await window.MathJax.typesetPromise([el]);
+        if (el.querySelector('[data-mml-node="merror"]') || !el.querySelector('mjx-container')) {
           errorCount += 1;
           showMathError(el, 'MathJax TeX error', tex);
-        } else {
-          el.textContent = '';
-          el.appendChild(rendered);
         }
       } catch (err) {
         errorCount += 1;
@@ -1196,7 +1061,9 @@ const TEXEL_JS: &str = r#"(function () {
     } catch (_err) {
       rawMacros = {};
     }
-    var nodes = Array.prototype.slice.call(document.querySelectorAll('.tx-math'));
+    var nodes = Array.prototype.slice.call(
+      document.querySelectorAll('.tx-math:not([data-prerendered="true"])')
+    );
     var errorCount = 0;
     if (nodes.length > 0) {
       if (renderer === 'katex') {
@@ -1764,13 +1631,8 @@ const THEME_JS: &str = r#"(function () {
 })();
 "#;
 
-pub fn static_assets(renderer: &str, include_hayagriva_notice: bool) -> Vec<Artifact> {
-    let math_list = if renderer == "katex" {
-        KATEX_ASSETS
-    } else {
-        MATHJAX_ASSETS
-    };
-    let mut out = Vec::with_capacity(math_list.len() + CYTOSCAPE_ASSETS.len() + 4);
+pub fn static_assets(include_hayagriva_notice: bool) -> Vec<Artifact> {
+    let mut out = Vec::with_capacity(CYTOSCAPE_ASSETS.len() + 6);
     out.push(Artifact {
         path: "assets/texel.js".into(),
         bytes: TEXEL_JS.as_bytes().to_vec(),
@@ -1792,12 +1654,6 @@ pub fn static_assets(renderer: &str, include_hayagriva_notice: bool) -> Vec<Arti
         bytes: THEME_CSS.as_bytes().to_vec(),
     });
     for &(path, bytes) in CYTOSCAPE_ASSETS {
-        out.push(Artifact {
-            path: path.into(),
-            bytes: bytes.to_vec(),
-        });
-    }
-    for &(path, bytes) in math_list {
         out.push(Artifact {
             path: path.into(),
             bytes: bytes.to_vec(),

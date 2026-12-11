@@ -10,6 +10,7 @@ language = "zh-CN"
 output = "dist/html"
 [math]
 renderer = "mathjax"
+mode = "dynamic"            # dynamic（默认，浏览器离线渲染）| static（构建期预编译）
 strict = true
 [math.macros]
 RR = "\\mathbb{R}"

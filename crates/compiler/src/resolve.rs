@@ -133,6 +133,7 @@ pub fn resolve_book(
         graph,
         search,
         uses_bundled_csl: bib.uses_bundled_csl,
+        precompiled_math: BTreeMap::new(),
     };
     (resolved, diagnostics)
 }

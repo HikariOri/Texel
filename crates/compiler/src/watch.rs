@@ -9,13 +9,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
-use texel_core::OutputBackend;
+use texel_core::{MathMode, OutputBackend};
 
 #[derive(Clone)]
 pub struct WatchOptions {
     pub project_root: PathBuf,
     pub debounce_ms: u64,
     pub renderer_override: Option<String>,
+    pub math_mode_override: Option<MathMode>,
     pub no_cache: bool,
     pub max_cycles: Option<usize>,
     pub cancel: Option<Arc<AtomicBool>>,
@@ -83,6 +84,7 @@ fn run_one(options: &WatchOptions, cycle: usize, backend: &dyn OutputBackend) ->
         execute: false, // Watch never auto-executes notebooks (NOTEBOOK_SPEC).
         no_cache: options.no_cache,
         renderer_override: options.renderer_override.clone(),
+        math_mode_override: options.math_mode_override,
         job_id: cycle as u64,
         generation: cycle as u64,
         cancel: options.cancel.clone(),

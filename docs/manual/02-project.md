@@ -13,7 +13,8 @@ language = "zh-CN"          # zh-* 使用中文界面，其余为英文
 output = "dist/html"        # 不得与源文件、配置、.texel 重叠
 
 [math]
-renderer = "katex"          # katex | mathjax
+renderer = "mathjax"        # mathjax | katex
+mode = "dynamic"            # dynamic（浏览器离线渲染）| static（构建期预编译）
 strict = true               # 不支持的命令报诊断，不静默修改 TeX
 
 [math.macros]               # 键不带反斜杠
@@ -52,7 +53,7 @@ name = "default"                        # 目前仅支持 default（含 light/da
 max_local_nodes = 300
 ```
 
-命令行选项 `--renderer` 会覆盖 `math.renderer`。
+命令行选项 `--renderer` 会覆盖 `math.renderer`，`--math-mode` 会覆盖 `math.mode`。
 
 ## book.toml
 

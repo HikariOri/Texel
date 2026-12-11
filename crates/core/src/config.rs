@@ -244,11 +244,30 @@ fn global_chapter() -> String {
     "global".into()
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MathMode {
+    #[default]
+    Dynamic,
+    Static,
+}
+
+impl MathMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Dynamic => "dynamic",
+            Self::Static => "static",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MathConfig {
     #[serde(default = "default_renderer")]
     pub renderer: String,
+    #[serde(default)]
+    pub mode: MathMode,
     #[serde(default = "yes")]
     pub strict: bool,
     #[serde(default)]
@@ -258,6 +277,7 @@ impl Default for MathConfig {
     fn default() -> Self {
         Self {
             renderer: default_renderer(),
+            mode: MathMode::Dynamic,
             strict: true,
             macros: BTreeMap::new(),
         }

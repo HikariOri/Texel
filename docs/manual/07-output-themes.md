@@ -21,7 +21,10 @@ dist/html/
 
 ## 数学渲染
 
-`math.renderer` 选 `katex`（快）或 `mathjax`（SVG 输出，覆盖更广）。两者都已随站点本地化，不访问网络。
+- `math.renderer` 选 `mathjax`（默认，经典 LaTeX TeX 字体 SVG 输出，覆盖更广）或 `katex`（快）。KaTeX 与 MathJax 的浏览器端 JS/CSS/字体默认通过锁定版本的 jsDelivr CDN 加载，不再内嵌到 `texel` 二进制或输出目录的 `assets/`（图谱 `cytoscape` 仍保持本地内置）。
+- `math.mode` 支持两种模式（也可由 `--math-mode` 覆盖）：
+  - **`dynamic`（默认）**：纯 Rust 零外部依赖构建，浏览器打开页面后从锁定版本 CDN 加载渲染；`mathjax` 自动启用原生右键菜单（`ui/menu`，支持查看与复制 TeX / MathML / SVG、缩放等），`katex` 自动启用官方 `copy-tex`（拖选含公式的正文按 `Ctrl+C` 自动还原 `$...$` / `$$...$$`）。
+  - **`static`（构建期预编译）**：构建时调用本地 Node worker（`workers/math/render_math.mjs`）并写入 `.texel/cache/math/` 缓存。`mathjax` 输出**完全零 JS、零 CDN、离线可读**的纯内联 `<svg>`；`katex` 输出静态 HTML+MathML（仅需 CDN 的 `katex.min.css` 与 `copy-tex.min.js`，无需 `katex.min.js`）。缺少 Node 时直接报错，不静默降级。
 
 ## 安全与离线
 

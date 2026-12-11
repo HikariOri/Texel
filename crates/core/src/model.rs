@@ -557,6 +557,14 @@ pub struct ResolvedBook {
     pub search: SearchIndex,
     #[serde(default)]
     pub uses_bundled_csl: bool,
+    #[serde(skip)]
+    pub precompiled_math: BTreeMap<String, String>,
+}
+
+/// Stable lookup key for precompiled math fragments inside `ResolvedBook::precompiled_math`.
+pub fn math_fragment_key(display: bool, tex: &str) -> String {
+    let kind = if display { 'D' } else { 'I' };
+    format!("{kind}:{tex}")
 }
 
 pub type DiagResult<T> = Result<T, Box<Diagnostic>>;

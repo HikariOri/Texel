@@ -1,6 +1,6 @@
 # Compiler
 M6：init/check/build/trust/graph/watch/serve 支持多页 Markdown + Notebook（`.ipynb`）、`[numbering]`、`[bibliography]`、`[notebook]`、`[graph]`、`[environments]`、三线表、图片/图组、知识图谱与反链/对象搜索、增量解析缓存与按页 resolved hash 差异渲染、取消令牌与进度事件、`--renderer katex|mathjax` 与 `--execute` / `--no-cache`。未信任执行报 E0501，执行超时/错误报 E0502，输出超限报 E0505，显式 `depends_on` 依赖环报 W0601（不阻断发布）。build 失败不覆盖上次成功产物。
-CLI: texel init [path]; build/check [--project PATH] [--execute] [--renderer katex|mathjax] [--json]; serve/watch（M6）；graph（M5，导出 JSON）。exit 0 success，1 文档/执行错误，2 CLI/config error，130 cancellation。check 不发布 dist；仅 --execute 且信任后执行代码。命令不得修改 notes。
+CLI: texel init [path]; build/check [--project PATH] [--execute] [--renderer katex|mathjax] [--math-mode dynamic|static] [--json]; serve/watch（M6）；graph（M5，导出 JSON）。exit 0 success，1 文档/执行错误，2 CLI/config error，130 cancellation。check 不发布 dist；仅 --execute 且信任后执行代码。命令不得修改 notes。
 ## Pipeline
 | Phase | input → output | invariant |
 |---|---|---|
@@ -21,7 +21,7 @@ trait MathRenderer { fn assets(&self)-> Vec<Asset>; fn render_placeholder(&self,
 trait OutputBackend { fn emit(&self, book: &ResolvedBook, staging: &Path)-> Result<Manifest, Fatal>; }
 struct Diagnostic { code: String, severity: Severity, message: String, primary: Option<SourceSpan>, related: Vec<SourceSpan>, hint: Option<String> }
 ```
-Math renderer v1 输出转义后的 data-tex 或 DOM text 容器，独立 JS 加载本地 renderer；编号独立 HTML 元素。KaTeX trust=false/maxExpand=1000；MathJax 禁 require/任意外部扩展、safe URL；不共享可变 macros。使用 promise 等待 MathJax；错误显示 TeX、定位 source，check 可做基础静态验证但完整 TeX 检查需后续 worker/浏览器测试。CSP 与净化不破坏受信 renderer 的 MathML/SVG。无 CDN。
+Math renderer 支持 `dynamic`（默认）与 `static` 双模式：`dynamic` 输出转义后的 `data-tex`，在浏览器端从锁定精确版本的 jsDelivr CDN 加载 KaTeX（`0.19.1`，含 `contrib/copy-tex`）或 MathJax（`4.1.3` + `mathjax-tex` 经典字体 + `ui/menu`），不再将 KaTeX/MathJax 嵌入二进制；`static` 通过可选本地 Node worker（`workers/math/render_math.mjs`）+ `.texel/cache/math/` 内容哈希缓存在构建期预编译（`mathjax` 输出经 `sanitize_svg` 净化的纯内联 `<svg>`，完全零 JS 零 CDN；`katex` 输出静态 HTML+MathML，通过 CDN 加载 `katex.min.css` 与 `copy-tex.min.js`，省略 `katex.min.js`；缺少 Node/worker 时报 `E0002` 不静默降级）。编号独立 HTML 元素；KaTeX `trust=false/maxExpand=1000`；MathJax 禁 `require`/外部扩展与 blob speech worker；不共享可变 macros；CSP 仅对需要在线数学资源的页面放行 `https://cdn.jsdelivr.net`。
 ## Manifest
 schema_version, config_hash, files[{path,sha256}], page_ids, generation；持久 manifest 不含 wall-clock。发布前检查链接和资源存在，拒绝 dist 下 symlink 指向根外。Windows 无法原子替换非空目录，使用 staging/backup rename+rollback，遇占用报告错误，不删除旧版本。仅删除此前 manifest 管理的生成物，未知文件拒绝覆盖。
 ## 增量
