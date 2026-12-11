@@ -1,0 +1,73 @@
+# 03 编写笔记
+
+Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、脚注）加上下面的扩展。扩展不会在代码块、行内代码、数学公式中生效。
+
+## 环境（自定义 fenced block）
+
+```markdown
+::: theorem {#thm-ftc title="牛顿—莱布尼茨公式" depends-on="def-continuity"}
+正文，可含公式、列表等普通 Markdown。
+:::
+
+::: proof {of="thm-ftc"}
+证明……
+:::
+```
+
+- 内置环境：`definition theorem lemma corollary proposition axiom conjecture example counterexample exercise remark property algorithm assumption notation identity proof solution`。
+- `proof solution remark assumption notation` 默认不编号，其余默认编号；`numbered=false/true` 可覆盖。
+- 嵌套时外层 fence 要更长（四个冒号包三个冒号）。列表与引用内不能放自定义块（`E0104`）。
+- 公共属性：`id`（用 `#id` 简写）、`title`、`numbered`、`of`（仅 proof）以及关系属性（见下）。
+
+### 关系属性
+
+逗号分隔多个目标：`depends-on`、`related-to`、`derives-from`、`generalizes`、`specializes`、`illustrates`、`contradicts`。它们生成知识图谱的边（见第 05 章）。
+
+## 数学
+
+- 行内：`$x^2$`（开符后、闭符前不能有空白，不跨行；字面美元写 `\$`）。
+- 行间：独占一行的 `$$ … $$`；结束行可附 `{#eq-id}` 或 `{numbered=false}`。默认每个行间公式编号。
+- 多行对齐用 `aligned`，不要用 TeX 自带的 `label/tag`。
+- 宏在 `texel.toml` 的 `[math.macros]` 声明，例如 `\RR`。
+
+## 引用
+
+| 写法 | 含义 |
+|---|---|
+| `@thm-ftc` | 引用对象，显示 “定理 1.2.1” 之类（可前向、可跨页） |
+| `@ref(thm-ftc, text="自定义文字")` | 自定义显示文本 |
+| `@ref(eq-ftc, format="number")` | 只显示编号 |
+| `@refs(def-a, def-b)` | 批量引用 |
+| `[@rudin1976, pp. 8-10; @lang2002]` | 文献引用（独立命名空间） |
+| `\@` | 字面 `@` |
+
+目标不存在会报错，不会静默降级。
+
+## 表格与图片
+
+```markdown
+::: table {#tbl-d caption="导数"}
+| 函数 | 导数 |
+|---|---|
+| $x^2$ | $2x$ |
+:::
+
+![单位圆](../figures/circle.svg){#fig-circle width="40%" align="center" caption="单位圆"}
+
+::: figure-group {#fig-g columns="1fr 1fr" gap="16px" caption="对比"}
+![旋转](a.svg){#fig-a}
+![缩放](b.svg){#fig-b}
+:::
+```
+
+- 普通 GFM 表格也会自动编号；表格渲染为三线表。数学里的竖线用 `\vert` 或 `\|`。
+- 独占一行的图片成为带编号的 Figure；路径相对当前源文件，必须在项目内。允许 png/jpg/jpeg/webp/svg/gif，SVG 会被净化。
+- `figure-group` 支持 `columns`（1–6 或 fr 权重）、`areas`、`gap`（0–64px），窄屏自动单列；子图编号如 `2.3(a)`。
+
+## 文献
+
+在 `texel.toml` 配置 `bibliography.sources` 后引用即可，全书默认生成 `references.html`。也可在某处放置一个空的 `::: bibliography` 块指定位置。未被引用的条目不输出。Texel 不联网获取 DOI。
+
+## 标题
+
+H2–H6 是小节层级，不能跳级，可尾随 `{#sec-detail}` 指定 ID。标题文字不要写数字。

@@ -1,0 +1,662 @@
+//! Global symbol table collection and cross-file reference/relation resolution (REFERENCE_SPEC).
+
+use crate::bib::resolve_bibliography;
+use crate::graph::build_graph_and_search;
+use crate::lower::plain_inline_text;
+use crate::number::assign_numbers;
+use std::collections::BTreeMap;
+use std::path::Path;
+use texel_core::*;
+use texel_parser::refs::parse_reference;
+
+pub fn resolve_book(
+    book: BookIr,
+    config: &Config,
+    project_root: &Path,
+    canon_root: &Path,
+) -> (ResolvedBook, Vec<Diagnostic>) {
+    let (numbers, mut diagnostics) = assign_numbers(&book, config);
+    let mut symbols: BTreeMap<String, Symbol> = BTreeMap::new();
+
+    // Pass 1: collect all structural and explicit-ID block symbols in deterministic book order.
+    for part in &book.parts {
+        let key = format!("part:{}", part.id);
+        insert_symbol(
+            &mut symbols,
+            config,
+            &mut diagnostics,
+            Symbol {
+                id: part.id.clone(),
+                key: key.clone(),
+                kind: "part".into(),
+                title: Some(part.title.clone()),
+                section: None,
+                span: Some(SourceSpan::new("book.toml", 0, 0)),
+                number: numbers.get(&key).cloned(),
+                href: format!("parts/{}.html", part.id),
+            },
+        );
+        for chapter in &part.chapters {
+            let key = format!("ch:{}", chapter.id);
+            insert_symbol(
+                &mut symbols,
+                config,
+                &mut diagnostics,
+                Symbol {
+                    id: chapter.id.clone(),
+                    key: key.clone(),
+                    kind: "chapter".into(),
+                    title: Some(chapter.title.clone()),
+                    section: None,
+                    span: Some(SourceSpan::new("book.toml", 0, 0)),
+                    number: numbers.get(&key).cloned(),
+                    href: format!("chapters/{}.html", chapter.id),
+                },
+            );
+            for section in &chapter.sections {
+                let key = format!("sec:{}", section.id);
+                insert_symbol(
+                    &mut symbols,
+                    config,
+                    &mut diagnostics,
+                    Symbol {
+                        id: section.id.clone(),
+                        key: key.clone(),
+                        kind: "section".into(),
+                        title: Some(section.title.clone()),
+                        section: Some(section.id.clone()),
+                        span: Some(SourceSpan::new("book.toml", 0, 0)),
+                        number: numbers.get(&key).cloned(),
+                        href: format!("pages/{}.html", section.id),
+                    },
+                );
+                collect_block_symbols(
+                    &section.id,
+                    &section.blocks,
+                    &numbers,
+                    &mut symbols,
+                    config,
+                    &mut diagnostics,
+                );
+            }
+        }
+    }
+
+    // Pass 2: validate relation targets and resolve all cross-references across the entire book.
+    let zh = config
+        .project
+        .language
+        .to_ascii_lowercase()
+        .starts_with("zh");
+    let mut refs: Vec<ResolvedRef> = Vec::new();
+    for part in &book.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                let mut ref_ordinal = 0usize;
+                resolve_blocks(
+                    &section.id,
+                    &section.blocks,
+                    &symbols,
+                    config,
+                    zh,
+                    &mut ref_ordinal,
+                    &mut refs,
+                    &mut diagnostics,
+                );
+            }
+        }
+    }
+
+    // Pass 3: resolve BibTeX/CSL citations and bibliographies.
+    let bib = resolve_bibliography(&book, config, project_root, canon_root);
+    diagnostics.extend(bib.diagnostics);
+
+    // Pass 4: build deterministic knowledge graph, Tarjan SCC depends_on cycle warnings (W0601), and offline search index.
+    let (graph, search, graph_diags) = build_graph_and_search(
+        &book,
+        &symbols,
+        &refs,
+        &bib.citations,
+        &bib.bibliographies,
+        config,
+    );
+    diagnostics.extend(graph_diags);
+
+    let resolved = ResolvedBook {
+        schema_version: 1,
+        book,
+        symbols,
+        numbers,
+        refs,
+        citations: bib.citations,
+        bibliographies: bib.bibliographies,
+        graph,
+        search,
+        uses_bundled_csl: bib.uses_bundled_csl,
+    };
+    (resolved, diagnostics)
+}
+
+fn insert_symbol(
+    symbols: &mut BTreeMap<String, Symbol>,
+    config: &Config,
+    diagnostics: &mut Vec<Diagnostic>,
+    sym: Symbol,
+) {
+    if let Some(prev) = symbols.get(&sym.id) {
+        let mut diag = Diagnostic::error("E0202", format!("重复 ID：{}", sym.id), sym.span.clone());
+        if let Some(prev_span) = &prev.span {
+            diag.related.push(prev_span.clone());
+        }
+        diagnostics.push(diag);
+        return;
+    }
+    if let Some(expected_desc) = prefix_mismatch(&sym.id, &sym.kind, config) {
+        diagnostics.push(Diagnostic::warning(
+            "W0203",
+            format!(
+                "ID \"{}\" 前缀与对象类型 \"{}\" 不匹配（该前缀通常用于 {expected_desc}）",
+                sym.id, sym.kind
+            ),
+            sym.span.clone(),
+        ));
+    }
+    symbols.insert(sym.id.clone(), sym);
+}
+
+fn prefix_mismatch(id: &str, kind: &str, config: &Config) -> Option<&'static str> {
+    let check = |expected: &[&str], desc: &'static str| -> Option<&'static str> {
+        if expected.contains(&kind) {
+            None
+        } else {
+            Some(desc)
+        }
+    };
+    if id.starts_with("thm-") {
+        if config.is_provable_env(kind) {
+            None
+        } else {
+            check(
+                &[
+                    "theorem",
+                    "lemma",
+                    "corollary",
+                    "proposition",
+                    "axiom",
+                    "conjecture",
+                    "property",
+                    "identity",
+                ],
+                "theorem 类环境",
+            )
+        }
+    } else if id.starts_with("def-") {
+        check(&["definition"], "definition")
+    } else if id.starts_with("eq-") {
+        check(&["equation"], "equation")
+    } else if id.starts_with("fig-") {
+        check(&["figure", "figure-group"], "figure/figure-group")
+    } else if id.starts_with("tbl-") {
+        check(&["table"], "table")
+    } else if id.starts_with("part-") {
+        check(&["part"], "part")
+    } else if id.starts_with("ch-") {
+        check(&["chapter"], "chapter")
+    } else if id.starts_with("sec-") {
+        check(&["section", "heading"], "section/heading")
+    } else {
+        None
+    }
+}
+
+fn collect_block_symbols(
+    section_id: &str,
+    blocks: &[BlockIr],
+    numbers: &BTreeMap<String, String>,
+    symbols: &mut BTreeMap<String, Symbol>,
+    config: &Config,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for block in blocks {
+        if let Some(id) = &block.meta.id {
+            let (kind, title) = match &block.value {
+                BlockKind::Heading { children, .. } => {
+                    ("heading".to_owned(), Some(plain_inline_text(children)))
+                }
+                BlockKind::Environment { env, .. } => (env.clone(), block.meta.title.clone()),
+                BlockKind::Equation { .. } => ("equation".to_owned(), None),
+                BlockKind::Table { .. } => ("table".to_owned(), block.meta.title.clone()),
+                BlockKind::Figure { .. } => ("figure".to_owned(), block.meta.title.clone()),
+                BlockKind::FigureGroup { .. } => {
+                    ("figure-group".to_owned(), block.meta.title.clone())
+                }
+                _ => ("block".to_owned(), block.meta.title.clone()),
+            };
+            insert_symbol(
+                symbols,
+                config,
+                diagnostics,
+                Symbol {
+                    id: id.clone(),
+                    key: block.meta.key.clone(),
+                    kind,
+                    title,
+                    section: Some(section_id.to_owned()),
+                    span: Some(block.meta.span.clone()),
+                    number: numbers.get(&block.meta.key).cloned(),
+                    href: format!("pages/{section_id}.html#{id}"),
+                },
+            );
+        }
+        match &block.value {
+            BlockKind::Environment { body, .. } => {
+                collect_block_symbols(section_id, body, numbers, symbols, config, diagnostics);
+            }
+            BlockKind::FigureGroup { figures, .. } => {
+                for fig in figures {
+                    if let Some(id) = &fig.meta.id {
+                        insert_symbol(
+                            symbols,
+                            config,
+                            diagnostics,
+                            Symbol {
+                                id: id.clone(),
+                                key: fig.meta.key.clone(),
+                                kind: "figure".into(),
+                                title: fig.meta.title.clone(),
+                                section: Some(section_id.to_owned()),
+                                span: Some(fig.meta.span.clone()),
+                                number: numbers.get(&fig.meta.key).cloned(),
+                                href: format!("pages/{section_id}.html#{id}"),
+                            },
+                        );
+                    }
+                }
+            }
+            BlockKind::List { items, .. } => {
+                for item in items {
+                    collect_block_symbols(section_id, item, numbers, symbols, config, diagnostics);
+                }
+            }
+            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                collect_block_symbols(section_id, children, numbers, symbols, config, diagnostics);
+            }
+            BlockKind::Paragraph { .. }
+            | BlockKind::Heading { .. }
+            | BlockKind::Equation { .. }
+            | BlockKind::Figure { .. }
+            | BlockKind::Code { .. }
+            | BlockKind::Output { .. }
+            | BlockKind::Table { .. }
+            | BlockKind::Bibliography
+            | BlockKind::ThematicBreak => {}
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_blocks(
+    section_id: &str,
+    blocks: &[BlockIr],
+    symbols: &BTreeMap<String, Symbol>,
+    config: &Config,
+    zh: bool,
+    ref_ordinal: &mut usize,
+    refs: &mut Vec<ResolvedRef>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for block in blocks {
+        for rel in &block.meta.relations {
+            match symbols.get(&rel.target) {
+                None => {
+                    diagnostics.push(missing_target_diag(&rel.target, &block.meta.span, symbols));
+                }
+                Some(sym) => {
+                    if rel.kind == "of" && !config.is_provable_env(&sym.kind) {
+                        diagnostics.push(Diagnostic::error(
+                            "E0204",
+                            format!(
+                                "proof 的 of 属性目标 \"{}\" 的类型为 \"{}\"，必须指向定理类对象",
+                                rel.target, sym.kind
+                            ),
+                            Some(block.meta.span.clone()),
+                        ));
+                    }
+                }
+            }
+        }
+
+        match &block.value {
+            BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
+                resolve_inlines(
+                    section_id,
+                    children,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
+            BlockKind::Table {
+                caption,
+                header,
+                rows,
+                ..
+            } => {
+                resolve_inlines(
+                    section_id,
+                    caption,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+                for cell in header {
+                    resolve_inlines(
+                        section_id,
+                        cell,
+                        symbols,
+                        config,
+                        zh,
+                        ref_ordinal,
+                        refs,
+                        diagnostics,
+                    );
+                }
+                for row in rows {
+                    for cell in row {
+                        resolve_inlines(
+                            section_id,
+                            cell,
+                            symbols,
+                            config,
+                            zh,
+                            ref_ordinal,
+                            refs,
+                            diagnostics,
+                        );
+                    }
+                }
+            }
+            BlockKind::Figure { caption, .. } => {
+                resolve_inlines(
+                    section_id,
+                    caption,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
+            BlockKind::FigureGroup {
+                caption, figures, ..
+            } => {
+                resolve_inlines(
+                    section_id,
+                    caption,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+                for fig in figures {
+                    for rel in &fig.meta.relations {
+                        if symbols.get(&rel.target).is_none() {
+                            diagnostics.push(missing_target_diag(
+                                &rel.target,
+                                &fig.meta.span,
+                                symbols,
+                            ));
+                        }
+                    }
+                    resolve_inlines(
+                        section_id,
+                        &fig.caption,
+                        symbols,
+                        config,
+                        zh,
+                        ref_ordinal,
+                        refs,
+                        diagnostics,
+                    );
+                }
+            }
+            BlockKind::Environment { body, .. } => {
+                resolve_blocks(
+                    section_id,
+                    body,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
+            BlockKind::List { items, .. } => {
+                for item in items {
+                    resolve_blocks(
+                        section_id,
+                        item,
+                        symbols,
+                        config,
+                        zh,
+                        ref_ordinal,
+                        refs,
+                        diagnostics,
+                    );
+                }
+            }
+            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                resolve_blocks(
+                    section_id,
+                    children,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
+            BlockKind::Equation { .. }
+            | BlockKind::Code { .. }
+            | BlockKind::Output { .. }
+            | BlockKind::Bibliography
+            | BlockKind::ThematicBreak => {}
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_inlines(
+    section_id: &str,
+    inlines: &[Inline],
+    symbols: &BTreeMap<String, Symbol>,
+    config: &Config,
+    zh: bool,
+    ref_ordinal: &mut usize,
+    refs: &mut Vec<ResolvedRef>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Reference { raw } => {
+                let occurrence = format!("{section_id}:ref:{}", *ref_ordinal);
+                *ref_ordinal += 1;
+                let Ok(parsed) = parse_reference(raw, &inline.span) else {
+                    // Syntax error was already reported during lowering.
+                    continue;
+                };
+                let mut items = Vec::with_capacity(parsed.targets.len());
+                for target in &parsed.targets {
+                    let Some(sym) = symbols.get(target) else {
+                        diagnostics.push(missing_target_diag(target, &inline.span, symbols));
+                        continue;
+                    };
+                    if parsed.format == RefFormat::Number && sym.number.is_none() {
+                        diagnostics.push(Diagnostic::error(
+                            "E0205",
+                            format!("目标 \"{target}\" 无编号，不能使用 format=\"number\""),
+                            Some(inline.span.clone()),
+                        ));
+                        continue;
+                    }
+                    let label =
+                        format_ref_label(sym, parsed.format, parsed.text.as_deref(), config, zh);
+                    items.push(ResolvedRefItem {
+                        target: target.clone(),
+                        label,
+                        href: sym.href.clone(),
+                    });
+                }
+                refs.push(ResolvedRef {
+                    occurrence,
+                    section: section_id.to_owned(),
+                    format: parsed.format,
+                    text: parsed.text,
+                    items,
+                    span: inline.span.clone(),
+                });
+            }
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. } => {
+                resolve_inlines(
+                    section_id,
+                    children,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
+            InlineKind::Text { .. }
+            | InlineKind::Code { .. }
+            | InlineKind::Math { .. }
+            | InlineKind::Image { .. }
+            | InlineKind::Citation { .. }
+            | InlineKind::FootnoteRef { .. }
+            | InlineKind::TaskMarker { .. }
+            | InlineKind::SoftBreak
+            | InlineKind::HardBreak => {}
+        }
+    }
+}
+
+fn format_ref_label(
+    sym: &Symbol,
+    format: RefFormat,
+    custom_text: Option<&str>,
+    config: &Config,
+    zh: bool,
+) -> String {
+    if let Some(text) = custom_text {
+        return text.to_owned();
+    }
+    if format == RefFormat::Number {
+        return sym.number.clone().unwrap_or_else(|| sym.id.clone());
+    }
+    match sym.kind.as_str() {
+        "part" => match &sym.number {
+            Some(n) if zh => format!("第 {n} 部分"),
+            Some(n) => format!("Part {n}"),
+            None => sym.title.clone().unwrap_or_else(|| sym.id.clone()),
+        },
+        "chapter" => match &sym.number {
+            Some(n) if zh => format!("第 {n} 章"),
+            Some(n) => format!("Chapter {n}"),
+            None => sym.title.clone().unwrap_or_else(|| sym.id.clone()),
+        },
+        "section" | "heading" => match &sym.number {
+            Some(n) if zh => format!("第 {n} 节"),
+            Some(n) => format!("Section {n}"),
+            None => sym.title.clone().unwrap_or_else(|| sym.id.clone()),
+        },
+        "equation" => match &sym.number {
+            Some(n) if zh => format!("公式 ({n})"),
+            Some(n) => format!("Equation ({n})"),
+            None => sym.id.clone(),
+        },
+        "table" => {
+            let prefix = if zh { "表" } else { "Table" };
+            if let Some(n) = &sym.number {
+                format!("{prefix} {n}")
+            } else if let Some(title) = &sym.title {
+                format!("{prefix} {title}")
+            } else {
+                sym.id.clone()
+            }
+        }
+        "figure" | "figure-group" => {
+            let prefix = if zh { "图" } else { "Figure" };
+            if let Some(n) = &sym.number {
+                format!("{prefix} {n}")
+            } else if let Some(title) = &sym.title {
+                format!("{prefix} {title}")
+            } else {
+                sym.id.clone()
+            }
+        }
+        env => {
+            let kind_label = config.env_display_label(env, zh);
+            if let Some(n) = &sym.number {
+                format!("{kind_label} {n}")
+            } else if let Some(title) = &sym.title {
+                format!("{kind_label} {title}")
+            } else {
+                sym.id.clone()
+            }
+        }
+    }
+}
+
+fn missing_target_diag(
+    target: &str,
+    span: &SourceSpan,
+    symbols: &BTreeMap<String, Symbol>,
+) -> Diagnostic {
+    let mut diag = Diagnostic::error(
+        "E0201",
+        format!("找不到引用目标 ID：{target}"),
+        Some(span.clone()),
+    );
+    let mut candidates: Vec<(usize, &str)> = symbols
+        .keys()
+        .map(|k| (levenshtein(target, k), k.as_str()))
+        .filter(|(dist, _)| *dist <= 4)
+        .collect();
+    candidates.sort();
+    let top: Vec<&str> = candidates.into_iter().take(3).map(|(_, id)| id).collect();
+    if !top.is_empty() {
+        diag.hint = Some(format!("相近候选 ID：{}", top.join(", ")));
+    }
+    diag
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let a_bytes = a.as_bytes();
+    let b_bytes = b.as_bytes();
+    let mut prev: Vec<usize> = (0..=b_bytes.len()).collect();
+    let mut curr = vec![0; b_bytes.len() + 1];
+    for (i, &ca) in a_bytes.iter().enumerate() {
+        curr[0] = i + 1;
+        for (j, &cb) in b_bytes.iter().enumerate() {
+            let cost = usize::from(ca != cb);
+            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
+        }
+        std::mem::swap(&mut prev, &mut curr);
+    }
+    prev[b_bytes.len()]
+}

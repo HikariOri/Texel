@@ -1,0 +1,274 @@
+//! Structured parser for Texel cross-reference expressions:
+//! `@id`, `@ref(id, format="number" | text="...")`, and `@refs(id1, id2, ...)`.
+
+use texel_core::{DiagResult, Diagnostic, RefFormat, SourceSpan, valid_id};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParsedReference {
+    pub targets: Vec<String>,
+    pub format: RefFormat,
+    pub text: Option<String>,
+    pub multi: bool,
+}
+
+pub fn parse_reference(raw: &str, span: &SourceSpan) -> DiagResult<ParsedReference> {
+    if let Some(inner) = raw.strip_prefix("@ref(").and_then(|s| s.strip_suffix(')')) {
+        parse_single_ref(inner, span)
+    } else if let Some(inner) = raw.strip_prefix("@refs(").and_then(|s| s.strip_suffix(')')) {
+        parse_multi_ref(inner, span)
+    } else if let Some(id) = raw.strip_prefix('@') {
+        if !valid_id(id) {
+            return Err(Box::new(Diagnostic::error(
+                "E0206",
+                format!("无效引用目标 ID：{id}"),
+                Some(span.clone()),
+            )));
+        }
+        Ok(ParsedReference {
+            targets: vec![id.to_owned()],
+            format: RefFormat::Default,
+            text: None,
+            multi: false,
+        })
+    } else {
+        Err(Box::new(Diagnostic::error(
+            "E0103",
+            format!("无效引用语法：{raw}"),
+            Some(span.clone()),
+        )))
+    }
+}
+
+fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReference> {
+    let args = split_args(inner, span)?;
+    if args.is_empty() {
+        return Err(Box::new(Diagnostic::error(
+            "E0103",
+            "@ref(...) 缺少目标 ID",
+            Some(span.clone()),
+        )));
+    }
+    let target = args[0].trim();
+    if !valid_id(target) {
+        return Err(Box::new(Diagnostic::error(
+            "E0206",
+            format!("@ref 目标 ID 非法：{target}"),
+            Some(span.clone()),
+        )));
+    }
+
+    let mut format: Option<RefFormat> = None;
+    let mut text: Option<String> = None;
+
+    for raw_arg in &args[1..] {
+        let arg = raw_arg.trim();
+        let Some((key, val)) = arg.split_once('=') else {
+            return Err(Box::new(Diagnostic::error(
+                "E0103",
+                format!("@ref 参数必须为 key=value 形式：{arg}"),
+                Some(span.clone()),
+            )));
+        };
+        let key = key.trim();
+        let val = val.trim();
+        match key {
+            "format" => {
+                if format.is_some() {
+                    return Err(Box::new(Diagnostic::error(
+                        "E0102",
+                        "@ref 重复指定 format 参数",
+                        Some(span.clone()),
+                    )));
+                }
+                let decoded = decode_string_or_bare(val, span)?;
+                let parsed = match decoded.as_str() {
+                    "default" => RefFormat::Default,
+                    "number" => RefFormat::Number,
+                    other => {
+                        return Err(Box::new(Diagnostic::error(
+                            "E0103",
+                            format!("未知 @ref format 参数：{other}（仅支持 default 或 number）"),
+                            Some(span.clone()),
+                        )));
+                    }
+                };
+                format = Some(parsed);
+            }
+            "text" => {
+                if text.is_some() {
+                    return Err(Box::new(Diagnostic::error(
+                        "E0102",
+                        "@ref 重复指定 text 参数",
+                        Some(span.clone()),
+                    )));
+                }
+                if !val.starts_with('"') {
+                    return Err(Box::new(Diagnostic::error(
+                        "E0103",
+                        "@ref text 参数必须使用双引号字符串",
+                        Some(span.clone()),
+                    )));
+                }
+                let decoded: String = serde_json::from_str(val).map_err(|_| {
+                    Box::new(Diagnostic::error(
+                        "E0103",
+                        "@ref text 字符串必须使用合法 JSON 转义",
+                        Some(span.clone()),
+                    ))
+                })?;
+                if decoded.trim().is_empty() {
+                    return Err(Box::new(Diagnostic::error(
+                        "E0103",
+                        "@ref text 参数不能为空",
+                        Some(span.clone()),
+                    )));
+                }
+                text = Some(decoded);
+            }
+            other => {
+                return Err(Box::new(Diagnostic::error(
+                    "E0103",
+                    format!("未知 @ref 参数：{other}"),
+                    Some(span.clone()),
+                )));
+            }
+        }
+    }
+
+    if format.is_some() && text.is_some() {
+        return Err(Box::new(Diagnostic::error(
+            "E0103",
+            "@ref 中 format 与 text 参数互斥，不能同时指定",
+            Some(span.clone()),
+        )));
+    }
+
+    Ok(ParsedReference {
+        targets: vec![target.to_owned()],
+        format: format.unwrap_or(RefFormat::Default),
+        text,
+        multi: false,
+    })
+}
+
+fn parse_multi_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReference> {
+    let args = split_args(inner, span)?;
+    if args.is_empty() {
+        return Err(Box::new(Diagnostic::error(
+            "E0103",
+            "@refs(...) 至少需要一个目标 ID",
+            Some(span.clone()),
+        )));
+    }
+    let mut targets = Vec::with_capacity(args.len());
+    for raw_arg in args {
+        let item = raw_arg.trim();
+        if item.contains('=') {
+            return Err(Box::new(Diagnostic::error(
+                "E0103",
+                "@refs(...) 仅接受逗号分隔的目标 ID",
+                Some(span.clone()),
+            )));
+        }
+        if !valid_id(item) {
+            return Err(Box::new(Diagnostic::error(
+                "E0206",
+                format!("@refs 目标 ID 非法：{item}"),
+                Some(span.clone()),
+            )));
+        }
+        targets.push(item.to_owned());
+    }
+    Ok(ParsedReference {
+        targets,
+        format: RefFormat::Default,
+        text: None,
+        multi: true,
+    })
+}
+
+fn decode_string_or_bare(val: &str, span: &SourceSpan) -> DiagResult<String> {
+    if val.starts_with('"') {
+        serde_json::from_str::<String>(val).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0103",
+                "引用参数字符串必须使用合法 JSON 转义",
+                Some(span.clone()),
+            ))
+        })
+    } else if !val.is_empty() && val.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        Ok(val.to_owned())
+    } else {
+        Err(Box::new(Diagnostic::error(
+            "E0103",
+            format!("无效引用参数值：{val}"),
+            Some(span.clone()),
+        )))
+    }
+}
+
+fn split_args<'a>(inner: &'a str, span: &SourceSpan) -> DiagResult<Vec<&'a str>> {
+    if inner.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (idx, ch) in inner.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if quoted && ch == '\\' {
+            escaped = true;
+            continue;
+        }
+        if ch == '"' {
+            quoted = !quoted;
+            continue;
+        }
+        if !quoted && ch == ',' {
+            args.push(&inner[start..idx]);
+            start = idx + 1;
+        }
+    }
+    if quoted {
+        return Err(Box::new(Diagnostic::error(
+            "E0101",
+            "引用参数字符串未闭合",
+            Some(span.clone()),
+        )));
+    }
+    args.push(&inner[start..]);
+    Ok(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_shorthand_explicit_and_multi_refs() {
+        let span = SourceSpan::new("notes/a.md", 0, 10);
+        let r1 = parse_reference("@thm-ftc", &span).unwrap();
+        assert_eq!(r1.targets, vec!["thm-ftc"]);
+        assert_eq!(r1.format, RefFormat::Default);
+
+        let r2 = parse_reference(r#"@ref(eq-ftc, format="number")"#, &span).unwrap();
+        assert_eq!(r2.targets, vec!["eq-ftc"]);
+        assert_eq!(r2.format, RefFormat::Number);
+
+        let r3 = parse_reference(r#"@ref(thm-ftc, text="牛顿, 莱布尼茨")"#, &span).unwrap();
+        assert_eq!(r3.text.as_deref(), Some("牛顿, 莱布尼茨"));
+
+        let r4 = parse_reference("@refs(thm-ftc, def-continuity)", &span).unwrap();
+        assert_eq!(r4.targets, vec!["thm-ftc", "def-continuity"]);
+        assert!(r4.multi);
+
+        // Mutually exclusive format + text -> E0103.
+        let err =
+            parse_reference(r#"@ref(thm-ftc, format="number", text="x")"#, &span).unwrap_err();
+        assert_eq!(err.code, "E0103");
+    }
+}

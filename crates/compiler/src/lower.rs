@@ -1,0 +1,1026 @@
+//! AST -> SectionIr lowering and M3 structural/layout/asset validation.
+
+use crate::assets::AssetStore;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use texel_core::*;
+use texel_parser::citations::parse_citation;
+use texel_parser::parse_inline_fragment;
+use texel_parser::refs::parse_reference;
+
+const RELATION_KEYS: &[&str] = &[
+    "depends-on",
+    "related-to",
+    "derives-from",
+    "generalizes",
+    "specializes",
+    "illustrates",
+    "contradicts",
+    "of",
+];
+
+pub fn lower_section(
+    section: &Section,
+    ast: &Document,
+    config: &Config,
+    project_root: &Path,
+    canon_root: &Path,
+    assets: &mut AssetStore,
+) -> (SectionIr, Vec<Diagnostic>) {
+    let mut ctx = LowerCtx::new(section, config, project_root, canon_root, assets);
+    let blocks = ctx.lower_blocks(&ast.blocks);
+    let sec_ir = SectionIr {
+        id: section.id.clone(),
+        title: section.title.clone(),
+        source: section.source.clone(),
+        blocks,
+    };
+    (sec_ir, ctx.diagnostics)
+}
+
+pub struct LowerCtx<'a> {
+    section_id: &'a str,
+    section_title: &'a str,
+    section_source: &'a str,
+    config: &'a Config,
+    project_root: &'a Path,
+    canon_root: &'a Path,
+    pub assets: &'a mut AssetStore,
+    ordinal: usize,
+    seen_h1: bool,
+    last_heading_level: u8,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl<'a> LowerCtx<'a> {
+    pub fn new(
+        section: &'a Section,
+        config: &'a Config,
+        project_root: &'a Path,
+        canon_root: &'a Path,
+        assets: &'a mut AssetStore,
+    ) -> Self {
+        Self {
+            section_id: &section.id,
+            section_title: &section.title,
+            section_source: &section.source,
+            config,
+            project_root,
+            canon_root,
+            assets,
+            ordinal: 0,
+            seen_h1: false,
+            last_heading_level: 1,
+            diagnostics: Vec::new(),
+        }
+    }
+
+    pub fn next_key(&mut self) -> String {
+        let key = format!("{}:{}", self.section_id, self.ordinal);
+        self.ordinal += 1;
+        key
+    }
+
+    pub fn parse_caption_pub(&mut self, text: &str, span: &SourceSpan) -> Vec<Inline> {
+        self.parse_caption_inlines(text, span)
+    }
+
+    fn lower_inlines(&mut self, inlines: &[Inline]) -> Vec<Inline> {
+        let mut out = Vec::with_capacity(inlines.len());
+        for inline in inlines {
+            match &inline.value {
+                InlineKind::Reference { raw } => {
+                    if let Err(diag) = parse_reference(raw, &inline.span) {
+                        self.diagnostics.push(*diag);
+                    }
+                    out.push(inline.clone());
+                }
+                InlineKind::Citation { raw } => {
+                    if let Err(diag) = parse_citation(raw, &inline.span) {
+                        self.diagnostics.push(*diag);
+                    }
+                    out.push(inline.clone());
+                }
+                InlineKind::Image {
+                    destination,
+                    title,
+                    children,
+                } => {
+                    let lowered_children = self.lower_inlines(children);
+                    match self.assets.load_image(
+                        self.project_root,
+                        self.canon_root,
+                        self.section_source,
+                        destination,
+                        &inline.span,
+                    ) {
+                        Ok(asset_id) => out.push(Inline {
+                            span: inline.span.clone(),
+                            value: InlineKind::Image {
+                                destination: asset_id,
+                                title: title.clone(),
+                                children: lowered_children,
+                            },
+                        }),
+                        Err(diag) => self.diagnostics.push(*diag),
+                    }
+                }
+                InlineKind::Emphasis { children } => out.push(Inline {
+                    span: inline.span.clone(),
+                    value: InlineKind::Emphasis {
+                        children: self.lower_inlines(children),
+                    },
+                }),
+                InlineKind::Strong { children } => out.push(Inline {
+                    span: inline.span.clone(),
+                    value: InlineKind::Strong {
+                        children: self.lower_inlines(children),
+                    },
+                }),
+                InlineKind::Strike { children } => out.push(Inline {
+                    span: inline.span.clone(),
+                    value: InlineKind::Strike {
+                        children: self.lower_inlines(children),
+                    },
+                }),
+                InlineKind::Link {
+                    destination,
+                    title,
+                    children,
+                } => out.push(Inline {
+                    span: inline.span.clone(),
+                    value: InlineKind::Link {
+                        destination: destination.clone(),
+                        title: title.clone(),
+                        children: self.lower_inlines(children),
+                    },
+                }),
+                InlineKind::Text { .. }
+                | InlineKind::Code { .. }
+                | InlineKind::Math { .. }
+                | InlineKind::FootnoteRef { .. }
+                | InlineKind::TaskMarker { .. }
+                | InlineKind::SoftBreak
+                | InlineKind::HardBreak => out.push(inline.clone()),
+            }
+        }
+        out
+    }
+
+    fn parse_caption_inlines(&mut self, text: &str, span: &SourceSpan) -> Vec<Inline> {
+        if text.trim().is_empty() {
+            return Vec::new();
+        }
+        let (parsed, mut diags) = parse_inline_fragment(&span.source, text, span.start);
+        self.diagnostics.append(&mut diags);
+        self.lower_inlines(&parsed)
+    }
+
+    pub fn lower_blocks(&mut self, nodes: &[AstNode]) -> Vec<BlockIr> {
+        let mut out = Vec::with_capacity(nodes.len());
+        for node in nodes {
+            if let Some(block) = self.lower_block(node) {
+                out.push(block);
+            }
+        }
+        out
+    }
+
+    fn lower_block(&mut self, node: &AstNode) -> Option<BlockIr> {
+        match &node.value {
+            Block::Invalid { .. } => None,
+            Block::Paragraph { children } => {
+                let lowered = self.lower_inlines(children);
+                Some(BlockIr {
+                    meta: self.plain_meta(&node.span),
+                    value: BlockKind::Paragraph { children: lowered },
+                })
+            }
+            Block::Heading {
+                level,
+                children,
+                attrs,
+            } => {
+                let lowered = self.lower_inlines(children);
+                if *level == 1 {
+                    let heading_text = plain_inline_text(&lowered);
+                    if self.seen_h1 {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0105",
+                            "单页文档不允许多个 H1 标题",
+                            Some(node.span.clone()),
+                        ));
+                    } else if heading_text.trim() != self.section_title.trim() {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0105",
+                            format!(
+                                "H1 标题 \"{}\" 与 book.toml section.title \"{}\" 不一致",
+                                heading_text.trim(),
+                                self.section_title.trim()
+                            ),
+                            Some(node.span.clone()),
+                        ));
+                    }
+                    self.seen_h1 = true;
+                    self.last_heading_level = 1;
+                } else {
+                    if *level > self.last_heading_level + 1 {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0105",
+                            format!(
+                                "标题层级不允许跳级（从 H{} 跳至 H{}）",
+                                self.last_heading_level, level
+                            ),
+                            Some(node.span.clone()),
+                        ));
+                    }
+                    self.last_heading_level = *level;
+                }
+                let id = extract_id(attrs);
+                Some(BlockIr {
+                    meta: Meta {
+                        key: self.next_key(),
+                        id: id.map(|(v, _)| v),
+                        span: node.span.clone(),
+                        title: None,
+                        numbered: false,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Heading {
+                        level: *level,
+                        children: lowered,
+                    },
+                })
+            }
+            Block::Figure {
+                destination,
+                alt,
+                attrs,
+                ..
+            } => self.lower_standalone_figure(&node.span, destination, alt, attrs, false),
+            Block::Container {
+                env,
+                attrs,
+                children,
+            } => match env.as_str() {
+                "table" => self.lower_named_table(&node.span, attrs, children),
+                "figure-group" => self.lower_figure_group(&node.span, attrs, children),
+                "bibliography" => self.lower_bibliography(&node.span, children),
+                _ => {
+                    let id = extract_id(attrs);
+                    let title = extract_string_attr(attrs, "title").map(|(s, _)| s);
+                    let numbered = extract_bool_attr(attrs, "numbered")
+                        .unwrap_or_else(|| self.config.env_default_numbered(env));
+                    let relations = extract_relations(attrs);
+                    let custom_attrs =
+                        extract_custom_attrs(attrs, self.config.environments.get(env));
+                    let key = self.next_key();
+                    let body = self.lower_blocks(children);
+                    Some(BlockIr {
+                        meta: Meta {
+                            key,
+                            id: id.map(|(v, _)| v),
+                            span: node.span.clone(),
+                            title,
+                            numbered,
+                            relations,
+                            custom_attrs,
+                        },
+                        value: BlockKind::Environment {
+                            env: env.clone(),
+                            body,
+                        },
+                    })
+                }
+            },
+            Block::DisplayMath { tex, attrs } => {
+                let id = extract_id(attrs);
+                let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
+                Some(BlockIr {
+                    meta: Meta {
+                        key: self.next_key(),
+                        id: id.map(|(v, _)| v),
+                        span: node.span.clone(),
+                        title: None,
+                        numbered,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Equation { tex: tex.clone() },
+                })
+            }
+            Block::Code { language, text } => Some(BlockIr {
+                meta: self.plain_meta(&node.span),
+                value: BlockKind::Code {
+                    language: language.clone(),
+                    text: text.clone(),
+                },
+            }),
+            Block::Table {
+                align,
+                header,
+                rows,
+            } => {
+                let header = header.iter().map(|c| self.lower_inlines(c)).collect();
+                let rows = rows
+                    .iter()
+                    .map(|r| r.iter().map(|c| self.lower_inlines(c)).collect())
+                    .collect();
+                Some(BlockIr {
+                    meta: Meta {
+                        key: self.next_key(),
+                        id: None,
+                        span: node.span.clone(),
+                        title: None,
+                        numbered: true,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Table {
+                        caption: Vec::new(),
+                        align: align.clone(),
+                        header,
+                        rows,
+                    },
+                })
+            }
+            Block::List { start, items } => {
+                let key = self.next_key();
+                let lowered_items = items.iter().map(|item| self.lower_blocks(item)).collect();
+                Some(BlockIr {
+                    meta: Meta {
+                        key,
+                        id: None,
+                        span: node.span.clone(),
+                        title: None,
+                        numbered: false,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::List {
+                        start: *start,
+                        items: lowered_items,
+                    },
+                })
+            }
+            Block::Quote { children } => {
+                let key = self.next_key();
+                let lowered = self.lower_blocks(children);
+                Some(BlockIr {
+                    meta: Meta {
+                        key,
+                        id: None,
+                        span: node.span.clone(),
+                        title: None,
+                        numbered: false,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Quote { children: lowered },
+                })
+            }
+            Block::Footnote { name, children } => {
+                let key = self.next_key();
+                let lowered = self.lower_blocks(children);
+                Some(BlockIr {
+                    meta: Meta {
+                        key,
+                        id: None,
+                        span: node.span.clone(),
+                        title: None,
+                        numbered: false,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Footnote {
+                        name: name.clone(),
+                        children: lowered,
+                    },
+                })
+            }
+            Block::ThematicBreak => Some(BlockIr {
+                meta: self.plain_meta(&node.span),
+                value: BlockKind::ThematicBreak,
+            }),
+        }
+    }
+
+    fn lower_named_table(
+        &mut self,
+        span: &SourceSpan,
+        attrs: &[Attr],
+        children: &[AstNode],
+    ) -> Option<BlockIr> {
+        if children.len() != 1 {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                "::: table 容器必须且仅能包含一个 GFM 表格，不允许额外正文",
+                Some(span.clone()),
+            ));
+            return None;
+        }
+        let Block::Table {
+            align,
+            header,
+            rows,
+        } = &children[0].value
+        else {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                "::: table 容器内部必须是一个 GFM 表格",
+                Some(children[0].span.clone()),
+            ));
+            return None;
+        };
+        let id = extract_id(attrs);
+        let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
+        let relations = extract_relations(attrs);
+        let (caption_inlines, caption_plain) = match extract_string_attr(attrs, "caption") {
+            Some((raw, cspan)) => {
+                let inlines = self.parse_caption_inlines(&raw, &cspan);
+                let plain = plain_inline_text(&inlines);
+                (inlines, Some(plain))
+            }
+            None => (Vec::new(), None),
+        };
+        let header = header.iter().map(|c| self.lower_inlines(c)).collect();
+        let rows = rows
+            .iter()
+            .map(|r| r.iter().map(|c| self.lower_inlines(c)).collect())
+            .collect();
+        Some(BlockIr {
+            meta: Meta {
+                key: self.next_key(),
+                id: id.map(|(v, _)| v),
+                span: span.clone(),
+                title: caption_plain,
+                numbered,
+                relations,
+                custom_attrs: BTreeMap::new(),
+            },
+            value: BlockKind::Table {
+                caption: caption_inlines,
+                align: align.clone(),
+                header,
+                rows,
+            },
+        })
+    }
+
+    fn lower_standalone_figure(
+        &mut self,
+        span: &SourceSpan,
+        destination: &str,
+        alt: &str,
+        attrs: &[Attr],
+        in_group: bool,
+    ) -> Option<BlockIr> {
+        let fig = self.lower_figure_ir(span, destination, alt, attrs, in_group, true)?;
+        Some(BlockIr {
+            meta: fig.meta,
+            value: BlockKind::Figure {
+                asset: fig.asset,
+                alt: fig.alt,
+                caption: fig.caption,
+                layout: fig.layout,
+            },
+        })
+    }
+
+    fn lower_figure_ir(
+        &mut self,
+        span: &SourceSpan,
+        destination: &str,
+        alt: &str,
+        attrs: &[Attr],
+        in_group: bool,
+        default_num: bool,
+    ) -> Option<FigureIr> {
+        let id = extract_id(attrs);
+        let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(default_num);
+        let relations = extract_relations(attrs);
+
+        let width = match extract_string_attr(attrs, "width") {
+            Some((w, wspan)) => match parse_width_percent(&w) {
+                Ok(v) => Some(v),
+                Err(msg) => {
+                    self.diagnostics
+                        .push(Diagnostic::error("E0701", msg, Some(wspan)));
+                    None
+                }
+            },
+            None => None,
+        };
+        let align = match extract_string_attr(attrs, "align") {
+            Some((a, aspan)) => match a.as_str() {
+                "left" => Some(FigureAlign::Left),
+                "center" => Some(FigureAlign::Center),
+                "right" => Some(FigureAlign::Right),
+                _ => {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0701",
+                        format!("图片 align 仅支持 left/center/right：{a}"),
+                        Some(aspan),
+                    ));
+                    None
+                }
+            },
+            None => None,
+        };
+        let area = match extract_string_attr(attrs, "area") {
+            Some((area_name, aspan)) => {
+                if !in_group {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0701",
+                        "area 属性仅允许用于 figure-group 内的子图",
+                        Some(aspan),
+                    ));
+                    None
+                } else if !valid_area_name(&area_name) {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0701",
+                        format!("非法区域名称：{area_name}"),
+                        Some(aspan),
+                    ));
+                    None
+                } else {
+                    Some(area_name)
+                }
+            }
+            None => None,
+        };
+
+        let asset = match self.assets.load_image(
+            self.project_root,
+            self.canon_root,
+            self.section_source,
+            destination,
+            span,
+        ) {
+            Ok(id) => id,
+            Err(d) => {
+                self.diagnostics.push(*d);
+                return None;
+            }
+        };
+
+        let (caption, title) = match extract_string_attr(attrs, "caption") {
+            Some((raw, cspan)) => {
+                let inlines = self.parse_caption_inlines(&raw, &cspan);
+                let plain = plain_inline_text(&inlines);
+                (inlines, (!plain.trim().is_empty()).then_some(plain))
+            }
+            None => {
+                let inlines = self.parse_caption_inlines(alt, span);
+                let plain = plain_inline_text(&inlines);
+                (inlines, (!plain.trim().is_empty()).then_some(plain))
+            }
+        };
+
+        Some(FigureIr {
+            meta: Meta {
+                key: self.next_key(),
+                id: id.map(|(v, _)| v),
+                span: span.clone(),
+                title,
+                numbered,
+                relations,
+                custom_attrs: BTreeMap::new(),
+            },
+            asset,
+            alt: alt.to_owned(),
+            caption,
+            layout: FigureLayout { width, align, area },
+        })
+    }
+
+    fn lower_figure_group(
+        &mut self,
+        span: &SourceSpan,
+        attrs: &[Attr],
+        children: &[AstNode],
+    ) -> Option<BlockIr> {
+        let id = extract_id(attrs);
+        let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
+        let relations = extract_relations(attrs);
+        let key = self.next_key();
+
+        let cols_attr = attrs.iter().find(|a| a.key == "columns");
+        let layout_attr = attrs.iter().find(|a| a.key == "layout");
+        if cols_attr.is_some() && layout_attr.is_some() {
+            self.diagnostics.push(Diagnostic::error(
+                "E0701",
+                "figure-group 不能同时指定 columns 与 layout",
+                Some(span.clone()),
+            ));
+        }
+        let explicit_columns = match cols_attr.or(layout_attr) {
+            Some(a) => match parse_columns_attr(&a.value) {
+                Ok(c) => Some(c),
+                Err(msg) => {
+                    self.diagnostics
+                        .push(Diagnostic::error("E0701", msg, Some(a.span.clone())));
+                    None
+                }
+            },
+            None => None,
+        };
+
+        let gap_px = match extract_string_attr(attrs, "gap") {
+            Some((raw, gspan)) => match parse_gap_px(&raw) {
+                Ok(px) => px,
+                Err(msg) => {
+                    self.diagnostics
+                        .push(Diagnostic::error("E0701", msg, Some(gspan)));
+                    16
+                }
+            },
+            None => 16,
+        };
+
+        let parsed_areas = match extract_string_attr(attrs, "areas") {
+            Some((raw, aspan)) => match parse_and_validate_areas(&raw, explicit_columns.as_deref())
+            {
+                Ok(grid) => Some(grid),
+                Err(msg) => {
+                    self.diagnostics
+                        .push(Diagnostic::error("E0701", msg, Some(aspan)));
+                    None
+                }
+            },
+            None => None,
+        };
+
+        let mut figures = Vec::new();
+        for child in children {
+            match &child.value {
+                Block::Figure {
+                    destination,
+                    alt,
+                    attrs: f_attrs,
+                    ..
+                } => {
+                    if let Some(fig) =
+                        self.lower_figure_ir(&child.span, destination, alt, f_attrs, true, numbered)
+                    {
+                        figures.push(fig);
+                    }
+                }
+                Block::Invalid { .. } => {}
+                _ => {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0701",
+                        "figure-group 内仅允许包含独立图片行",
+                        Some(child.span.clone()),
+                    ));
+                }
+            }
+        }
+
+        if figures.is_empty() {
+            self.diagnostics.push(Diagnostic::error(
+                "E0701",
+                "figure-group 至少需要一张图片",
+                Some(span.clone()),
+            ));
+        }
+
+        if let Some(grid) = &parsed_areas {
+            let mut declared: BTreeSet<&str> = BTreeSet::new();
+            for row in grid {
+                for cell in row {
+                    declared.insert(cell.as_str());
+                }
+            }
+            let mut used: BTreeSet<&str> = BTreeSet::new();
+            for fig in &figures {
+                match &fig.layout.area {
+                    Some(area_name) => {
+                        if !declared.contains(area_name.as_str()) {
+                            self.diagnostics.push(Diagnostic::error(
+                                "E0701",
+                                format!("子图引用的区域 \"{area_name}\" 未在 areas 中声明"),
+                                Some(fig.meta.span.clone()),
+                            ));
+                        } else if !used.insert(area_name.as_str()) {
+                            self.diagnostics.push(Diagnostic::error(
+                                "E0701",
+                                format!("figure-group 区域 \"{area_name}\" 被多个子图重复占用"),
+                                Some(fig.meta.span.clone()),
+                            ));
+                        }
+                    }
+                    None => {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0701",
+                            "指定 areas 时，figure-group 内每张子图必须声明 area 属性",
+                            Some(fig.meta.span.clone()),
+                        ));
+                    }
+                }
+            }
+            for unused in declared.difference(&used) {
+                self.diagnostics.push(Diagnostic::error(
+                    "E0701",
+                    format!("figure-group 存在未使用的 areas 区域：{unused}"),
+                    Some(span.clone()),
+                ));
+            }
+        } else if extract_string_attr(attrs, "areas").is_none() {
+            for fig in &figures {
+                if fig.layout.area.is_some() {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0701",
+                        "未声明 areas 时，子图不能指定 area 属性",
+                        Some(fig.meta.span.clone()),
+                    ));
+                }
+            }
+        }
+
+        let columns = explicit_columns.unwrap_or_else(|| {
+            if let Some(grid) = &parsed_areas {
+                vec!["1fr".to_owned(); grid[0].len()]
+            } else {
+                vec!["1fr".to_owned(); figures.len().clamp(1, 6)]
+            }
+        });
+
+        let (caption, title) = match extract_string_attr(attrs, "caption") {
+            Some((raw, cspan)) => {
+                let inlines = self.parse_caption_inlines(&raw, &cspan);
+                let plain = plain_inline_text(&inlines);
+                (inlines, (!plain.trim().is_empty()).then_some(plain))
+            }
+            None => (Vec::new(), None),
+        };
+
+        Some(BlockIr {
+            meta: Meta {
+                key,
+                id: id.map(|(v, _)| v),
+                span: span.clone(),
+                title,
+                numbered,
+                relations,
+                custom_attrs: BTreeMap::new(),
+            },
+            value: BlockKind::FigureGroup {
+                caption,
+                layout: GridLayout {
+                    columns,
+                    areas: parsed_areas,
+                    gap_px,
+                },
+                figures,
+            },
+        })
+    }
+
+    fn lower_bibliography(&mut self, span: &SourceSpan, children: &[AstNode]) -> Option<BlockIr> {
+        if !children.is_empty() {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                "::: bibliography 块必须为空，不能包含正文内容",
+                Some(span.clone()),
+            ));
+            return None;
+        }
+        Some(BlockIr {
+            meta: self.plain_meta(span),
+            value: BlockKind::Bibliography,
+        })
+    }
+
+    fn plain_meta(&mut self, span: &SourceSpan) -> Meta {
+        Meta {
+            key: self.next_key(),
+            id: None,
+            span: span.clone(),
+            title: None,
+            numbered: false,
+            relations: Vec::new(),
+            custom_attrs: BTreeMap::new(),
+        }
+    }
+}
+
+fn extract_custom_attrs(
+    attrs: &[Attr],
+    custom_env: Option<&EnvironmentConfig>,
+) -> BTreeMap<String, AttrValue> {
+    let mut out = BTreeMap::new();
+    let Some(cfg) = custom_env else {
+        return out;
+    };
+    for attr in attrs {
+        if cfg.attributes.contains_key(&attr.key) {
+            out.insert(attr.key.clone(), attr.value.clone());
+        }
+    }
+    out
+}
+
+fn parse_width_percent(raw: &str) -> Result<u8, String> {
+    let num_str = raw
+        .trim()
+        .strip_suffix('%')
+        .ok_or_else(|| format!("图片 width 必须为 1%–100% 百分比：{raw}"))?;
+    let val: u8 = num_str
+        .parse()
+        .map_err(|_| format!("图片 width 必须为 1%–100% 整数百分比：{raw}"))?;
+    if !(1..=100).contains(&val) {
+        return Err(format!("图片 width 超出 1%–100% 范围：{raw}"));
+    }
+    Ok(val)
+}
+
+fn parse_gap_px(raw: &str) -> Result<u8, String> {
+    let num_str = raw
+        .trim()
+        .strip_suffix("px")
+        .ok_or_else(|| format!("figure-group gap 必须为 0px–64px：{raw}"))?;
+    let val: u8 = num_str
+        .parse()
+        .map_err(|_| format!("figure-group gap 必须为 0–64 整数像素：{raw}"))?;
+    if val > 64 {
+        return Err(format!("figure-group gap 超出 0–64px 范围：{raw}"));
+    }
+    Ok(val)
+}
+
+fn parse_columns_attr(val: &AttrValue) -> Result<Vec<String>, String> {
+    match val {
+        AttrValue::Int(n) => {
+            if !(1..=6).contains(n) {
+                return Err(format!("columns 整数必须在 1–6 之间：{n}"));
+            }
+            Ok(vec!["1fr".to_owned(); *n as usize])
+        }
+        AttrValue::String(s) => {
+            let trimmed = s.trim();
+            if let Ok(n) = trimmed.parse::<usize>() {
+                if !(1..=6).contains(&n) {
+                    return Err(format!("columns 整数必须在 1–6 之间：{n}"));
+                }
+                return Ok(vec!["1fr".to_owned(); n]);
+            }
+            let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+            if tokens.is_empty() || tokens.len() > 6 {
+                return Err(format!("columns 权重数量必须在 1–6 之间：{s}"));
+            }
+            let mut cols = Vec::with_capacity(tokens.len());
+            for tok in tokens {
+                let Some(num_part) = tok.strip_suffix("fr") else {
+                    return Err(format!("columns 仅支持整数或正数 fr 权重：{s}"));
+                };
+                let parsed: f64 = num_part
+                    .parse()
+                    .map_err(|_| format!("无效 fr 权重：{tok}"))?;
+                if !parsed.is_finite() || parsed <= 0.0 {
+                    return Err(format!("fr 权重必须为正数：{tok}"));
+                }
+                cols.push(tok.to_owned());
+            }
+            Ok(cols)
+        }
+        AttrValue::Bool(_) => Err("columns 类型必须为整数或字符串".into()),
+    }
+}
+
+fn valid_area_name(name: &str) -> bool {
+    name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn parse_and_validate_areas(
+    raw: &str,
+    explicit_columns: Option<&[String]>,
+) -> Result<Vec<Vec<String>>, String> {
+    let mut grid: Vec<Vec<String>> = Vec::new();
+    for row_raw in raw.split(';') {
+        let trimmed = row_raw.trim();
+        if trimmed.is_empty() {
+            return Err("areas 不能包含空行".into());
+        }
+        let cells: Vec<String> = trimmed.split_whitespace().map(String::from).collect();
+        if cells.is_empty() || cells.len() > 6 {
+            return Err("areas 每行列数必须在 1–6 之间".into());
+        }
+        for cell in &cells {
+            if !valid_area_name(cell) {
+                return Err(format!("areas 包含非法区域名：{cell}"));
+            }
+        }
+        grid.push(cells);
+    }
+    if grid.is_empty() {
+        return Err("areas 不能为空".into());
+    }
+    let width = grid[0].len();
+    if grid.iter().any(|r| r.len() != width) {
+        return Err("areas 每行列数必须一致".into());
+    }
+    if let Some(cols) = explicit_columns
+        && cols.len() != width
+    {
+        return Err(format!(
+            "areas 列数（{width}）与 columns 列数（{}）不一致",
+            cols.len()
+        ));
+    }
+
+    let mut bounds: BTreeMap<&str, (usize, usize, usize, usize)> = BTreeMap::new();
+    for (r, row) in grid.iter().enumerate() {
+        for (c, name) in row.iter().enumerate() {
+            bounds
+                .entry(name.as_str())
+                .and_modify(|b| {
+                    b.0 = b.0.min(r);
+                    b.1 = b.1.max(r);
+                    b.2 = b.2.min(c);
+                    b.3 = b.3.max(c);
+                })
+                .or_insert((r, r, c, c));
+        }
+    }
+    for (name, (r0, r1, c0, c1)) in bounds {
+        for row in &grid[r0..=r1] {
+            for cell in &row[c0..=c1] {
+                if cell != name {
+                    return Err(format!("areas 区域 \"{name}\" 不是连续矩形"));
+                }
+            }
+        }
+    }
+    Ok(grid)
+}
+
+fn extract_id(attrs: &[Attr]) -> Option<(String, SourceSpan)> {
+    extract_string_attr(attrs, "id")
+}
+
+fn extract_string_attr(attrs: &[Attr], key: &str) -> Option<(String, SourceSpan)> {
+    attrs.iter().find_map(|a| {
+        if a.key == key
+            && let AttrValue::String(s) = &a.value
+        {
+            return Some((s.clone(), a.span.clone()));
+        }
+        None
+    })
+}
+
+fn extract_bool_attr(attrs: &[Attr], key: &str) -> Option<bool> {
+    attrs.iter().find_map(|a| {
+        if a.key == key
+            && let AttrValue::Bool(b) = a.value
+        {
+            return Some(b);
+        }
+        None
+    })
+}
+
+fn extract_relations(attrs: &[Attr]) -> Vec<Relation> {
+    let mut relations = Vec::new();
+    for attr in attrs {
+        if RELATION_KEYS.contains(&attr.key.as_str())
+            && let AttrValue::String(raw) = &attr.value
+        {
+            let kind = attr.key.replace('-', "_");
+            for target in raw.split(',') {
+                let trimmed = target.trim();
+                if !trimmed.is_empty() {
+                    relations.push(Relation {
+                        kind: kind.clone(),
+                        target: trimmed.to_owned(),
+                    });
+                }
+            }
+        }
+    }
+    relations
+}
+
+pub fn plain_inline_text(inlines: &[Inline]) -> String {
+    let mut out = String::new();
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } | InlineKind::Code { text } => out.push_str(text),
+            InlineKind::Math { tex } => out.push_str(tex),
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. }
+            | InlineKind::Image { children, .. } => out.push_str(&plain_inline_text(children)),
+            InlineKind::SoftBreak | InlineKind::HardBreak => out.push(' '),
+            InlineKind::Reference { raw } | InlineKind::Citation { raw } => out.push_str(raw),
+            InlineKind::FootnoteRef { .. } | InlineKind::TaskMarker { .. } => {}
+        }
+    }
+    out
+}

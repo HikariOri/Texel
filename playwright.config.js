@@ -1,0 +1,9 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({
+  testDir: '.',
+  testMatch: ['tests/m1/*.spec.js', 'tests/m2/*.spec.js', 'tests/m3/*.spec.js', 'tests/m4/*.spec.js', 'tests/m5/*.spec.js'],
+  timeout: 30000,
+  workers: 1,
+  use: { channel: process.platform === 'win32' ? 'msedge' : undefined },
+  webServer: { command: 'node tests/browser/server.mjs', port: 18765, reuseExistingServer: false },
+});

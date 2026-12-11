@@ -1,0 +1,1722 @@
+//! Structured, escaped multi-page offline HTML renderer backed by KaTeX 0.19.1 or MathJax 4.1.3.
+
+mod assets;
+
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use texel_core::*;
+
+const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'";
+
+pub struct HtmlBackend;
+
+impl OutputBackend for HtmlBackend {
+    fn render(&self, resolved: &ResolvedBook, config: &Config) -> DiagResult<Vec<Artifact>> {
+        let out = self.render_incremental(resolved, config, &BTreeMap::new(), &BTreeMap::new())?;
+        Ok(out.artifacts)
+    }
+
+    fn render_incremental(
+        &self,
+        resolved: &ResolvedBook,
+        config: &Config,
+        prev_hashes: &BTreeMap<String, String>,
+        cached_bytes: &BTreeMap<String, Vec<u8>>,
+    ) -> DiagResult<IncrementalRenderOutput> {
+        let book = &resolved.book;
+        if book.parts.is_empty() {
+            return Err(Box::new(Diagnostic::error(
+                "E0002",
+                "BookIr 缺少 Part",
+                None,
+            )));
+        }
+
+        let refs_by_occ: BTreeMap<&str, &ResolvedRef> = resolved
+            .refs
+            .iter()
+            .map(|r| (r.occurrence.as_str(), r))
+            .collect();
+        let cites_by_occ: BTreeMap<&str, &ResolvedCitation> = resolved
+            .citations
+            .iter()
+            .map(|c| (c.occurrence.as_str(), c))
+            .collect();
+        let inline_bibs: BTreeMap<&str, &BibliographyOutput> = resolved
+            .bibliographies
+            .iter()
+            .filter_map(|b| b.inline_section.as_deref().map(|sec| (sec, b)))
+            .collect();
+
+        let mut flat_sections: Vec<(&PartIr, &ChapterIr, &SectionIr)> = Vec::new();
+        for part in &book.parts {
+            for chapter in &part.chapters {
+                for section in &chapter.sections {
+                    flat_sections.push((part, chapter, section));
+                }
+            }
+        }
+
+        let zh = config
+            .project
+            .language
+            .to_ascii_lowercase()
+            .starts_with("zh");
+
+        let backlinks_by_target = build_backlinks_map(&resolved.graph);
+        let global_render_hash = compute_global_render_hash(config, resolved);
+
+        let mut artifacts = assets::static_assets(&config.math.renderer, resolved.uses_bundled_csl);
+        let graph_json = serde_json::to_string(&resolved.graph)
+            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
+        let search_json = serde_json::to_string(&resolved.search)
+            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化搜索索引失败", None)))?;
+        artifacts.push(Artifact {
+            path: "assets/graph-data.js".into(),
+            bytes: js_global_bytes("TEXEL_GRAPH", &graph_json),
+        });
+        artifacts.push(Artifact {
+            path: "assets/search-data.js".into(),
+            bytes: js_global_bytes("TEXEL_SEARCH", &search_json),
+        });
+        artifacts.push(Artifact {
+            path: "index.html".into(),
+            bytes: render_index(config, resolved, zh).into_bytes(),
+        });
+        artifacts.push(Artifact {
+            path: "graph.html".into(),
+            bytes: render_graph_page(config, zh).into_bytes(),
+        });
+
+        for part in &book.parts {
+            artifacts.push(Artifact {
+                path: format!("parts/{}.html", part.id),
+                bytes: render_part_toc(config, resolved, part, zh).into_bytes(),
+            });
+            for chapter in &part.chapters {
+                artifacts.push(Artifact {
+                    path: format!("chapters/{}.html", chapter.id),
+                    bytes: render_chapter_toc(config, resolved, part, chapter, zh).into_bytes(),
+                });
+            }
+        }
+
+        let mut page_hashes = BTreeMap::new();
+        let mut reused_pages = 0usize;
+        let mut rendered_pages = 0usize;
+
+        for (idx, &(part, chapter, section)) in flat_sections.iter().enumerate() {
+            let prev = idx.checked_sub(1).map(|i| flat_sections[i].2);
+            let next = flat_sections.get(idx + 1).map(|t| t.2);
+            let page_path = format!("pages/{}.html", section.id);
+            let inline_bib = inline_bibs.get(section.id.as_str()).copied();
+            let page_hash = compute_section_render_hash(
+                &global_render_hash,
+                part,
+                chapter,
+                section,
+                prev,
+                next,
+                resolved,
+                inline_bib,
+                &backlinks_by_target,
+            );
+            page_hashes.insert(page_path.clone(), page_hash.clone());
+
+            let bytes = if prev_hashes.get(&page_path).map(String::as_str)
+                == Some(page_hash.as_str())
+                && let Some(cached) = cached_bytes.get(&page_path)
+            {
+                reused_pages += 1;
+                cached.clone()
+            } else {
+                rendered_pages += 1;
+                render_section(
+                    config,
+                    resolved,
+                    &refs_by_occ,
+                    &cites_by_occ,
+                    &backlinks_by_target,
+                    inline_bib,
+                    part,
+                    chapter,
+                    section,
+                    &page_path,
+                    prev,
+                    next,
+                    zh,
+                )
+                .into_bytes()
+            };
+
+            artifacts.push(Artifact {
+                path: page_path,
+                bytes,
+            });
+        }
+
+        // Emit standalone bibliography pages for scopes without explicit `::: bibliography`.
+        for bib in &resolved.bibliographies {
+            if bib.inline_section.is_none() {
+                artifacts.push(Artifact {
+                    path: bib.target_href.clone(),
+                    bytes: render_bibliography_page(
+                        config,
+                        resolved,
+                        bib,
+                        &backlinks_by_target,
+                        zh,
+                    )
+                    .into_bytes(),
+                });
+            }
+        }
+
+        artifacts.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(IncrementalRenderOutput {
+            artifacts,
+            page_hashes,
+            reused_pages,
+            rendered_pages,
+        })
+    }
+}
+
+fn sha256_str(input: &[u8]) -> String {
+    let mut h = Sha256::new();
+    h.update(input);
+    let digest = h.finalize();
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
+}
+
+fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> String {
+    let payload = serde_json::json!({
+        "schema": 1,
+        "title": &config.project.title,
+        "language": &config.project.language,
+        "renderer": &config.math.renderer,
+        "strict": config.math.strict,
+        "macros": &config.math.macros,
+        "theme": &config.theme.name,
+        "environments": &config.environments,
+        "uses_bundled_csl": resolved.uses_bundled_csl,
+    });
+    sha256_str(payload.to_string().as_bytes())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_section_render_hash(
+    global_hash: &str,
+    part: &PartIr,
+    chapter: &ChapterIr,
+    section: &SectionIr,
+    prev: Option<&SectionIr>,
+    next: Option<&SectionIr>,
+    resolved: &ResolvedBook,
+    inline_bib: Option<&BibliographyOutput>,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+) -> String {
+    let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+    let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
+    let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+    let sec_prefix = format!("{}:", section.id);
+    let sec_numbers: BTreeMap<&str, &str> = resolved
+        .numbers
+        .iter()
+        .filter(|(k, _)| k.starts_with(&sec_prefix))
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let sec_refs: Vec<&ResolvedRef> = resolved
+        .refs
+        .iter()
+        .filter(|r| r.section == section.id)
+        .collect();
+    let sec_cites: Vec<&ResolvedCitation> = resolved
+        .citations
+        .iter()
+        .filter(|c| c.section == section.id)
+        .collect();
+    let mut bl_targets: Vec<&str> = vec![section.id.as_str()];
+    for sym in resolved.symbols.values() {
+        if sym.section.as_deref() == Some(section.id.as_str()) && sym.id != section.id {
+            bl_targets.push(sym.id.as_str());
+        }
+    }
+    bl_targets.sort();
+    bl_targets.dedup();
+    let sec_backlinks: Vec<&Backlink> = bl_targets
+        .into_iter()
+        .filter_map(|t| backlinks_by_target.get(t))
+        .flatten()
+        .collect();
+
+    let payload = serde_json::json!({
+        "global": global_hash,
+        "part": (&part.id, &part.title, p_num),
+        "chapter": (&chapter.id, &chapter.title, c_num),
+        "section_num": s_num,
+        "prev": prev.map(|s| (&s.id, &s.title)),
+        "next": next.map(|s| (&s.id, &s.title)),
+        "section": section,
+        "numbers": sec_numbers,
+        "refs": sec_refs,
+        "cites": sec_cites,
+        "inline_bib": inline_bib,
+        "backlinks": sec_backlinks,
+    });
+    sha256_str(payload.to_string().as_bytes())
+}
+
+fn render_index(config: &Config, resolved: &ResolvedBook, zh: bool) -> String {
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &config.project.title,
+        "assets",
+        ".",
+        None,
+        false,
+    );
+    w.raw("<main>\n<nav class=\"tx-nav\"><span>");
+    w.text(&config.project.title);
+    w.raw("</span>");
+    write_nav_tools(&mut w, ".", None, zh);
+    w.raw("</nav>\n<h1>");
+    w.text(&config.project.title);
+    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Table of Contents\">\n<ul>\n");
+    for part in &resolved.book.parts {
+        let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+        w.raw("<li><a href=\"parts/");
+        w.attr_val(&part.id);
+        w.raw(".html\">");
+        write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+        w.raw("</a>\n<ul>\n");
+        for chapter in &part.chapters {
+            let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
+            w.raw("<li><a href=\"chapters/");
+            w.attr_val(&chapter.id);
+            w.raw(".html\">");
+            write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
+            w.raw("</a>\n<ul>\n");
+            for section in &chapter.sections {
+                let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+                w.raw("<li><a href=\"pages/");
+                w.attr_val(&section.id);
+                w.raw(".html\">");
+                if let Some(num) = s_num {
+                    w.text(num);
+                    w.raw(" ");
+                }
+                w.text(&section.title);
+                w.raw("</a></li>\n");
+            }
+            w.raw("</ul>\n</li>\n");
+        }
+        w.raw("</ul>\n</li>\n");
+    }
+    if resolved
+        .bibliographies
+        .iter()
+        .any(|b| b.inline_section.is_none() && b.target_href == "references.html")
+    {
+        w.raw("<li><a href=\"references.html\">");
+        w.text(if zh { "参考文献" } else { "References" });
+        w.raw("</a></li>\n");
+    }
+    w.raw("<li><a href=\"graph.html\">");
+    w.text(if zh {
+        "知识图谱"
+    } else {
+        "Knowledge Graph"
+    });
+    w.raw("</a></li>\n</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+fn render_graph_page(config: &Config, zh: bool) -> String {
+    let heading = if zh {
+        "知识图谱"
+    } else {
+        "Knowledge Graph"
+    };
+    let title = format!("{heading} — {}", config.project.title);
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        "assets",
+        ".",
+        None,
+        true,
+    );
+    w.raw("<main class=\"tx-graph-main\">\n<nav class=\"tx-nav\"><span><a href=\"index.html\">");
+    w.text(&config.project.title);
+    w.raw("</a> / ");
+    w.text(heading);
+    w.raw("</span>");
+    write_nav_tools(&mut w, ".", None, zh);
+    w.raw("</nav>\n<h1>");
+    w.text(heading);
+    w.raw("</h1>\n<div class=\"tx-graph-toolbar\" role=\"region\" aria-label=\"Graph Controls\">\n<label>");
+    w.text(if zh { "视图" } else { "Mode" });
+    w.raw("<select id=\"tx-graph-mode\"><option value=\"local\" selected>");
+    w.text(if zh { "局部图" } else { "Local" });
+    w.raw("</option><option value=\"global\">");
+    w.text(if zh { "全局聚类图" } else { "Global" });
+    w.raw("</option></select></label>\n<label>");
+    w.text(if zh { "中心节点" } else { "Focus" });
+    w.raw("<select id=\"tx-graph-focus\"></select></label>\n<label>");
+    w.text(if zh { "深度" } else { "Depth" });
+    w.raw("<select id=\"tx-graph-depth\"><option value=\"1\">1</option><option value=\"2\" selected>2</option><option value=\"3\">3</option></select></label>\n<label>");
+    w.text(if zh { "节点类型" } else { "Kind" });
+    w.raw("<select id=\"tx-graph-kind\"><option value=\"all\">");
+    w.text(if zh { "全部" } else { "All" });
+    w.raw("</option></select></label>\n<label>");
+    w.text(if zh { "关系" } else { "Relation" });
+    w.raw("<select id=\"tx-graph-relation\"><option value=\"all\">");
+    w.text(if zh { "全部" } else { "All" });
+    w.raw("</option></select></label>\n<label>");
+    w.text(if zh { "部分" } else { "Part" });
+    w.raw("<select id=\"tx-graph-part\"><option value=\"all\">");
+    w.text(if zh { "全部" } else { "All" });
+    w.raw("</option></select></label>\n<label>");
+    w.text(if zh { "筛选" } else { "Filter" });
+    w.raw("<input id=\"tx-graph-search\" type=\"search\" placeholder=\"");
+    w.attr_val(if zh {
+        "ID 或标题…"
+    } else {
+        "ID or title..."
+    });
+    w.raw("\"></label>\n<label><input id=\"tx-graph-contains\" type=\"checkbox\">");
+    w.text(if zh {
+        "显示 contains"
+    } else {
+        "Show contains"
+    });
+    w.raw("</label>\n<button type=\"button\" id=\"tx-graph-zoom-in\">+</button>\n<button type=\"button\" id=\"tx-graph-zoom-out\">-</button>\n<button type=\"button\" id=\"tx-graph-fit\">");
+    w.text(if zh { "适配" } else { "Fit" });
+    w.raw("</button>\n</div>\n<div id=\"tx-graph-status\" class=\"tx-graph-status\" aria-live=\"polite\"></div>\n<div class=\"tx-graph-layout\">\n<div id=\"tx-graph-canvas\" role=\"region\" aria-label=\"Knowledge Graph Canvas\"></div>\n<aside class=\"tx-graph-sidebar\">\n<section id=\"tx-graph-preview\" class=\"tx-graph-card\" aria-live=\"polite\"></section>\n<section class=\"tx-graph-card\" aria-label=\"Accessible Node List\">\n<h2>");
+    w.text(if zh {
+        "节点列表（键盘可访问）"
+    } else {
+        "Node List (Keyboard Accessible)"
+    });
+    w.raw("</h2>\n<ul id=\"tx-graph-list\" class=\"tx-graph-node-list\"></ul>\n</section>\n</aside>\n</div>\n</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+fn render_part_toc(config: &Config, resolved: &ResolvedBook, part: &PartIr, zh: bool) -> String {
+    let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+    let title = format!("{} — {}", part.title, config.project.title);
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        "../assets",
+        "..",
+        None,
+        false,
+    );
+    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
+    w.text(&config.project.title);
+    w.raw("</a></span>");
+    write_nav_tools(&mut w, "..", Some(&part.id), zh);
+    w.raw("</nav>\n<h1>");
+    write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Part Contents\">\n<ul>\n");
+    for chapter in &part.chapters {
+        let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
+        w.raw("<li><a href=\"../chapters/");
+        w.attr_val(&chapter.id);
+        w.raw(".html\">");
+        write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
+        w.raw("</a>\n<ul>\n");
+        for section in &chapter.sections {
+            let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+            w.raw("<li><a href=\"../pages/");
+            w.attr_val(&section.id);
+            w.raw(".html\">");
+            if let Some(num) = s_num {
+                w.text(num);
+                w.raw(" ");
+            }
+            w.text(&section.title);
+            w.raw("</a></li>\n");
+        }
+        w.raw("</ul>\n</li>\n");
+    }
+    w.raw("</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+fn render_chapter_toc(
+    config: &Config,
+    resolved: &ResolvedBook,
+    part: &PartIr,
+    chapter: &ChapterIr,
+    zh: bool,
+) -> String {
+    let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+    let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
+    let title = format!("{} — {}", chapter.title, config.project.title);
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        "../assets",
+        "..",
+        None,
+        false,
+    );
+    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
+    w.text(&config.project.title);
+    w.raw("</a> / <a href=\"../parts/");
+    w.attr_val(&part.id);
+    w.raw(".html\">");
+    write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+    w.raw("</a></span>");
+    write_nav_tools(&mut w, "..", Some(&chapter.id), zh);
+    w.raw("</nav>\n<h1>");
+    write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
+    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
+    for section in &chapter.sections {
+        let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+        w.raw("<li><a href=\"../pages/");
+        w.attr_val(&section.id);
+        w.raw(".html\">");
+        if let Some(num) = s_num {
+            w.text(num);
+            w.raw(" ");
+        }
+        w.text(&section.title);
+        w.raw("</a></li>\n");
+    }
+    if let Some(ch_bib) = resolved.bibliographies.iter().find(|b| {
+        b.inline_section.is_none() && b.chapter_id.as_deref() == Some(chapter.id.as_str())
+    }) {
+        let href = relative_href(
+            &format!("chapters/{}.html", chapter.id),
+            &ch_bib.target_href,
+        );
+        w.raw("<li><a href=\"");
+        w.attr_val(&href);
+        w.raw("\">");
+        w.text(if zh {
+            "本章参考文献"
+        } else {
+            "Chapter References"
+        });
+        w.raw("</a></li>\n");
+    }
+    w.raw("</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+fn render_bibliography_page(
+    config: &Config,
+    resolved: &ResolvedBook,
+    bib: &BibliographyOutput,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    zh: bool,
+) -> String {
+    let (assets_prefix, root_prefix) = if bib.target_href.contains('/') {
+        ("../assets", "..")
+    } else {
+        ("assets", ".")
+    };
+    let index_href = relative_href(&bib.target_href, "index.html");
+    let heading = if zh { "参考文献" } else { "References" };
+    let title = format!("{heading} — {}", config.project.title);
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        assets_prefix,
+        root_prefix,
+        None,
+        false,
+    );
+    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"");
+    w.attr_val(&index_href);
+    w.raw("\">");
+    w.text(&config.project.title);
+    w.raw("</a>");
+    if let Some(ch_id) = &bib.chapter_id
+        && let Some(sym) = resolved.symbols.get(ch_id)
+    {
+        let ch_href = relative_href(&bib.target_href, &sym.href);
+        w.raw(" / <a href=\"");
+        w.attr_val(&ch_href);
+        w.raw("\">");
+        write_chapter_heading(
+            &mut w,
+            sym.number.as_deref(),
+            sym.title.as_deref().unwrap_or(ch_id),
+            zh,
+        );
+        w.raw("</a>");
+    }
+    w.raw("</span>");
+    write_nav_tools(&mut w, root_prefix, None, zh);
+    w.raw("</nav>\n<h1>");
+    w.text(heading);
+    w.raw("</h1>\n");
+    render_bib_list(&mut w, bib, &bib.target_href, backlinks_by_target, zh);
+    w.raw("</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+fn render_bib_list(
+    w: &mut HtmlWriter,
+    bib: &BibliographyOutput,
+    page_path: &str,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    zh: bool,
+) {
+    w.raw("<ol class=\"tx-bib-list\">\n");
+    for entry in &bib.entries {
+        w.raw("<li id=\"");
+        w.attr_val(&entry.anchor);
+        w.raw("\" data-bib-key=\"");
+        w.attr_val(&entry.key);
+        w.raw("\">");
+        w.text(&entry.text);
+        let bib_node_id = format!("bib:{}", entry.key);
+        if let Some(links) = backlinks_by_target.get(&bib_node_id)
+            && !links.is_empty()
+        {
+            w.raw("<span class=\"tx-bib-backlinks\">(");
+            w.text(if zh { "被引用：" } else { "Cited by: " });
+            for (idx, bl) in links.iter().enumerate() {
+                if idx > 0 {
+                    w.text(", ");
+                }
+                let href = relative_href(page_path, &bl.from_href);
+                w.raw("<a href=\"");
+                w.attr_val(&href);
+                w.raw("\">");
+                w.text(bl.from_title.as_deref().unwrap_or(&bl.from));
+                w.raw("</a>");
+            }
+            w.raw(")</span>");
+        }
+        w.raw("</li>\n");
+    }
+    w.raw("</ol>\n");
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_section(
+    config: &Config,
+    resolved: &ResolvedBook,
+    refs_by_occ: &BTreeMap<&str, &ResolvedRef>,
+    cites_by_occ: &BTreeMap<&str, &ResolvedCitation>,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    inline_bib: Option<&BibliographyOutput>,
+    part: &PartIr,
+    chapter: &ChapterIr,
+    section: &SectionIr,
+    page_path: &str,
+    prev: Option<&SectionIr>,
+    next: Option<&SectionIr>,
+    zh: bool,
+) -> String {
+    let macros_json = serde_json::to_string(&config.math.macros).unwrap_or_else(|_| "{}".into());
+    let title = format!("{} — {}", section.title, config.project.title);
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        "../assets",
+        "..",
+        Some(MathPageMeta {
+            renderer: &config.math.renderer,
+            strict: config.math.strict,
+            macros_json: &macros_json,
+        }),
+        false,
+    );
+
+    let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+    let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
+    let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+
+    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
+    w.text(&config.project.title);
+    w.raw("</a> / <a href=\"../parts/");
+    w.attr_val(&part.id);
+    w.raw(".html\">");
+    write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+    w.raw("</a> / <a href=\"../chapters/");
+    w.attr_val(&chapter.id);
+    w.raw(".html\">");
+    write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
+    w.raw("</a></span>");
+    write_nav_tools(&mut w, "..", Some(&section.id), zh);
+    w.raw("</nav>\n<article data-section-id=\"");
+    w.attr_val(&section.id);
+    w.raw("\">\n");
+
+    let has_h1 = section
+        .blocks
+        .iter()
+        .any(|b| matches!(b.value, BlockKind::Heading { level: 1, .. }));
+    if !has_h1 {
+        w.raw("<h1>");
+        if let Some(num) = s_num {
+            w.raw("<span class=\"tx-heading-num\">");
+            w.text(num);
+            w.raw("</span>");
+        }
+        w.text(&section.title);
+        w.raw("</h1>\n");
+    }
+
+    let outline = collect_outline(&section.blocks, &resolved.numbers);
+    if !outline.is_empty() {
+        w.raw("<nav class=\"tx-outline\" aria-label=\"Page Outline\">\n<div class=\"tx-outline-title\">");
+        w.text(if zh { "本节目录" } else { "Outline" });
+        w.raw("</div>\n<ul>\n");
+        for item in outline {
+            w.raw("<li data-level=\"");
+            w.raw(&item.level.to_string());
+            w.raw("\"><a href=\"#");
+            w.attr_val(&item.anchor);
+            w.raw("\">");
+            if let Some(num) = item.number {
+                w.text(&num);
+                w.raw(" ");
+            }
+            w.text(&item.text);
+            w.raw("</a></li>\n");
+        }
+        w.raw("</ul>\n</nav>\n");
+    }
+
+    let mut ctx = RenderCtx {
+        config,
+        section_id: &section.id,
+        section_number: s_num.map(String::as_str),
+        page_path,
+        numbers: &resolved.numbers,
+        refs_by_occ,
+        cites_by_occ,
+        backlinks_by_target,
+        inline_bib,
+        ref_ordinal: 0,
+        cite_ordinal: 0,
+        zh,
+    };
+
+    for block in &section.blocks {
+        render_block(&mut w, block, &mut ctx);
+    }
+
+    render_section_backlinks(
+        &mut w,
+        resolved,
+        section,
+        page_path,
+        backlinks_by_target,
+        zh,
+    );
+
+    if prev.is_some() || next.is_some() {
+        w.raw("<nav class=\"tx-pager\" aria-label=\"Section Navigation\">\n");
+        if let Some(p) = prev {
+            w.raw("<a class=\"tx-prev\" href=\"");
+            w.attr_val(&format!("{}.html", p.id));
+            w.raw("\">← ");
+            w.text(&p.title);
+            w.raw("</a>");
+        } else {
+            w.raw("<span></span>");
+        }
+        if let Some(n) = next {
+            w.raw("<a class=\"tx-next\" href=\"");
+            w.attr_val(&format!("{}.html", n.id));
+            w.raw("\">");
+            w.text(&n.title);
+            w.raw(" →</a>");
+        }
+        w.raw("\n</nav>\n");
+    }
+
+    w.raw("</article>\n</main>\n</body>\n</html>\n");
+    w.finish()
+}
+
+struct MathPageMeta<'a> {
+    renderer: &'a str,
+    strict: bool,
+    macros_json: &'a str,
+}
+
+fn write_nav_tools(w: &mut HtmlWriter, root_prefix: &str, focus: Option<&str>, zh: bool) {
+    let graph_href = match (root_prefix, focus) {
+        (".", Some(f)) => format!("graph.html?focus={f}"),
+        (".", None) => "graph.html".into(),
+        (p, Some(f)) => format!("{p}/graph.html?focus={f}"),
+        (p, None) => format!("{p}/graph.html"),
+    };
+    w.raw("<span class=\"tx-nav-tools\"><a class=\"tx-graph-link\" href=\"");
+    w.attr_val(&graph_href);
+    w.raw("\">");
+    w.text(if zh { "图谱" } else { "Graph" });
+    w.raw("</a><button type=\"button\" class=\"tx-search-trigger\">");
+    w.text(if zh { "搜索" } else { "Search" });
+    w.raw("</button><button type=\"button\" class=\"tx-theme-toggle\">");
+    w.text(if zh { "深色" } else { "Dark" });
+    w.raw("</button></span>");
+}
+
+fn write_head(
+    w: &mut HtmlWriter,
+    lang: &str,
+    title: &str,
+    assets_prefix: &str,
+    root_prefix: &str,
+    math: Option<MathPageMeta<'_>>,
+    is_graph_page: bool,
+) {
+    w.raw("<!doctype html>\n<html lang=\"");
+    w.attr_val(lang);
+    w.raw("\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"");
+    w.attr_val(CSP);
+    w.raw("\">\n<title>");
+    w.text(title);
+    w.raw("</title>\n");
+    if let Some(m) = &math
+        && m.renderer == "katex"
+    {
+        w.raw("<link rel=\"stylesheet\" href=\"");
+        w.attr_val(assets_prefix);
+        w.raw("/katex/katex.min.css\">\n");
+    }
+    w.raw("<link rel=\"stylesheet\" href=\"");
+    w.attr_val(assets_prefix);
+    w.raw("/theme.css\">\n<link rel=\"icon\" type=\"image/svg+xml\" href=\"");
+    w.attr_val(assets_prefix);
+    w.raw("/favicon.svg\">\n<script src=\"");
+    w.attr_val(assets_prefix);
+    w.raw("/theme.js\"></script>\n");
+    if let Some(m) = &math
+        && m.renderer == "katex"
+    {
+        w.raw("<script defer src=\"");
+        w.attr_val(assets_prefix);
+        w.raw("/katex/katex.min.js\"></script>\n");
+    }
+    w.raw("<script defer src=\"");
+    w.attr_val(assets_prefix);
+    w.raw("/search-data.js\"></script>\n");
+    if is_graph_page {
+        w.raw("<script defer src=\"");
+        w.attr_val(assets_prefix);
+        w.raw("/cytoscape/cytoscape.min.js\"></script>\n<script defer src=\"");
+        w.attr_val(assets_prefix);
+        w.raw("/graph-data.js\"></script>\n<script defer src=\"");
+        w.attr_val(assets_prefix);
+        w.raw("/graph.js\"></script>\n");
+    }
+    w.raw("<script defer src=\"");
+    w.attr_val(assets_prefix);
+    w.raw("/texel.js\"></script>\n");
+    w.raw("</head>\n<body data-root-prefix=\"");
+    w.attr_val(root_prefix);
+    w.raw("\"");
+    if let Some(m) = math {
+        w.raw(" data-math-renderer=\"");
+        w.attr_val(m.renderer);
+        w.raw("\" data-math-strict=\"");
+        w.raw(if m.strict { "true" } else { "false" });
+        w.raw("\" data-math-macros=\"");
+        w.attr_val(m.macros_json);
+        w.raw("\"");
+    }
+    w.raw(">\n");
+}
+
+fn write_part_heading(w: &mut HtmlWriter, num: Option<&str>, title: &str, zh: bool) {
+    if let Some(n) = num {
+        if zh {
+            w.text(&format!("第 {n} 部分 "));
+        } else {
+            w.text(&format!("Part {n} "));
+        }
+    }
+    w.text(title);
+}
+
+fn write_chapter_heading(w: &mut HtmlWriter, num: Option<&str>, title: &str, zh: bool) {
+    if let Some(n) = num {
+        if zh {
+            w.text(&format!("第 {n} 章 "));
+        } else {
+            w.text(&format!("Chapter {n} "));
+        }
+    }
+    w.text(title);
+}
+
+struct OutlineItem {
+    level: u8,
+    anchor: String,
+    number: Option<String>,
+    text: String,
+}
+
+fn collect_outline(blocks: &[BlockIr], numbers: &BTreeMap<String, String>) -> Vec<OutlineItem> {
+    let mut out = Vec::new();
+    for block in blocks {
+        if let BlockKind::Heading { level, children } = &block.value
+            && *level >= 2
+        {
+            let anchor = block_anchor(&block.meta);
+            let number = numbers.get(&block.meta.key).cloned();
+            out.push(OutlineItem {
+                level: *level,
+                anchor,
+                number,
+                text: plain_text(children),
+            });
+        }
+    }
+    out
+}
+
+fn plain_text(inlines: &[Inline]) -> String {
+    let mut out = String::new();
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } | InlineKind::Code { text } => out.push_str(text),
+            InlineKind::Math { tex } => out.push_str(tex),
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. }
+            | InlineKind::Image { children, .. } => out.push_str(&plain_text(children)),
+            InlineKind::SoftBreak | InlineKind::HardBreak => out.push(' '),
+            InlineKind::Reference { raw } | InlineKind::Citation { raw } => out.push_str(raw),
+            InlineKind::FootnoteRef { .. } | InlineKind::TaskMarker { .. } => {}
+        }
+    }
+    out
+}
+
+fn block_anchor(meta: &Meta) -> String {
+    if let Some(id) = &meta.id {
+        id.clone()
+    } else {
+        format!("auto-{}", meta.key.replace(':', "-"))
+    }
+}
+
+struct RenderCtx<'a> {
+    config: &'a Config,
+    section_id: &'a str,
+    section_number: Option<&'a str>,
+    page_path: &'a str,
+    numbers: &'a BTreeMap<String, String>,
+    refs_by_occ: &'a BTreeMap<&'a str, &'a ResolvedRef>,
+    cites_by_occ: &'a BTreeMap<&'a str, &'a ResolvedCitation>,
+    backlinks_by_target: &'a BTreeMap<String, Vec<Backlink>>,
+    inline_bib: Option<&'a BibliographyOutput>,
+    ref_ordinal: usize,
+    cite_ordinal: usize,
+    zh: bool,
+}
+
+fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
+    match &block.value {
+        BlockKind::Paragraph { children } => {
+            w.raw("<p>");
+            render_inlines(w, children, ctx);
+            w.raw("</p>\n");
+        }
+        BlockKind::Heading { level, children } => {
+            let lvl = (*level).clamp(1, 6);
+            w.raw(&format!("<h{lvl}"));
+            if lvl >= 2 || block.meta.id.is_some() {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            w.raw(">");
+            let num = if lvl == 1 {
+                ctx.section_number.map(String::from)
+            } else {
+                ctx.numbers.get(&block.meta.key).cloned()
+            };
+            if let Some(n) = num {
+                w.raw("<span class=\"tx-heading-num\">");
+                w.text(&n);
+                w.raw("</span>");
+            }
+            render_inlines(w, children, ctx);
+            w.raw(&format!("</h{lvl}>\n"));
+        }
+        BlockKind::Environment { env, body } => {
+            let number = ctx.numbers.get(&block.meta.key).cloned();
+            let style_token = ctx.config.env_style(env);
+            w.raw("<section class=\"tx-env tx-env-");
+            w.attr_val(style_token);
+            w.raw("\" data-env=\"");
+            w.attr_val(env);
+            w.raw("\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\" data-node-key=\"");
+            w.attr_val(&block.meta.key);
+            w.raw("\"");
+            if block.meta.id.is_some() || block.meta.numbered {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            w.raw(">\n<header class=\"tx-env-header\"><span class=\"tx-env-kind\">");
+            w.text(ctx.config.env_display_label(env, ctx.zh));
+            w.raw("</span>");
+            if let Some(n) = &number {
+                w.raw("<span class=\"tx-env-num\">");
+                w.text(n);
+                w.raw("</span>");
+            }
+            if let Some(title) = &block.meta.title {
+                w.raw("<span class=\"tx-env-title\">(");
+                w.text(title);
+                w.raw(")</span>");
+            }
+            w.raw("</header>\n<div class=\"tx-env-body\">\n");
+            for child in body {
+                render_block(w, child, ctx);
+            }
+            w.raw("</div>\n</section>\n");
+        }
+        BlockKind::Equation { tex } => {
+            let number = ctx.numbers.get(&block.meta.key).cloned();
+            w.raw("<div class=\"tx-equation\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\" data-node-key=\"");
+            w.attr_val(&block.meta.key);
+            w.raw("\"");
+            if block.meta.id.is_some() || block.meta.numbered {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            w.raw("><span class=\"tx-math tx-math-display\" data-display=\"true\" data-tex=\"");
+            w.attr_val(tex.trim());
+            w.raw("\" data-source=\"");
+            w.attr_val(&block.meta.span.source);
+            w.raw("\" data-span=\"");
+            w.raw(&format!(
+                "{}-{}",
+                block.meta.span.start, block.meta.span.end
+            ));
+            w.raw("\">");
+            w.text(tex.trim());
+            w.raw("</span>");
+            if let Some(n) = &number {
+                w.raw("<span class=\"tx-equation-number\">(");
+                w.text(n);
+                w.raw(")</span>");
+            }
+            w.raw("</div>\n");
+        }
+        BlockKind::Figure {
+            asset,
+            alt,
+            caption,
+            layout,
+        } => {
+            let number = ctx.numbers.get(&block.meta.key).cloned();
+            let align_cls = match layout.align {
+                Some(FigureAlign::Left) => " tx-figure-align-left",
+                Some(FigureAlign::Right) => " tx-figure-align-right",
+                Some(FigureAlign::Center) | None => " tx-figure-align-center",
+            };
+            w.raw("<figure class=\"tx-figure");
+            w.raw(align_cls);
+            w.raw("\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\"");
+            if block.meta.id.is_some() || block.meta.numbered {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            if let Some(width) = layout.width {
+                w.raw(&format!(" style=\"max-width:{width}%\""));
+            }
+            w.raw(">\n<img src=\"../assets/");
+            w.attr_val(asset);
+            w.raw("\" alt=\"");
+            w.attr_val(alt);
+            w.raw("\">\n");
+            if number.is_some() || !caption.is_empty() {
+                w.raw("<figcaption>");
+                if let Some(n) = &number {
+                    w.raw("<span class=\"tx-fig-label\">");
+                    w.text(if ctx.zh { "图 " } else { "Figure " });
+                    w.text(n);
+                    w.raw("</span>");
+                }
+                render_inlines(w, caption, ctx);
+                w.raw("</figcaption>\n");
+            }
+            w.raw("</figure>\n");
+        }
+        BlockKind::FigureGroup {
+            caption,
+            layout,
+            figures,
+        } => {
+            let group_num = ctx.numbers.get(&block.meta.key).cloned();
+            w.raw("<figure class=\"tx-figure-group\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\"");
+            if block.meta.id.is_some() || block.meta.numbered {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            w.raw(">\n<div class=\"tx-figure-group-grid\" style=\"grid-template-columns:");
+            w.attr_val(&layout.columns.join(" "));
+            w.raw(&format!(";gap:{}px;", layout.gap_px));
+            if let Some(areas) = &layout.areas {
+                let areas_css = areas
+                    .iter()
+                    .map(|row| format!("'{}'", row.join(" ")))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                w.raw("grid-template-areas:");
+                w.attr_val(&areas_css);
+                w.raw(";");
+            }
+            w.raw("\">\n");
+            for fig in figures {
+                let sub_num = ctx.numbers.get(&fig.meta.key).cloned();
+                w.raw("<figure class=\"tx-subfig\"");
+                if fig.meta.id.is_some() || sub_num.is_some() {
+                    let anchor = block_anchor(&fig.meta);
+                    w.raw(" id=\"");
+                    w.attr_val(&anchor);
+                    w.raw("\"");
+                }
+                if let Some(area) = &fig.layout.area {
+                    w.raw(" style=\"grid-area:");
+                    w.attr_val(area);
+                    w.raw("\"");
+                }
+                w.raw(">\n<img src=\"../assets/");
+                w.attr_val(&fig.asset);
+                w.raw("\" alt=\"");
+                w.attr_val(&fig.alt);
+                w.raw("\">\n");
+                if sub_num.is_some() || !fig.caption.is_empty() {
+                    w.raw("<figcaption>");
+                    if let Some(n) = &sub_num {
+                        w.raw("<span class=\"tx-fig-label\">");
+                        w.text(if ctx.zh { "图 " } else { "Figure " });
+                        w.text(n);
+                        w.raw("</span>");
+                    }
+                    render_inlines(w, &fig.caption, ctx);
+                    w.raw("</figcaption>\n");
+                }
+                w.raw("</figure>\n");
+            }
+            w.raw("</div>\n");
+            if group_num.is_some() || !caption.is_empty() {
+                w.raw("<figcaption class=\"tx-figure-group-caption\">");
+                if let Some(n) = &group_num {
+                    w.raw("<span class=\"tx-fig-label\">");
+                    w.text(if ctx.zh { "图 " } else { "Figure " });
+                    w.text(n);
+                    w.raw("</span>");
+                }
+                render_inlines(w, caption, ctx);
+                w.raw("</figcaption>\n");
+            }
+            w.raw("</figure>\n");
+        }
+        BlockKind::Code { language, text } => {
+            w.raw("<pre><code");
+            if !language.is_empty() {
+                w.raw(" class=\"language-");
+                w.attr_val(language);
+                w.raw("\"");
+            }
+            w.raw(">");
+            w.text(text);
+            w.raw("</code></pre>\n");
+        }
+        BlockKind::Output { stream, text } => {
+            let kind = match stream {
+                OutputKind::Stream => "stream",
+                OutputKind::Stderr => "stderr",
+                OutputKind::Text => "text",
+                OutputKind::Raw => "raw",
+            };
+            w.raw("<pre class=\"tx-output tx-output-");
+            w.raw(kind);
+            w.raw("\" data-output-kind=\"");
+            w.raw(kind);
+            w.raw("\"><code>");
+            w.text(text);
+            w.raw("</code></pre>\n");
+        }
+        BlockKind::Table {
+            caption,
+            align,
+            header,
+            rows,
+        } => {
+            let number = ctx.numbers.get(&block.meta.key).cloned();
+            w.raw("<table class=\"tx-table\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\"");
+            if block.meta.id.is_some() || block.meta.numbered {
+                let anchor = block_anchor(&block.meta);
+                w.raw(" id=\"");
+                w.attr_val(&anchor);
+                w.raw("\"");
+            }
+            w.raw(">\n");
+            if number.is_some() || !caption.is_empty() {
+                w.raw("<caption>");
+                if let Some(n) = &number {
+                    w.raw("<span class=\"tx-table-label\">");
+                    w.text(if ctx.zh { "表 " } else { "Table " });
+                    w.text(n);
+                    w.raw("</span>");
+                }
+                render_inlines(w, caption, ctx);
+                w.raw("</caption>\n");
+            }
+            w.raw("<thead>\n<tr>");
+            for (idx, cell) in header.iter().enumerate() {
+                w.raw("<th");
+                write_align_class(w, align.get(idx));
+                w.raw(">");
+                render_inlines(w, cell, ctx);
+                w.raw("</th>");
+            }
+            w.raw("</tr>\n</thead>\n<tbody>\n");
+            for row in rows {
+                w.raw("<tr>");
+                for (idx, cell) in row.iter().enumerate() {
+                    w.raw("<td");
+                    write_align_class(w, align.get(idx));
+                    w.raw(">");
+                    render_inlines(w, cell, ctx);
+                    w.raw("</td>");
+                }
+                w.raw("</tr>\n");
+            }
+            w.raw("</tbody>\n</table>\n");
+        }
+        BlockKind::Bibliography => {
+            if let Some(bib) = ctx.inline_bib {
+                w.raw("<section class=\"tx-bibliography\">\n<h2>");
+                w.text(if ctx.zh { "参考文献" } else { "References" });
+                w.raw("</h2>\n");
+                render_bib_list(w, bib, ctx.page_path, ctx.backlinks_by_target, ctx.zh);
+                w.raw("</section>\n");
+            }
+        }
+        BlockKind::List { start, items } => {
+            if let Some(s) = start {
+                w.raw("<ol");
+                if *s != 1 {
+                    w.raw(&format!(" start=\"{s}\""));
+                }
+                w.raw(">\n");
+            } else {
+                w.raw("<ul>\n");
+            }
+            for item in items {
+                w.raw("<li>\n");
+                for child in item {
+                    render_block(w, child, ctx);
+                }
+                w.raw("</li>\n");
+            }
+            w.raw(if start.is_some() {
+                "</ol>\n"
+            } else {
+                "</ul>\n"
+            });
+        }
+        BlockKind::Quote { children } => {
+            w.raw("<blockquote>\n");
+            for child in children {
+                render_block(w, child, ctx);
+            }
+            w.raw("</blockquote>\n");
+        }
+        BlockKind::Footnote { name, children } => {
+            w.raw("<aside class=\"tx-footnote\" id=\"fn-");
+            w.attr_val(name);
+            w.raw("\">\n");
+            for child in children {
+                render_block(w, child, ctx);
+            }
+            w.raw("</aside>\n");
+        }
+        BlockKind::ThematicBreak => {
+            w.raw("<hr>\n");
+        }
+    }
+}
+
+fn write_align_class(w: &mut HtmlWriter, align: Option<&Align>) {
+    match align {
+        Some(Align::Left) => w.raw(" class=\"tx-align-left\""),
+        Some(Align::Center) => w.raw(" class=\"tx-align-center\""),
+        Some(Align::Right) => w.raw(" class=\"tx-align-right\""),
+        Some(Align::None) | None => {}
+    }
+}
+
+fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_>) {
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } => w.text(text),
+            InlineKind::Code { text } => {
+                w.raw("<code>");
+                w.text(text);
+                w.raw("</code>");
+            }
+            InlineKind::Math { tex } => {
+                w.raw("<span class=\"tx-math tx-math-inline\" data-display=\"false\" data-tex=\"");
+                w.attr_val(tex);
+                w.raw("\" data-source=\"");
+                w.attr_val(&inline.span.source);
+                w.raw("\" data-span=\"");
+                w.raw(&format!("{}-{}", inline.span.start, inline.span.end));
+                w.raw("\">");
+                w.text(tex);
+                w.raw("</span>");
+            }
+            InlineKind::Emphasis { children } => {
+                w.raw("<em>");
+                render_inlines(w, children, ctx);
+                w.raw("</em>");
+            }
+            InlineKind::Strong { children } => {
+                w.raw("<strong>");
+                render_inlines(w, children, ctx);
+                w.raw("</strong>");
+            }
+            InlineKind::Strike { children } => {
+                w.raw("<del>");
+                render_inlines(w, children, ctx);
+                w.raw("</del>");
+            }
+            InlineKind::Link {
+                destination,
+                title,
+                children,
+            } => {
+                if is_safe_url(destination) {
+                    w.raw("<a href=\"");
+                    w.attr_val(destination);
+                    w.raw("\"");
+                    if !title.is_empty() {
+                        w.raw(" title=\"");
+                        w.attr_val(title);
+                        w.raw("\"");
+                    }
+                    if destination.starts_with("http://") || destination.starts_with("https://") {
+                        w.raw(" rel=\"noopener noreferrer\"");
+                    }
+                    w.raw(">");
+                    render_inlines(w, children, ctx);
+                    w.raw("</a>");
+                } else {
+                    w.raw("<span class=\"tx-blocked-link\" data-blocked-scheme=\"true\">");
+                    render_inlines(w, children, ctx);
+                    w.raw("</span>");
+                }
+            }
+            InlineKind::Image {
+                destination,
+                title,
+                children,
+            } => {
+                let alt = plain_text(children);
+                w.raw("<img class=\"tx-inline-img\" src=\"../assets/");
+                w.attr_val(destination);
+                w.raw("\" alt=\"");
+                w.attr_val(&alt);
+                w.raw("\"");
+                if !title.is_empty() {
+                    w.raw(" title=\"");
+                    w.attr_val(title);
+                    w.raw("\"");
+                }
+                w.raw(">");
+            }
+            InlineKind::Reference { raw } => {
+                let occ = format!("{}:ref:{}", ctx.section_id, ctx.ref_ordinal);
+                ctx.ref_ordinal += 1;
+                if let Some(resolved_ref) = ctx.refs_by_occ.get(occ.as_str()) {
+                    let sep = if ctx.zh { "、" } else { ", " };
+                    for (idx, item) in resolved_ref.items.iter().enumerate() {
+                        if idx > 0 {
+                            w.text(sep);
+                        }
+                        let href = relative_href(ctx.page_path, &item.href);
+                        w.raw("<a class=\"tx-ref\" data-target=\"");
+                        w.attr_val(&item.target);
+                        w.raw("\" href=\"");
+                        w.attr_val(&href);
+                        w.raw("\">");
+                        w.text(&item.label);
+                        w.raw("</a>");
+                    }
+                } else {
+                    w.text(raw);
+                }
+            }
+            InlineKind::Citation { raw } => {
+                let occ = format!("{}:cite:{}", ctx.section_id, ctx.cite_ordinal);
+                ctx.cite_ordinal += 1;
+                if let Some(cite) = ctx.cites_by_occ.get(occ.as_str()) {
+                    if let Some(first) = cite.items.first() {
+                        let href = relative_href(ctx.page_path, &first.href);
+                        w.raw("<a class=\"tx-cite\" data-bib-key=\"");
+                        w.attr_val(&first.key);
+                        w.raw("\" href=\"");
+                        w.attr_val(&href);
+                        w.raw("\">");
+                        w.text(&cite.text);
+                        w.raw("</a>");
+                    } else {
+                        w.text(&cite.text);
+                    }
+                } else {
+                    w.text(raw);
+                }
+            }
+            InlineKind::FootnoteRef { name } => {
+                w.raw("<sup><a href=\"#fn-");
+                w.attr_val(name);
+                w.raw("\">[");
+                w.text(name);
+                w.raw("]</a></sup>");
+            }
+            InlineKind::TaskMarker { checked } => {
+                w.raw("<input type=\"checkbox\" disabled");
+                if *checked {
+                    w.raw(" checked");
+                }
+                w.raw("> ");
+            }
+            InlineKind::SoftBreak => w.raw("\n"),
+            InlineKind::HardBreak => w.raw("<br>\n"),
+        }
+    }
+}
+
+fn js_global_bytes(var_name: &str, raw: &str) -> Vec<u8> {
+    let mut escaped = String::with_capacity(raw.len() + var_name.len() + 16);
+    escaped.push_str("window.");
+    escaped.push_str(var_name);
+    escaped.push_str(" = ");
+    for ch in raw.chars() {
+        match ch {
+            '<' => escaped.push_str("\\u003c"),
+            '>' => escaped.push_str("\\u003e"),
+            '&' => escaped.push_str("\\u0026"),
+            '\u{2028}' => escaped.push_str("\\u2028"),
+            '\u{2029}' => escaped.push_str("\\u2029"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped.push_str(";\n");
+    escaped.into_bytes()
+}
+
+fn build_backlinks_map(graph: &Graph) -> BTreeMap<String, Vec<Backlink>> {
+    let nodes_by_id: BTreeMap<&str, &GraphNode> =
+        graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let mut out: BTreeMap<String, Vec<Backlink>> = BTreeMap::new();
+    for edge in &graph.edges {
+        if edge.kind == "contains" || edge.from == edge.to {
+            continue;
+        }
+        if let Some(src) = nodes_by_id.get(edge.from.as_str()) {
+            out.entry(edge.to.clone()).or_default().push(Backlink {
+                target: edge.to.clone(),
+                from: src.id.clone(),
+                from_kind: src.kind.clone(),
+                from_title: src.title.clone(),
+                from_number: src.number.clone(),
+                from_href: src.href.clone(),
+                kind: edge.kind.clone(),
+                count: edge.count,
+                occurrences: edge.occurrences.clone(),
+            });
+        }
+        if edge.kind == "related_to"
+            && let Some(other) = nodes_by_id.get(edge.to.as_str())
+        {
+            out.entry(edge.from.clone()).or_default().push(Backlink {
+                target: edge.from.clone(),
+                from: other.id.clone(),
+                from_kind: other.kind.clone(),
+                from_title: other.title.clone(),
+                from_number: other.number.clone(),
+                from_href: other.href.clone(),
+                kind: edge.kind.clone(),
+                count: edge.count,
+                occurrences: edge.occurrences.clone(),
+            });
+        }
+    }
+    for list in out.values_mut() {
+        list.sort_by(|a, b| (&a.from, &a.kind).cmp(&(&b.from, &b.kind)));
+    }
+    out
+}
+
+fn render_section_backlinks(
+    w: &mut HtmlWriter,
+    resolved: &ResolvedBook,
+    section: &SectionIr,
+    page_path: &str,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    zh: bool,
+) {
+    let mut targets: Vec<&str> = vec![section.id.as_str()];
+    for sym in resolved.symbols.values() {
+        if sym.section.as_deref() == Some(section.id.as_str()) && sym.id != section.id {
+            targets.push(sym.id.as_str());
+        }
+    }
+    targets.sort();
+    targets.dedup();
+
+    let mut entries: Vec<&Backlink> = Vec::new();
+    for target in targets {
+        if let Some(list) = backlinks_by_target.get(target) {
+            entries.extend(list.iter());
+        }
+    }
+    if entries.is_empty() {
+        return;
+    }
+
+    w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n<h2>");
+    w.text(if zh { "反向链接" } else { "Backlinks" });
+    w.raw("</h2>\n<ul class=\"tx-backlinks-list\">\n");
+    for bl in entries {
+        let href = relative_href(page_path, &bl.from_href);
+        w.raw("<li data-backlink-from=\"");
+        w.attr_val(&bl.from);
+        w.raw("\" data-backlink-target=\"");
+        w.attr_val(&bl.target);
+        w.raw("\" data-backlink-kind=\"");
+        w.attr_val(&bl.kind);
+        w.raw("\"><div class=\"tx-backlink-meta\"><a class=\"tx-backlink-link\" href=\"");
+        w.attr_val(&href);
+        w.raw("\">");
+        if let Some(num) = &bl.from_number {
+            w.text(num);
+            w.raw(" ");
+        }
+        w.text(bl.from_title.as_deref().unwrap_or(&bl.from));
+        w.raw("</a><span class=\"tx-badge\">");
+        w.text(&bl.kind);
+        w.raw("</span>");
+        if bl.target != section.id {
+            w.raw("<span>→ <a href=\"#");
+            w.attr_val(&bl.target);
+            w.raw("\">#");
+            w.text(&bl.target);
+            w.raw("</a></span>");
+        }
+        w.raw("</div>");
+        if let Some(occ) = bl.occurrences.first() {
+            if let Some(snippet) = &occ.snippet
+                && !snippet.trim().is_empty()
+            {
+                w.raw("<p class=\"tx-backlink-snippet\">");
+                w.text(snippet);
+                w.raw("</p>");
+            }
+            w.raw("<div class=\"tx-backlink-loc\">");
+            w.text(&occ.span.source);
+            if let Some(cell) = &occ.span.cell {
+                w.text(" [cell:");
+                w.text(cell);
+                w.text("]");
+            }
+            w.raw("</div>");
+        }
+        w.raw("</li>\n");
+    }
+    w.raw("</ul>\n</aside>\n");
+}
+
+pub fn relative_href(from_page: &str, target_root_href: &str) -> String {
+    let (target_path, fragment) = match target_root_href.split_once('#') {
+        Some((p, f)) => (p, Some(f)),
+        None => (target_root_href, None),
+    };
+    if target_path == from_page {
+        return match fragment {
+            Some(f) => format!("#{f}"),
+            None => "#".into(),
+        };
+    }
+    let from_dir: Vec<&str> = from_page
+        .rsplit_once('/')
+        .map(|(dir, _)| dir.split('/').collect())
+        .unwrap_or_default();
+    let target_parts: Vec<&str> = target_path.split('/').collect();
+    let mut common = 0;
+    while common < from_dir.len()
+        && common + 1 < target_parts.len()
+        && from_dir[common] == target_parts[common]
+    {
+        common += 1;
+    }
+    let mut rel_parts: Vec<&str> = vec![".."; from_dir.len() - common];
+    rel_parts.extend_from_slice(&target_parts[common..]);
+    let mut out = rel_parts.join("/");
+    if let Some(f) = fragment {
+        out.push('#');
+        out.push_str(f);
+    }
+    out
+}
+
+fn is_safe_url(url: &str) -> bool {
+    let cleaned: String = url
+        .chars()
+        .filter(|c| !c.is_ascii_control() && !c.is_ascii_whitespace())
+        .collect();
+    if cleaned.is_empty() || cleaned.starts_with('#') {
+        return true;
+    }
+    let first_delim = cleaned.find([':', '/', '?', '#']);
+    if let Some(pos) = first_delim
+        && cleaned.as_bytes()[pos] == b':'
+    {
+        let scheme = cleaned[..pos].to_ascii_lowercase();
+        return matches!(scheme.as_str(), "http" | "https" | "mailto");
+    }
+    true
+}
+
+struct HtmlWriter {
+    buf: String,
+}
+
+impl HtmlWriter {
+    fn new() -> Self {
+        Self { buf: String::new() }
+    }
+    fn raw(&mut self, s: &str) {
+        self.buf.push_str(s);
+    }
+    fn text(&mut self, s: &str) {
+        for ch in s.chars() {
+            match ch {
+                '&' => self.buf.push_str("&amp;"),
+                '<' => self.buf.push_str("&lt;"),
+                '>' => self.buf.push_str("&gt;"),
+                _ => self.buf.push(ch),
+            }
+        }
+    }
+    fn attr_val(&mut self, s: &str) {
+        for ch in s.chars() {
+            match ch {
+                '&' => self.buf.push_str("&amp;"),
+                '<' => self.buf.push_str("&lt;"),
+                '>' => self.buf.push_str("&gt;"),
+                '"' => self.buf.push_str("&quot;"),
+                _ => self.buf.push(ch),
+            }
+        }
+    }
+    fn finish(self) -> String {
+        self.buf
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ships_light_dark_theme_assets_and_toggle() {
+        let arts = assets::static_assets("katex", false);
+        let get = |p: &str| {
+            let a = arts.iter().find(|a| a.path == p).expect(p);
+            String::from_utf8(a.bytes.clone()).unwrap()
+        };
+        let css = get("assets/theme.css");
+        assert!(css.contains(":root[data-theme=\"dark\"]"));
+        assert!(css.contains("prefers-color-scheme: dark"));
+        let js = get("assets/theme.js");
+        assert!(js.contains("tx-theme-change") && js.contains("localStorage"));
+        let mut w = HtmlWriter::new();
+        write_nav_tools(&mut w, ".", None, false);
+        assert!(w.finish().contains("tx-theme-toggle"));
+    }
+
+    #[test]
+    fn url_scheme_filter_blocks_javascript_and_data() {
+        assert!(is_safe_url("https://example.org/a"));
+        assert!(is_safe_url("mailto:a@example.org"));
+        assert!(is_safe_url("#sec-intro"));
+        assert!(is_safe_url("../index.html"));
+        assert!(!is_safe_url("javascript:alert(1)"));
+        assert!(!is_safe_url("  JaVaScRiPt:alert(1)"));
+        assert!(!is_safe_url("data:text/html,<script>alert(1)</script>"));
+    }
+
+    #[test]
+    fn computes_exact_relative_hrefs_across_pages_and_anchors() {
+        assert_eq!(
+            relative_href("pages/sec-limit.html", "pages/sec-integral.html#thm-ftc"),
+            "sec-integral.html#thm-ftc"
+        );
+        assert_eq!(
+            relative_href(
+                "pages/sec-limit.html",
+                "pages/sec-limit.html#def-continuity"
+            ),
+            "#def-continuity"
+        );
+        assert_eq!(
+            relative_href("pages/sec-limit.html", "chapters/ch-analysis.html"),
+            "../chapters/ch-analysis.html"
+        );
+        assert_eq!(
+            relative_href("index.html", "pages/sec-limit.html"),
+            "pages/sec-limit.html"
+        );
+    }
+}

@@ -1,0 +1,18 @@
+# Implementation milestones
+每阶段独立 PR，可在 CI 验收。不得提前实现所有后续 crate。
+
+2026-12-11：M0 原型（`docs/milestones/m0/REPORT.md`）、M1 单页（`docs/milestones/m1/REPORT.md`）、M2 多页编号引用（`docs/milestones/m2/REPORT.md`）、M3 三线表/图组/CSL/双数学引擎（`docs/milestones/m3/REPORT.md`）、M4 Notebook 适配/外部 Python Worker/缓存与信任（`docs/milestones/m4/REPORT.md`）、M5 知识图谱/反链/悬停预览/对象搜索/声明式环境注册（`docs/milestones/m5/REPORT.md`）与 M6 增量编译/`watch`/`serve`（`docs/milestones/m6/REPORT.md`）均已完成本机 Windows/Linux 与离线浏览器验收（PRD R01–R12 全部满足）；远端 CI 待运行。M7+ 后续扩展未开始。
+| 阶段 | 实施内容 | Exit gate |
+|---|---|---|
+| M0 | 文档级验证后执行技术 spike、ADR、锁依赖、仓库/CIs | TECH_STACK 关键技术 spike 记录；关键失败决策解决 |
+| M1 | core/parser/CLI、单页 HTML、数学环境、source span | T01–03；init/check/build 可跑；无 GUI |
+| M2 | book config/tree、TOC、symbol table、numbering、refs | T04–07,T22,T23；示例全局引用 |
+| M3 | 三线表、图布局、CSL、双 math backend | T08–12；离线可读 |
+| M4 | ipynb adapter、worker、缓存与信任 | T13–17；真实 Python 环境通过 |
+| M5 | graph/反向引用、对象搜索、注册扩展 | T18,T21，图谱可交互；R01–R12 全满足 |
+| M6 | watch/serve、增量解析缓存与按页差异渲染、取消与冲突防护 | T19,T20；全量/增量确定性一致，Windows/Linux CI |
+| M7+ | LSP、PDF、WASM、Tantivy、更多语言 | 独立需求与 ADR，不阻塞 v1 |
+依赖：M1→M2→M3→M4→M5→M6；M0 spike 可以在实现前独立开展。M1 renderer 用 KaTeX；M3 支持 MathJax。M0 失败可更换工具，不改变语义合同，先修改规范。发布准备：安装、离线包、许可证、备份恢复、迁移说明、公开 schema、示例、CI 与测试报告。版本 v0.x 允许受控 schema 变更，v1 稳定后做迁移。
+
+2026-12-11：ADR 0013 追加 light/dark 主题与力导向交互图谱（assets/theme.js、theme.css 变量、graph.js cose 布局），属 M5 输出增强。
+

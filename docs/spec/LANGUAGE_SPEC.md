@@ -1,0 +1,60 @@
+# Texel Markdown v1
+阶段合同：M5 已完整实现普通 Markdown/GFM、内置及 `[environments]` 声明式自定义数学环境、数学语法、多页编号、交叉引用、显式关系属性、三线表（普通及 `::: table`）、图片与 `::: figure-group`、BibTeX/CSL 文献引用与 `::: bibliography` 及 Notebook Markdown 输出。详见 ADR 0007–0011。
+## 词法与兼容
+UTF-8；CRLF/LF 均支持；源 span 指原始字节。CommonMark + GFM tables、task lists、strikethrough、footnotes；raw HTML 默认作为文本。扩展必须在 fenced code、inline code、math 和转义字符之外识别。MVP 自定义 fenced block 仅顶层及其他自定义块的直属内容，禁止列表/引用内自定义块（明确报 E0104），普通 Markdown 列表与引用仍可使用。
+## 块语法
+```ebnf
+open = colon-run, space, kind, [space, attrs], newline ;
+close = colon-run, newline ;
+colon-run = ":::", {":"} ;
+kind = letter, {letter | digit | "-"} ;
+attrs = "{", {space | newline}, attribute, {whitespace, attribute}, "}" ;
+attribute = "#", id | key, "=", (quoted | bare) ;
+id = letter, {letter | digit | "_" | "-"} ;
+quoted = '"', {escaped | ordinary}, '"' ;
+```
+kind/key/id 使用 ASCII，小写 ID，ID 全局唯一。属性值双引号 JSON 转义；bare 仅数字、true/false、ASCII 标识符。重复属性、未知属性报错（扩展注册可定义）；属性块可跨行，其他文本不得出现在开闭 fence 同行。嵌套要求外层 fence 更长，例如四冒号包三冒号，结束长度必须精确相等。未闭合报错，解析恢复到 EOF。外层块内 Markdown 正常解析。
+```markdown
+:::: theorem {#thm-ftc title="牛顿—莱布尼茨公式" depends-on="def-continuity"}
+若 $f$ 连续且 $F'=f$，则
+
+$$
+\int_a^b f(x)\,dx=F(b)-F(a)
+$$ {#eq-ftc}
+
+::: proof {of="thm-ftc"}
+证明正文。
+:::
+::::
+```
+环境：definition/theorem/lemma/corollary/proposition/axiom/conjecture/example/counterexample/exercise/remark/property/algorithm/assumption/notation/identity/proof/solution。默认 proof、solution、remark、assumption、notation 无编号；其他默认编号（计数器见 NUMBERING）。公共属性 id、title、numbered、depends-on、related-to、derives-from、generalizes、specializes、illustrates、contradicts、of（proof）；引用关系逗号分隔去空白。无 ID 对象仍可编号但不可被作者引用。proof of 可引用前后任何 theorem 类对象。
+## 标题与结构
+文件第一条 H1 可作为页面标题，若存在必须与 book.toml section.title 相同，否则 E0105；配置负责 Part/Chapter/Section 编号。H2–H6 映射 subsection 层级，禁止跳级；可尾随 {#sec-detail} 显式 ID。标题正文不写数字。
+## 数学
+行内 $...$（开符后、闭符前不可空白；转义美元为文本；不得跨行）；行间独占行 $$ 开始及 $$ 结束，结束可附 {#eq-id numbered=false}（ID 与 numbered=false 可同时存在）；未闭合报错。默认全部 display 编号，inline 不编号。支持 aligned/cases/matrix 等两个引擎公共子集；align 单组编号 MVP：用 aligned，禁止 TeX 自带 label/tag/ref 与自动 numbering；多行独立编号后续通过显式 equation-group 扩展。数学文本不做 Markdown 引用扫描。
+## 引用
+普通语法 @thm-ftc，仅在边界（前非 ASCII 字母数字/_/@，后完整 ID）；邮箱、URL、代码不解析，\@ 为字面量。显式 @ref(thm-ftc, text="自定义")、@ref(eq-ftc, format="number")、@refs(thm-ftc, def-continuity)。文献使用 [@rudin1976, pp. 8-10; @other]，与普通引用独立命名空间。错误目标不静默降级。
+## 三线表
+普通 GFM table 自动编号；具名表使用容器，恰一个 GFM table，不允许额外正文。
+```markdown
+::: table {#tbl-derivatives caption="导数"}
+| 函数 | 导数 |
+|---|---|
+| $x^2$ | $2x$ |
+:::
+```
+caption 在表上；top/bottom 2px、header 1px，无纵线。列对齐遵循 GFM；行宽不一致按 GFM 规则。数学中竖线用 \vert 或 \|（M0 已验证）。数学 TeX 必须从原始 source span 去除定界符取得，不使用 GFM 解码后的事件文本：pulldown-cmark 会将表格中的 \| 解码成 |，但原始 span 保留反斜杠，见 ADR 0002。CSV、合并单元格、多级表头后续。
+## 图片
+单独一行 Markdown image 作为 Figure，alt 用作默认 caption；可尾随 {#fig-area width="80%" align="center" caption="面积"}。正文内 image 不编号；路径相对源文件，必须在根内。默认图题在下。只允许 png/jpg/jpeg/webp/svg/gif（SVG 净化）。
+```markdown
+::: figure-group {#fig-comparison columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="对比"}
+![主图](a.svg){#fig-a area="a"}
+![局部](b.svg){#fig-b area="b"}
+![结果](c.svg){#fig-c area="c"}
+:::
+```
+columns 可整数 1–6 或 1–6 个正数 fr 权重；areas 可选，各行用 ; 分割且列数一致，区域必须矩形、每图唯一且无未使用区域；缺省按文档顺序排；layout 是 columns 的别名，两者同时出现报错。gap 0–64px；width 1–100%；align left/center/right。窄屏降为单列、保持源顺序；组标题和子标题分别编号，子图可引用。
+## 文献位置
+::: bibliography 独立块闭合；全书 scope 默认生成 references.html；若显式放置则全书仅一处，生成该处作为目标。chapter scope 每章独立，见 REFERENCE。
+## 解析约束
+先用保护区扫描找到 code fences、inline code、math、转义和 Markdown 容器边界；自定义块由有栈的 scanner 切分，再用 Markdown 库解析普通内容，映射原始 offsets；不要全文件正则替换。解析器 fixture 覆盖嵌套、CRLF、中文、转义、属性字符串中括号、引用/链接冲突。

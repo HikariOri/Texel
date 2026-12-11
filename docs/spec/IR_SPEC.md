@@ -1,0 +1,33 @@
+# Semantic and Resolved IR v1
+M5 实现完整多页 `BookIr` 与 `ResolvedBook`（`symbols`/`numbers`/`refs`/`citations`/`bibliographies`/`graph`/`search`），支持 Notebook cells（`span.cell`）、`Output`、`Table`/`Figure`/`FigureGroup`/`Bibliography`、声明式自定义环境属性（`meta.custom_attrs`）、内容哈希 `AssetId` 与离线知识图谱/搜索索引。详见 ADR 0007–0011。
+Semantic IR 消除具体语法差异；IR 所有对象 owned，serde 编码。schema_version=1；JSON snake_case，enum tagged kind，缺失 optional 为 null；外部工具只依赖公开 schema。内部 NodeKey 在单次构建内独一（section id + preorder ordinal），不是持久引用。
+```rust
+struct BookIr { schema_version: u32, parts: Vec<PartIr> }
+struct PartIr { id: SymbolId, title: String, chapters: Vec<ChapterIr> }
+struct ChapterIr { id: SymbolId, title: String, sections: Vec<SectionIr> }
+struct SectionIr { id: SymbolId, title: String, source: SourceId, blocks: Vec<BlockIr> }
+struct Meta { key: NodeKey, id: Option<SymbolId>, span: SourceSpan,
+ title: Option<String>, numbered: bool, relations: Vec<Relation> }
+enum BlockIr {
+ Paragraph(Vec<InlineIr>), Heading { meta: Meta, level: u8 },
+ Environment { meta: Meta, env: String, body: Vec<BlockIr> },
+ Equation { meta: Meta, tex: String },
+ Figure { meta: Meta, asset: AssetId, alt: String, caption: Vec<InlineIr>, layout: FigureLayout },
+ FigureGroup { meta: Meta, caption: Vec<InlineIr>, layout: GridLayout, figures: Vec<FigureIr> },
+ Table { meta: Meta, caption: Vec<InlineIr>, header: Vec<Cell>, rows: Vec<Vec<Cell>> },
+ Code(CodeIr), Output(OutputIr), Bibliography, List(ListIr), Quote(Vec<BlockIr>),
+ Footnote(FootnoteIr), ThematicBreak
+}
+struct Reference { targets: Vec<SymbolId>, format: RefFormat, text: Option<String>, span: SourceSpan }
+struct Symbol { id: SymbolId, key: NodeKey, kind: String, title: Option<String>,
+ section: Option<SymbolId>, span: Option<SourceSpan>, number: Option<String>, href: String }
+struct ResolvedBook { book: BookIr, symbols: BTreeMap<SymbolId,Symbol>,
+ numbers: BTreeMap<NodeKey,String>, refs: Vec<ResolvedRef>, citations: Vec<ResolvedCitation>, graph: Graph }
+```
+InlineIr 同 AST inline 语义，引用规范化成 Reference；citation 与 reference 分离；Math 存原始 TeX。ResolvedRef 按 occurrence key（section + inline preorder）映射 label/href/target；不直接嵌 HTML。图题可含 inline，所有内部引用同等解析。AssetId 内容 sha256 + 扩展名，产物 assets/<hash>.<ext>。路径、布局、枚举在 lowering 时验证。
+无 ID 但编号对象仍有 NodeKey 和 number；为 DOM 分配保留 auto-<section>-<ordinal> 锚点，禁止源 ID 使用 auto- 前缀。图谱仅显式 ID 对象和结构节点。
+示例（简化投影）：
+```json
+{"id":"thm-ftc","kind":"theorem","title":"牛顿—莱布尼茨公式","number":"1.2.1","href":"pages/sec-integral.html#thm-ftc"}
+```
+不允许 ResolvedBook 带未解析引用发布；Check 可返回部分模型用于编辑诊断。IR snapshots 必须排序并不含绝对路径/时间。版本升级需 migration 或明确拒绝旧 schema；缓存可丢弃。

@@ -1,0 +1,20 @@
+[package]
+name = "texel-compiler"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+texel-core = { path = "../core" }
+texel-parser = { path = "../parser" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hayagriva = "=0.10.1"
+quick-xml = "=0.42.0"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[dev-dependencies]
+texel-render-html = { path = "../render-html" }

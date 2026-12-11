@@ -1,0 +1,65 @@
+# Configuration v1
+阶段合同：M5 已完整接通多 Part/Chapter、Markdown/Notebook（`.ipynb`）源、`[numbering]`、`[bibliography]`、`[notebook]`、`[graph]`、`[environments]` 与 `math.renderer = "katex" | "mathjax"`；自定义主题仍报 E0001，未知键报 E0002。路径使用相对 POSIX 路径（`notebook.python` 可为绝对路径），拒绝 `..`、反斜杠、设备名与 symlink/reparse，输出不得覆盖源、配置或 `.texel`。详见 ADR 0007–0011。
+TOML UTF-8，根 texel.toml + book.toml，schema_version=1。未知键默认 error（扩展命名空间除外）；不存在必填项 error。优先级内置 defaults→project→CLI override；Notebook cell 另见 NOTEBOOK。所有路径相对配置根（图片相对源文件），禁止绝对或越界路径，Python interpreter 可用绝对路径。ID 跨结构和对象全局唯一；一个 source 只属于一个 section；空 Part/Chapter error。书籍顺序为数组顺序。
+## texel.toml
+```toml
+schema_version = 1
+[project]
+title = "Mathematics"
+language = "zh-CN"
+output = "dist/html"
+[math]
+renderer = "mathjax"
+strict = true
+[math.macros]
+RR = "\\mathbb{R}"
+[numbering]
+part = "roman"
+chapter = "global"
+[numbering.counters.theorem]
+scope = "section"
+format = "{chapter}.{section}.{n}"
+members = ["definition","theorem","lemma","corollary","proposition","axiom","conjecture","property","identity"]
+[bibliography]
+sources = ["references.bib"]
+style = "styles/gb-t-7714-2015-numeric.csl"
+scope = "book"
+[notebook]
+python = "python"
+kernel_name = "python3"
+timeout_sec = 120
+total_timeout_sec = 600
+echo = true
+output = true
+eval = true
+warning = true
+cache = true
+inputs = []
+[theme]
+name = "default"
+[graph]
+max_local_nodes = 300
+```
+bibliography.sources 默认 []，style 默认内置 numeric 样式（必须经许可、CSL golden 验证）；指定 style 必须存在。输出默认 dist/html 且不能与 source 重叠。counter 配置逐 counter 覆盖默认（完整 members）；编号格式/作用域见 NUMBERING。math.macros keys 不带反斜杠，adapter 添加；strict=true 不支持的命令在渲染时诊断，不默默修改 TeX。
+## book.toml
+```toml
+schema_version = 1
+[[parts]]
+id = "part-calculus"
+title = "微积分"
+[[parts.chapters]]
+id = "ch-limits"
+title = "极限"
+[[parts.chapters.sections]]
+id = "sec-limit"
+title = "连续"
+source = "notes/limit.md"
+[[parts.chapters]]
+id = "ch-integral"
+title = "积分"
+[[parts.chapters.sections]]
+id = "sec-integral"
+title = "积分基本定理"
+source = "notes/integral.ipynb"
+```
+之前讨论过 chapters.sections 字符串数组，这里改为显式 section 对象（避免路径派生 ID）。MVP 不自动扫描目录；init 生成模板；未来导入文件夹生成配置需用户确认。TOC global index 包含全部层级，part 页面仅所属章节，chapter 页面仅所属 sections；当前 section H2–H6 另生成页面 outline。书名仅 project.title。

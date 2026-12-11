@@ -1,0 +1,264 @@
+//! Deterministic book-order numbering pass (NUMBERING_SPEC).
+
+use std::collections::{BTreeMap, BTreeSet};
+use texel_core::*;
+
+pub fn assign_numbers(
+    book: &BookIr,
+    config: &Config,
+) -> (BTreeMap<String, String>, Vec<Diagnostic>) {
+    let counters = match config.resolved_counters() {
+        Ok(c) => c,
+        Err(d) => return (BTreeMap::new(), vec![*d]),
+    };
+
+    let mut member_to_counter: BTreeMap<String, String> = BTreeMap::new();
+    for (name, cfg) in &counters {
+        for member in &cfg.members {
+            member_to_counter.insert(member.clone(), name.clone());
+        }
+    }
+
+    let mut state = NumberState {
+        counters,
+        member_to_counter,
+        counts: BTreeMap::new(),
+        numbers: BTreeMap::new(),
+        used_labels: BTreeSet::new(),
+        diagnostics: Vec::new(),
+    };
+
+    let mut part_idx = 0u32;
+    let mut chapter_idx = 0u32;
+
+    for part in &book.parts {
+        part_idx += 1;
+        let part_num = if config.numbering.part == "arabic" {
+            part_idx.to_string()
+        } else {
+            to_roman(part_idx)
+        };
+        state
+            .numbers
+            .insert(format!("part:{}", part.id), part_num.clone());
+
+        for chapter in &part.chapters {
+            chapter_idx += 1;
+            let ch_num = chapter_idx.to_string();
+            state
+                .numbers
+                .insert(format!("ch:{}", chapter.id), ch_num.clone());
+
+            let mut section_idx = 0u32;
+            for section in &chapter.sections {
+                section_idx += 1;
+                let sec_num = format!("{chapter_idx}.{section_idx}");
+                state.numbers.insert(format!("sec:{}", section.id), sec_num);
+
+                let ctx = ScopeContext {
+                    part_idx,
+                    part_num: &part_num,
+                    chapter_idx,
+                    section_idx,
+                };
+                let mut sub_headings = [0u32; 5];
+                state.visit_blocks(&section.blocks, &ctx, &mut sub_headings);
+            }
+        }
+    }
+
+    (state.numbers, state.diagnostics)
+}
+
+struct ScopeContext<'a> {
+    part_idx: u32,
+    part_num: &'a str,
+    chapter_idx: u32,
+    section_idx: u32,
+}
+
+struct NumberState {
+    counters: BTreeMap<String, CounterConfig>,
+    member_to_counter: BTreeMap<String, String>,
+    counts: BTreeMap<(String, String), u32>,
+    numbers: BTreeMap<String, String>,
+    used_labels: BTreeSet<(String, String)>,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl NumberState {
+    fn visit_blocks(&mut self, blocks: &[BlockIr], ctx: &ScopeContext<'_>, sub: &mut [u32; 5]) {
+        for block in blocks {
+            match &block.value {
+                BlockKind::Heading { level, .. } => {
+                    if (2..=6).contains(level) {
+                        let idx = (*level - 2) as usize;
+                        sub[idx] += 1;
+                        for slot in &mut sub[(idx + 1)..] {
+                            *slot = 0;
+                        }
+                        let tail = sub[..=idx]
+                            .iter()
+                            .map(u32::to_string)
+                            .collect::<Vec<_>>()
+                            .join(".");
+                        let num = format!("{}.{}.{}", ctx.chapter_idx, ctx.section_idx, tail);
+                        self.numbers.insert(block.meta.key.clone(), num);
+                    }
+                }
+                BlockKind::Environment { env, body } => {
+                    if block.meta.numbered {
+                        self.assign_counter_number(&block.meta, env, ctx);
+                    }
+                    self.visit_blocks(body, ctx, sub);
+                }
+                BlockKind::Equation { .. } => {
+                    if block.meta.numbered {
+                        self.assign_counter_number(&block.meta, "equation", ctx);
+                    }
+                }
+                BlockKind::Table { .. } => {
+                    if block.meta.numbered {
+                        self.assign_counter_number(&block.meta, "table", ctx);
+                    }
+                }
+                BlockKind::Figure { .. } => {
+                    if block.meta.numbered {
+                        self.assign_counter_number(&block.meta, "figure", ctx);
+                    }
+                }
+                BlockKind::FigureGroup { figures, .. } => {
+                    if block.meta.numbered
+                        && let Some(group_num) =
+                            self.assign_counter_number(&block.meta, "figure-group", ctx)
+                    {
+                        for (idx, fig) in figures.iter().enumerate() {
+                            let sub_num = format!("{group_num}({})", excel_letters(idx));
+                            self.numbers.insert(fig.meta.key.clone(), sub_num);
+                        }
+                    }
+                }
+                BlockKind::List { items, .. } => {
+                    for item in items {
+                        self.visit_blocks(item, ctx, sub);
+                    }
+                }
+                BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                    self.visit_blocks(children, ctx, sub);
+                }
+                BlockKind::Paragraph { .. }
+                | BlockKind::Code { .. }
+                | BlockKind::Output { .. }
+                | BlockKind::Bibliography
+                | BlockKind::ThematicBreak => {}
+            }
+        }
+    }
+
+    fn assign_counter_number(
+        &mut self,
+        meta: &Meta,
+        member: &str,
+        ctx: &ScopeContext<'_>,
+    ) -> Option<String> {
+        let Some(counter_name) = self.member_to_counter.get(member).cloned() else {
+            self.diagnostics.push(Diagnostic::error(
+                "E0301",
+                format!("对象类型 {member} 启用了 numbered=true，但未在 [numbering.counters] 注册 counter"),
+                Some(meta.span.clone()),
+            ));
+            return None;
+        };
+        let cfg = &self.counters[&counter_name];
+        let scope_key = match cfg.scope {
+            CounterScope::Book => String::new(),
+            CounterScope::Part => format!("p{}", ctx.part_idx),
+            CounterScope::Chapter => format!("c{}", ctx.chapter_idx),
+            CounterScope::Section => format!("c{}s{}", ctx.chapter_idx, ctx.section_idx),
+        };
+        let count = self
+            .counts
+            .entry((counter_name.clone(), scope_key))
+            .or_insert(0);
+        *count += 1;
+        let n = *count;
+
+        let formatted = cfg
+            .format
+            .replace("{part}", ctx.part_num)
+            .replace("{chapter}", &ctx.chapter_idx.to_string())
+            .replace("{section}", &ctx.section_idx.to_string())
+            .replace("{n}", &n.to_string());
+
+        let label_group = if member == "figure-group" {
+            "figure"
+        } else {
+            member
+        };
+        if !self
+            .used_labels
+            .insert((label_group.to_owned(), formatted.clone()))
+        {
+            self.diagnostics.push(Diagnostic::error(
+                "E0301",
+                format!("编号标签碰撞：{member} {formatted}"),
+                Some(meta.span.clone()),
+            ));
+        }
+        self.numbers.insert(meta.key.clone(), formatted.clone());
+        Some(formatted)
+    }
+}
+
+pub fn excel_letters(mut idx: usize) -> String {
+    let mut chars = Vec::new();
+    loop {
+        chars.push((b'a' + (idx % 26) as u8) as char);
+        if idx < 26 {
+            break;
+        }
+        idx = idx / 26 - 1;
+    }
+    chars.reverse();
+    chars.into_iter().collect()
+}
+
+pub fn to_roman(mut n: u32) -> String {
+    const TABLE: &[(u32, &str)] = &[
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ];
+    let mut out = String::new();
+    for &(val, sym) in TABLE {
+        while n >= val {
+            out.push_str(sym);
+            n -= val;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_roman;
+
+    #[test]
+    fn roman_numerals_match_standard_forms() {
+        assert_eq!(to_roman(1), "I");
+        assert_eq!(to_roman(2), "II");
+        assert_eq!(to_roman(4), "IV");
+        assert_eq!(to_roman(9), "IX");
+        assert_eq!(to_roman(14), "XIV");
+    }
+}

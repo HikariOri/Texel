@@ -1,0 +1,19 @@
+[workspace]
+members = ["crates/core", "crates/parser", "crates/compiler", "crates/render-html", "crates/cli"]
+resolver = "2"
+exclude = ["vendor/citationberg"]
+
+[patch.crates-io]
+citationberg = { path = "vendor/citationberg" }
+
+[workspace.package]
+license = "MIT"
+edition = "2024"
+rust-version = "1.100"
+
+[workspace.dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+toml = "=1.2.3"
+sha2 = "=0.11.3"
+pulldown-cmark = "=0.13.6"

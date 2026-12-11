@@ -1,0 +1,548 @@
+//! BibTeX loading, duplicate key validation (E0402), and Hayagriva/CSL formatting (T11).
+
+use crate::fs_safe::{read_safe_utf8, sha256_hex};
+use hayagriva::archive::{self, ArchivedStyle};
+use hayagriva::citationberg::taxonomy::Locator;
+use hayagriva::citationberg::{IndependentStyle, Style};
+use hayagriva::io::from_biblatex_str;
+use hayagriva::{
+    BibliographyDriver, BibliographyRequest, BufWriteFormat, CitationItem, CitationRequest,
+    Library, LocatorPayload, SpecificLocator,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use texel_core::*;
+use texel_parser::citations::{ParsedCitationItem, ParsedLocatorKind, parse_citation};
+
+pub struct BibResolution {
+    pub citations: Vec<ResolvedCitation>,
+    pub bibliographies: Vec<BibliographyOutput>,
+    pub uses_bundled_csl: bool,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+struct RawCiteOccurrence {
+    scope_key: String,
+    occurrence: String,
+    section: String,
+    items: Vec<ParsedCitationItem>,
+    span: SourceSpan,
+}
+
+pub fn resolve_bibliography(
+    book: &BookIr,
+    config: &Config,
+    project_root: &Path,
+    canon_root: &Path,
+) -> BibResolution {
+    let mut diagnostics = Vec::new();
+
+    // Step 1: discover explicit `::: bibliography` blocks and enforce max 1 per scope.
+    let mut explicit_bibs: BTreeMap<String, String> = BTreeMap::new(); // scope_key -> section_id
+    let mut occurrences: Vec<RawCiteOccurrence> = Vec::new();
+    let mut chapter_ids_by_scope: BTreeMap<String, Option<String>> = BTreeMap::new();
+
+    for part in &book.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                let scope_key = match config.bibliography.scope {
+                    BibliographyScope::Book => "book".to_owned(),
+                    BibliographyScope::Chapter => chapter.id.clone(),
+                };
+                chapter_ids_by_scope
+                    .entry(scope_key.clone())
+                    .or_insert_with(|| {
+                        if config.bibliography.scope == BibliographyScope::Chapter {
+                            Some(chapter.id.clone())
+                        } else {
+                            None
+                        }
+                    });
+                let mut cite_ordinal = 0usize;
+                collect_section_cites(
+                    &scope_key,
+                    &section.id,
+                    &section.blocks,
+                    &mut explicit_bibs,
+                    &mut cite_ordinal,
+                    &mut occurrences,
+                    &mut diagnostics,
+                );
+            }
+        }
+    }
+
+    if occurrences.is_empty() && config.bibliography.sources.is_empty() && explicit_bibs.is_empty()
+    {
+        return BibResolution {
+            citations: Vec::new(),
+            bibliographies: Vec::new(),
+            uses_bundled_csl: false,
+            diagnostics,
+        };
+    }
+
+    // Step 2: load BibTeX files in config order and detect case-sensitive duplicate keys (E0402).
+    let library = match load_bib_library(project_root, canon_root, &config.bibliography.sources) {
+        Ok(lib) => lib,
+        Err(mut errs) => {
+            diagnostics.append(&mut errs);
+            return BibResolution {
+                citations: Vec::new(),
+                bibliographies: Vec::new(),
+                uses_bundled_csl: false,
+                diagnostics,
+            };
+        }
+    };
+
+    if occurrences.is_empty() {
+        return BibResolution {
+            citations: Vec::new(),
+            bibliographies: Vec::new(),
+            uses_bundled_csl: false,
+            diagnostics,
+        };
+    }
+
+    // Step 3: load CSL style (built-in or project-local .csl file).
+    let style = match load_csl_style(
+        project_root,
+        canon_root,
+        config.bibliography.style.as_deref(),
+    ) {
+        Ok(s) => s,
+        Err(diag) => {
+            diagnostics.push(*diag);
+            return BibResolution {
+                citations: Vec::new(),
+                bibliographies: Vec::new(),
+                uses_bundled_csl: false,
+                diagnostics,
+            };
+        }
+    };
+    let locales = archive::locales();
+
+    // Group citation occurrences by scope while preserving book traversal order.
+    let mut scope_order: Vec<String> = Vec::new();
+    let mut by_scope: BTreeMap<String, Vec<&RawCiteOccurrence>> = BTreeMap::new();
+    for occ in &occurrences {
+        if !by_scope.contains_key(&occ.scope_key) {
+            scope_order.push(occ.scope_key.clone());
+        }
+        by_scope.entry(occ.scope_key.clone()).or_default().push(occ);
+    }
+
+    let mut resolved_citations: Vec<ResolvedCitation> = Vec::new();
+    let mut bibliographies: Vec<BibliographyOutput> = Vec::new();
+
+    for scope_key in scope_order {
+        let scope_occs = &by_scope[&scope_key];
+        let inline_section = explicit_bibs.get(&scope_key).cloned();
+        let chapter_id = chapter_ids_by_scope.get(&scope_key).cloned().flatten();
+        let target_href = if let Some(sec_id) = &inline_section {
+            format!("pages/{sec_id}.html")
+        } else if config.bibliography.scope == BibliographyScope::Chapter {
+            format!("chapters/{scope_key}-references.html")
+        } else {
+            "references.html".to_owned()
+        };
+
+        let mut driver = BibliographyDriver::new();
+        let mut valid_occs: Vec<(&RawCiteOccurrence, Vec<ResolvedCitationItem>)> = Vec::new();
+        let mut missing_in_scope = false;
+
+        for occ in scope_occs {
+            let mut hay_items = Vec::with_capacity(occ.items.len());
+            let mut res_items = Vec::with_capacity(occ.items.len());
+            let mut occ_ok = true;
+            for item in &occ.items {
+                let Some(entry) = library.get(&item.key) else {
+                    diagnostics.push(Diagnostic::error(
+                        "E0401",
+                        format!("找不到参考文献条目：{}", item.key),
+                        Some(occ.span.clone()),
+                    ));
+                    occ_ok = false;
+                    missing_in_scope = true;
+                    continue;
+                };
+                let locator = item.locator.as_ref().map(|(kind, payload)| {
+                    let loc = match kind {
+                        ParsedLocatorKind::Page => Locator::Page,
+                        ParsedLocatorKind::Chapter => Locator::Chapter,
+                    };
+                    SpecificLocator(loc, LocatorPayload::Str(payload.as_str()))
+                });
+                hay_items.push(CitationItem::with_locator(entry, locator));
+                let anchor = bib_anchor(&item.key);
+                res_items.push(ResolvedCitationItem {
+                    key: item.key.clone(),
+                    anchor: anchor.clone(),
+                    href: format!("{target_href}#{anchor}"),
+                });
+            }
+            if occ_ok {
+                driver.citation(CitationRequest::from_items(hay_items, &style, &locales));
+                valid_occs.push((occ, res_items));
+            }
+        }
+
+        if missing_in_scope || valid_occs.is_empty() {
+            continue;
+        }
+
+        let rendered = driver.finish(BibliographyRequest {
+            style: &style,
+            locale: None,
+            locale_files: &locales,
+        });
+
+        for ((occ, items), formatted) in valid_occs.into_iter().zip(rendered.citations) {
+            let mut text = String::new();
+            let _ = formatted
+                .citation
+                .write_buf(&mut text, BufWriteFormat::Plain);
+            resolved_citations.push(ResolvedCitation {
+                occurrence: occ.occurrence.clone(),
+                section: occ.section.clone(),
+                text,
+                items,
+                span: occ.span.clone(),
+            });
+        }
+
+        let mut entries = Vec::new();
+        if let Some(bib) = rendered.bibliography {
+            for item in bib.items {
+                let mut text = String::new();
+                let _ = item.content.write_buf(&mut text, BufWriteFormat::Plain);
+                let key = item.key.clone();
+                let anchor = bib_anchor(&key);
+                entries.push(BibliographyEntry { key, anchor, text });
+            }
+        }
+        bibliographies.push(BibliographyOutput {
+            scope_key,
+            target_href,
+            inline_section,
+            chapter_id,
+            entries,
+        });
+    }
+
+    BibResolution {
+        citations: resolved_citations,
+        bibliographies,
+        uses_bundled_csl: true,
+        diagnostics,
+    }
+}
+
+pub fn bib_anchor(key: &str) -> String {
+    let hash = sha256_hex(key.as_bytes());
+    format!("bib-{}", &hash[..12])
+}
+
+fn load_bib_library(
+    project_root: &Path,
+    canon_root: &Path,
+    sources: &[String],
+) -> Result<Library, Vec<Diagnostic>> {
+    let mut combined = String::new();
+    let mut seen_keys: BTreeSet<String> = BTreeSet::new();
+    let mut diags = Vec::new();
+
+    for src in sources {
+        let text = match read_safe_utf8(project_root, canon_root, src) {
+            Ok(s) => s,
+            Err(d) => {
+                diags.push(*d);
+                continue;
+            }
+        };
+        for key in scan_bibtex_keys(&text) {
+            if !seen_keys.insert(key.clone()) {
+                diags.push(Diagnostic::error(
+                    "E0402",
+                    format!("BibTeX 文献 key 重复：{key}"),
+                    Some(SourceSpan::new(src, 0, 0)),
+                ));
+            }
+        }
+        combined.push_str(&text);
+        combined.push('\n');
+    }
+
+    if !diags.is_empty() {
+        return Err(diags);
+    }
+    if combined.trim().is_empty() {
+        return Ok(Library::new());
+    }
+    from_biblatex_str(&combined).map_err(|errs| {
+        vec![Diagnostic::error(
+            "E0002",
+            format!("BibTeX 解析失败（{} 处语法错误）", errs.len()),
+            sources.first().map(|s| SourceSpan::new(s, 0, 0)),
+        )]
+    })
+}
+
+fn scan_bibtex_keys(text: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'@' {
+            i += 1;
+            let kind_start = i;
+            while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+                i += 1;
+            }
+            let kind = text[kind_start..i].to_ascii_lowercase();
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if !kind.is_empty()
+                && !matches!(kind.as_str(), "comment" | "preamble" | "string")
+                && matches!(bytes.get(i), Some(b'{' | b'('))
+            {
+                i += 1;
+                while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                let key_start = i;
+                while i < bytes.len() && !matches!(bytes[i], b',' | b'}' | b')' | b'\r' | b'\n') {
+                    i += 1;
+                }
+                let key = text[key_start..i].trim();
+                if !key.is_empty() {
+                    keys.push(key.to_owned());
+                }
+            }
+        } else {
+            i += 1;
+        }
+    }
+    keys
+}
+
+fn load_csl_style(
+    project_root: &Path,
+    canon_root: &Path,
+    configured: Option<&str>,
+) -> DiagResult<IndependentStyle> {
+    let style = match configured {
+        None | Some("gb-t-7714-2015-numeric") => ArchivedStyle::Gb77142015Numeric.get(),
+        Some("apa") => ArchivedStyle::AmericanPsychologicalAssociation.get(),
+        Some("ieee") => ArchivedStyle::by_name("ieee")
+            .unwrap_or(ArchivedStyle::Gb77142015Numeric)
+            .get(),
+        Some(rel_path) => {
+            let xml = read_safe_utf8(project_root, canon_root, rel_path)?;
+            Style::from_xml(&xml).map_err(|_| {
+                Box::new(Diagnostic::error(
+                    "E0002",
+                    format!("CSL 样式文件解析失败：{rel_path}"),
+                    Some(SourceSpan::new(rel_path, 0, 0)),
+                ))
+            })?
+        }
+    };
+    match style {
+        Style::Independent(ind) => Ok(ind),
+        Style::Dependent(_) => Err(Box::new(Diagnostic::error(
+            "E0002",
+            "暂不支持依赖型（dependent）CSL 样式，请提供独立 CSL 文件",
+            Some(SourceSpan::new("texel.toml", 0, 0)),
+        ))),
+    }
+}
+
+fn collect_section_cites(
+    scope_key: &str,
+    section_id: &str,
+    blocks: &[BlockIr],
+    explicit_bibs: &mut BTreeMap<String, String>,
+    cite_ordinal: &mut usize,
+    occurrences: &mut Vec<RawCiteOccurrence>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for block in blocks {
+        match &block.value {
+            BlockKind::Bibliography => {
+                if explicit_bibs.contains_key(scope_key) {
+                    diagnostics.push(Diagnostic::error(
+                        "E0103",
+                        "同一 bibliography 作用域内最多允许一处显式 ::: bibliography 块",
+                        Some(block.meta.span.clone()),
+                    ));
+                } else {
+                    explicit_bibs.insert(scope_key.to_owned(), section_id.to_owned());
+                }
+            }
+            BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    children,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
+            BlockKind::Table {
+                caption,
+                header,
+                rows,
+                ..
+            } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    caption,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+                for cell in header {
+                    collect_inline_cites(
+                        scope_key,
+                        section_id,
+                        cell,
+                        cite_ordinal,
+                        occurrences,
+                        diagnostics,
+                    );
+                }
+                for row in rows {
+                    for cell in row {
+                        collect_inline_cites(
+                            scope_key,
+                            section_id,
+                            cell,
+                            cite_ordinal,
+                            occurrences,
+                            diagnostics,
+                        );
+                    }
+                }
+            }
+            BlockKind::Figure { caption, .. } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    caption,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
+            BlockKind::FigureGroup {
+                caption, figures, ..
+            } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    caption,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+                for fig in figures {
+                    collect_inline_cites(
+                        scope_key,
+                        section_id,
+                        &fig.caption,
+                        cite_ordinal,
+                        occurrences,
+                        diagnostics,
+                    );
+                }
+            }
+            BlockKind::Environment { body, .. } => {
+                collect_section_cites(
+                    scope_key,
+                    section_id,
+                    body,
+                    explicit_bibs,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
+            BlockKind::List { items, .. } => {
+                for item in items {
+                    collect_section_cites(
+                        scope_key,
+                        section_id,
+                        item,
+                        explicit_bibs,
+                        cite_ordinal,
+                        occurrences,
+                        diagnostics,
+                    );
+                }
+            }
+            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                collect_section_cites(
+                    scope_key,
+                    section_id,
+                    children,
+                    explicit_bibs,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
+            BlockKind::Equation { .. }
+            | BlockKind::Code { .. }
+            | BlockKind::Output { .. }
+            | BlockKind::ThematicBreak => {}
+        }
+    }
+}
+
+fn collect_inline_cites(
+    scope_key: &str,
+    section_id: &str,
+    inlines: &[Inline],
+    cite_ordinal: &mut usize,
+    occurrences: &mut Vec<RawCiteOccurrence>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Citation { raw } => {
+                let occurrence = format!("{section_id}:cite:{}", *cite_ordinal);
+                *cite_ordinal += 1;
+                match parse_citation(raw, &inline.span) {
+                    Ok(items) => occurrences.push(RawCiteOccurrence {
+                        scope_key: scope_key.to_owned(),
+                        occurrence,
+                        section: section_id.to_owned(),
+                        items,
+                        span: inline.span.clone(),
+                    }),
+                    Err(d) => diagnostics.push(*d),
+                }
+            }
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    children,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
+            _ => {}
+        }
+    }
+}

@@ -1,0 +1,98 @@
+//! Static validation for TeX math expressions in M1.
+//! Full typesetting validation runs in the browser with KaTeX; Rust rejects
+//! TeX-owned numbering/labeling commands and auto-numbering environments.
+
+const FORBIDDEN_COMMANDS: &[&str] = &[
+    "label", "tag", "ref", "eqref", "pageref", "autoref", "cref", "Cref", "vref",
+];
+
+const FORBIDDEN_ENVS: &[&str] = &[
+    "equation",
+    "align",
+    "gather",
+    "multline",
+    "flalign",
+    "alignat",
+    "eqnarray",
+    "subequations",
+];
+
+pub fn validate_tex(tex: &str) -> Result<(), String> {
+    if tex.trim().is_empty() {
+        return Err("数学公式不能为空".into());
+    }
+    let bytes = tex.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' => {
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'\\' => {
+                i += 1;
+                if i >= bytes.len() {
+                    break;
+                }
+                if !bytes[i].is_ascii_alphabetic() {
+                    // Escaped symbol such as `\\`, `\%`, `\|`, `\,`.
+                    i += 1;
+                    continue;
+                }
+                let start = i;
+                while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+                    i += 1;
+                }
+                let cmd = &tex[start..i];
+                if FORBIDDEN_COMMANDS.contains(&cmd) {
+                    return Err(format!(
+                        "禁止在数学公式中使用 TeX 命令 \\{cmd}，请使用 Texel 属性与引用语法"
+                    ));
+                }
+                if cmd == "begin" {
+                    let mut j = i;
+                    while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                        j += 1;
+                    }
+                    if bytes.get(j) == Some(&b'{') {
+                        j += 1;
+                        let env_start = j;
+                        while j < bytes.len() && bytes[j] != b'}' {
+                            j += 1;
+                        }
+                        if j < bytes.len() {
+                            let env_name = tex[env_start..j].trim();
+                            if FORBIDDEN_ENVS.contains(&env_name) {
+                                return Err(format!(
+                                    "禁止在数学公式中使用自动编号环境 \\begin{{{env_name}}}，请改用 aligned/cases/matrix 等"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_tex;
+
+    #[test]
+    fn allows_common_math_and_rejects_tex_numbering() {
+        assert!(validate_tex(r"\int_a^b f(x)\,dx = F(b) - F(a)").is_ok());
+        assert!(validate_tex(r"\begin{aligned} a &= b \\ c &= d \end{aligned}").is_ok());
+        assert!(validate_tex(r"a \\ label").is_ok());
+        assert!(validate_tex(r"x^2 % \label{ignored}").is_ok());
+        assert!(validate_tex("").is_err());
+        assert!(validate_tex(r"x = 1 \label{eq1}").is_err());
+        assert!(validate_tex(r"x = 1 \tag{1}").is_err());
+        assert!(validate_tex(r"\eqref{eq1}").is_err());
+        assert!(validate_tex(r"\begin{equation}x=1\end{equation}").is_err());
+        assert!(validate_tex(r"\begin{align}a&=b\end{align}").is_err());
+    }
+}

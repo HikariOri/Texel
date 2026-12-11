@@ -1,0 +1,30 @@
+# Testing & acceptance
+Rust unit/integration + golden snapshots；Python pytest/真实 ipykernel；离线 Playwright E2E；Windows/Linux CI。固定随机种子、locale、fixture outputs；禁止依赖公网。每阶段必须新增回归 fixture，CI cargo fmt/check/clippy/test、Python pytest、pnpm test。黄金文件更新需人工 review，不得自动掩盖回归。
+| Case | 输入 | 预期 |
+|---|---|---|
+| T01 | 普通 Markdown + code 内 :::/@id | 保持字面，GFM 正常 |
+| T02 | 4 冒号外层、3 内层、中文 CRLF | 正确树 + span |
+| T03 | 未闭合块/重复属性 | E0101/E0102，无发布 |
+| T04 | 两文件定义与前向引用 | label 正确，href 可点 |
+| T05 | 重复 ID、缺引用 | E0202/E0201 两处位置 |
+| T06 | 插匿名 theorem，重排 section | 更新后号，不改 ID |
+| T07 | numbered=false | 不占 counter，format=number 报 E0205 |
+| T08 | 图组 areas 非矩形/缺图 | E0701/E0702 |
+| T09 | 图组+子图+普通图 | 1.1/1.1(a)/1.2 |
+| T10 | 表含公式 | 三线，无竖线，标题在上 |
+| T11 | BibTeX 重复/缺失、locator | E0402/E0401；CSL golden |
+| T12 | KaTeX / MathJax | 本地资源，锚点编号相同 |
+| T13 | 2 cells x=2 / print(x+1) | 3，未授权不执行 |
+| T14 | echo=false、output=false | 不显示相应项，隐藏对象不注册 |
+| T15 | 超时 / kernel crash | E0502，终止，旧产物保留 |
+| T16 | MIME Markdown 定理 / PNG | 正常符号与资产 |
+| T17 | Notebook script/evil SVG/path traversal | 无脚本，拒越界 |
+| T18 | graph 引用环/依赖环 | 前者合法，后者 W0601 |
+| T19 | full vs incremental | deterministic manifest files hashes 相同 |
+| T20 | 源/输出文件冲突 | 失败且不覆盖 |
+| T21 | 自定义环境 | 无须改 parser，编号与图谱正确 |
+| T22 | 目录跨 Part | global 与局部一致 |
+| T23 | Windows Unicode 路径 | 读取成功，大小写冲突拒绝 |
+诊断其余：E0104 unsupported nesting、E0105 heading mismatch、E0301 counter、E0501 untrusted、E0505 size、E0701 layout、E0702 asset；error 阻断发布，warning 不阻断，--json 有稳定 code/span。
+## 性能目标（待测，不是承诺）
+参考 i5/Ryzen 5 级 CPU、16GB RAM、SSD，记录 CPU/OS/版本。1000 sections、每页 2KiB、10k symbols，禁 notebook 执行：release clean build 目标 5s 内，峰值 RAM 512MiB 内；单页编辑后 1s 内（M6），graph local 300 nodes 交互 30fps；超标先 profile 不盲目优化。测试 100k symbols stress 不崩溃。离线 E2E 拦截网络请求；检查所有 href；截图仅辅助，DOM 断言优先。

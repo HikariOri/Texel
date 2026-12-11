@@ -1,0 +1,371 @@
+//! Stack-delimited Texel blocks with original UTF-8 offsets and owned Markdown AST.
+mod attributes;
+pub mod citations;
+mod markdown;
+pub mod refs;
+pub mod tex;
+
+pub fn parse_inline_fragment(
+    source_id: &str,
+    text: &str,
+    base_offset: usize,
+) -> (Vec<Inline>, Vec<Diagnostic>) {
+    let synthetic = SourceFile::new(source_id, text.to_owned());
+    let (blocks, mut diags) = markdown::parse(&synthetic, 0..text.len());
+    let mut inlines = Vec::new();
+    for block in blocks {
+        if let Block::Paragraph { children } = block.value {
+            inlines.extend(children);
+        }
+    }
+    shift_inline_spans(&mut inlines, base_offset);
+    for d in &mut diags {
+        if let Some(span) = &mut d.primary {
+            span.start += base_offset;
+            span.end += base_offset;
+        }
+    }
+    (inlines, diags)
+}
+
+fn shift_inline_spans(inlines: &mut [Inline], offset: usize) {
+    for inline in inlines {
+        inline.span.start += offset;
+        inline.span.end += offset;
+        match &mut inline.value {
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. }
+            | InlineKind::Image { children, .. } => shift_inline_spans(children, offset),
+            _ => {}
+        }
+    }
+}
+use pulldown_cmark::{Event, Options, Parser, Tag};
+use std::collections::BTreeMap;
+use std::ops::Range;
+use texel_core::*;
+
+pub(crate) fn options() -> Options {
+    Options::ENABLE_TABLES
+        | Options::ENABLE_MATH
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_FOOTNOTES
+}
+pub fn parse(source: &SourceFile) -> ParseResult {
+    parse_with_envs(source, &BTreeMap::new())
+}
+
+pub fn parse_with_envs(
+    source: &SourceFile,
+    custom_envs: &BTreeMap<String, EnvironmentConfig>,
+) -> ParseResult {
+    let events: Vec<_> = Parser::new_ext(&source.text, options())
+        .into_offset_iter()
+        .collect();
+    let protected = events
+        .iter()
+        .filter_map(|(e, r)| match e {
+            Event::Start(Tag::CodeBlock(_)) | Event::Code(_) | Event::InlineMath(_) => {
+                Some(r.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    let containers = events
+        .iter()
+        .filter_map(|(e, r)| match e {
+            Event::Start(Tag::BlockQuote(_) | Tag::List(_)) => Some(r.clone()),
+            _ => None,
+        })
+        .collect();
+    let mut start = 0;
+    let lines = source
+        .text
+        .split_inclusive('\n')
+        .map(|s| {
+            let r = start..start + s.len();
+            start += s.len();
+            r
+        })
+        .collect();
+    let mut scanner = Scanner {
+        source,
+        lines,
+        protected,
+        containers,
+        custom_envs,
+        diagnostics: vec![],
+    };
+    let mut i = 0;
+    let (blocks, _) = scanner.blocks(&mut i, None, 0);
+    for diagnostic in &mut scanner.diagnostics {
+        if let Some(span) = &diagnostic.primary {
+            diagnostic.position = source.position(span.start);
+        }
+    }
+    ParseResult {
+        ast: Document {
+            source: source.id.clone(),
+            blocks,
+        },
+        diagnostics: scanner.diagnostics,
+    }
+}
+
+struct Scanner<'a> {
+    source: &'a SourceFile,
+    lines: Vec<Range<usize>>,
+    protected: Vec<Range<usize>>,
+    containers: Vec<Range<usize>>,
+    custom_envs: &'a BTreeMap<String, EnvironmentConfig>,
+    diagnostics: Vec<Diagnostic>,
+}
+impl Scanner<'_> {
+    fn span(&self, r: Range<usize>) -> SourceSpan {
+        SourceSpan::new(&self.source.id, r.start, r.end)
+    }
+    fn invalid(&mut self, code: &str, message: &str, r: Range<usize>) -> AstNode {
+        self.diagnostics
+            .push(Diagnostic::error(code, message, Some(self.span(r.clone()))));
+        AstNode {
+            span: self.span(r.clone()),
+            value: Block::Invalid {
+                raw: self.source.text[r].into(),
+            },
+        }
+    }
+    fn flush(&mut self, result: &mut Vec<AstNode>, range: Range<usize>) {
+        if range.is_empty() {
+            return;
+        }
+        let (mut nodes, mut diagnostics) = markdown::parse(self.source, range);
+        result.append(&mut nodes);
+        self.diagnostics.append(&mut diagnostics);
+    }
+    fn blocks(
+        &mut self,
+        i: &mut usize,
+        expected: Option<usize>,
+        depth: usize,
+    ) -> (Vec<AstNode>, bool) {
+        let mut result = vec![];
+        let mut plain = self
+            .lines
+            .get(*i)
+            .map_or(self.source.text.len(), |r| r.start);
+        while *i < self.lines.len() {
+            let range = self.lines[*i].clone();
+            let line = self.source.text[range.clone()].trim_end_matches(['\r', '\n']);
+            if self.protected.iter().any(|r| r.contains(&range.start)) {
+                *i += 1;
+                continue;
+            }
+            if self.containers.iter().any(|r| r.contains(&range.start))
+                && let Some(pos) = line.find(":::")
+                && pos > 0
+                && line[..pos].bytes().all(|b| {
+                    b.is_ascii_whitespace() || b.is_ascii_digit() || b">*+-.()".contains(&b)
+                })
+            {
+                let after = &line[pos..];
+                let w = after.bytes().take_while(|&b| b == b':').count();
+                if after[w..].starts_with(' ') {
+                    self.flush(&mut result, plain..range.start);
+                    result.push(self.invalid("E0104", "列表或引用内不支持自定义块", range.clone()));
+                    *i += 1;
+                    plain = range.end;
+                    continue;
+                }
+            }
+            if line == "$$" {
+                self.flush(&mut result, plain..range.start);
+                let content = range.end;
+                *i += 1;
+                let mut close = None;
+                while *i < self.lines.len() {
+                    let r = self.lines[*i].clone();
+                    let closing = self.source.text[r.clone()].trim_end_matches(['\r', '\n']);
+                    if closing == "$$" || closing.starts_with("$$ ") {
+                        close = Some(r);
+                        break;
+                    }
+                    *i += 1;
+                }
+                if let Some(r) = close {
+                    let raw = self.source.text[r.clone()].trim_end_matches(['\r', '\n']);
+                    let (attrs, mut errors) =
+                        attributes::parse(&self.source.id, &raw[2..], r.start + 2, "equation");
+                    let node_span = range.start..r.end;
+                    let tex_str = self.source.text[content..r.start].to_owned();
+                    if let Err(msg) = tex::validate_tex(&tex_str) {
+                        errors.push(Diagnostic::error(
+                            "E0103",
+                            msg,
+                            Some(self.span(node_span.clone())),
+                        ));
+                    }
+                    if errors.is_empty() {
+                        result.push(AstNode {
+                            span: self.span(node_span),
+                            value: Block::DisplayMath {
+                                tex: tex_str,
+                                attrs,
+                            },
+                        });
+                    } else {
+                        self.diagnostics.append(&mut errors);
+                        result.push(AstNode {
+                            span: self.span(node_span.clone()),
+                            value: Block::Invalid {
+                                raw: self.source.text[node_span].into(),
+                            },
+                        });
+                    }
+                    *i += 1;
+                    plain = r.end;
+                    continue;
+                }
+                result.push(self.invalid(
+                    "E0101",
+                    "行间数学未闭合",
+                    range.start..self.source.text.len(),
+                ));
+                plain = self.source.text.len();
+                break;
+            }
+            let width = line.bytes().take_while(|&b| b == b':').count();
+            if width < 3 {
+                *i += 1;
+                continue;
+            }
+            let rest = &line[width..];
+            if rest.is_empty() {
+                self.flush(&mut result, plain..range.start);
+                if expected == Some(width) {
+                    *i += 1;
+                    return (result, true);
+                }
+                result.push(self.invalid(
+                    "E0101",
+                    "关闭 fence 长度不匹配或没有对应开块",
+                    range.clone(),
+                ));
+                *i += 1;
+                plain = range.end;
+                continue;
+            }
+            if !rest.starts_with(' ') {
+                *i += 1;
+                continue;
+            }
+            self.flush(&mut result, plain..range.start);
+            if depth >= 128 {
+                result.push(self.invalid(
+                    "E0106",
+                    "扩展块嵌套超过 128 层",
+                    range.start..self.source.text.len(),
+                ));
+                *i = self.lines.len();
+                return (result, false);
+            }
+            let header = rest.trim_start_matches(' ');
+            let kind_end = header.find(char::is_whitespace).unwrap_or(header.len());
+            let env = header[..kind_end].to_owned();
+            let attrs_start = range.start + line.len() - header.len() + kind_end;
+            let mut header_end = range.end;
+            let mut brace = 0_i32;
+            let mut quoted = false;
+            let mut escape = false;
+            let mut scan_start = attrs_start;
+            loop {
+                for ch in self.source.text[scan_start..header_end].chars() {
+                    if escape {
+                        escape = false;
+                        continue;
+                    }
+                    if quoted && ch == '\\' {
+                        escape = true;
+                        continue;
+                    }
+                    if ch == '"' {
+                        quoted = !quoted;
+                    }
+                    if !quoted {
+                        if ch == '{' {
+                            brace += 1;
+                        }
+                        if ch == '}' {
+                            brace -= 1;
+                        }
+                    }
+                }
+                *i += 1;
+                if (brace <= 0 && !quoted) || *i >= self.lines.len() {
+                    break;
+                }
+                scan_start = header_end;
+                header_end = self.lines[*i].end;
+            }
+            let custom_env = self.custom_envs.get(&env);
+            let (attrs, mut errors) = attributes::parse_with_custom(
+                &self.source.id,
+                &self.source.text[attrs_start..header_end],
+                attrs_start,
+                &env,
+                custom_env,
+            );
+            if !ENVIRONMENTS.contains(&env.as_str())
+                && !CONTAINERS.contains(&env.as_str())
+                && custom_env.is_none()
+            {
+                errors.push(Diagnostic::error(
+                    "E0103",
+                    "未知环境或容器类型",
+                    Some(self.span(range.clone())),
+                ));
+            }
+            if expected.is_some_and(|outer| width >= outer) {
+                errors.push(Diagnostic::error(
+                    "E0101",
+                    "嵌套 fence 必须短于外层",
+                    Some(self.span(range.clone())),
+                ));
+            }
+            let (children, closed) = self.blocks(i, Some(width), depth + 1);
+            let end = if *i == 0 {
+                header_end
+            } else {
+                self.lines.get(*i - 1).map_or(header_end, |r| r.end)
+            };
+            if !closed {
+                errors.push(Diagnostic::error(
+                    "E0101",
+                    "自定义块未闭合",
+                    Some(self.span(range.start..end)),
+                ));
+            }
+            let value = if errors.is_empty() {
+                Block::Container {
+                    env,
+                    attrs,
+                    children,
+                }
+            } else {
+                Block::Invalid {
+                    raw: self.source.text[range.start..end].into(),
+                }
+            };
+            self.diagnostics.append(&mut errors);
+            result.push(AstNode {
+                span: self.span(range.start..end),
+                value,
+            });
+            plain = end;
+        }
+        self.flush(&mut result, plain..self.source.text.len());
+        (result, expected.is_none())
+    }
+}

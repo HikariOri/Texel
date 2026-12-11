@@ -1,0 +1,75 @@
+<p align="center">
+  <img src="docs/assets/texel-logo.svg" alt="Texel" height="72">
+</p>
+
+<p align="center">
+  <b>把结构化的数学笔记编译成可离线阅读的 HTML —— 带编号、交叉引用、文献与可交互的知识图谱。</b><br>
+  <sub>Compile structured math notes (Markdown + Jupyter) into an offline HTML site with numbering, references, citations and an Obsidian-style interactive graph.</sub>
+</p>
+
+---
+
+## 特性
+
+- **纯 CLI**：`texel init / check / build / graph / watch / serve / trust`，无 GUI、无网络依赖。
+- **Markdown 与 `.ipynb`**：CommonMark + GFM，加上定理 / 定义 / 证明等 17 种环境（可声明式自定义）、公式、三线表、图片与图组。
+- **自动编号与引用**：编号、`@thm-xxx` 交叉引用、BibTeX/CSL 文献都由编译器产生，支持前向与跨页引用。
+- **交互式知识图谱**：像 Obsidian 一样的力导向图，拖拽 / 缩放 / 悬停高亮邻居 / 点击预览 / 双击跳转，另有反向链接、悬停预览与对象搜索。
+- **light / dark 主题**：跟随系统，可手动切换并记住选择；公式、代码与图谱同步换色。
+- **离线、可复现**：KaTeX / MathJax / Cytoscape 全部内置；严格 CSP；输出字节级确定；增量构建。
+- **安全**：不改源文件，拒绝符号链接与越界路径，HTML/SVG 净化，Notebook 默认不执行（`--execute` 需显式信任）。
+
+## 快速开始
+
+```bash
+# 构建（或从 Releases 下载发行包）
+cargo build --release --locked --bin texel
+
+# 新建并构建一个项目
+texel init my-notes
+texel build --project my-notes          # 输出 my-notes/dist/html
+texel serve --project my-notes --watch  # 本机预览
+
+# 看看 demo：覆盖全部功能
+texel build --project examples/demo
+```
+
+## 文档
+
+| | |
+|---|---|
+| 📖 [使用手册](docs/manual/README.md) | 安装、配置、语法、Notebook、图谱、命令参考、诊断码 |
+| 🧪 [Demo 项目](examples/demo/README.md) | 展示全部功能的示例笔记 |
+| 📐 [规范](docs/spec) | 语言 / 配置 / IR / 图谱 / Notebook / 编号 / 引用 / 扩展 |
+| 🏗 [设计](docs/design) | PRD、架构、技术栈、路线图、测试 |
+| 🧾 [ADR](docs/adr) 与 [里程碑报告](docs/milestones) | 决策与验收证据 |
+| 🎨 [Logo](docs/assets) | `texel-logo.svg`、`texel-mark.svg` |
+
+## 仓库结构
+
+```
+crates/        Rust 工作区：core · parser · compiler · render-html · cli
+workers/python Notebook 执行 worker（外部进程）
+examples/demo  完整示例项目
+tests/         pytest、Playwright 与 fixtures
+docs/          手册、规范、设计、ADR、里程碑报告
+scripts/       package.py（打包发行）、audit.py（依赖审计）
+vendor/        打补丁的第三方依赖
+```
+
+## 开发
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+cargo test --workspace --locked --offline
+python -m pytest tests -q          # 需先 cargo build，并安装 workers/python/requirements.lock
+pnpm install && pnpm test          # 离线浏览器验收（Playwright）
+python scripts/package.py          # 生成 dist/texel-<版本>-<平台> 发行包
+```
+
+依赖已锁定且默认离线（`.cargo/config.toml`），首次需 `cargo fetch --locked --config net.offline=false`。贡献前请阅读 [AGENTS.md](AGENTS.md) 与 [测试规范](docs/design/TESTING.md)。CI 见 [`.github/workflows`](.github/workflows)；推送 `v*` 标签会自动构建 Windows / Linux / macOS 发行包。
+
+## 许可证
+
+项目代码与文档采用 [MIT 许可证](LICENSE)。第三方依赖与 vendor 内容保留各自许可证，见 [依赖许可清单](docs/milestones/m0/LICENSES.md)。

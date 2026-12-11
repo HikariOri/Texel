@@ -1,0 +1,698 @@
+//! UI-independent compiler service: multi-page load, incremental parse/render cache, cancellation, watch, serve, and safe publish.
+
+mod assets;
+mod bib;
+pub mod fs_safe;
+mod graph;
+mod incremental;
+mod lower;
+mod notebook;
+mod notebook_proc;
+mod notebook_trust;
+mod number;
+mod publish;
+mod resolve;
+pub mod serve;
+pub mod watch;
+
+pub use graph::{all_backlinks_by_target, query_backlinks, query_local_graph};
+pub use notebook::trust_notebook;
+pub use serve::PreviewServer;
+pub use watch::{WatchOptions, run_watch};
+
+use crate::assets::AssetStore;
+use crate::fs_safe::{
+    check_root_dir, is_symlink_or_reparse, paths_overlap, read_safe_utf8, sha256_hex,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use texel_core::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuildMode {
+    Check,
+    Build,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildProgress {
+    pub job_id: u64,
+    pub generation: u64,
+    pub phase: String,
+    pub current: usize,
+    pub total: usize,
+}
+
+#[derive(Clone)]
+pub struct BuildRequest {
+    pub project_root: PathBuf,
+    pub mode: BuildMode,
+    pub execute: bool,
+    pub no_cache: bool,
+    pub renderer_override: Option<String>,
+    pub job_id: u64,
+    pub generation: u64,
+    pub cancel: Option<Arc<AtomicBool>>,
+    pub progress: Option<Arc<dyn Fn(BuildProgress) + Send + Sync>>,
+}
+
+impl BuildRequest {
+    pub fn simple(project_root: PathBuf, mode: BuildMode) -> Self {
+        Self {
+            project_root,
+            mode,
+            execute: false,
+            no_cache: false,
+            renderer_override: None,
+            job_id: 0,
+            generation: 0,
+            cancel: None,
+            progress: None,
+        }
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+
+    fn emit_progress(&self, phase: &str, current: usize, total: usize) {
+        if let Some(cb) = &self.progress {
+            cb(BuildProgress {
+                job_id: self.job_id,
+                generation: self.generation,
+                phase: phase.to_owned(),
+                current,
+                total,
+            });
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildStatus {
+    Ok,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildStats {
+    pub sections: usize,
+    pub blocks: usize,
+    pub errors: usize,
+    pub warnings: usize,
+    #[serde(default)]
+    pub parse_cache_hits: usize,
+    #[serde(default)]
+    pub reused_pages: usize,
+    #[serde(default)]
+    pub rendered_pages: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BuildReport {
+    pub status: BuildStatus,
+    pub diagnostics: Vec<Diagnostic>,
+    pub ir: Option<BookIr>,
+    pub resolved: Option<ResolvedBook>,
+    pub manifest: Option<Manifest>,
+    pub stats: BuildStats,
+    /// True when failure is a CLI/configuration error (exit code 2).
+    #[serde(skip)]
+    pub is_config_error: bool,
+}
+
+fn project_publish_lock(canon_root: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<BTreeMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    let table = LOCKS.get_or_init(|| Mutex::new(BTreeMap::new()));
+    let mut guard = table
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(
+        guard
+            .entry(canon_root.to_path_buf())
+            .or_insert_with(|| Arc::new(Mutex::new(()))),
+    )
+}
+
+pub struct Compiler;
+
+impl Compiler {
+    pub fn run(request: &BuildRequest, backend: &dyn OutputBackend) -> BuildReport {
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+        request.emit_progress("load", 0, 1);
+
+        if let Some(renderer) = &request.renderer_override
+            && renderer != "katex"
+            && renderer != "mathjax"
+        {
+            return config_failure(Diagnostic::error(
+                "E0002",
+                format!("未知 renderer 参数：{renderer}（仅支持 katex 或 mathjax）"),
+                None,
+            ));
+        }
+
+        let canon_root = match check_root_dir(&request.project_root) {
+            Ok(p) => p,
+            Err(d) => return runtime_failure(vec![*d]),
+        };
+
+        let config_raw = match read_safe_utf8(&request.project_root, &canon_root, "texel.toml") {
+            Ok(s) => s,
+            Err(d) => return config_failure(*d),
+        };
+        let book_raw = match read_safe_utf8(&request.project_root, &canon_root, "book.toml") {
+            Ok(s) => s,
+            Err(d) => return config_failure(*d),
+        };
+
+        let mut config = match parse_config(&config_raw) {
+            Ok(c) => c,
+            Err(d) => return config_failure(*d),
+        };
+        if let Some(renderer) = &request.renderer_override {
+            config.math.renderer = renderer.clone();
+        }
+        let book_cfg = match parse_book(&book_raw) {
+            Ok(b) => b,
+            Err(d) => return config_failure(*d),
+        };
+
+        let style_overlaps = config
+            .bibliography
+            .style
+            .as_deref()
+            .filter(|s| s.ends_with(".csl"))
+            .is_some_and(|s| paths_overlap(&config.project.output, s));
+        if paths_overlap(&config.project.output, "texel.toml")
+            || paths_overlap(&config.project.output, "book.toml")
+            || paths_overlap(&config.project.output, ".texel")
+            || style_overlaps
+            || config
+                .bibliography
+                .sources
+                .iter()
+                .any(|b| paths_overlap(&config.project.output, b))
+            || config
+                .notebook
+                .inputs
+                .iter()
+                .any(|i| paths_overlap(&config.project.output, i))
+        {
+            return config_failure(Diagnostic::error(
+                "E0002",
+                "project.output 不得与配置、.texel、文献源、样式或 notebook.inputs 路径重叠",
+                Some(SourceSpan::new("texel.toml", 0, 0)),
+            ));
+        }
+        let mut total_sections = 0usize;
+        for part in &book_cfg.parts {
+            for chapter in &part.chapters {
+                for section in &chapter.sections {
+                    total_sections += 1;
+                    if paths_overlap(&config.project.output, &section.source) {
+                        return config_failure(Diagnostic::error(
+                            "E0002",
+                            format!("project.output 不得与源文件路径重叠：{}", section.source),
+                            Some(SourceSpan::new("texel.toml", 0, 0)),
+                        ));
+                    }
+                }
+            }
+        }
+        request.emit_progress("load", 1, 1);
+
+        let mut source_files: BTreeMap<String, SourceFile> = BTreeMap::new();
+        let mut diagnostics: Vec<Diagnostic> = Vec::new();
+        let mut ir_parts: Vec<PartIr> = Vec::with_capacity(book_cfg.parts.len());
+        let mut page_ids: Vec<String> = Vec::new();
+        let mut asset_store = AssetStore::default();
+        let mut section_count = 0usize;
+        let mut block_count = 0usize;
+        let mut parse_cache_hits = 0usize;
+
+        for part in &book_cfg.parts {
+            let mut ir_chapters = Vec::with_capacity(part.chapters.len());
+            for chapter in &part.chapters {
+                let mut ir_sections = Vec::with_capacity(chapter.sections.len());
+                for section in &chapter.sections {
+                    if request.is_cancelled() {
+                        return cancelled_report();
+                    }
+                    request.emit_progress("prepare_parse", section_count, total_sections);
+                    let source_text =
+                        match read_safe_utf8(&request.project_root, &canon_root, &section.source) {
+                            Ok(s) => s,
+                            Err(d) => {
+                                if d.code == "E0002" {
+                                    return config_failure(*d);
+                                }
+                                return runtime_failure(vec![*d]);
+                            }
+                        };
+                    let (sec_ir, source_file) = if section.source.ends_with(".ipynb") {
+                        let (sec_ir, nb_diags) = notebook::compile_notebook_section(
+                            section,
+                            &source_text,
+                            &config,
+                            &request.project_root,
+                            &canon_root,
+                            request.execute,
+                            request.no_cache,
+                            &mut asset_store,
+                        );
+                        diagnostics.extend(nb_diags);
+                        (sec_ir, SourceFile::new(section.source.clone(), source_text))
+                    } else {
+                        let parse_key = incremental::compute_parse_cache_key(
+                            &section.source,
+                            &source_text,
+                            &config,
+                        );
+                        let source_file = SourceFile::new(section.source.clone(), source_text);
+                        let parsed = if !request.no_cache
+                            && let Some(cached) =
+                                incremental::load_parse_cache(&request.project_root, &parse_key)
+                        {
+                            parse_cache_hits += 1;
+                            cached
+                        } else {
+                            let fresh =
+                                texel_parser::parse_with_envs(&source_file, &config.environments);
+                            if !request.no_cache {
+                                incremental::save_parse_cache(
+                                    &request.project_root,
+                                    &parse_key,
+                                    &fresh,
+                                );
+                            }
+                            fresh
+                        };
+                        let (sec_ir, lower_diags) = lower::lower_section(
+                            section,
+                            &parsed.ast,
+                            &config,
+                            &request.project_root,
+                            &canon_root,
+                            &mut asset_store,
+                        );
+                        diagnostics.extend(parsed.diagnostics);
+                        diagnostics.extend(lower_diags);
+                        (sec_ir, source_file)
+                    };
+                    section_count += 1;
+                    block_count += sec_ir.blocks.len();
+                    page_ids.push(section.id.clone());
+                    source_files.insert(section.source.clone(), source_file);
+                    ir_sections.push(sec_ir);
+                }
+                ir_chapters.push(ChapterIr {
+                    id: chapter.id.clone(),
+                    title: chapter.title.clone(),
+                    sections: ir_sections,
+                });
+            }
+            ir_parts.push(PartIr {
+                id: part.id.clone(),
+                title: part.title.clone(),
+                chapters: ir_chapters,
+            });
+        }
+        request.emit_progress("prepare_parse", total_sections, total_sections);
+
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+        request.emit_progress("resolve_graph", 0, 1);
+
+        let book_ir = BookIr {
+            schema_version: 1,
+            parts: ir_parts,
+        };
+        let (resolved, resolve_diags) =
+            resolve::resolve_book(book_ir.clone(), &config, &request.project_root, &canon_root);
+        diagnostics.extend(resolve_diags);
+
+        for d in &mut diagnostics {
+            if d.position.is_none()
+                && let Some(span) = &d.primary
+                && let Some(sf) = source_files.get(&span.source)
+            {
+                d.position = sf.position(span.start);
+            }
+        }
+        sort_diagnostics(&mut diagnostics);
+        request.emit_progress("resolve_graph", 1, 1);
+
+        let errors = diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .count();
+        let warnings = diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Warning)
+            .count();
+
+        let stats = BuildStats {
+            sections: section_count,
+            blocks: block_count,
+            errors,
+            warnings,
+            parse_cache_hits,
+            reused_pages: 0,
+            rendered_pages: 0,
+        };
+
+        if errors > 0 {
+            return BuildReport {
+                status: BuildStatus::Failed,
+                diagnostics,
+                ir: Some(book_ir),
+                resolved: Some(resolved),
+                manifest: None,
+                stats,
+                is_config_error: false,
+            };
+        }
+
+        if request.mode == BuildMode::Check {
+            return BuildReport {
+                status: BuildStatus::Ok,
+                diagnostics,
+                ir: Some(book_ir),
+                resolved: Some(resolved),
+                manifest: None,
+                stats,
+                is_config_error: false,
+            };
+        }
+
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+        request.emit_progress("render", 0, 1);
+
+        let (prev_hashes, cached_bytes) = if request.no_cache {
+            (BTreeMap::new(), BTreeMap::new())
+        } else {
+            incremental::load_render_cache(&request.project_root)
+        };
+
+        let render_out =
+            match backend.render_incremental(&resolved, &config, &prev_hashes, &cached_bytes) {
+                Ok(out) => out,
+                Err(d) => {
+                    diagnostics.push(*d);
+                    sort_diagnostics(&mut diagnostics);
+                    return BuildReport {
+                        status: BuildStatus::Failed,
+                        diagnostics,
+                        ir: Some(book_ir),
+                        resolved: Some(resolved),
+                        manifest: None,
+                        stats: BuildStats {
+                            errors: errors + 1,
+                            ..stats
+                        },
+                        is_config_error: false,
+                    };
+                }
+            };
+        request.emit_progress("render", 1, 1);
+
+        let mut artifacts = render_out.artifacts;
+        let final_stats = BuildStats {
+            reused_pages: render_out.reused_pages,
+            rendered_pages: render_out.rendered_pages,
+            ..stats
+        };
+
+        artifacts.extend(asset_store.into_artifacts());
+        for (name, bytes_res) in [
+            ("ir.json", to_pretty_json_bytes(&resolved.book)),
+            ("resolved.json", to_pretty_json_bytes(&resolved)),
+            ("symbols.json", to_pretty_json_bytes(&resolved.symbols)),
+            ("graph.json", to_pretty_json_bytes(&resolved.graph)),
+            ("search.json", to_pretty_json_bytes(&resolved.search)),
+        ] {
+            let Ok(bytes) = bytes_res else {
+                return runtime_failure(vec![Diagnostic::error(
+                    "E0003",
+                    format!("序列化 {name} 失败"),
+                    None,
+                )]);
+            };
+            artifacts.push(Artifact {
+                path: name.into(),
+                bytes,
+            });
+        }
+        artifacts.sort_by(|a, b| a.path.cmp(&b.path));
+
+        if let Err(d) = publish::verify_artifacts(&artifacts) {
+            diagnostics.push(*d);
+            sort_diagnostics(&mut diagnostics);
+            return BuildReport {
+                status: BuildStatus::Failed,
+                diagnostics,
+                ir: Some(book_ir),
+                resolved: Some(resolved),
+                manifest: None,
+                stats: BuildStats {
+                    errors: errors + 1,
+                    ..final_stats
+                },
+                is_config_error: false,
+            };
+        }
+
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+        request.emit_progress("emit", 0, 1);
+
+        let config_hash = sha256_hex(
+            format!(
+                "renderer={}\ntexel.toml\n{config_raw}\n---\nbook.toml\n{book_raw}\n",
+                config.math.renderer
+            )
+            .as_bytes(),
+        );
+        let manifest = publish::build_manifest(config_hash, &artifacts, page_ids);
+
+        // Enforce single-publisher per project root.
+        let lock = project_publish_lock(&canon_root);
+        let _publish_guard = lock.lock().unwrap_or_else(|p| p.into_inner());
+        if request.is_cancelled() {
+            return cancelled_report();
+        }
+
+        if let Err(d) = publish::publish(
+            &request.project_root,
+            &config.project.output,
+            &artifacts,
+            &manifest,
+        ) {
+            diagnostics.push(*d);
+            sort_diagnostics(&mut diagnostics);
+            return BuildReport {
+                status: BuildStatus::Failed,
+                diagnostics,
+                ir: Some(book_ir),
+                resolved: Some(resolved),
+                manifest: None,
+                stats: BuildStats {
+                    errors: errors + 1,
+                    ..final_stats
+                },
+                is_config_error: false,
+            };
+        }
+
+        if !request.no_cache {
+            incremental::save_render_cache(
+                &request.project_root,
+                &render_out.page_hashes,
+                &artifacts,
+            );
+        }
+        request.emit_progress("emit", 1, 1);
+
+        BuildReport {
+            status: BuildStatus::Ok,
+            diagnostics,
+            ir: Some(book_ir),
+            resolved: Some(resolved),
+            manifest: Some(manifest),
+            stats: final_stats,
+            is_config_error: false,
+        }
+    }
+}
+
+fn cancelled_report() -> BuildReport {
+    BuildReport {
+        status: BuildStatus::Cancelled,
+        diagnostics: Vec::new(),
+        ir: None,
+        resolved: None,
+        manifest: None,
+        stats: BuildStats::default(),
+        is_config_error: false,
+    }
+}
+
+fn to_pretty_json_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, serde_json::Error> {
+    let mut s = serde_json::to_string_pretty(value)?;
+    s.push('\n');
+    Ok(s.into_bytes())
+}
+
+pub fn init_project(target_dir: &Path) -> DiagResult<()> {
+    let err = |code, msg| Box::new(Diagnostic::error(code, msg, None));
+    match fs::symlink_metadata(target_dir) {
+        Ok(meta) => {
+            if is_symlink_or_reparse(&meta) || !meta.is_dir() {
+                return Err(err(
+                    "E0003",
+                    "init 目标不是普通目录（或为符号链接/重解析点）",
+                ));
+            }
+            let mut entries =
+                fs::read_dir(target_dir).map_err(|_| err("E0003", "无法读取 init 目标目录"))?;
+            if entries.next().is_some() {
+                return Err(err(
+                    "E0002",
+                    "init 只允许新建目录或空目录，拒绝覆盖已有内容",
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(target_dir).map_err(|_| err("E0003", "无法创建 init 目标目录"))?;
+        }
+        Err(_) => {
+            return Err(err("E0003", "无法检查 init 目标目录"));
+        }
+    }
+
+    let notes_dir = target_dir.join("notes");
+    fs::create_dir_all(&notes_dir).map_err(|_| err("E0003", "无法创建 notes 目录"))?;
+
+    let texel_toml = concat!(
+        "schema_version = 1\n",
+        "\n",
+        "[project]\n",
+        "title = \"Texel 示例\"\n",
+        "language = \"zh-CN\"\n",
+        "output = \"dist/html\"\n",
+        "\n",
+        "[math]\n",
+        "renderer = \"mathjax\"\n",
+        "strict = true\n",
+        "\n",
+        "[math.macros]\n",
+        "RR = \"\\\\mathbb{R}\"\n",
+        "\n",
+        "[theme]\n",
+        "name = \"default\"\n",
+    );
+
+    let book_toml = concat!(
+        "schema_version = 1\n",
+        "\n",
+        "[[parts]]\n",
+        "id = \"part-main\"\n",
+        "title = \"正文\"\n",
+        "\n",
+        "[[parts.chapters]]\n",
+        "id = \"ch-intro\"\n",
+        "title = \"导论\"\n",
+        "\n",
+        "[[parts.chapters.sections]]\n",
+        "id = \"sec-intro\"\n",
+        "title = \"入门\"\n",
+        "source = \"notes/intro.md\"\n",
+    );
+
+    let intro_md = concat!(
+        "# 入门\n",
+        "\n",
+        "欢迎使用 Texel。行内公式示例：$x \\in \\RR$ 与 $\\|x\\|$。\n",
+        "\n",
+        ":::: theorem {#thm-sample title=\"示例定理\"}\n",
+        "若 $f$ 在 $[a,b]$ 上连续且 $F'=f$，则\n",
+        "\n",
+        "$$\n",
+        "\\int_a^b f(x)\\,dx = F(b) - F(a)\n",
+        "$$ {#eq-sample}\n",
+        "\n",
+        "::: proof {of=\"thm-sample\"}\n",
+        "证明正文。\n",
+        ":::\n",
+        "::::\n",
+    );
+
+    fs::write(target_dir.join("texel.toml"), texel_toml)
+        .map_err(|_| err("E0003", "写入 texel.toml 失败"))?;
+    fs::write(target_dir.join("book.toml"), book_toml)
+        .map_err(|_| err("E0003", "写入 book.toml 失败"))?;
+    fs::write(notes_dir.join("intro.md"), intro_md)
+        .map_err(|_| err("E0003", "写入 notes/intro.md 失败"))?;
+
+    Ok(())
+}
+
+fn config_failure(diag: Diagnostic) -> BuildReport {
+    BuildReport {
+        status: BuildStatus::Failed,
+        diagnostics: vec![diag],
+        ir: None,
+        resolved: None,
+        manifest: None,
+        stats: BuildStats {
+            errors: 1,
+            ..BuildStats::default()
+        },
+        is_config_error: true,
+    }
+}
+
+fn runtime_failure(mut diagnostics: Vec<Diagnostic>) -> BuildReport {
+    sort_diagnostics(&mut diagnostics);
+    let errors = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .count();
+    BuildReport {
+        status: BuildStatus::Failed,
+        diagnostics,
+        ir: None,
+        resolved: None,
+        manifest: None,
+        stats: BuildStats {
+            errors,
+            ..BuildStats::default()
+        },
+        is_config_error: false,
+    }
+}
+
+fn sort_diagnostics(diags: &mut [Diagnostic]) {
+    diags.sort_by(|a, b| {
+        let a_src = a.primary.as_ref().map_or("", |s| s.source.as_str());
+        let b_src = b.primary.as_ref().map_or("", |s| s.source.as_str());
+        let a_start = a.primary.as_ref().map_or(usize::MAX, |s| s.start);
+        let b_start = b.primary.as_ref().map_or(usize::MAX, |s| s.start);
+        (a_src, a_start, &a.code, &a.message).cmp(&(b_src, b_start, &b.code, &b.message))
+    });
+}

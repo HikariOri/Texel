@@ -1,0 +1,10 @@
+# Exact expected output must remain LF on Windows and Linux.
+*.golden text eol=lf
+*.rs text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf
+*.png binary
+*.ico binary
+tests/m1/fixtures/*.md text eol=crlf

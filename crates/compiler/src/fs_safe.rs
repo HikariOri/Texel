@@ -1,0 +1,193 @@
+//! Project-root confinement, symlink/reparse rejection, and SHA-256 helpers.
+
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::{Path, PathBuf};
+use texel_core::{DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let digest = hasher.finalize();
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
+}
+
+pub fn is_symlink_or_reparse(meta: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+        meta.file_type().is_symlink()
+            || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
+pub fn paths_overlap(a: &str, b: &str) -> bool {
+    a == b || a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"))
+}
+
+fn io_err(code: &str, msg: impl Into<String>, span: Option<SourceSpan>) -> Box<Diagnostic> {
+    Box::new(Diagnostic::error(code, msg, span))
+}
+
+pub fn check_root_dir(root: &Path) -> DiagResult<PathBuf> {
+    let meta = fs::symlink_metadata(root)
+        .map_err(|_| io_err("E0003", "项目根目录不存在或无法访问", None))?;
+    if is_symlink_or_reparse(&meta) || !meta.is_dir() {
+        return Err(io_err(
+            "E0003",
+            "项目根目录不能是符号链接、重解析点或普通文件",
+            None,
+        ));
+    }
+    fs::canonicalize(root).map_err(|_| io_err("E0003", "无法规范化项目根目录路径", None))
+}
+
+pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
+    if let Err(reason) = validate_rel_posix_path(rel_posix) {
+        return Err(io_err(
+            "E0002",
+            format!("路径非法：{reason}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        ));
+    }
+    let mut cur = root.to_path_buf();
+    for seg in rel_posix.split('/') {
+        // Verify exact casing against actual directory entries when parent exists (T23).
+        if let Ok(entries) = fs::read_dir(&cur) {
+            let mut exact = false;
+            let mut case_mismatch = None;
+            let seg_lower = seg.to_lowercase();
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name == seg {
+                    exact = true;
+                    break;
+                }
+                if name.to_lowercase() == seg_lower {
+                    case_mismatch = Some(name);
+                }
+            }
+            if !exact && let Some(actual) = case_mismatch {
+                return Err(io_err(
+                    "E0002",
+                    format!("路径大小写与磁盘实际文件不一致：配置为 {seg}，磁盘为 {actual}"),
+                    Some(SourceSpan::new(rel_posix, 0, 0)),
+                ));
+            }
+        }
+        cur.push(seg);
+        match fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if is_symlink_or_reparse(&meta) {
+                    return Err(io_err(
+                        "E0003",
+                        format!("拒绝访问符号链接或重解析点：{rel_posix}"),
+                        Some(SourceSpan::new(rel_posix, 0, 0)),
+                    ));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => {
+                return Err(io_err(
+                    "E0003",
+                    format!("无法检查路径元数据：{rel_posix}"),
+                    Some(SourceSpan::new(rel_posix, 0, 0)),
+                ));
+            }
+        }
+    }
+    Ok(cur)
+}
+
+pub fn read_safe_bytes(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagResult<Vec<u8>> {
+    let path = resolve_no_symlink(root, rel_posix)?;
+    let meta = fs::symlink_metadata(&path).map_err(|_| {
+        io_err(
+            "E0003",
+            format!("无法读取文件：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        )
+    })?;
+    if is_symlink_or_reparse(&meta) || !meta.is_file() {
+        return Err(io_err(
+            "E0003",
+            format!("目标不是普通文件或包含符号链接：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        ));
+    }
+    let canon = fs::canonicalize(&path).map_err(|_| {
+        io_err(
+            "E0003",
+            format!("无法规范化文件路径：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        )
+    })?;
+    if !canon.starts_with(canon_root) {
+        return Err(io_err(
+            "E0003",
+            format!("路径越出项目根：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        ));
+    }
+    fs::read(&path).map_err(|_| {
+        io_err(
+            "E0003",
+            format!("读取文件失败：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        )
+    })
+}
+
+pub fn read_safe_utf8(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagResult<String> {
+    let bytes = read_safe_bytes(root, canon_root, rel_posix)?;
+    String::from_utf8(bytes).map_err(|_| {
+        io_err(
+            "E0003",
+            format!("文件不是合法 UTF-8：{rel_posix}"),
+            Some(SourceSpan::new(rel_posix, 0, 0)),
+        )
+    })
+}
+
+pub fn ensure_safe_parent_dirs(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
+    let _ = resolve_no_symlink(root, rel_posix)?;
+    let segments: Vec<&str> = rel_posix.split('/').collect();
+    let mut cur = root.to_path_buf();
+    for &seg in &segments[..segments.len().saturating_sub(1)] {
+        cur.push(seg);
+        match fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if is_symlink_or_reparse(&meta) || !meta.is_dir() {
+                    return Err(io_err(
+                        "E0003",
+                        format!("输出父路径不是普通目录或包含符号链接：{rel_posix}"),
+                        None,
+                    ));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&cur).map_err(|_| {
+                    io_err("E0003", format!("创建输出父目录失败：{rel_posix}"), None)
+                })?;
+            }
+            Err(_) => {
+                return Err(io_err(
+                    "E0003",
+                    format!("检查输出父目录失败：{rel_posix}"),
+                    None,
+                ));
+            }
+        }
+    }
+    Ok(cur)
+}

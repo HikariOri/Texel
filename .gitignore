@@ -1,0 +1,66 @@
+# Rust build output
+target/
+**/*.rs.bk
+
+# JavaScript dependencies, package-manager caches and build output
+node_modules/
+.pnpm-store/
+.npm/
+.vite/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python environments, bytecode and tool caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Test-generated reports and coverage
+test-results/
+playwright-report/
+blob-report/
+coverage/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Local M0 downloads/environments and Texel derived state
+/.m0-local/
+.texel/
+
+# Local environment settings; allow checked-in templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+
+# Editor and OS temporary files
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep Cargo.lock, pnpm-lock.yaml, requirements.lock, fixtures/goldens,
+# and vendor sources/licenses tracked.

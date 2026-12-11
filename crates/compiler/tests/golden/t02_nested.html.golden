@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'">
+<title>入门 — Texel 示例</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script src="../assets/theme.js"></script>
+<script defer src="../assets/search-data.js"></script>
+<script defer src="../assets/texel.js"></script>
+</head>
+<body data-root-prefix=".." data-math-renderer="mathjax" data-math-strict="true" data-math-macros="{&quot;RR&quot;:&quot;\\mathbb{R}&quot;}">
+<main>
+<nav class="tx-nav"><span><a href="../index.html">Texel 示例</a> / <a href="../parts/part-main.html">第 I 部分 正文</a> / <a href="../chapters/ch-intro.html">第 1 章 导论</a></span><span class="tx-nav-tools"><a class="tx-graph-link" href="../graph.html?focus=sec-intro">图谱</a><button type="button" class="tx-search-trigger">搜索</button><button type="button" class="tx-theme-toggle">深色</button></span></nav>
+<article data-section-id="sec-intro">
+<h1><span class="tx-heading-num">1.1</span>入门</h1>
+<section class="tx-env tx-env-theorem" data-env="theorem" data-numbered="true" data-node-key="sec-intro:0" id="thm-a">
+<header class="tx-env-header"><span class="tx-env-kind">定理</span><span class="tx-env-num">1.1.1</span><span class="tx-env-title">(中文 } 标题)</span></header>
+<div class="tx-env-body">
+<p>若 <span class="tx-math tx-math-inline" data-display="false" data-tex="x&gt;0" data-source="notes/intro.md" data-span="51-56">x&gt;0</span>。</p>
+<section class="tx-env tx-env-proof" data-env="proof" data-numbered="false" data-node-key="sec-intro:2">
+<header class="tx-env-header"><span class="tx-env-kind">证明</span></header>
+<div class="tx-env-body">
+<p>证明。</p>
+</div>
+</section>
+</div>
+</section>
+</article>
+</main>
+</body>
+</html>

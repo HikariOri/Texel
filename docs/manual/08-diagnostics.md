@@ -1,0 +1,59 @@
+# 08 诊断码
+
+诊断以 `E`（错误，构建失败）或 `W`（警告，不阻断构建）开头，并附带源文件位置与相关 span。加上 `--json` 可输出机器可读的 JSON 诊断。遇到未规定或有歧义的输入时，Texel 明确报错而不静默降级。
+
+## 配置、命令行与文件系统（`E0001`–`E0003`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0001` | Error | 使用当前版本不支持的功能（例如 `[theme].name` 非 `"default"`） |
+| `E0002` | Error | 命令行参数、配置文件或输入格式非法：未知子命令/参数、缺少参数值、`init` 目标非空、`serve` 绑定非回环地址、`texel.toml`/`book.toml` 未知键或字段非法、`project.output` 与源文件/配置/`.texel`/CSL/`notebook.inputs` 重叠、路径大小写与磁盘不一致、BibTeX/CSL 解析失败或依赖型 CSL、非 nbformat v4 或 JSON 无效、`graph` 查询参数越界 |
+| `E0003` | Error | 文件系统、边界与发布错误：项目根或文件不存在/不可读、非合法 UTF-8、遇到符号链接或 Windows 重解析点、路径越出项目根、`.texel/` 状态文件异常、staging 发布或回滚失败、`serve` 地址绑定失败 |
+
+## Markdown、属性与结构语法（`E0101`–`E0106`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0101` | Error | 语法未闭合或定界符不匹配：自定义块 `:::` 未闭合、关闭 fence 长度不匹配、嵌套 fence 未短于外层、属性块或属性字符串未闭合、行内 `$` / 行间 `$$` 数学未闭合、`@ref(...)`/`@refs(...)` 或其参数字符串未闭合 |
+| `E0102` | Error | 重复属性或参数：自定义块属性重复、`@ref` 重复指定 `format` 或 `text`、Notebook cell 重复出现同一个 `#|` 指令键 |
+| `E0103` | Error | 块内容、属性或扩展约束违规：未知属性/类型错误/缺少自定义环境必填属性、`@ref` 中 `format` 与 `text` 互斥、TeX 中使用 `\label`/`\tag`/`\ref` 或自动编号环境、`::: table` 未恰包含一个 GFM 表格、`::: bibliography` 非空或同作用域出现多个、不支持的 Notebook cell 类型、`cell.metadata.texel` 类型错误、单 cell 多图表输出导致 `#| label` 歧义 |
+| `E0104` | Error | 在 Markdown 列表或引用块（blockquote）内使用自定义块 |
+| `E0105` | Error | 标题结构错误：单页多个 H1、首个 H1 与 `book.toml` 的 `section.title` 不一致、H2–H6 标题跳级 |
+| `E0106` | Error | 扩展块或 Markdown 嵌套深度超过 128 层 |
+
+## 符号、引用与图谱（`E0201`–`E0206`、`W0203`、`W0601`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0201` | Error | 目标 ID 不存在：正文引用或显式关系指向未知 ID（附相近候选提示），或 `texel graph --focus` / `--backlinks` 指定的节点不存在 |
+| `E0202` | Error | 重复 ID：跨文件或 `book.toml` 出现重复对象/结构 ID（附两处 span），或同一 Notebook 内出现重复 cell ID |
+| `E0204` | Error | `proof` 的 `of` 属性指向的不是定理类对象 |
+| `E0205` | Error | 对无编号对象使用 `@ref(id, format="number")` |
+| `E0206` | Error | ID 格式非法：非小写 ASCII `^[a-z][a-z0-9_-]*$`、使用保留前缀 `auto-`，或关系属性、`@ref`/`@refs`、Notebook `#| label` / `cell.metadata.texel.label` 中包含非法 ID |
+| `W0203` | Warning | 常见 ID 前缀（如 `thm-`/`def-`/`eq-` 等）与对象实际类型不匹配 |
+| `W0601` | Warning | 显式 `depends_on` 关系构成有向环（含自环）；普通引用环不触发此警告 |
+
+## 编号与文献（`E0301`、`E0401`–`E0402`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0301` | Error | 编号与 counter 配置冲突：对象启用了 `numbered=true` 但未在 `[numbering.counters]` 注册、`[numbering.counters]` 成员重复或 `format` 缺少与 `scope` 匹配的上下文占位符、自定义环境 counter 不一致或不存在、多 counter 产生相同的编号标签碰撞 |
+| `E0401` | Error | `[@key]` 引用的参考文献 key 在已配置的 BibTeX 源中不存在（区分大小写） |
+| `E0402` | Error | BibTeX 文献源中存在重复的文献 key |
+
+## Notebook 执行与输出（`E0501`–`E0502`、`E0505`、`W0501`–`W0502`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0501` | Error | 在 `--execute` 模式下遇到未信任或代码已变更的 `.ipynb`（需先运行 `texel trust <path>`） |
+| `E0502` | Error | Python worker 或内核执行失败：无法启动解释器、无法绑定 Windows Job Object、协议版本/JSON 响应无效、单 cell 或总超时（已终止进程树并保留旧产物）、cell 执行抛出异常 |
+| `E0505` | Error | Notebook 输出大小超限：单个输出超过 32 MiB，或单个 Notebook 总输出超过 128 MiB |
+| `W0501` | Warning | Notebook 包含 raw cell，未执行并按纯文本显示 |
+| `W0502` | Warning | Notebook 包含交互式 Jupyter widget 输出，已跳过 |
+
+## 图片与图组（`E0701`–`E0702`）
+
+| 代码 | 级别 | 触发条件 |
+|---|---|---|
+| `E0701` | Error | 图片或 `figure-group` 布局属性非法：`width`（需 1–100%）、`align`（仅 `left`/`center`/`right`）、`gap`（0–64px）、`columns` 与 `layout` 同时指定、`area` 用于非图组子图、图组内含非图片内容或为空、`areas` 非矩形/未声明/重复占用/存在未使用区域 |
+| `E0702` | Error | 图片与资源文件错误：找不到图片或内置附件、路径非法或越出项目根、包含符号链接、格式不在白名单（`png`/`jpg`/`jpeg`/`webp`/`svg`/`gif`）、读取失败、SVG 非 UTF-8 或包含禁止的 `DOCTYPE`/`ENTITY` 声明 |

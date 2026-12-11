@@ -1,0 +1,28 @@
+# Compiler
+M6：init/check/build/trust/graph/watch/serve 支持多页 Markdown + Notebook（`.ipynb`）、`[numbering]`、`[bibliography]`、`[notebook]`、`[graph]`、`[environments]`、三线表、图片/图组、知识图谱与反链/对象搜索、增量解析缓存与按页 resolved hash 差异渲染、取消令牌与进度事件、`--renderer katex|mathjax` 与 `--execute` / `--no-cache`。未信任执行报 E0501，执行超时/错误报 E0502，输出超限报 E0505，显式 `depends_on` 依赖环报 W0601（不阻断发布）。build 失败不覆盖上次成功产物。
+CLI: texel init [path]; build/check [--project PATH] [--execute] [--renderer katex|mathjax] [--json]; serve/watch（M6）；graph（M5，导出 JSON）。exit 0 success，1 文档/执行错误，2 CLI/config error，130 cancellation。check 不发布 dist；仅 --execute 且信任后执行代码。命令不得修改 notes。
+## Pipeline
+| Phase | input → output | invariant |
+|---|---|---|
+| load | config→ordered project | 唯一结构 ID，有效路径 |
+| prepare | source→prepared sources | Notebook MIME 及 assets 记录 |
+| parse | source→AST | 原始 span |
+| lower | AST→BookIR | 属性/布局和 schema 验证 |
+| collect | IR→symbols | ID 唯一 |
+| number | IR/symbols→numbers | 顺序确定 |
+| resolve | symbols→refs/cites | 无未解析目标 |
+| graph | refs/relations→Graph | endpoint 有效 |
+| render | resolved→HTML/assets | escaped、相对链接、离线 |
+| emit | staging→manifest/dist | 成功才发布 |
+可并行 prepare/parse/lower（不同 notebook 独立 kernel）；编号、引用顺序全局稳定。诊断聚合，但破坏 invariant 时跳过依赖阶段，不输出貌似成功的 HTML。所有 pass 可取消；进度包含 phase/current/total。
+```rust
+trait Pass { fn name(&self)-> &'static str; fn run(&self, ctx: &mut Context)-> Result<(), Fatal>; }
+trait MathRenderer { fn assets(&self)-> Vec<Asset>; fn render_placeholder(&self, tex: &str, display: bool)-> Result<SafeHtml, Diagnostic>; }
+trait OutputBackend { fn emit(&self, book: &ResolvedBook, staging: &Path)-> Result<Manifest, Fatal>; }
+struct Diagnostic { code: String, severity: Severity, message: String, primary: Option<SourceSpan>, related: Vec<SourceSpan>, hint: Option<String> }
+```
+Math renderer v1 输出转义后的 data-tex 或 DOM text 容器，独立 JS 加载本地 renderer；编号独立 HTML 元素。KaTeX trust=false/maxExpand=1000；MathJax 禁 require/任意外部扩展、safe URL；不共享可变 macros。使用 promise 等待 MathJax；错误显示 TeX、定位 source，check 可做基础静态验证但完整 TeX 检查需后续 worker/浏览器测试。CSP 与净化不破坏受信 renderer 的 MathML/SVG。无 CDN。
+## Manifest
+schema_version, config_hash, files[{path,sha256}], page_ids, generation；持久 manifest 不含 wall-clock。发布前检查链接和资源存在，拒绝 dist 下 symlink 指向根外。Windows 无法原子替换非空目录，使用 staging/backup rename+rollback，遇占用报告错误，不删除旧版本。仅删除此前 manifest 管理的生成物，未知文件拒绝覆盖。
+## 增量
+M1–M5 全局语义重算 + notebook/parse cache；M6 diff 渲染。cache key = schema/compiler+source bytes+syntax/config hash；执行 cache 单独；编号/引用更新后比较每页 resolved hash（含引用标签、路径、TOC、文献、反链）；影响传播到依赖页面；构建依赖图不等同语义图。主题、资源、CSS、renderer 变化失效相应层级。缓存损坏丢弃重算。全量/增量输出字节相同（固定 outputs）。

@@ -1,0 +1,228 @@
+//! Minimal stdlib loopback static HTTP/1.1 preview server with strict root boundary & symlink checks.
+
+use crate::fs_safe::is_symlink_or_reparse;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use texel_core::{DiagResult, Diagnostic};
+
+pub struct PreviewServer {
+    addr: SocketAddr,
+    stop_flag: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl PreviewServer {
+    pub fn start(dist_dir: PathBuf, host: &str, port: u16) -> DiagResult<Self> {
+        let bind_addr = format!("{host}:{port}");
+        let listener = TcpListener::bind(&bind_addr).map_err(|e| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                format!("无法绑定预览服务器地址 {bind_addr}：{e}"),
+                None,
+            ))
+        })?;
+        let addr = listener.local_addr().map_err(|e| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                format!("无法读取预览服务器本地地址：{e}"),
+                None,
+            ))
+        })?;
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let thread_stop = Arc::clone(&stop_flag);
+
+        let handle = thread::spawn(move || {
+            for stream in listener.incoming() {
+                if thread_stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                if let Ok(mut sock) = stream {
+                    handle_connection(&mut sock, &dist_dir);
+                }
+            }
+        });
+
+        Ok(Self {
+            addr,
+            stop_flag,
+            handle: Some(handle),
+        })
+    }
+
+    pub fn port(&self) -> u16 {
+        self.addr.port()
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://{}:{}/", self.addr.ip(), self.addr.port())
+    }
+
+    pub fn stop(&mut self) {
+        self.stop_flag.store(true, Ordering::Relaxed);
+        let _ = TcpStream::connect(self.addr);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+impl Drop for PreviewServer {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn handle_connection(stream: &mut TcpStream, dist_dir: &Path) {
+    let mut buf = [0u8; 4096];
+    let Ok(n) = stream.read(&mut buf) else {
+        return;
+    };
+    if n == 0 {
+        return;
+    }
+    let req = String::from_utf8_lossy(&buf[..n]);
+    let Some(first_line) = req.lines().next() else {
+        return;
+    };
+    let mut parts = first_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let raw_target = parts.next().unwrap_or("/");
+    if method != "GET" && method != "HEAD" {
+        write_response(
+            stream,
+            "405 Method Not Allowed",
+            "text/plain; charset=utf-8",
+            b"Method Not Allowed",
+            method == "HEAD",
+        );
+        return;
+    }
+
+    let path_only = raw_target.split(['?', '#']).next().unwrap_or("/");
+    let decoded = percent_decode(path_only);
+    let trimmed = decoded.trim_start_matches('/');
+    let rel = if trimmed.is_empty() {
+        "index.html"
+    } else {
+        trimmed
+    };
+
+    let Some(file_path) = safe_dist_file(dist_dir, rel) else {
+        write_response(
+            stream,
+            "404 Not Found",
+            "text/plain; charset=utf-8",
+            b"Not Found",
+            method == "HEAD",
+        );
+        return;
+    };
+
+    match fs::read(&file_path) {
+        Ok(bytes) => {
+            let mime = mime_for_path(&file_path);
+            write_response(stream, "200 OK", mime, &bytes, method == "HEAD");
+        }
+        Err(_) => {
+            write_response(
+                stream,
+                "404 Not Found",
+                "text/plain; charset=utf-8",
+                b"Not Found",
+                method == "HEAD",
+            );
+        }
+    }
+}
+
+fn safe_dist_file(dist_dir: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.contains('\\') || rel.contains('\0') {
+        return None;
+    }
+    let canon_root = dist_dir.canonicalize().ok()?;
+    let mut cur = canon_root.clone();
+    for seg in rel.split('/') {
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return None;
+        }
+        cur.push(seg);
+        let meta = fs::symlink_metadata(&cur).ok()?;
+        if is_symlink_or_reparse(&meta) {
+            return None;
+        }
+    }
+    let canon = cur.canonicalize().ok()?;
+    if !canon.starts_with(&canon_root) || !canon.is_file() {
+        return None;
+    }
+    Some(canon)
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(h), Some(l)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2]))
+        {
+            out.push((h << 4) | l);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn mime_for_path(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        _ => "application/octet-stream",
+    }
+}
+
+fn write_response(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &[u8],
+    head_only: bool,
+) {
+    let header = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    if !head_only {
+        let _ = stream.write_all(body);
+    }
+    let _ = stream.flush();
+}
