@@ -1,0 +1,78 @@
+<p align="center">
+  <img src="docs/assets/texel-logo.svg" alt="Texel" height="72">
+</p>
+
+<p align="center">
+  <b>構造化された数学ノート（Markdown + Jupyter）を、自動採番・相互参照・参考文献・対話的な知識グラフ付きのオフライン HTML サイトへコンパイルします。</b>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b>
+</p>
+
+---
+
+## 主な特徴
+
+- **純粋な CLI**：`texel init / check / build / graph / watch / serve / trust`。GUI や実行時のネットワーク接続は不要です。
+- **Markdown と `.ipynb`**：CommonMark + GFM に加え、定理・定義・証明など 17 種類の組み込み環境（宣言的にカスタム定義可能）、数式、三線表、図・図グループに対応。
+- **自動採番と相互参照**：番号付与、`@thm-xxx` 相互参照、BibTeX / CSL による参考文献はすべてコンパイラが解決し、前方参照やページをまたぐ参照もサポートします。
+- **対話的な知識グラフ**：Obsidian 風の力学モデル（force-directed）グラフ。ドラッグ / ズーム / ホバーによる隣接ノード強調 / クリックでプレビュー / ダブルクリックで移動でき、バックリンク・ホバープレビュー・オフライン検索も備えています。
+- **ライト / ダークテーマ**：OS 設定に追従しつつ手動切替と永続化が可能。数式・コード・グラフキャンバスも連動して配色が変わります。
+- **オフライン・再現性**：KaTeX / MathJax / Cytoscape をすべてローカルに同梱。厳格な CSP、バイト単位で決定的な出力、インクリメンタルビルドに対応。
+- **安全性重視**：ソースファイルを変更せず、シンボリックリンクやプロジェクトルート外へのパス参照を拒否。HTML / SVG のサニタイズを行い、Notebook はデフォルトで実行しません（`--execute` には明示的な信頼設定が必要）。
+
+## クイックスタート
+
+```bash
+# ソースからビルド（または Releases から配布アーカイブを取得）
+cargo build --release --locked --bin texel
+
+# プロジェクトの作成とビルド
+texel init my-notes
+texel build --project my-notes          # my-notes/dist/html に出力
+texel serve --project my-notes --watch  # ローカルプレビュー
+
+# 全機能を網羅したデモをビルド
+texel build --project examples/demo
+```
+
+## ドキュメント
+
+| | |
+|---|---|
+| 📖 [ユーザーマニュアル](docs/manual/README.md) | インストール、設定、記法、Notebook、グラフ、CLI リファレンス、診断コード *（中国語）* |
+| 🧪 [デモプロジェクト](examples/demo/README.md) | 全機能を示すサンプルノート |
+| 📐 [仕様書](docs/spec) | 言語 / 設定 / IR / グラフ / Notebook / 採番 / 参照 / 拡張 |
+| 🏗 [設計ドキュメント](docs/design) | PRD、アーキテクチャ、技術スタック、ロードマップ、テスト |
+| 🧾 [ADR](docs/adr) ・ [マイルストーン報告](docs/milestones) | 設計判断と検証記録 |
+| 🎨 [ロゴ](docs/assets) | `texel-logo.svg`、`texel-mark.svg` |
+
+## リポジトリ構成
+
+```
+crates/        Rust ワークスペース：core · parser · compiler · render-html · cli
+workers/python Notebook 実行ワーカー（外部プロセス）
+examples/demo  全機能デモプロジェクト
+tests/         pytest、Playwright、フィクスチャ
+docs/          マニュアル、仕様書、設計書、ADR、マイルストーン報告
+scripts/       package.py（配布パッケージ生成）、audit.py（依存監査）
+vendor/        パッチ適用済みサードパーティ依存
+```
+
+## 開発
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+cargo test --workspace --locked --offline
+python -m pytest tests -q          # 事前に cargo build と workers/python/requirements.lock の導入が必要
+pnpm install && pnpm test          # オフラインブラウザ検証（Playwright）
+python scripts/package.py          # dist/texel-<version>-<target> 配布アーカイブを生成
+```
+
+依存関係はロックされており、Cargo はデフォルトでオフライン設定（`.cargo/config.toml`）になっています。初回のみ `cargo fetch --locked --config net.offline=false` を実行してください。コントリビュート前に [AGENTS.md](AGENTS.md) と [テスト規約](docs/design/TESTING.md) をご一読ください。CI 設定は [`.github/workflows`](.github/workflows) にあり、`v*` タグをプッシュすると Windows / Linux / macOS 向けの配布パッケージが自動ビルドされます。
+
+## ライセンス
+
+プロジェクトのコードおよびドキュメントは [MIT ライセンス](LICENSE) で公開されています。サードパーティ依存および vendor 配下のパッケージは各元のライセンスに従います（[依存ライセンス一覧](docs/milestones/m0/LICENSES.md)）。

@@ -3,73 +3,76 @@
 </p>
 
 <p align="center">
-  <b>把结构化的数学笔记编译成可离线阅读的 HTML —— 带编号、交叉引用、文献与可交互的知识图谱。</b><br>
-  <sub>Compile structured math notes (Markdown + Jupyter) into an offline HTML site with numbering, references, citations and an Obsidian-style interactive graph.</sub>
+  <b>Compile structured math notes (Markdown + Jupyter) into an offline HTML site — with numbering, cross-references, citations, and an interactive knowledge graph.</b>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
 ---
 
-## 特性
+## Features
 
-- **纯 CLI**：`texel init / check / build / graph / watch / serve / trust`，无 GUI、无网络依赖。
-- **Markdown 与 `.ipynb`**：CommonMark + GFM，加上定理 / 定义 / 证明等 17 种环境（可声明式自定义）、公式、三线表、图片与图组。
-- **自动编号与引用**：编号、`@thm-xxx` 交叉引用、BibTeX/CSL 文献都由编译器产生，支持前向与跨页引用。
-- **交互式知识图谱**：像 Obsidian 一样的力导向图，拖拽 / 缩放 / 悬停高亮邻居 / 点击预览 / 双击跳转，另有反向链接、悬停预览与对象搜索。
-- **light / dark 主题**：跟随系统，可手动切换并记住选择；公式、代码与图谱同步换色。
-- **离线、可复现**：KaTeX / MathJax / Cytoscape 全部内置；严格 CSP；输出字节级确定；增量构建。
-- **安全**：不改源文件，拒绝符号链接与越界路径，HTML/SVG 净化，Notebook 默认不执行（`--execute` 需显式信任）。
+- **CLI-only**: `texel init / check / build / graph / watch / serve / trust` — no GUI, no runtime network dependency.
+- **Markdown & `.ipynb`**: CommonMark + GFM, plus 17 built-in math environments (theorem, definition, proof, etc., with declarative custom environments), equations, three-line tables, figures, and figure groups.
+- **Automatic numbering & references**: All numbering, `@thm-xxx` cross-references, and BibTeX/CSL citations are resolved by the compiler, supporting forward and cross-page references.
+- **Interactive knowledge graph**: Obsidian-style force-directed graph with drag, zoom, hover neighborhood highlighting, click preview, and double-click navigation, alongside backlinks, hover previews, and offline search.
+- **Light / dark themes**: Follows system preference with manual toggle and persistence; equations, code blocks, and the graph canvas update in sync.
+- **Offline & reproducible**: KaTeX, MathJax, and Cytoscape are bundled locally; strict CSP; byte-deterministic output; incremental builds.
+- **Security-first**: Never modifies source files, rejects symlinks and path escapes outside the project root, sanitizes HTML/SVG, and never executes notebooks by default (`--execute` requires explicit trust).
 
-## 快速开始
+## Quick Start
 
 ```bash
-# 构建（或从 Releases 下载发行包）
+# Build from source (or download a release archive from Releases)
 cargo build --release --locked --bin texel
 
-# 新建并构建一个项目
+# Create and build a new project
 texel init my-notes
-texel build --project my-notes          # 输出 my-notes/dist/html
-texel serve --project my-notes --watch  # 本机预览
+texel build --project my-notes          # outputs to my-notes/dist/html
+texel serve --project my-notes --watch  # local preview server
 
-# 看看 demo：覆盖全部功能
+# Try the demo covering all features
 texel build --project examples/demo
 ```
 
-## 文档
+## Documentation
 
 | | |
 |---|---|
-| 📖 [使用手册](docs/manual/README.md) | 安装、配置、语法、Notebook、图谱、命令参考、诊断码 |
-| 🧪 [Demo 项目](examples/demo/README.md) | 展示全部功能的示例笔记 |
-| 📐 [规范](docs/spec) | 语言 / 配置 / IR / 图谱 / Notebook / 编号 / 引用 / 扩展 |
-| 🏗 [设计](docs/design) | PRD、架构、技术栈、路线图、测试 |
-| 🧾 [ADR](docs/adr) 与 [里程碑报告](docs/milestones) | 决策与验收证据 |
-| 🎨 [Logo](docs/assets) | `texel-logo.svg`、`texel-mark.svg` |
+| 📖 [User Manual](docs/manual/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics *(Chinese)* |
+| 🧪 [Demo Project](examples/demo/README.md) | Complete example project demonstrating all features |
+| 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
+| 🏗 [Design Docs](docs/design) | PRD, architecture, tech stack, roadmap, testing |
+| 🧾 [ADRs](docs/adr) & [Milestone Reports](docs/milestones) | Architectural decisions and verification evidence |
+| 🎨 [Logos](docs/assets) | `texel-logo.svg`, `texel-mark.svg` |
 
-## 仓库结构
+## Repository Layout
 
 ```
-crates/        Rust 工作区：core · parser · compiler · render-html · cli
-workers/python Notebook 执行 worker（外部进程）
-examples/demo  完整示例项目
-tests/         pytest、Playwright 与 fixtures
-docs/          手册、规范、设计、ADR、里程碑报告
-scripts/       package.py（打包发行）、audit.py（依赖审计）
-vendor/        打补丁的第三方依赖
+crates/        Rust workspace: core · parser · compiler · render-html · cli
+workers/python Notebook execution worker (external process)
+examples/demo  Full feature demo project
+tests/         pytest, Playwright, and fixtures
+docs/          Manual, specifications, design docs, ADRs, milestone reports
+scripts/       package.py (release packaging), audit.py (dependency audit)
+vendor/        Patched third-party dependencies
 ```
 
-## 开发
+## Development
 
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
-python -m pytest tests -q          # 需先 cargo build，并安装 workers/python/requirements.lock
-pnpm install && pnpm test          # 离线浏览器验收（Playwright）
-python scripts/package.py          # 生成 dist/texel-<版本>-<平台> 发行包
+python -m pytest tests -q          # build texel first and install workers/python/requirements.lock
+pnpm install && pnpm test          # offline browser tests (Playwright)
+python scripts/package.py          # build dist/texel-<version>-<target> release archive
 ```
 
-依赖已锁定且默认离线（`.cargo/config.toml`），首次需 `cargo fetch --locked --config net.offline=false`。贡献前请阅读 [AGENTS.md](AGENTS.md) 与 [测试规范](docs/design/TESTING.md)。CI 见 [`.github/workflows`](.github/workflows)；推送 `v*` 标签会自动构建 Windows / Linux / macOS 发行包。
+Dependencies are locked and Cargo defaults to offline mode (`.cargo/config.toml`); on first setup, run `cargo fetch --locked --config net.offline=false`. Before contributing, please read [AGENTS.md](AGENTS.md) and the [testing guide](docs/design/TESTING.md). See [`.github/workflows`](.github/workflows) for CI; pushing a `v*` tag automatically builds Windows / Linux / macOS release packages.
 
-## 许可证
+## License
 
-项目代码与文档采用 [MIT 许可证](LICENSE)。第三方依赖与 vendor 内容保留各自许可证，见 [依赖许可清单](docs/milestones/m0/LICENSES.md)。
+First-party code and documentation are licensed under the [MIT License](LICENSE). Third-party dependencies and vendored packages retain their respective licenses; see the [dependency license inventory](docs/milestones/m0/LICENSES.md).
