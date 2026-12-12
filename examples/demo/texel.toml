@@ -26,3 +26,7 @@ title = "方法"
 numbered = true
 counter = "theorem"
 style = "technique"
+
+[environments.technique.attributes.difficulty]
+type = "string"
+required = false

@@ -1,8 +1,12 @@
 # 群与子群
 
-本节演示：公理、引理、推论、反例、习题以及多种关系（`derives-from`、`generalizes`、`related-to`）。
+本节演示：公理（`axiom`）、定义、引理、定理、推论、命题、猜想（`conjecture`）、反例（`counterexample`）、习题与全部显式关系属性（`depends-on`、`derives-from`、`generalizes`、`specializes`、`contradicts`、`related-to`）。
 
-::: definition {#def-group title="群"}
+::: axiom {#ax-group-assoc title="群运算结合律"}
+群中二元运算 $\cdot$ 对任意 $a, b, c \in G$ 满足 $\left(a \cdot b\right) \cdot c = a \cdot \left(b \cdot c\right)$。
+:::
+
+::: definition {#def-group title="群" depends-on="ax-group-assoc"}
 集合 $G$ 与运算 $\cdot$ 满足封闭性、结合律、存在单位元与逆元。
 :::
 
@@ -18,19 +22,23 @@
 有限群 $G$ 的子群 $H$ 满足 $\left\lvert H \right\rvert \mid \left\lvert G \right\rvert$。
 :::
 
-::: corollary {#cor-prime-order title="素数阶群" derives-from="thm-lagrange"}
-素数阶群是循环群。
+::: corollary {#cor-prime-order title="素数阶群" derives-from="thm-lagrange" specializes="thm-lagrange"}
+素数阶群必为循环群。
 :::
 
-::: counterexample {#cex-abelian title="并非所有群交换" related-to="def-group"}
-对称群 $S_3$ 不是交换群。
+::: conjecture {#conj-all-abelian title="所有有限群是否皆交换"}
+任意有限群均为交换群（该猜想不成立，见反例 @cex-abelian）。
 :::
 
-::: exercise {#exr-order title="练习" related-to="thm-lagrange"}
-证明：群中元素的阶整除群的阶。
+::: counterexample {#cex-abelian title="并非所有群交换" contradicts="conj-all-abelian" related-to="def-group"}
+三阶对称群 $S_3$ 不是交换群。
 :::
 
-::: proposition {#prop-abelian-sub title="交换性与子群" generalizes="cex-abelian"}
+::: exercise {#exr-order title="元素阶的整除性" related-to="thm-lagrange"}
+证明：有限群中任意元素的阶整除群的阶。
+:::
+
+::: proposition {#prop-abelian-sub title="交换性与子群" generalizes="cor-prime-order"}
 交换群的任意子群仍为交换群。
 :::
 

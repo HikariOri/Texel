@@ -73,13 +73,26 @@ impl OutputBackend for HtmlBackend {
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
         let search_json = serde_json::to_string(&resolved.search)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化搜索索引失败", None)))?;
+        let previews_map = build_previews_map(
+            config,
+            resolved,
+            &refs_by_occ,
+            &cites_by_occ,
+            &backlinks_by_target,
+            &inline_bibs,
+            zh,
+        );
+        let previews_json = serde_json::to_string(&previews_map)
+            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化悬浮预览数据失败", None)))?;
         artifacts.push(Artifact {
             path: "assets/graph-data.js".into(),
             bytes: js_global_bytes("TEXEL_GRAPH", &graph_json),
         });
+        let mut search_and_previews = js_global_bytes("TEXEL_SEARCH", &search_json);
+        search_and_previews.extend_from_slice(&js_global_bytes("TEXEL_PREVIEWS", &previews_json));
         artifacts.push(Artifact {
             path: "assets/search-data.js".into(),
-            bytes: js_global_bytes("TEXEL_SEARCH", &search_json),
+            bytes: search_and_previews,
         });
         artifacts.push(Artifact {
             path: "index.html".into(),
@@ -735,6 +748,7 @@ fn render_section(
         ref_ordinal: 0,
         cite_ordinal: 0,
         zh,
+        preview_mode: false,
     };
 
     for block in &section.blocks {
@@ -972,6 +986,158 @@ struct RenderCtx<'a> {
     ref_ordinal: usize,
     cite_ordinal: usize,
     zh: bool,
+    preview_mode: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_previews_map(
+    config: &Config,
+    resolved: &ResolvedBook,
+    refs_by_occ: &BTreeMap<&str, &ResolvedRef>,
+    cites_by_occ: &BTreeMap<&str, &ResolvedCitation>,
+    backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    inline_bibs: &BTreeMap<&str, &BibliographyOutput>,
+    zh: bool,
+) -> BTreeMap<String, String> {
+    let mut previews = BTreeMap::new();
+    for part in &resolved.book.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
+                let page_path = format!("pages/{}.html", section.id);
+                let inline_bib = inline_bibs.get(section.id.as_str()).copied();
+                let mut ctx = RenderCtx {
+                    config,
+                    section_id: &section.id,
+                    section_number: s_num.map(String::as_str),
+                    page_path: &page_path,
+                    numbers: &resolved.numbers,
+                    refs_by_occ,
+                    cites_by_occ,
+                    backlinks_by_target,
+                    inline_bib,
+                    precompiled_math: &resolved.precompiled_math,
+                    ref_ordinal: 0,
+                    cite_ordinal: 0,
+                    zh,
+                    preview_mode: true,
+                };
+                let mut section_lead: Option<String> = None;
+                for block in &section.blocks {
+                    let mut bw = HtmlWriter::new();
+                    render_block_collect(&mut bw, block, &mut ctx, &mut previews);
+                    let rendered = bw.finish();
+                    if section_lead.is_none()
+                        && !matches!(block.value, BlockKind::Heading { level: 1, .. })
+                        && !rendered.trim().is_empty()
+                    {
+                        section_lead = Some(rendered);
+                    }
+                }
+                if let Some(lead) = section_lead {
+                    previews.insert(section.id.clone(), lead);
+                }
+            }
+        }
+    }
+    for bib in &resolved.bibliographies {
+        for entry in &bib.entries {
+            let mut w = HtmlWriter::new();
+            w.raw("<p class=\"tx-bib-preview\">");
+            w.text(&entry.text);
+            w.raw("</p>");
+            previews
+                .entry(format!("bib:{}", entry.key))
+                .or_insert_with(|| w.finish());
+        }
+    }
+    previews
+}
+
+fn render_block_collect(
+    w: &mut HtmlWriter,
+    block: &BlockIr,
+    ctx: &mut RenderCtx<'_>,
+    previews: &mut BTreeMap<String, String>,
+) {
+    match &block.value {
+        BlockKind::Environment { env, body } => {
+            let number = ctx.numbers.get(&block.meta.key).cloned();
+            let style_token = ctx.config.env_style(env);
+            w.raw("<section class=\"tx-env tx-env-");
+            w.attr_val(style_token);
+            w.raw("\" data-env=\"");
+            w.attr_val(env);
+            w.raw("\" data-numbered=\"");
+            w.raw(if block.meta.numbered { "true" } else { "false" });
+            w.raw("\" data-node-key=\"");
+            w.attr_val(&block.meta.key);
+            w.raw("\">\n<header class=\"tx-env-header\"><span class=\"tx-env-kind\">");
+            w.text(ctx.config.env_display_label(env, ctx.zh));
+            w.raw("</span>");
+            if let Some(n) = &number {
+                w.raw("<span class=\"tx-env-num\">");
+                w.text(n);
+                w.raw("</span>");
+            }
+            if let Some(title) = &block.meta.title {
+                w.raw("<span class=\"tx-env-title\">(");
+                w.text(title);
+                w.raw(")</span>");
+            }
+            w.raw("</header>\n<div class=\"tx-env-body\">\n");
+            let mut body_w = HtmlWriter::new();
+            for child in body {
+                render_block_collect(&mut body_w, child, ctx, previews);
+            }
+            let body_html = body_w.finish();
+            w.raw(&body_html);
+            w.raw("</div>\n</section>\n");
+            if let Some(id) = &block.meta.id {
+                previews.insert(id.clone(), body_html);
+            }
+        }
+        BlockKind::FigureGroup { figures, .. } => {
+            let start = w.buf.len();
+            render_block(w, block, ctx);
+            if let Some(id) = &block.meta.id {
+                previews.insert(id.clone(), w.buf[start..].to_owned());
+            }
+            for fig in figures {
+                if let Some(id) = &fig.meta.id {
+                    let sub_num = ctx.numbers.get(&fig.meta.key).cloned();
+                    let mut fw = HtmlWriter::new();
+                    fw.raw("<figure class=\"tx-figure tx-figure-align-center\">\n<img data-tx-asset=\"assets/");
+                    fw.attr_val(&fig.asset);
+                    fw.raw("\" src=\"../assets/");
+                    fw.attr_val(&fig.asset);
+                    fw.raw("\" alt=\"");
+                    fw.attr_val(&fig.alt);
+                    fw.raw("\">\n");
+                    if sub_num.is_some() || !fig.caption.is_empty() {
+                        fw.raw("<figcaption>");
+                        if let Some(n) = &sub_num {
+                            fw.raw("<span class=\"tx-fig-label\">");
+                            fw.text(if ctx.zh { "图 " } else { "Figure " });
+                            fw.text(n);
+                            fw.raw("</span>");
+                        }
+                        render_inlines(&mut fw, &fig.caption, ctx);
+                        fw.raw("</figcaption>\n");
+                    }
+                    fw.raw("</figure>\n");
+                    previews.insert(id.clone(), fw.finish());
+                }
+            }
+        }
+        _ => {
+            let start = w.buf.len();
+            render_block(w, block, ctx);
+            if let Some(id) = &block.meta.id {
+                previews.insert(id.clone(), w.buf[start..].to_owned());
+            }
+        }
+    }
 }
 
 fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
@@ -984,7 +1150,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
         BlockKind::Heading { level, children } => {
             let lvl = (*level).clamp(1, 6);
             w.raw(&format!("<h{lvl}"));
-            if lvl >= 2 || block.meta.id.is_some() {
+            if !ctx.preview_mode && (lvl >= 2 || block.meta.id.is_some()) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1016,7 +1182,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("\" data-node-key=\"");
             w.attr_val(&block.meta.key);
             w.raw("\"");
-            if block.meta.id.is_some() || block.meta.numbered {
+            if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1048,7 +1214,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("\" data-node-key=\"");
             w.attr_val(&block.meta.key);
             w.raw("\"");
-            if block.meta.id.is_some() || block.meta.numbered {
+            if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1099,7 +1265,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("\" data-numbered=\"");
             w.raw(if block.meta.numbered { "true" } else { "false" });
             w.raw("\"");
-            if block.meta.id.is_some() || block.meta.numbered {
+            if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1108,7 +1274,13 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             if let Some(width) = layout.width {
                 w.raw(&format!(" style=\"max-width:{width}%\""));
             }
-            w.raw(">\n<img src=\"../assets/");
+            w.raw(">\n<img ");
+            if ctx.preview_mode {
+                w.raw("data-tx-asset=\"assets/");
+                w.attr_val(asset);
+                w.raw("\" ");
+            }
+            w.raw("src=\"../assets/");
             w.attr_val(asset);
             w.raw("\" alt=\"");
             w.attr_val(alt);
@@ -1135,7 +1307,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("<figure class=\"tx-figure-group\" data-numbered=\"");
             w.raw(if block.meta.numbered { "true" } else { "false" });
             w.raw("\"");
-            if block.meta.id.is_some() || block.meta.numbered {
+            if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1158,7 +1330,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             for fig in figures {
                 let sub_num = ctx.numbers.get(&fig.meta.key).cloned();
                 w.raw("<figure class=\"tx-subfig\"");
-                if fig.meta.id.is_some() || sub_num.is_some() {
+                if !ctx.preview_mode && (fig.meta.id.is_some() || sub_num.is_some()) {
                     let anchor = block_anchor(&fig.meta);
                     w.raw(" id=\"");
                     w.attr_val(&anchor);
@@ -1169,7 +1341,13 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
                     w.attr_val(area);
                     w.raw("\"");
                 }
-                w.raw(">\n<img src=\"../assets/");
+                w.raw(">\n<img ");
+                if ctx.preview_mode {
+                    w.raw("data-tx-asset=\"assets/");
+                    w.attr_val(&fig.asset);
+                    w.raw("\" ");
+                }
+                w.raw("src=\"../assets/");
                 w.attr_val(&fig.asset);
                 w.raw("\" alt=\"");
                 w.attr_val(&fig.alt);
@@ -1237,7 +1415,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("<table class=\"tx-table\" data-numbered=\"");
             w.raw(if block.meta.numbered { "true" } else { "false" });
             w.raw("\"");
-            if block.meta.id.is_some() || block.meta.numbered {
+            if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {
                 let anchor = block_anchor(&block.meta);
                 w.raw(" id=\"");
                 w.attr_val(&anchor);
@@ -1416,7 +1594,13 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                 children,
             } => {
                 let alt = plain_text(children);
-                w.raw("<img class=\"tx-inline-img\" src=\"../assets/");
+                w.raw("<img class=\"tx-inline-img\" ");
+                if ctx.preview_mode {
+                    w.raw("data-tx-asset=\"assets/");
+                    w.attr_val(destination);
+                    w.raw("\" ");
+                }
+                w.raw("src=\"../assets/");
                 w.attr_val(destination);
                 w.raw("\" alt=\"");
                 w.attr_val(&alt);
@@ -1437,14 +1621,20 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                         if idx > 0 {
                             w.text(sep);
                         }
-                        let href = relative_href(ctx.page_path, &item.href);
-                        w.raw("<a class=\"tx-ref\" data-target=\"");
-                        w.attr_val(&item.target);
-                        w.raw("\" href=\"");
-                        w.attr_val(&href);
-                        w.raw("\">");
-                        w.text(&item.label);
-                        w.raw("</a>");
+                        if ctx.preview_mode {
+                            w.raw("<span class=\"tx-ref-plain\">");
+                            w.text(&item.label);
+                            w.raw("</span>");
+                        } else {
+                            let href = relative_href(ctx.page_path, &item.href);
+                            w.raw("<a class=\"tx-ref\" data-target=\"");
+                            w.attr_val(&item.target);
+                            w.raw("\" href=\"");
+                            w.attr_val(&href);
+                            w.raw("\">");
+                            w.text(&item.label);
+                            w.raw("</a>");
+                        }
                     }
                 } else {
                     w.text(raw);
@@ -1454,7 +1644,11 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                 let occ = format!("{}:cite:{}", ctx.section_id, ctx.cite_ordinal);
                 ctx.cite_ordinal += 1;
                 if let Some(cite) = ctx.cites_by_occ.get(occ.as_str()) {
-                    if let Some(first) = cite.items.first() {
+                    if ctx.preview_mode {
+                        w.raw("<span class=\"tx-ref-plain\">");
+                        w.text(&cite.text);
+                        w.raw("</span>");
+                    } else if let Some(first) = cite.items.first() {
                         let href = relative_href(ctx.page_path, &first.href);
                         w.raw("<a class=\"tx-cite\" data-bib-key=\"");
                         w.attr_val(&first.key);

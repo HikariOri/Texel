@@ -293,20 +293,24 @@ main.tx-graph-main {
 .tx-hover-card {
   position: fixed;
   z-index: 1200;
-  max-width: 24rem;
-  padding: 0.7rem 0.9rem;
+  max-width: min(36rem, calc(100vw - 24px));
+  max-height: min(26rem, calc(100vh - 24px));
+  overflow: auto;
+  padding: 0.75rem 0.95rem;
   background: var(--tx-bg);
   color: var(--tx-fg);
   border: 1px solid var(--tx-border);
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
   font-size: 0.88rem;
-  line-height: 1.5;
-  pointer-events: none;
+  line-height: 1.55;
+  pointer-events: auto;
 }
 .tx-hover-card-header {
   font-weight: 700;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--tx-border);
 }
 .tx-hover-card-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -315,7 +319,33 @@ main.tx-graph-main {
   margin-left: 0.4rem;
 }
 .tx-hover-card-body {
-  color: var(--tx-muted);
+  color: var(--tx-fg);
+}
+.tx-hover-card-body > :first-child { margin-top: 0; }
+.tx-hover-card-body > :last-child { margin-bottom: 0; }
+.tx-hover-card-body img {
+  max-width: 100%;
+  max-height: 14rem;
+  height: auto;
+}
+.tx-hover-card-body pre {
+  margin: 0.45rem 0;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.82rem;
+  overflow-x: auto;
+}
+.tx-hover-card-body .tx-table {
+  margin: 0.45rem 0;
+  font-size: 0.85rem;
+}
+.tx-hover-card-body .tx-figure,
+.tx-hover-card-body .tx-figure-group,
+.tx-hover-card-body .tx-equation,
+.tx-hover-card-body .tx-env {
+  margin: 0.45rem 0;
+}
+.tx-ref-plain {
+  color: var(--tx-accent);
 }
 .tx-search-backdrop {
   position: fixed;
@@ -707,7 +737,10 @@ const TEXEL_JS: &str = r#"(function () {
     return errorCount;
   }
 
-  async function renderMathJax(nodes, rawMacros) {
+  var mathJaxReadyPromise = null;
+
+  function ensureMathJax(rawMacros) {
+    if (mathJaxReadyPromise) return mathJaxReadyPromise;
     var mjBase = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3';
     var mjFontBase = 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3';
     var mjMacros = {};
@@ -762,10 +795,16 @@ const TEXEL_JS: &str = r#"(function () {
         },
       },
     };
+    mathJaxReadyPromise = loadScript(mjBase + '/startup.js').then(function () {
+      return window.MathJax.startup.promise;
+    });
+    return mathJaxReadyPromise;
+  }
+
+  async function renderMathJax(nodes, rawMacros) {
     var errorCount = 0;
     try {
-      await loadScript(mjBase + '/startup.js');
-      await window.MathJax.startup.promise;
+      await ensureMathJax(rawMacros);
     } catch (err) {
       nodes.forEach(function (el) {
         errorCount += 1;
@@ -802,21 +841,40 @@ const TEXEL_JS: &str = r#"(function () {
     return prefix + '/' + rootHref;
   }
 
-  function initHoverPreviews(searchById) {
+  function initHoverPreviews(searchById, previewsById, renderMathIn) {
     var links = Array.prototype.slice.call(document.querySelectorAll('a.tx-ref, a.tx-cite'));
     if (links.length === 0) return;
     var card = null;
-    var timer = null;
+    var showTimer = null;
+    var hideTimer = null;
+
+    function clearTimers() {
+      if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    }
 
     function hideCard() {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
+      clearTimers();
       if (card && card.parentNode) {
         card.parentNode.removeChild(card);
       }
       card = null;
+    }
+
+    function scheduleHide() {
+      if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(hideCard, 180);
+    }
+
+    function positionCard(el, targetCard) {
+      if (!targetCard || !targetCard.parentNode) return;
+      var rect = el.getBoundingClientRect();
+      var top = Math.min(window.innerHeight - targetCard.offsetHeight - 12, rect.bottom + 8);
+      if (top < 8) top = Math.max(8, rect.top - targetCard.offsetHeight - 8);
+      var left = Math.min(window.innerWidth - targetCard.offsetWidth - 12, Math.max(8, rect.left));
+      targetCard.style.top = top + 'px';
+      targetCard.style.left = left + 'px';
     }
 
     function showCard(el, item) {
@@ -825,6 +883,10 @@ const TEXEL_JS: &str = r#"(function () {
       card.className = 'tx-hover-card';
       card.setAttribute('role', 'tooltip');
       card.dataset.previewId = item.id;
+      card.addEventListener('mouseenter', function () {
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      });
+      card.addEventListener('mouseleave', scheduleHide);
 
       var header = document.createElement('div');
       header.className = 'tx-hover-card-header';
@@ -841,18 +903,39 @@ const TEXEL_JS: &str = r#"(function () {
 
       var body = document.createElement('div');
       body.className = 'tx-hover-card-body';
-      body.textContent = item.preview || '';
+
+      var richHtml = previewsById && previewsById[item.id];
+      var hasContent = false;
+      if (richHtml) {
+        var parsed = new DOMParser().parseFromString(richHtml, 'text/html');
+        parsed.body.querySelectorAll('script').forEach(function (s) { s.remove(); });
+        parsed.body.querySelectorAll('img[data-tx-asset]').forEach(function (img) {
+          img.setAttribute('src', resolveHrefFromRoot(img.dataset.txAsset));
+        });
+        while (parsed.body.firstChild) {
+          body.appendChild(parsed.body.firstChild);
+        }
+        hasContent = body.childNodes.length > 0;
+      } else if (item.preview) {
+        body.textContent = item.preview;
+        hasContent = true;
+      }
 
       card.appendChild(header);
-      if (item.preview) card.appendChild(body);
+      if (hasContent) card.appendChild(body);
       document.body.appendChild(card);
 
-      var rect = el.getBoundingClientRect();
-      var top = Math.min(window.innerHeight - card.offsetHeight - 12, rect.bottom + 8);
-      if (top < 8) top = Math.max(8, rect.top - card.offsetHeight - 8);
-      var left = Math.min(window.innerWidth - card.offsetWidth - 12, Math.max(8, rect.left));
-      card.style.top = top + 'px';
-      card.style.left = left + 'px';
+      var activeCard = card;
+      positionCard(el, activeCard);
+
+      if (hasContent && typeof renderMathIn === 'function') {
+        void Promise.resolve(renderMathIn(body)).then(function () {
+          if (card === activeCard) {
+            activeCard.dataset.previewMathReady = 'true';
+            positionCard(el, activeCard);
+          }
+        });
+      }
     }
 
     links.forEach(function (el) {
@@ -862,16 +945,18 @@ const TEXEL_JS: &str = r#"(function () {
       var item = searchById[targetId];
       if (!item) return;
 
-      function schedule() {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(function () { showCard(el, item); }, 250);
+      function scheduleShow() {
+        clearTimers();
+        showTimer = setTimeout(function () { showCard(el, item); }, 250);
       }
-      el.addEventListener('mouseenter', schedule);
-      el.addEventListener('focusin', schedule);
-      el.addEventListener('mouseleave', hideCard);
-      el.addEventListener('focusout', hideCard);
+      el.addEventListener('mouseenter', scheduleShow);
+      el.addEventListener('focusin', scheduleShow);
+      el.addEventListener('mouseleave', scheduleHide);
+      el.addEventListener('focusout', scheduleHide);
     });
-    window.addEventListener('scroll', hideCard, { passive: true });
+    window.addEventListener('scroll', function () {
+      if (card) hideCard();
+    }, { passive: true });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') hideCard();
     });
@@ -1051,8 +1136,7 @@ const TEXEL_JS: &str = r#"(function () {
     var searchById = Object.create(null);
     searchData.forEach(function (it) { searchById[it.id] = it; });
 
-    initHoverPreviews(searchById);
-    initOfflineSearch(searchData);
+    var previewsById = window.TEXEL_PREVIEWS || Object.create(null);
 
     var renderer = body.dataset.mathRenderer || 'mathjax';
     var strict = body.dataset.mathStrict !== 'false';
@@ -1062,17 +1146,22 @@ const TEXEL_JS: &str = r#"(function () {
     } catch (_err) {
       rawMacros = {};
     }
-    var nodes = Array.prototype.slice.call(
-      document.querySelectorAll('.tx-math:not([data-prerendered="true"])')
-    );
-    var errorCount = 0;
-    if (nodes.length > 0) {
+
+    async function renderMathInContainer(container) {
+      var subNodes = Array.prototype.slice.call(
+        container.querySelectorAll('.tx-math:not([data-prerendered="true"])')
+      );
+      if (subNodes.length === 0) return 0;
       if (renderer === 'katex') {
-        errorCount = renderKatex(nodes, strict, rawMacros);
-      } else {
-        errorCount = await renderMathJax(nodes, rawMacros);
+        return renderKatex(subNodes, strict, rawMacros);
       }
+      return await renderMathJax(subNodes, rawMacros);
     }
+
+    initHoverPreviews(searchById, previewsById, renderMathInContainer);
+    initOfflineSearch(searchData);
+
+    var errorCount = await renderMathInContainer(document);
     body.dataset.mathErrors = String(errorCount);
     body.dataset.mathReady = 'true';
   }

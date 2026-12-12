@@ -48,3 +48,16 @@ title = "线性代数"
 id = "sec-matrices"
 title = "矩阵与几何"
 source = "notes/matrices.md"
+
+[[parts]]
+id = "part-showcase"
+title = "语法与排版全览"
+
+[[parts.chapters]]
+id = "ch-markdown"
+title = "Markdown 与 Texel 特性全景"
+
+[[parts.chapters.sections]]
+id = "sec-markdown-showcase"
+title = "Markdown 与 GFM 全特性展示"
+source = "notes/markdown-showcase.md"

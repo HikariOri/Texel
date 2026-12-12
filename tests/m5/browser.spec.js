@@ -234,3 +234,87 @@ test('M5 offline reader: local graph truncation, custom environment escaping, an
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('M5 rich hover previews render math, code blocks, figures, and tables on examples/demo', async ({ page }) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-demo-rich-hover-'));
+  let srv;
+  try {
+    await fs.cp(path.join(ROOT, 'examples', 'demo'), dir, {
+      recursive: true,
+      filter: src => !src.includes(`${path.sep}dist`) && !src.includes(`${path.sep}.texel`),
+    });
+    execFileSync(BIN, ['build', '--project', dir, '--renderer', 'mathjax', '--math-mode', 'dynamic'], { stdio: 'pipe' });
+    srv = await serveDir(path.join(dir, 'dist', 'html'));
+
+    const external = [];
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await installMathCdnRoute(page, external);
+
+    await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
+
+    // 1. Theorem with aligned equation -> renders real MathJax SVG inside hover card (not raw TeX).
+    await page.locator('a.tx-ref[data-target="thm-product"]').first().hover();
+    const thmCard = page.locator('.tx-hover-card[data-preview-id="thm-product"]');
+    await expect(thmCard).toBeVisible({ timeout: 2000 });
+    await expect(thmCard).toHaveAttribute('data-preview-math-ready', 'true');
+    await expect(thmCard.locator('mjx-container svg')).toHaveCount(1);
+    await expect(thmCard.locator('a.tx-ref')).toHaveCount(0);
+
+    // 2. Algorithm with Python code fence + math -> renders <pre><code> and math inside hover card.
+    await page.locator('a.tx-ref[data-target="alg-diff"]').first().hover();
+    const algCard = page.locator('.tx-hover-card[data-preview-id="alg-diff"]');
+    await expect(algCard).toBeVisible({ timeout: 2000 });
+    await expect(algCard).toHaveAttribute('data-preview-math-ready', 'true');
+    await expect(algCard.locator('pre code.language-python')).toContainText('def derivative');
+    await expect(algCard.locator('mjx-container svg').first()).toBeVisible();
+
+    // 3. Figure -> renders loaded <img> inside hover card.
+    await page.locator('a.tx-ref[data-target="fig-circle"]').first().hover();
+    const figCard = page.locator('.tx-hover-card[data-preview-id="fig-circle"]');
+    await expect(figCard).toBeVisible({ timeout: 2000 });
+    const imgLoaded = await figCard.locator('img').first().evaluate(img => img.complete && img.naturalWidth > 0);
+    expect(imgLoaded).toBe(true);
+
+    // 4. Three-line table -> renders <table> with rendered math cells inside hover card.
+    await page.locator('a.tx-ref[data-target="tbl-derivatives"]').first().hover();
+    const tblCard = page.locator('.tx-hover-card[data-preview-id="tbl-derivatives"]');
+    await expect(tblCard).toBeVisible({ timeout: 2000 });
+    await expect(tblCard).toHaveAttribute('data-preview-math-ready', 'true');
+    await expect(tblCard.locator('table.tx-table')).toHaveCount(1);
+    await expect(tblCard.locator('table.tx-table mjx-container svg').first()).toBeVisible();
+
+    // 5. Dedicated Markdown + GFM showcase page renders all core CommonMark/GFM blocks & inlines cleanly.
+    await page.goto(`${srv.baseUrl}/pages/sec-markdown-showcase.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
+    for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+      await expect(page.locator(`article ${tag}`).first()).toBeVisible();
+    }
+    await expect(page.locator('pre code.language-python').first()).toContainText('def trapezoidal');
+    await expect(page.locator('li pre code.language-python')).toContainText('squares');
+    await expect(page.locator('pre code.language-rust')).toContainText('pub fn safe_div');
+    await expect(page.locator('pre code.language-bash')).toContainText('texel build');
+    await expect(page.locator('pre code.language-markdown')).toContainText('@thm-ftc');
+    await expect(page.locator('pre code:not([class])').last()).toContainText('Hello from an indented code block!');
+    await expect(page.locator('ul ul ul li').first()).toBeVisible();
+    await expect(page.locator('ol[start="5"] li')).toHaveCount(2);
+    await expect(page.locator('input[type="checkbox"][checked]').first()).toBeVisible();
+    await expect(page.locator('blockquote blockquote blockquote')).toHaveCount(1);
+    await expect(page.locator('article hr').first()).toBeVisible();
+    await expect(page.locator('article table.tx-table')).toHaveCount(2);
+    await expect(page.locator('article img.tx-inline-img')).toHaveCount(1);
+    await expect(page.locator('article aside.tx-footnote')).toHaveCount(2);
+    await expect(page.locator('article br').first()).toBeAttached();
+    expect(await page.evaluate(() => window.__demo_xss)).toBeUndefined();
+
+    expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    if (srv) await srv.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
