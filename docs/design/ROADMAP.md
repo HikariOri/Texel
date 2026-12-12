@@ -1,6 +1,8 @@
 # Implementation milestones
 每阶段独立 PR，可在 CI 验收。不得提前实现所有后续 crate。
 
+尚未排入里程碑的需求见[产品待办](BACKLOG.md)。选定下一阶段范围时，在对应的里程碑任务清单中引用待办编号。
+
 2026-12-11：M0 原型（`docs/milestones/m0/REPORT.md`）、M1 单页（`docs/milestones/m1/REPORT.md`）、M2 多页编号引用（`docs/milestones/m2/REPORT.md`）、M3 三线表/图组/CSL/双数学引擎（`docs/milestones/m3/REPORT.md`）、M4 Notebook 适配/外部 Python Worker/缓存与信任（`docs/milestones/m4/REPORT.md`）、M5 知识图谱/反链/悬停预览/对象搜索/声明式环境注册（`docs/milestones/m5/REPORT.md`）与 M6 增量编译/`watch`/`serve`（`docs/milestones/m6/REPORT.md`）均已完成本机 Windows/Linux 与离线浏览器验收（PRD R01–R12 全部满足）；远端 CI 待运行。M7+ 后续扩展未开始。
 | 阶段 | 实施内容 | Exit gate |
 |---|---|---|
@@ -22,6 +24,7 @@
 - [x] M8　独立书、文章、集合和选择发布，ADR 0021。
 - [x] M9　跨作品引用和未收录预览，ADR 0022。
 - [x] M10　沿用 v1 默认主题与支持 NewCM，ADR 0023–0024。
-- [ ] Future　Graph 交互与视觉重构，方案另议。本轮只适配作品 ID 和发布范围。
+
+本阶段图谱只适配作品 ID 和发布范围。交互与视觉重构见[产品待办](BACKLOG.md)第 04 项。
 
 [使用示例](../manual/09-publication.md)
