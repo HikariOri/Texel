@@ -71,13 +71,13 @@ schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独�
 
 [使用示例](../manual/09-publication.md)
 
-## M11　按章布局
+## v2 书籍正文
 
-v2 的 `[book].layout` 可取 `"section"`（默认）或 `"chapter"`。仅后者改变正文。每个 `[[chapters]]` 或 `[[parts.chapters]]` 仍要求唯一 id 和非空 title，另选以下一种输入。
+正文统一按章输出，`[book]` 不接受 `layout`。Part、章、节表都要求有效且唯一的 `id` 和非空 `title`。每个父项独立选择子项的来源。两种声明同时出现或均缺失时报告 E0002。
 
-| 输入 | 字段 | 标题来源 |
+| 父项 | 清单编排 | Markdown 编排 |
 |---|---|---|
-| 单文件章 | 章表的 `source` | 章名与首个 H1 一致，节名取顶层 H2 |
-| 多文件章 | 非空 `sections` 数组，每节有 id、title、source | 章名取章表，节名与各文件首个 H2 一致 |
+| `[[parts]]` | 非空 `chapters` 数组 | `source` 指向引入各章的目录文件 |
+| `[[chapters]]` 或 `[[parts.chapters]]` | 非空 `sections` 数组 | `source` 指向以 H1 开始的章文件 |
 
-章内两种输入互斥，书内可混用。正文 source 只接受 `.md`，路径相对书籍清单，复用根边界、重名及输出冲突校验。错误报 E0002。附录仍使用原 Section 配置，文章及 v1 行为不变。[完整示例](../manual/09-publication.md#一章一页)
+表中的 `source` 相对书籍清单。Part 与章只接受 `.md`，节表允许 `.md` 或 `.ipynb`。Markdown 节文件以 H2 开始，Notebook 的节标题取自清单。附录、文章与 v1 项目使用各自原有规则。标题校验与引入见[语言规范](LANGUAGE_SPEC.md#分层引入)，两种顺序声明见[同书对照](../manual/09-publication.md#用-markdown-引入章和节)。

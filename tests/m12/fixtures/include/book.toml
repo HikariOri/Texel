@@ -1,0 +1,9 @@
+schema_version = 2
+[book]
+id = "analysis"
+title = "分析入门"
+
+[[parts]]
+id = "part-basic"
+title = "基础"
+source = "basic/index.md"

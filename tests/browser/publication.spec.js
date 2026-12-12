@@ -42,9 +42,9 @@ test('default site, NewCM and preview-only export', async ({ page }) => {
   await page.goto(url + 'html/index.html');
   await expect(page.locator('.tx-Books .tx-entry')).toHaveCount(1);
   await page.locator('.tx-Books .tx-entry').click();
-  await page.locator('.tx-toc a[href="pages/spectral.html"]').click();
+  await page.locator('.tx-toc a[href="chapters/matrices.html#spectral"]').click();
   await expect(page.locator('.tx-side')).toHaveCount(0);
-  await expect(page.locator('.tx-outline')).toBeVisible();
+  await expect(page.locator('.tx-toc a[href="#spectral"]')).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
   await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
   await expect(page.locator('.tx-math svg').first()).toBeVisible();
@@ -75,7 +75,7 @@ test('static NewCM previews work without a CDN or the target pages', async ({ pa
   await expect(page.locator('.tx-backlink-snippet')).toHaveCount(0);
   execFileSync(bin, ['build', '--project', 'examples/library', '--math-mode', 'static',
     '--output', 'dist/static-full']);
-  await page.goto(url + 'static-full/books/algebra/pages/spectral.html');
+  await page.goto(url + 'static-full/books/algebra/chapters/matrices.html');
   await expect(page.locator('.tx-backlink-snippet .tx-ref-plain')).toHaveText('定理 1.1.1');
   await expect(page.locator('.tx-backlink-snippet svg')).toBeVisible();
   expect(requests).toEqual([]);
@@ -154,19 +154,42 @@ test('cross-work backlinks reuse rendered paragraphs and jump highlights expire'
   await expect(page.locator('.tx-backlink-snippet .katex')).toBeVisible();
 });
 
-test('Academic uses the v1 derivative chapter layout', async ({ page }, info) => {
+test('Markdown include navigation follows the parent file and links across chapters', async ({ page }) => {
+  const external = [];
+  await installMathCdnRoute(page, external);
+  const project = 'tests/m12/fixtures/include';
+  execFileSync(bin, ['build', '--project', project]);
+  const root = 'http://127.0.0.1:18765/' + project + '/dist/html/';
+  await page.goto(root + 'parts/part-basic.html');
+  await page.locator('a[href="../chapters/ch-limits.html"]').click();
+  await expect(page.locator('article h2')).toHaveText(['1.1数列极限', '1.2函数极限']);
+  await page.locator('[data-section-id="sec-function"] > p [data-target="def-continuity"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-continuity.html#def-continuity');
+  await page.locator('.tx-backlink-link[href="ch-limits.html#sec-function"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-limits.html#sec-function');
+  expect(external).toEqual([]);
+});
+
+test('Academic and default render the same derivative chapter from TOML and Markdown', async ({ page }, info) => {
   await installMathCdnRoute(page, []);
   await page.setViewportSize({ width: 1440, height: 1280 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const root = info.outputPath('comparison');
   fs.mkdirSync(root, { recursive: true });
-  for (const name of ['notes', 'figures', 'references.bib', 'book.toml', 'texel.toml']) {
-    fs.cpSync(path.join('site', name), path.join(root, name), { recursive: true });
-  }
+  fs.copyFileSync('site/notes/demo-derivative.md', path.join(root, 'derivative.md'));
+  fs.writeFileSync(path.join(root, 'intro.md'), '# 连续性\n\n::: definition {#def-continuity}\n连续性\n:::\n');
+  fs.writeFileSync(path.join(root, 'part.md'), '\\include{intro.md}\n\\include{derivative.md}\n');
+  const book = 'schema_version=2\n[book]\nid="math"\ntitle="分析"\n[[parts]]\nid="p"\ntitle="微积分"\n';
+  const chapters = '[[parts.chapters]]\nid="ch-p-1"\ntitle="连续性"\nsource="intro.md"\n' +
+    '[[parts.chapters]]\nid="ch-p-2"\ntitle="导数、算法与习题"\nsource="derivative.md"\n';
+  const config = 'schema_version=2\n[project]\nkind="book"\ntitle="分析"\nlanguage="zh-CN"\n' +
+    '[math]\nrenderer="katex"\n[math.macros]\nNN="\\\\mathbb{N}"\nRR="\\\\mathbb{R}"\n';
   const render = async version => {
+    fs.writeFileSync(path.join(root, 'texel.toml'), config + '[theme]\nname="' + version + '"\n');
+    fs.writeFileSync(path.join(root, 'book.toml'), book + (version === 'default' ? chapters : 'source="part.md"\n'));
     execFileSync(bin, ['build', '--project', root]);
     const rel = path.relative(process.cwd(), root).split(path.sep).join('/');
-    await page.goto('http://127.0.0.1:18765/' + rel + '/dist/html/pages/sec-demo-derivative.html?' + version);
+    await page.goto('http://127.0.0.1:18765/' + rel + '/dist/html/chapters/ch-p-2.html?' + version);
     await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
     await page.evaluate(() => document.fonts.ready);
     const table = await page.locator('#tbl-derivatives').boundingBox();
@@ -174,18 +197,8 @@ test('Academic uses the v1 derivative chapter layout', async ({ page }, info) =>
     const shot = await page.screenshot({ path: info.outputPath(version + '.png') });
     return { width: table.width, shot };
   };
-  const original = await render('v1');
-  for (const file of ['texel.toml', 'book.toml']) {
-    const name = path.join(root, file);
-    let config = fs.readFileSync(name, 'utf8').replace('schema_version = 1', 'schema_version = 2');
-    if (file === 'texel.toml') {
-      config = config.replace('[project]', '[project]\nkind = "book"').replace('name = "default"', 'name = "academic"');
-    } else {
-      config += '\n[book]\nid = "manual"\ntitle = "Texel 文档与完整示例"\n';
-    }
-    fs.writeFileSync(name, config);
-  }
-  const current = await render('v2');
+  const original = await render('default');
+  const current = await render('academic');
   expect(original.width).toBe(832);
   expect(current.width).toBe(original.width);
   expect(current.shot.equals(original.shot)).toBe(true);

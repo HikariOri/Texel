@@ -98,6 +98,41 @@ def snapshot_tree(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
+def test_v2_notebook_in_chapter(tmp_path):
+    env, kernel = setup_local_kernel(tmp_path)
+    write_project(tmp_path, kernel, make_ipynb([
+        md_cell("intro", "### 乘法\n"),
+        code_cell("calc", "print(6 * 7)\n"),
+    ]))
+    for name, marker, header in [
+        ("texel.toml", "[project]", '[project]\nkind = "book"'),
+        ("book.toml", "[[parts]]", '[book]\nid = "math"\ntitle = "数学"\n[[parts]]'),
+    ]:
+        path = tmp_path / name
+        text = path.read_text(encoding="utf-8").replace("schema_version = 1", "schema_version = 2")
+        path.write_text(text.replace(marker, header), encoding="utf-8")
+
+    source = tmp_path / "notes/calc.ipynb"
+    before = source.read_bytes()
+    untrusted = run(env, "build", "--project", tmp_path, "--execute", "--json")
+    assert untrusted.returncode == 1 and "E0501" in untrusted.stdout, untrusted.stdout
+    assert run(env, "trust", "notes/calc.ipynb", "--project", tmp_path).returncode == 0
+    result = run(env, "build", "--project", tmp_path, "--execute", "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+    output = tmp_path / "dist/html"
+    html = (output / "chapters/ch-nb.html").read_text(encoding="utf-8")
+    assert 'id="sec-nb"' in html and "计算" in html and "乘法" in html
+    assert ">42\n<" in html or ">42<" in html
+    assert not (output / "pages/sec-nb.html").exists()
+    assert source.read_bytes() == before
+
+    source.write_text(make_ipynb([md_cell("bad", "说明\n\n## 重复节标题\n")]), encoding="utf-8")
+    failed = run(env, "check", "--project", tmp_path, "--json")
+    err = json.loads(failed.stdout)["diagnostics"][0]
+    assert err["code"] == "E0105" and err["primary"]["cell"] == "bad"
+    assert err["position"]["line"] == 3
+
+
 def test_t13_shared_state_trust_gate_readonly_and_cache(tmp_path):
     env, kernel = setup_local_kernel(tmp_path)
     nb_path = tmp_path / "notes/calc.ipynb"

@@ -33,4 +33,8 @@
 
 - [x] 14a、14b、17　v2 可选章布局。支持单文件或分节写作、三级目录、标题一致性诊断及按章增量发布。见 [ADR 0025](../adr/0025-chapter-layout.md)、[任务清单](../milestones/m11/TASKS.md)与[本地验收](../milestones/m11/REPORT.md)。
 
-下一阶段建议评审待办 15、18 的分层引入与编排顺序规则。
+## M12　书籍分层引入
+
+- [x] 15、18　v2 书籍统一按章输出。Part 可引入章，章可引入节，每层独立选择顺序来源。见 [ADR 0026](../adr/0026-book-includes.md)、[任务清单](../milestones/m12/TASKS.md)与[本地验收](../milestones/m12/REPORT.md)。
+
+下一阶段建议核实待办 03a、12、13、20 的公式依赖、编号配置和文档示例。

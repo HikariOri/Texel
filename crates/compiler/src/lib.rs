@@ -241,7 +241,13 @@ impl Compiler {
             block_count,
             page_ids,
             parse_cache_hits,
-        } = match prepare(request, &canon_root, &config, &book_cfg, &BTreeMap::new()) {
+        } = match prepare(
+            request,
+            &canon_root,
+            &config,
+            &book_cfg,
+            chapters::Outlines::default(),
+        ) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -661,6 +667,30 @@ fn sort_diagnostics(diags: &mut [Diagnostic]) {
     });
 }
 
+fn read_markdown(
+    request: &BuildRequest,
+    canon: &Path,
+    config: &Config,
+    path: &str,
+    hits: &mut usize,
+) -> DiagResult<(SourceFile, ParseResult)> {
+    let sf = SourceFile::new(path, read_safe_utf8(&request.project_root, canon, path)?);
+    let key = incremental::compute_parse_cache_key(path, &sf.text, config);
+    let parsed = if !request.no_cache
+        && let Some(cached) = incremental::load_parse_cache(&request.project_root, &key)
+    {
+        *hits += 1;
+        cached
+    } else {
+        let fresh = texel_parser::parse_with_envs(&sf, &config.environments);
+        if !request.no_cache {
+            incremental::save_parse_cache(&request.project_root, &key, &fresh);
+        }
+        fresh
+    };
+    Ok((sf, parsed))
+}
+
 struct Prepared {
     book_ir: BookIr,
     diagnostics: Vec<Diagnostic>,
@@ -677,7 +707,7 @@ fn prepare(
     canon_root: &Path,
     config: &Config,
     book_cfg: &BookConfig,
-    outlines: &chapters::Outlines,
+    mut outlines: chapters::Outlines,
 ) -> Result<Prepared, BuildReport> {
     let style_overlaps = config
         .bibliography
@@ -730,7 +760,7 @@ fn prepare(
     let mut asset_store = AssetStore::default();
     let mut source_count = 0usize;
     let mut block_count = 0usize;
-    let mut parse_cache_hits = 0usize;
+    let mut parse_cache_hits = outlines.hits;
 
     for part in &book_cfg.parts {
         let mut ir_chapters = Vec::with_capacity(part.chapters.len());
@@ -742,17 +772,17 @@ fn prepare(
                 }
                 request.emit_progress("prepare_parse", source_count, total_sections);
                 source_count += 1;
-                let source_text =
-                    match read_safe_utf8(&request.project_root, canon_root, &section.source) {
-                        Ok(s) => s,
-                        Err(d) => {
-                            if d.code == "E0002" {
-                                return Err(config_failure(*d));
-                            }
-                            return Err(runtime_failure(vec![*d]));
-                        }
-                    };
+                let fail = |d: Box<Diagnostic>| {
+                    if d.code == "E0002" {
+                        config_failure(*d)
+                    } else {
+                        runtime_failure(vec![*d])
+                    }
+                };
                 let source_file = if section.source.ends_with(".ipynb") {
+                    let source_text =
+                        read_safe_utf8(&request.project_root, canon_root, &section.source)
+                            .map_err(fail)?;
                     let (sec_ir, nb_diags) = notebook::compile_notebook_section(
                         section,
                         &source_text,
@@ -762,34 +792,25 @@ fn prepare(
                         request.execute,
                         request.no_cache,
                         &mut asset_store,
+                        config.chapter_page(&part.id),
                     );
                     diagnostics.extend(nb_diags);
                     ir_sections.push(sec_ir);
                     SourceFile::new(section.source.clone(), source_text)
                 } else {
-                    let parse_key =
-                        incremental::compute_parse_cache_key(&section.source, &source_text, config);
-                    let source_file = SourceFile::new(section.source.clone(), source_text);
-                    let parsed = if !request.no_cache
-                        && let Some(cached) =
-                            incremental::load_parse_cache(&request.project_root, &parse_key)
-                    {
-                        parse_cache_hits += 1;
-                        cached
-                    } else {
-                        let fresh =
-                            texel_parser::parse_with_envs(&source_file, &config.environments);
-                        if !request.no_cache {
-                            incremental::save_parse_cache(
-                                &request.project_root,
-                                &parse_key,
-                                &fresh,
-                            );
-                        }
-                        fresh
+                    let (source_file, parsed) = match outlines.loaded.remove(&section.source) {
+                        Some(file) => file,
+                        None => read_markdown(
+                            request,
+                            canon_root,
+                            config,
+                            &section.source,
+                            &mut parse_cache_hits,
+                        )
+                        .map_err(fail)?,
                     };
                     diagnostics.extend(parsed.diagnostics);
-                    let outline = outlines.get(&section.id);
+                    let outline = outlines.by_source.get(&section.source);
                     let slices =
                         match chapters::split(outline, chapter, section, &parsed.ast.blocks) {
                             Ok(slices) => slices,
@@ -838,9 +859,15 @@ fn prepare(
     }
     // An invalid outline omits sections. Resolving that partial tree would
     // misreport references to them as missing and obscure the heading error.
-    if !outlines.is_empty() && diagnostics.iter().any(|d| d.code == "E0105") {
+    if !outlines.by_source.is_empty()
+        && diagnostics
+            .iter()
+            .any(|d| matches!(d.code.as_str(), "E0105" | "E0106"))
+    {
         for d in &mut diagnostics {
-            if let Some(span) = &d.primary
+            if d.position.is_none()
+                && let Some(span) = &d.primary
+                && span.cell.is_none()
                 && let Some(sf) = source_files.get(&span.source)
             {
                 d.position = sf.position(span.start);

@@ -37,4 +37,6 @@ create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --bl
 
 每个 Markdown 文件只解析一次，命中解析缓存后仍按最新清单校验结构。章标题或节标题错误会阻断引用解析和发布，保留上次成功结果。全书和 Part 目录链接到章与节。章页开头给出本章目录，正文按节顺序输出。manifest 的正文页 ID 取作品限定的章 ID，节统计排除导言。页缓存以整章为单位，覆盖有序节内容、目录、编号、引用、书目和反链变化。
 
-`add section` 在该模式下为分文件章生成带 H2 的 Markdown。向已有单文件章添加节或指定 `--notebook` 时拒绝写入。
+`add section` 为清单编排的章生成带 H2 的 Markdown，指定 `--notebook` 时生成空 Notebook。`add chapter` 与 `add section` 不得向已用 `source` 编排的父项写入子表。
+
+解析缓存保留原始 `Include` 节点。每次编译根据最新的 Part、章和节声明展开，逐层解析相对路径并按声明顺序建树。结构错误阻断发布。引入的正文沿用独立源文件及其字节位置。只在内存中消费指令，不修改缓存 AST、清单或原文。

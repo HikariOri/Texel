@@ -76,7 +76,7 @@ mode = "dynamic"
 
 ## 一章一页
 
-在 v2 的 `book.toml` 中给已有的 `[book]` 增加 `layout = "chapter"`。此模式下，每个正文章节生成一页，开头列出本章各节。全书和各 Part 的目录都可以直接跳到节。章可以有两种写法，同一本书可逐章选择。
+v2 书籍正文每章生成一页，开头列出本章各节。全书和各 Part 的目录都可以直接跳到节。可以用一个文件写完一章，也可以将各节拆开，用 TOML 或 Markdown 排列顺序。
 
 ### 用一个 Markdown 文件写整章
 
@@ -87,7 +87,6 @@ schema_version = 2
 [book]
 id = "calculus"
 title = "微积分"
-layout = "chapter"
 
 [[chapters]]
 id = "ch-limits"
@@ -131,6 +130,70 @@ source = "continuity.md"
 
 章标题来自清单。两个文件分别以 `## 函数极限` 和 `## 连续性` 开始，每个文件只写一节。节 ID 已在清单中声明，可以省略 Markdown 中的 ID。若重复声明，两处必须一致。用 `texel add section` 添加节会自动写入 H2。单文件章请直接在原稿中增加 H2。
 
+Notebook 也可以作为 TOML 中的一节。把节的 `source` 指向 `.ipynb`，编译器用节表的 `title` 生成 H2。Markdown 单元格里从 H3 开始写小标题。仅阅读已保存的输出无需执行。
+
+### 用 Markdown 引入章和节
+
+以[分析入门](../../tests/m12/fixtures/include/book.toml)为例，基础部分先讲极限，再讲连续性。极限一章又分数列极限和函数极限两节。**每一级只在一处维护顺序**。经常调整章序时，用 Markdown 写目录就能直接移动整行。需要集中查看标题、ID 或混入 Notebook 时，建议用 TOML 列出子项。
+
+在 `book.toml` 里给 Part 指定目录文件。
+
+```toml
+[[parts]]
+id = "part-basic"
+title = "基础"
+source = "basic/index.md"
+```
+
+在 [basic/index.md](../../tests/m12/fixtures/include/basic/index.md) 里按顺序引入两章。第一行的 Part 标题可以省略，写了就要和清单一致。
+
+```markdown
+# 基础
+
+\include{limits/index.md}
+\include{continuity.md}
+```
+
+在 [basic/limits/index.md](../../tests/m12/fixtures/include/basic/limits/index.md) 的 H1 和导言之后引入两节。每条指令顶格独占一行，路径相对**写指令的文件**。因此下面的 `sequence.md` 指的是 `basic/limits/sequence.md`。
+
+```markdown
+# 极限 {#ch-limits}
+
+这一章从数列开始。
+
+\include{sequence.md}
+\include{function.md}
+```
+
+[数列极限](../../tests/m12/fixtures/include/basic/limits/sequence.md)以 `## 数列极限 {#sec-sequence}` 开头。另一章[连续性](../../tests/m12/fixtures/include/basic/continuity.md)直接在章文件里写 H2。一个章内不能同时使用两种写法。
+
+如果希望用 TOML 排列同一本书的章序，把上面的 Part 表替换成下面三张表。章文件及其内部的引入指令保持不变。
+
+```toml
+[[parts]]
+id = "part-basic"
+title = "基础"
+
+[[parts.chapters]]
+id = "ch-limits"
+title = "极限"
+source = "basic/limits/index.md"
+
+[[parts.chapters]]
+id = "ch-continuity"
+title = "连续性"
+source = "basic/continuity.md"
+```
+
+交换两条引入指令或两张章表，目录、编号和引用会一起更新。建议给会被引用的章和节写明 ID。示例中的第一章若省略 ID，编译器会按位置生成 `ch-part-basic-1`，重排后该 ID 就属于新的第一章。
+
+`\include` 只接受项目内的 `.md`，路径用 `/` 分隔，不能含 `..`。节文件不能再引入文件。遇到 `E0106` 时先检查报错行的路径和层级，再检查文件是否已被其他指令引入。`texel add` 只向由清单管理的父项添加子项，Markdown 目录请直接编辑。
+
+```sh
+texel check --project tests/m12/fixtures/include
+texel build --project tests/m12/fixtures/include
+```
+
 ### 试读和迁移
 
 在仓库根目录可直接编译[同时使用两种写法的示例](../../tests/m11/fixtures/chapters/book.toml)。有 Part 时使用 `[[parts.chapters]]` 和 `[[parts.chapters.sections]]`。
@@ -142,7 +205,7 @@ texel build --project tests/m11/fixtures/chapters
 
 从 `dist/html/index.html` 进入。原来的 `pages/sec-limit.html` 现在对应 `chapters/ch-limits.html#sec-limit`。编译器会更新语义引用，手写链接和外部书签需要自行迁移。遇到 `E0105` 时对照错误中的 Markdown 行号和清单位置，检查标题文字、ID 和层级。
 
-已有 v2 书籍省略 `layout` 或使用 `"section"` 即可保留原布局。切换前，先把各节原有的 H1 改成 H2，后续标题相应降一级，检查是否超过 H6。新布局仅接受 Markdown 正文章节。含 Notebook 正文的书请保留原布局。附录、博客与 v1 项目保持原有规则。
+升级已有 v2 书稿时，删除 `[book]` 中的 `layout`。独立节文件的 H1 改成 H2，后续标题相应降一级，检查是否超过 H6。Notebook 节去掉与清单重复的标题。附录和博客沿用各自的规则。
 
 ## 交叉引用与导出
 
@@ -162,4 +225,4 @@ check、watch、serve 支持同样的选择参数。一次选择一本书或一�
 
 ## 从 v1 升级
 
-原有 texel init 和 v1 双清单继续工作。迁移时先备份，手动将两份清单的 schema_version 改为 2，在 texel.toml 的 [project] 增加 kind = "book"，在 book.toml 增加 [book]、id 和 title。保留原有 [[parts]] 层级和相对路径。要保持原样式，显式指定 theme.name = "default" 和 math.font = "tex"。运行 texel check 后再 build。要加入网站，将书稿连同资源放在 books/作品ID 下，在站点注册 book.toml，并将信任和输出配置放在站点根。
+原有 texel init 和 v1 双清单继续工作。迁移时先备份，手动将两份清单的 schema_version 改为 2，在 texel.toml 的 [project] 增加 kind = "book"，在 book.toml 增加 [book]、id 和 title。保留原有 [[parts]] 层级和相对路径，按[一章一页](#一章一页)的规则调整节标题。要保持原样式，显式指定 theme.name = "default" 和 math.font = "tex"。运行 texel check 后再 build。要加入网站，将书稿连同资源放在 books/作品ID 下，在站点注册 book.toml，并将信任和输出配置放在站点根。

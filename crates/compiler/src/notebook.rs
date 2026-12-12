@@ -100,6 +100,7 @@ pub fn compile_notebook_section(
     execute: bool,
     no_cache: bool,
     assets: &mut AssetStore,
+    chapter_layout: bool,
 ) -> (SectionIr, Vec<Diagnostic>) {
     let (parsed_opt, mut diagnostics) = parse_ipynb(&section.source, raw_json, &config.notebook);
     let Some(mut nb) = parsed_opt else {
@@ -235,6 +236,9 @@ pub fn compile_notebook_section(
 
     // Lower all cells into BlockIr using shared LowerCtx.
     let mut lower_ctx = LowerCtx::new(section, config, project_root, canon_root, assets);
+    if chapter_layout {
+        lower_ctx.enter_section();
+    }
     let mut blocks: Vec<BlockIr> = Vec::new();
     let mut total_binary_bytes = 0usize;
 
@@ -268,7 +272,8 @@ pub fn compile_notebook_section(
                     }
                     diagnostics.push(d);
                 }
-                let mut lowered = lower_ctx.lower_blocks(&parsed.ast.blocks);
+                let mut lowered =
+                    lower_cell_markdown(&mut lower_ctx, &sf, &cell.id, &parsed.ast.blocks);
                 attach_cell_id(&mut lowered, &cell.id);
                 blocks.extend(lowered);
             }
@@ -438,7 +443,7 @@ fn lower_worker_output(
                     }
                     diagnostics.push(d);
                 }
-                let lowered = lower_ctx.lower_blocks(&parsed.ast.blocks);
+                let lowered = lower_cell_markdown(lower_ctx, &sf, &cell.id, &parsed.ast.blocks);
                 out_blocks.extend(lowered);
             } else if let Some(svg_raw) = data.get("image/svg+xml") {
                 let raw_len = svg_raw.len();
@@ -1050,6 +1055,23 @@ fn resolve_markdown_attachments(
         }
     }
     out
+}
+
+fn lower_cell_markdown(
+    ctx: &mut LowerCtx<'_>,
+    file: &SourceFile,
+    cell: &str,
+    nodes: &[AstNode],
+) -> Vec<BlockIr> {
+    let start = ctx.diagnostics.len();
+    let blocks = ctx.lower_blocks(nodes);
+    for d in &mut ctx.diagnostics[start..] {
+        if let Some(span) = &mut d.primary {
+            span.cell = Some(cell.to_owned());
+            d.position = file.position(span.start);
+        }
+    }
+    blocks
 }
 
 fn attach_cell_id(blocks: &mut [BlockIr], cell_id: &str) {

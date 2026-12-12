@@ -359,11 +359,9 @@ impl Add {
             if has(d.as_table(), id) {
                 return Err("结构 ID 重复");
             }
-            let chapter_layout = d
-                .get("book")
-                .and_then(|b| b.get("layout"))
-                .and_then(Item::as_str)
-                == Some("chapter");
+            if d.get("book").and_then(|b| b.get("layout")).is_some() {
+                return Err("v2 书籍按章输出，请先移除 book.layout");
+            }
             let r = d.as_table_mut();
             match self.kind {
                 Part if !r.contains_key("chapters") => rows(r, "parts")?.push(t),
@@ -375,6 +373,9 @@ impl Add {
                     } else {
                         return Err(BAD);
                     };
+                    if parent.contains_key("source") {
+                        return Err("该 Part 由 Markdown 编排，请在 Part 文件中引入章");
+                    }
                     rows(parent, "chapters")?.push(t);
                 }
                 Section | Appendix => {
@@ -387,10 +388,7 @@ impl Add {
                         id,
                         self.notebook,
                     );
-                    if chapter_layout && self.kind == Section {
-                        if self.notebook {
-                            return Err("chapter 布局的正文章节仅接受 Markdown");
-                        }
+                    if self.kind == Section && !self.notebook {
                         body = format!("## {title}\n");
                     }
                     files.push((format!("{}{src}", prefix(&manifest)), body));
@@ -408,7 +406,7 @@ impl Add {
                             find(r, "chapters", ch)?
                         };
                         if parent.contains_key("source") {
-                            return Err("单文件章请直接在章文件中添加 H2 标题");
+                            return Err("该章由 Markdown 编排，请在章文件中写 H2 或引入节");
                         }
                         rows(parent, "sections")?.push(t)
                     }

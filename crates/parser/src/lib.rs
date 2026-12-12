@@ -180,6 +180,37 @@ impl Scanner<'_> {
                     continue;
                 }
             }
+            if line.starts_with("\\include")
+                && line["\\include".len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| c == '{' || c.is_whitespace())
+                && !self.containers.iter().any(|r| r.contains(&range.start))
+            {
+                self.flush(&mut result, plain..range.start);
+                let path = line
+                    .trim_end()
+                    .strip_prefix("\\include{")
+                    .and_then(|s| s.strip_suffix('}'))
+                    .filter(|s| !s.is_empty() && !s.contains(['{', '}']));
+                let node = match path {
+                    Some(path) if depth == 0 => AstNode {
+                        span: self.span(range.clone()),
+                        value: Block::Include {
+                            path: path.to_owned(),
+                        },
+                    },
+                    _ => self.invalid(
+                        "E0106",
+                        "请在顶层独占一行写 \\include{相对路径.md}",
+                        range.clone(),
+                    ),
+                };
+                result.push(node);
+                *i += 1;
+                plain = range.end;
+                continue;
+            }
             if line == "$$" {
                 self.flush(&mut result, plain..range.start);
                 let content = range.end;

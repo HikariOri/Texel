@@ -29,8 +29,7 @@ pub fn lower_section(
     let section = &slice.input;
     let mut ctx = LowerCtx::new(section, config, project_root, canon_root, assets);
     if slice.heading.is_some() {
-        ctx.last_heading_level = 2;
-        ctx.chapter_layout = true;
+        ctx.enter_section();
     }
     let blocks = ctx.lower_blocks(slice.body);
     let sec_ir = SectionIr {
@@ -59,6 +58,11 @@ pub struct LowerCtx<'a> {
 }
 
 impl<'a> LowerCtx<'a> {
+    pub(super) fn enter_section(&mut self) {
+        self.last_heading_level = 2;
+        self.chapter_layout = true;
+    }
+
     pub fn new(
         section: &'a Section,
         config: &'a Config,
@@ -196,6 +200,14 @@ impl<'a> LowerCtx<'a> {
     fn lower_block(&mut self, node: &AstNode) -> Option<BlockIr> {
         match &node.value {
             Block::Invalid { .. } => None,
+            Block::Include { .. } => {
+                self.diagnostics.push(Diagnostic::error(
+                    "E0106",
+                    "只有书籍的 Part 或章文件可以引入子文件",
+                    Some(node.span.clone()),
+                ));
+                None
+            }
             Block::Paragraph { children } => {
                 let lowered = self.lower_inlines(children);
                 Some(BlockIr {
@@ -212,7 +224,7 @@ impl<'a> LowerCtx<'a> {
                 if self.chapter_layout && *level <= 2 {
                     self.diagnostics.push(Diagnostic::error(
                         "E0105",
-                        "章、节标题只能位于文档顶层",
+                        "章、节标题已由书籍结构提供，节内标题请从 H3 开始",
                         Some(node.span.clone()),
                     ));
                     return None;

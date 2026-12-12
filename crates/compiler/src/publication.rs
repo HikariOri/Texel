@@ -71,8 +71,6 @@ struct Article {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BookInfo {
-    #[serde(default)]
-    layout: BookLayout,
     id: String,
     title: String,
     subtitle: Option<String>,
@@ -159,7 +157,7 @@ fn config(t: &Table, r: &BuildRequest) -> DiagResult<Config> {
     }
     Ok(c)
 }
-fn join(manifest: &str, name: &str) -> String {
+pub(super) fn join(manifest: &str, name: &str) -> String {
     manifest
         .rsplit_once('/')
         .map_or_else(|| name.into(), |(d, _)| format!("{d}/{name}"))
@@ -239,12 +237,9 @@ pub(super) fn trust_config(root: &Path, canon: &Path, raw: &str) -> DiagResult<C
     if !is_v2(raw) {
         return parse_config(raw);
     }
-    Ok(load(
-        &BuildRequest::simple(root.to_owned(), BuildMode::Check),
-        canon,
-        raw,
-    )?
-    .config)
+    let mut request = BuildRequest::simple(root.to_owned(), BuildMode::Check);
+    request.no_cache = true;
+    Ok(load(&request, canon, raw)?.config)
 }
 fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     let sel = &r.selection;
@@ -333,12 +328,13 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         if !b.chapters.is_empty() {
             inputs.push(PartInput {
                 id: BODY_PART.into(),
-                title: i.title.clone(),
-                chapters: b.chapters,
+                title: toml::Spanned::new(0..0, i.title.clone()),
+                source: None,
+                chapters: Some(b.chapters),
             });
         }
         let (mut parts, outlines) =
-            crate::chapters::normalize(inputs, &b.appendices, &reg.path, i.layout)?;
+            crate::chapters::normalize(inputs, &b.appendices, &reg.path, r, canon, &cfg)?;
         if !b.appendices.is_empty() {
             parts.push(Part {
                 id: BACK_PART.into(),
@@ -356,7 +352,6 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         }
         let mut volume = work(
             Publication {
-                layout: i.layout,
                 id: i.id,
                 title: i.title,
                 subtitle: i.subtitle.unwrap_or_default(),
@@ -439,6 +434,11 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             || m.title.trim().is_empty()
         {
             return Err(bad("作品 ID 无效、重复或标题为空"));
+        }
+        for path in &w.outlines.part_paths {
+            if !sources.insert(path.to_lowercase()) {
+                return Err(bad("Part 源文件重复"));
+            }
         }
         for sec in w
             .tree
@@ -576,7 +576,13 @@ pub(super) fn run(
         let mut request = r.clone();
         request.execute &= r.selection.includes(&w.meta);
         w.config.publication = Some(w.meta.clone());
-        let mut p = match prepare(&request, canon, &w.config, &w.tree, &w.outlines) {
+        let mut p = match prepare(
+            &request,
+            canon,
+            &w.config,
+            &w.tree,
+            std::mem::take(&mut w.outlines),
+        ) {
             Ok(p) => p,
             Err(e) => return Ok(e),
         };

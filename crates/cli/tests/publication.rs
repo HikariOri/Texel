@@ -113,7 +113,7 @@ fn cross() {
     let src = f.0.join("site/books/algebra/chapters/space.md");
     fs::write(
         &src,
-        "::: theorem {#thm-a}\nSpectral $x^2$\n:::\n\nHiddenParagraph @ref(svd::thm-a) ![Matrix](matrix.svg)",
+        "## space\n\n::: theorem {#thm-a}\nSpectral $x^2$\n:::\n\nHiddenParagraph @ref(svd::thm-a) ![Matrix](matrix.svg)",
     )
     .unwrap();
     let post = f.0.join("site/blog/svd/index.md");
@@ -140,16 +140,16 @@ fn cross() {
     f.run("build --project site", true);
     assert!(
         f.read("site/dist/html/articles/svd/index.html")
-            .contains("../../books/algebra/pages/space.html#thm-a")
+            .contains("../../books/algebra/chapters/vectors.html#thm-a")
     );
     assert!(!f.read("site/dist/html/search.json").contains("@ref("));
-    let book = f.read("site/dist/html/books/algebra/pages/space.html");
+    let book = f.read("site/dist/html/books/algebra/chapters/vectors.html");
     let article = f.read("site/dist/html/articles/svd/index.html");
     assert!(book.contains("alt=\"Plot\"") && !book.contains("@ref("));
     assert!(article.contains("alt=\"Matrix\"") && !article.contains("@ref("));
     f.run("build --project site --blog svd", true);
     let html = f.read("site/dist/articles/svd/index.html");
-    assert!(html.contains("aria-disabled=\"true\"") && !html.contains("space.html"));
+    assert!(html.contains("aria-disabled=\"true\"") && !html.contains("vectors.html"));
     let js = f.read("site/dist/articles/svd/assets/search-data.js");
     assert!(js.contains("Spectral") && js.contains("x^2") && !js.contains("HiddenParagraph"));
     assert!(
@@ -157,7 +157,7 @@ fn cross() {
             .contains("Spectral")
     );
     assert!(!f.0.join("site/dist/articles/svd/books").exists());
-    fs::write(&src, "::: theorem {#thm-a}\nChanged\n:::").unwrap();
+    fs::write(&src, "## space\n\n::: theorem {#thm-a}\nChanged\n:::").unwrap();
     f.run("build --project site --blog svd", true);
     assert!(
         f.read("site/dist/articles/svd/assets/search-data.js")
@@ -229,7 +229,9 @@ fn book_pair_and_notebook_selection() {
         let other = if id == "alpha" { "beta" } else { "alpha" };
         fs::write(
             base.join("chapters/intro.md"),
-            format!("::: theorem {{#thm-common}}\n{id}\n:::\n\n@ref({other}::thm-extra)"),
+            format!(
+                "## intro\n\n::: theorem {{#thm-common}}\n{id}\n:::\n\n@ref({other}::thm-extra)"
+            ),
         )
         .unwrap();
         fs::write(
@@ -244,7 +246,9 @@ fn book_pair_and_notebook_selection() {
     f.run("build --project site --blog compute --execute", false);
     f.run("build --project site", true);
     let html = f.read("site/dist/html/books/beta/pages/extra.html");
-    assert!(html.contains("A.1") && html.contains("../../../books/alpha/pages/intro.html"));
+    assert!(
+        html.contains("A.1") && html.contains("../../../books/alpha/chapters/context.html#intro")
+    );
     let manifest = f.read("site/dist/html/manifest.json");
     f.run("build --project site --no-cache", true);
     assert_eq!(manifest, f.read("site/dist/html/manifest.json"));

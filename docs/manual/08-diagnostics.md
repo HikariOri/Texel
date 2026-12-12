@@ -18,7 +18,8 @@
 | `E0102` | Error | 重复属性或参数：自定义块属性重复、`@ref` 重复指定 `format` 或 `text`、Notebook cell 重复出现同一个 `#|` 指令键 |
 | `E0103` | Error | 块内容、属性或扩展约束违规：未知属性/类型错误/缺少自定义环境必填属性、`@ref` 中 `format` 与 `text` 互斥、TeX 中使用 `\label`/`\tag`/`\ref` 或自动编号环境、`::: table` 未恰包含一个 GFM 表格、`::: bibliography` 非空或同作用域出现多个、不支持的 Notebook cell 类型、`cell.metadata.texel` 类型错误、单 cell 多图表输出导致 `#| label` 歧义 |
 | `E0104` | Error | 在 Markdown 列表或引用块（blockquote）内使用自定义块 |
-| `E0105` | Error | 标题缺失、重复、跳级或与清单不符。默认布局的 H1 对应节名。[按章布局](09-publication.md#一章一页)的整章文件以 H1 开始，独立节文件以 H2 开始。检查两处标题和 ID。 |
+| `E0105` | Error | 标题缺失、重复、跳级或与清单不符。v1 的 H1 对应节名。[v2 书籍正文](09-publication.md#一章一页)的章文件以 H1 开始，独立节文件以 H2 开始。检查两处标题和 ID。 |
+| `E0106` | Error | [引入指令](09-publication.md#用-markdown-引入章和节)有误。检查指令是否顶格独占一行，目标是否相对当前文件、存在且只引入一次。Part 可引入章，章可引入节，节不能继续引入。 |
 | `E0106` | Error | 扩展块或 Markdown 嵌套深度超过 128 层 |
 
 ## 符号、引用与图谱（`E0201`–`E0206`、`W0203`、`W0601`）

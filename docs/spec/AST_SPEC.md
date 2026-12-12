@@ -7,6 +7,7 @@ struct Attr { key: String, value: AttrValue, span: SourceSpan }
 enum AttrValue { String(String), Bool(bool), Int(i64) }
 struct Document { source: SourceId, blocks: Vec<AstNode<Block>> }
 enum Block {
+ Include { path: String }, // 仅记录原始相对路径，节点 span 覆盖指令行
  Paragraph(Vec<AstNode<Inline>>), Heading { level: u8, text: Vec<AstNode<Inline>>, attrs: Vec<Attr> },
  Container { kind: String, attrs: Vec<Attr>, children: Vec<AstNode<Block>> },
  DisplayMath { tex: String, attrs: Vec<Attr> }, Code { lang: String, text: String },

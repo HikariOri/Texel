@@ -40,4 +40,4 @@ v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 par
 
 ## M11　按章布局
 
-整章 AST 按顶层 H2 划分为多个 SectionIr，允许它们共享同一个 source。H1、H2 提升为章和节的结构标题，不重复存入 blocks。新模式的 SectionIr 增加可选 `heading_span`，源位置沿用整份 Markdown 的 UTF-8 字节偏移。旧模式省略此字段。章导言如有内容，使用 `auto-intro-<章 ID>` 内部节承载，位置取 H1。导言不占正式节号，不单独进入目录、图谱节点和搜索结果，导言文本归属章。
+整章 AST 按顶层 H2 划分为多个 SectionIr，允许它们共享同一个 source。H1、H2 提升为章和节的结构标题，不重复存入 blocks。SectionIr 增加可选 `heading_span`，源位置沿用整份 Markdown 的 UTF-8 字节偏移。没有对应 Markdown 标题时省略此字段。引入指令在建立章节树时消费，不进入正文 IR。引入的节保留自己的 source 和 heading_span。章导言如有内容，使用 `auto-intro-<章 ID>` 内部节承载，位置取 H1。导言不占正式节号，不单独进入目录、图谱节点和搜索结果，导言文本归属章。

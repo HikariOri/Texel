@@ -2373,11 +2373,7 @@ fn render_section_backlinks(
         return;
     }
 
-    let chapter = config
-        .publication
-        .as_ref()
-        .is_some_and(|p| p.layout == BookLayout::Chapter)
-        && page_path.starts_with("chapters/");
+    let chapter = page_path.starts_with("chapters/");
     w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n");
     w.raw(if chapter { "<h3>" } else { "<h2>" });
     w.text(if zh { "反向链接" } else { "Backlinks" });

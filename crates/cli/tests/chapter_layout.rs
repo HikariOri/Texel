@@ -1,4 +1,4 @@
-//! M11. Exercise the shipped CLI and inspect its real publication.
+//! Exercise chapter layouts and includes through the shipped CLI.
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
 
@@ -6,7 +6,6 @@ const BOOK: &str = r#"schema_version = 2
 [book]
 id = "math"
 title = "分析"
-layout = "chapter"
 [[parts]]
 id = "part-main"
 title = "基础"
@@ -203,7 +202,7 @@ fn flat_book_and_authoring() {
     let b = Book::new("flat", "");
     b.write(
         "book.toml",
-        "schema_version=2\n[book]\nid='math'\ntitle='分析'\nlayout='chapter'\n",
+        "schema_version=2\n[book]\nid='math'\ntitle='分析'\n",
     );
     for args in [
         "add chapter ch-start --title 开始",
@@ -255,4 +254,143 @@ fn mixed_inputs_do_not_reserve_author_ids() {
         b.out("chapters/ch-two.html")
             .contains("id=\"sec-ch-one-body\"")
     );
+}
+
+const PART: &str = "schema_version=2\n[book]\nid='math'\ntitle='分析'\n[[parts]]\nid='part-main'\ntitle='基础'\nsource='part.md'\n";
+
+#[test]
+fn markdown_includes_preserve_order_provenance_and_cache() {
+    let b = Book::new("included", SINGLE);
+    b.write("book.toml", PART);
+    b.write(
+        "part.md",
+        "# 基础\r\n\r\n\\include{one.md}\r\n\\include{two.md}\r\n",
+    );
+    b.write("one.md","# 极限 {#ch-one}\n\n~~~text\n\\include{ignored.md}\n~~~\n\n\\include{b.md}\n\\include{a.md}\n");
+    b.write(
+        "two.md",
+        "# 第二章 {#ch-two}\n\n## 结论\n\n引用 @thm-demo。",
+    );
+    b.run("build", true);
+    let page = b.out("chapters/ch-one.html");
+    assert!(page.find("id=\"sec-b\"").unwrap() < page.find("id=\"sec-a\"").unwrap());
+    assert!(page.contains("ignored.md"));
+    let syms: Value = serde_json::from_str(&b.out("symbols.json")).unwrap();
+    assert_eq!(syms["thm-demo"]["number"], "1.1.1");
+    assert_eq!(syms["thm-demo"]["span"]["source"], "b.md");
+    assert!(
+        b.out("chapters/ch-two.html")
+            .contains("ch-one.html#thm-demo")
+    );
+    assert_eq!(b.run("build", true)["stats"]["reused_pages"], 2);
+    b.write("a.md", &format!("{A}\n新增内容\n"));
+    b.run("build", true);
+    assert!(b.out("chapters/ch-one.html").contains("新增内容"));
+    b.write("part.md", "\\include{two.md}\n\\include{one.md}\n");
+    b.run("build", true);
+    let syms: Value = serde_json::from_str(&b.out("symbols.json")).unwrap();
+    assert_eq!(syms["thm-demo"]["number"], "2.1.1");
+    let before = b.out("manifest.json");
+    b.run("build --no-cache", true);
+    assert_eq!(before, b.out("manifest.json"));
+    b.write(
+        "b.md",
+        "## 例子 {#sec-b}\n\n@missing\n\n::: theorem {#thm-demo}\n见 @sec-a。\n:::\n",
+    );
+    let err = &b.run("build", false)["diagnostics"][0];
+    assert_eq!(err["primary"]["source"], "b.md");
+    assert_eq!(err["position"]["line"], 3);
+    assert_eq!(before, b.out("manifest.json"));
+}
+
+#[test]
+fn included_sources_resolve_relative_to_their_own_files() {
+    let b = Book::new("nested", SINGLE);
+    b.write("texel.toml", "schema_version=2\n[project]\nkind='project'\ntitle='网站'\nlanguage='zh-CN'\n[[books]]\nid='math'\npath='books/math/book.toml'\n");
+    fs::create_dir_all(b.0.join("books/math/units")).unwrap();
+    b.write("books/math/book.toml", PART);
+    b.write("books/math/part.md", "\\include{units/ch.md}\n");
+    b.write(
+        "books/math/units/ch.md",
+        "# 极限\n\n\\include{section.md}\n",
+    );
+    b.write(
+        "books/math/units/section.md",
+        "## 图例\n\n![圆](circle.svg)\n",
+    );
+    b.write("books/math/units/circle.svg", r#"<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5"/></svg>"#);
+    b.run("build --book math", true);
+    let page =
+        fs::read_to_string(b.0.join("dist/books/math/chapters/ch-part-main-1.html")).unwrap();
+    assert!(page.contains("sec-ch-part-main-1-1"));
+    assert!(page.contains(".svg"));
+}
+
+#[test]
+fn chapter_order_has_one_owner() {
+    let b = Book::new("owner", SINGLE);
+    for layout in ["chapter", "section"] {
+        b.write(
+            "book.toml",
+            &PART.replace("[book]", &format!("[book]\nlayout='{layout}'")),
+        );
+        assert_eq!(b.run("check", false)["diagnostics"][0]["code"], "E0002");
+    }
+    b.write("book.toml", PART);
+    b.write("part.md", "\\include{one.md}\n");
+    b.run("add chapter ch-extra --part part-main --title 新章", false);
+    assert_eq!(fs::read_to_string(b.0.join("book.toml")).unwrap(), PART);
+    b.write("book.toml", &format!("{BOOK}{SINGLE}{SPLIT}"));
+    assert_eq!(b.run("check", false)["diagnostics"][0]["code"], "E0002");
+    b.write("book.toml", &format!("{BOOK}{SINGLE}"));
+    for text in [
+        "# 极限\n## 一\n\\include{b.md}\n",
+        "# 极限\n\\include{a.md}\n章节正文\n",
+    ] {
+        b.write("one.md", text);
+        assert_eq!(b.run("check", false)["diagnostics"][0]["code"], "E0106");
+    }
+}
+
+#[test]
+fn invalid_includes_fail_at_the_directive() {
+    let b = Book::new("bad-include", SINGLE);
+    b.run("build", true);
+    let before = b.out("manifest.json");
+    for path in [
+        "one.md",
+        "../outside.md",
+        "missing.md",
+        "a.ipynb",
+        "dist/html/hidden.md",
+        "/private.md",
+        "",
+    ] {
+        b.write("one.md", &format!("# 极限\n\n\\include{{{path}}}\n"));
+        let r = b.run("build", false);
+        let err = &r["diagnostics"][0];
+        assert_eq!(err["code"], "E0106", "{r}");
+        assert_eq!(err["primary"]["source"], "one.md");
+        assert_eq!(err["position"]["line"], 3);
+    }
+    b.write("one.md", "# 极限\n\\include{a.md}\n\\include{a.md}\n");
+    assert_eq!(b.run("check", false)["diagnostics"][0]["code"], "E0106");
+    b.write("one.md", "# 极限\n\\include{a.md}\n");
+    b.write("a.md", "## 定义\n\\include{one.md}\n");
+    let r = b.run("check", false);
+    assert_eq!(r["diagnostics"][0]["primary"]["source"], "a.md");
+    assert!(
+        r["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("循环")
+    );
+    b.write("book.toml", &format!("{PART}chapters=[]\n"));
+    assert_eq!(b.run("check", false)["diagnostics"][0]["code"], "E0002");
+    b.write("book.toml", PART);
+    b.write("part.md", "# 错误\n\\include{one.md}\n");
+    let r = b.run("check", false);
+    assert_eq!(r["diagnostics"][0]["code"], "E0105");
+    assert_eq!(r["diagnostics"][0]["related"][0]["source"], "book.toml");
+    assert_eq!(before, b.out("manifest.json"));
 }

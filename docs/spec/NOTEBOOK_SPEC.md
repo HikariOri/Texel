@@ -12,3 +12,7 @@ Rust spawn configured python -m texel_worker；stdin/stdout 单次 UTF-8 JSON li
 优先 text/markdown→image/svg+xml→image/png→image/jpeg→text/latex→text/html→text/plain（每个 display bundle 只挑一种）；文本 Markdown 走 parser 可含定理/引用；图像生成 content hash asset、caption label 转 Figure；HTML 净化，只有安全 table 转 Table，否则非编号 HTML/text 降级；text/latex 作为 display math，移除最外层标准 delimiter；stream stdout/stderr 为文本；error traceback 为诊断。交互 widget/JS 不支持，使用 text/plain 或 warning。display_id update、clear_output 以 nbclient 最终结果为准。Markdown 附件引用 attachment: 解析为 assets。
 ## Cache
 key=notebook canonical content（排除旧输出/execution_count）+ python interpreter identity/version + kernelspec + environment package lock/fingerprint + declared input file hashes + worker version + options。外部未声明依赖不可保证复现；提供 --execute --no-cache（CLI 扩展）并明确提示。仅缓存成功输出，不缓存授权；不依赖 cell 粒度。测试真实 kernel 共享状态、跳过、超时、失败、PNG/Markdown/HTML XSS、离线缓存命中、环境/数据变更。
+
+## v2 书籍正文
+
+Notebook 通过 TOML 的节表登记，章页使用节表的 ID 和标题生成 H2。Markdown 单元格内小标题从 H3 开始，标题错误定位到单元格和行。Markdown 引入指令不能加载 Notebook。读取已保存输出、信任、执行和缓存遵循上述规则。

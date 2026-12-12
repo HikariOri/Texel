@@ -2,7 +2,6 @@ schema_version = 2
 [book]
 id = "calculus"
 title = "微积分"
-layout = "chapter"
 
 [[parts]]
 id = "part-basics"

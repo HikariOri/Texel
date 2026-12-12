@@ -31,10 +31,14 @@ Rust unit/integration + golden snapshots；Python pytest/真实 ipykernel；离�
 
 ## M7–M10 多作品出版
 
-cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离和增量更新。pnpm test tests/browser/publication.spec.js 验收 v1/v2 同源截图一致性、NewCM、跨作品反链、表格对齐和锚点高亮清除。pytest tests/m4 继续用真实内核验收。沿用 Windows/Linux Rust 与 Python 矩阵及 Windows 浏览器作业。
+cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离和增量更新。pnpm test tests/browser/publication.spec.js 验收主题一致性、NewCM、跨作品反链、表格对齐和锚点高亮清除。pytest tests/m4 继续用真实内核验收。沿用 Windows/Linux Rust 与 Python 矩阵及 Windows 浏览器作业。
 
 [使用示例](../manual/09-publication.md)
 
 ## M11　按章编排
 
 `cargo test -p texel-cli --test chapter_layout --locked --offline` 覆盖单文件与分节输入、真实命令创作、清单冲突双位置、重复 ID、错误不发布、按章复用与全量一致性。浏览器用 `pnpm test tests/browser/publication.spec.js` 点击[示例书](../../tests/m11/fixtures/chapters)的全书、Part 和章内目录，核对同页及跨章引用和反链。
+
+## M12　书籍分层引入
+
+解析器测试 `include` 校验字节位置和字面量。CLI 测试 `chapter_layout` 追加两级引入、相对路径、重排和失败保护。浏览器核对[分层示例](../../tests/m12/fixtures/include)的跨章往返，并对比两种编排方式的同章截图。真实内核测试 `test_v2_notebook_in_chapter` 验证授权、输出和标题错误定位。
