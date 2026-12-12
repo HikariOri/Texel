@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -175,9 +176,10 @@ def test_t14_echo_output_eval_directives(tmp_path):
     res = run(env, "build", "--project", tmp_path, "--execute", "--json")
     assert res.returncode == 0, res.stdout + res.stderr
     html = (tmp_path / "dist/html/pages/sec-nb.html").read_text(encoding="utf-8")
+    plain_text = re.sub(r"<[^>]+>", "", html)
     assert "secret_code_token" not in html
     assert "visible-output" in html
-    assert "not_executed = 999" in html
+    assert "not_executed = 999" in plain_text
     assert "hidden-stderr-msg" not in html
     assert "stdout-still-shown" in html
     symbols = json.loads((tmp_path / "dist/html/symbols.json").read_text(encoding="utf-8"))
