@@ -269,6 +269,14 @@ const NIGHT_CSS: &str = r#"
   --tx-g-edge-label: #b8bfc6;
   --tx-g-dep: #fc8181;
   --tx-g-proof: #68d391;
+  --tx-hl-kw: #ff7b72;
+  --tx-hl-fn: #d2a8ff;
+  --tx-hl-str: #a5d6ff;
+  --tx-hl-cmt: #8b949e;
+  --tx-hl-num: #79c0ff;
+  --tx-hl-const: #79c0ff;
+  --tx-hl-type: #ffa657;
+  --tx-hl-key: #7ee787;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -296,6 +304,14 @@ const NIGHT_CSS: &str = r#"
   --tx-g-edge-label: #4a5568;
   --tx-g-dep: #c53030;
   --tx-g-proof: #1e7e56;
+  --tx-hl-kw: #cf222e;
+  --tx-hl-fn: #8250df;
+  --tx-hl-str: #0a3069;
+  --tx-hl-cmt: #6e7781;
+  --tx-hl-num: #0550ae;
+  --tx-hl-const: #0550ae;
+  --tx-hl-type: #953800;
+  --tx-hl-key: #116329;
 }
 body {
   font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;

@@ -270,6 +270,7 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(algCard).toBeVisible({ timeout: 2000 });
     await expect(algCard).toHaveAttribute('data-preview-math-ready', 'true');
     await expect(algCard.locator('pre code.language-python')).toContainText('def derivative');
+    await expect(algCard.locator('pre code.language-python .tx-hl-kw').first()).toHaveText('def');
     await expect(algCard.locator('mjx-container svg').first()).toBeVisible();
 
     // 3. Figure -> renders loaded <img> inside hover card.
@@ -295,11 +296,16 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
       await expect(page.locator(`article ${tag}`).first()).toBeVisible();
     }
     await expect(page.locator('pre code.language-python').first()).toContainText('def trapezoidal');
+    await expect(page.locator('pre code.language-python .tx-hl-kw').first()).toBeVisible();
     await expect(page.locator('li pre code.language-python')).toContainText('squares');
     await expect(page.locator('pre code.language-rust')).toContainText('pub fn safe_div');
+    await expect(page.locator('pre code.language-rust .tx-hl-kw').first()).toBeVisible();
     await expect(page.locator('pre code.language-bash')).toContainText('texel build');
+    await expect(page.locator('pre code.language-bash .tx-hl-key').first()).toBeVisible();
     await expect(page.locator('pre code.language-markdown')).toContainText('@thm-ftc');
+    await expect(page.locator('pre code.language-markdown .tx-hl-fn').first()).toBeVisible();
     await expect(page.locator('pre code:not([class])').last()).toContainText('Hello from an indented code block!');
+    await expect(page.locator('pre code:not([class]) .tx-hl-kw')).toHaveCount(0);
     await expect(page.locator('ul ul ul li').first()).toBeVisible();
     await expect(page.locator('ol[start="5"] li')).toHaveCount(2);
     await expect(page.locator('input[type="checkbox"][checked]').first()).toBeVisible();
@@ -310,6 +316,50 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(page.locator('article aside.tx-footnote')).toHaveCount(2);
     await expect(page.locator('article br').first()).toBeAttached();
     expect(await page.evaluate(() => window.__demo_xss)).toBeUndefined();
+
+    // 6. Backlinks on sec-limit render rich HTML (real MathJax SVG, resolved refs, no raw @id).
+    await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    const blDeriv = page.locator('.tx-backlinks li[data-backlink-from="def-derivative"] .tx-backlink-snippet');
+    await expect(blDeriv.locator('mjx-container svg').first()).toBeVisible();
+    const blRefText = await page.locator('.tx-backlinks li[data-backlink-from="sec-limit"][data-backlink-target="def-continuity"] .tx-backlink-snippet').textContent();
+    expect(blRefText).not.toContain('@def-limit');
+    expect(blRefText).toContain('定义 1.1.1');
+
+    // 7. Clicking a same-page anchor link highlights the target element.
+    await page.locator('a.tx-ref[data-target="def-limit"]').first().click();
+    await expect(page.locator('#def-limit')).toHaveAttribute('data-jump-highlighted', 'true');
+    await expect(page.locator('#def-limit')).toHaveClass(/tx-jump-highlight/);
+
+    // 8. Search dialog on index.html renders rich HTML (math SVG + syntax-highlighted code).
+    await page.goto(`${srv.baseUrl}/index.html`);
+    await page.click('.tx-search-trigger');
+    await expect(page.locator('.tx-search-dialog')).toBeVisible();
+    await page.fill('.tx-search-input', 'alg-diff');
+    await expect(page.locator('.tx-search-results')).toHaveAttribute('data-search-math-ready', 'true');
+    const algSearchItem = page.locator('.tx-search-results a[data-search-id="alg-diff"] .tx-search-item-preview');
+    await expect(algSearchItem.locator('pre code.language-python .tx-hl-kw').first()).toHaveText('def');
+    await expect(algSearchItem.locator('mjx-container svg').first()).toBeVisible();
+
+    // Cross-page jump from search result highlights the landed target.
+    await page.locator('.tx-search-results a[data-search-id="alg-diff"]').click();
+    await page.waitForURL(/pages\/sec-derivative\.html#alg-diff$/);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await expect(page.locator('#alg-diff')).toHaveAttribute('data-jump-highlighted', 'true');
+
+    // 9. Clicking a figure opens the image lightbox with zoom, gallery navigation, and Esc close.
+    await page.goto(`${srv.baseUrl}/pages/sec-matrices.html`);
+    await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+    await page.locator('#fig-circle img').click();
+    const lightbox = page.locator('.tx-lightbox-backdrop');
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox.locator('.tx-lightbox-caption')).toContainText('单位圆');
+    await lightbox.locator('.tx-lightbox-zoom-in').click();
+    await expect(lightbox).toHaveAttribute('data-zoom', '1.25');
+    await lightbox.locator('.tx-lightbox-next').click();
+    await expect(lightbox.locator('.tx-lightbox-caption')).toContainText('单位圆参考');
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toBeHidden();
 
     expect(external).toEqual([]);
     expect(errors).toEqual([]);

@@ -33,6 +33,10 @@ dist/html/
   - **`dynamic`（默认）**：纯 Rust 零外部依赖构建，浏览器打开页面后从锁定版本 CDN 加载渲染；`mathjax` 自动启用原生右键菜单（`ui/menu`，支持查看与复制 TeX / MathML / SVG、缩放等），`katex` 自动启用官方 `copy-tex`（拖选含公式的正文按 `Ctrl+C` 自动还原 `$...$` / `$$...$$`）。
   - **`static`（构建期预编译）**：构建时调用本地 Node worker（`workers/math/render_math.mjs`）并写入 `.texel/cache/math/` 缓存。`mathjax` 输出**完全零 JS、零 CDN、离线可读**的纯内联 `<svg>`；`katex` 输出静态 HTML+MathML（仅需 CDN 的 `katex.min.css` 与 `copy-tex.min.js`，无需 `katex.min.js`）。缺少 Node 时直接报错，不静默降级。
 
+## 代码语法高亮
+
+- 带语言标记的围栏代码块与 Notebook 代码单元均在构建期由内置 Rust 高亮器静态着色（零额外 JS、零外网请求、悬停预览卡片内同样生效），并自动适配所有内置主题的 light / dark 配色；无语言标记或缩进代码块保持纯文本输出。
+
 ## 安全与离线
 
 - 页面通过 CSP 限制为仅同源脚本与样式，禁止外部连接。

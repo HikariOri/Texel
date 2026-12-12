@@ -1,6 +1,7 @@
 //! Structured, escaped multi-page offline HTML renderer backed by KaTeX 0.19.1 or MathJax 4.1.3.
 
 mod assets;
+mod highlight;
 mod themes;
 
 use sha2::{Digest, Sha256};
@@ -73,7 +74,15 @@ impl OutputBackend for HtmlBackend {
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
         let search_json = serde_json::to_string(&resolved.search)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化搜索索引失败", None)))?;
-        let previews_map = build_previews_map(
+        let macros_json = serde_json::to_string(&config.math.macros)
+            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化数学宏失败", None)))?;
+        let page_math = MathPageMeta {
+            renderer: &config.math.renderer,
+            mode: config.math.mode,
+            strict: config.math.strict,
+            macros_json: &macros_json,
+        };
+        let previews = build_previews_map(
             config,
             resolved,
             &refs_by_occ,
@@ -82,7 +91,7 @@ impl OutputBackend for HtmlBackend {
             &inline_bibs,
             zh,
         );
-        let previews_json = serde_json::to_string(&previews_map)
+        let previews_json = serde_json::to_string(&previews.by_id)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化悬浮预览数据失败", None)))?;
         artifacts.push(Artifact {
             path: "assets/graph-data.js".into(),
@@ -96,22 +105,23 @@ impl OutputBackend for HtmlBackend {
         });
         artifacts.push(Artifact {
             path: "index.html".into(),
-            bytes: render_index(config, resolved, zh).into_bytes(),
+            bytes: render_index(config, resolved, &page_math, zh).into_bytes(),
         });
         artifacts.push(Artifact {
             path: "graph.html".into(),
-            bytes: render_graph_page(config, zh).into_bytes(),
+            bytes: render_graph_page(config, &page_math, zh).into_bytes(),
         });
 
         for part in &book.parts {
             artifacts.push(Artifact {
                 path: format!("parts/{}.html", part.id),
-                bytes: render_part_toc(config, resolved, part, zh).into_bytes(),
+                bytes: render_part_toc(config, resolved, part, &page_math, zh).into_bytes(),
             });
             for chapter in &part.chapters {
                 artifacts.push(Artifact {
                     path: format!("chapters/{}.html", chapter.id),
-                    bytes: render_chapter_toc(config, resolved, part, chapter, zh).into_bytes(),
+                    bytes: render_chapter_toc(config, resolved, part, chapter, &page_math, zh)
+                        .into_bytes(),
                 });
             }
         }
@@ -135,6 +145,7 @@ impl OutputBackend for HtmlBackend {
                 resolved,
                 inline_bib,
                 &backlinks_by_target,
+                &previews,
             );
             page_hashes.insert(page_path.clone(), page_hash.clone());
 
@@ -152,6 +163,7 @@ impl OutputBackend for HtmlBackend {
                     &refs_by_occ,
                     &cites_by_occ,
                     &backlinks_by_target,
+                    &previews,
                     inline_bib,
                     part,
                     chapter,
@@ -180,6 +192,7 @@ impl OutputBackend for HtmlBackend {
                         resolved,
                         bib,
                         &backlinks_by_target,
+                        &page_math,
                         zh,
                     )
                     .into_bytes(),
@@ -249,6 +262,7 @@ fn compute_section_render_hash(
     resolved: &ResolvedBook,
     inline_bib: Option<&BibliographyOutput>,
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    previews: &PreviewIndex,
 ) -> String {
     let p_num = resolved.numbers.get(&format!("part:{}", part.id));
     let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
@@ -283,6 +297,10 @@ fn compute_section_render_hash(
         .filter_map(|t| backlinks_by_target.get(t))
         .flatten()
         .collect();
+    let sec_backlink_html: Vec<Option<&str>> = sec_backlinks
+        .iter()
+        .map(|bl| resolve_backlink_html(bl, previews))
+        .collect();
 
     let payload = serde_json::json!({
         "global": global_hash,
@@ -297,11 +315,17 @@ fn compute_section_render_hash(
         "cites": sec_cites,
         "inline_bib": inline_bib,
         "backlinks": sec_backlinks,
+        "backlink_html": sec_backlink_html,
     });
     sha256_str(payload.to_string().as_bytes())
 }
 
-fn render_index(config: &Config, resolved: &ResolvedBook, zh: bool) -> String {
+fn render_index(
+    config: &Config,
+    resolved: &ResolvedBook,
+    page_math: &MathPageMeta<'_>,
+    zh: bool,
+) -> String {
     let mut w = HtmlWriter::new();
     write_head(
         &mut w,
@@ -309,7 +333,7 @@ fn render_index(config: &Config, resolved: &ResolvedBook, zh: bool) -> String {
         &config.project.title,
         "assets",
         ".",
-        None,
+        Some(*page_math),
         false,
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span>");
@@ -368,7 +392,7 @@ fn render_index(config: &Config, resolved: &ResolvedBook, zh: bool) -> String {
     w.finish()
 }
 
-fn render_graph_page(config: &Config, zh: bool) -> String {
+fn render_graph_page(config: &Config, page_math: &MathPageMeta<'_>, zh: bool) -> String {
     let heading = if zh {
         "知识图谱"
     } else {
@@ -382,7 +406,7 @@ fn render_graph_page(config: &Config, zh: bool) -> String {
         &title,
         "assets",
         ".",
-        None,
+        Some(*page_math),
         true,
     );
     w.raw("<main class=\"tx-graph-main\">\n<nav class=\"tx-nav\"><span><a href=\"index.html\">");
@@ -441,7 +465,13 @@ fn render_graph_page(config: &Config, zh: bool) -> String {
     w.finish()
 }
 
-fn render_part_toc(config: &Config, resolved: &ResolvedBook, part: &PartIr, zh: bool) -> String {
+fn render_part_toc(
+    config: &Config,
+    resolved: &ResolvedBook,
+    part: &PartIr,
+    page_math: &MathPageMeta<'_>,
+    zh: bool,
+) -> String {
     let p_num = resolved.numbers.get(&format!("part:{}", part.id));
     let title = format!("{} — {}", part.title, config.project.title);
     let mut w = HtmlWriter::new();
@@ -451,7 +481,7 @@ fn render_part_toc(config: &Config, resolved: &ResolvedBook, part: &PartIr, zh: 
         &title,
         "../assets",
         "..",
-        None,
+        Some(*page_math),
         false,
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
@@ -491,6 +521,7 @@ fn render_chapter_toc(
     resolved: &ResolvedBook,
     part: &PartIr,
     chapter: &ChapterIr,
+    page_math: &MathPageMeta<'_>,
     zh: bool,
 ) -> String {
     let p_num = resolved.numbers.get(&format!("part:{}", part.id));
@@ -503,7 +534,7 @@ fn render_chapter_toc(
         &title,
         "../assets",
         "..",
-        None,
+        Some(*page_math),
         false,
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
@@ -555,6 +586,7 @@ fn render_bibliography_page(
     resolved: &ResolvedBook,
     bib: &BibliographyOutput,
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    page_math: &MathPageMeta<'_>,
     zh: bool,
 ) -> String {
     let (assets_prefix, root_prefix) = if bib.target_href.contains('/') {
@@ -572,7 +604,7 @@ fn render_bibliography_page(
         &title,
         assets_prefix,
         root_prefix,
-        None,
+        Some(*page_math),
         false,
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"");
@@ -651,6 +683,7 @@ fn render_section(
     refs_by_occ: &BTreeMap<&str, &ResolvedRef>,
     cites_by_occ: &BTreeMap<&str, &ResolvedCitation>,
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    previews: &PreviewIndex,
     inline_bib: Option<&BibliographyOutput>,
     part: &PartIr,
     chapter: &ChapterIr,
@@ -761,6 +794,7 @@ fn render_section(
         section,
         page_path,
         backlinks_by_target,
+        previews,
         zh,
     );
 
@@ -789,6 +823,7 @@ fn render_section(
     w.finish()
 }
 
+#[derive(Clone, Copy)]
 struct MathPageMeta<'a> {
     renderer: &'a str,
     mode: MathMode,
@@ -989,6 +1024,46 @@ struct RenderCtx<'a> {
     preview_mode: bool,
 }
 
+struct PreviewIndex {
+    by_id: BTreeMap<String, String>,
+    by_span: Vec<(SourceSpan, String)>,
+}
+
+impl PreviewIndex {
+    fn find_span_html(&self, span: &SourceSpan) -> Option<&str> {
+        self.by_span
+            .iter()
+            .filter(|(s, html)| {
+                s.source == span.source
+                    && s.cell == span.cell
+                    && s.start <= span.start
+                    && span.end <= s.end
+                    && !html.trim().is_empty()
+            })
+            .min_by_key(|(s, _)| s.end.saturating_sub(s.start))
+            .map(|(_, html)| html.as_str())
+    }
+}
+
+fn resolve_backlink_html<'a>(bl: &Backlink, previews: &'a PreviewIndex) -> Option<&'a str> {
+    let occ = bl.occurrences.first();
+    let prefer_span = matches!(bl.kind.as_str(), "references" | "cites" | "proves");
+    if prefer_span {
+        if let Some(occ) = occ
+            && let Some(html) = previews.find_span_html(&occ.span)
+        {
+            return Some(html);
+        }
+        previews.by_id.get(&bl.from).map(String::as_str)
+    } else {
+        previews
+            .by_id
+            .get(&bl.from)
+            .map(String::as_str)
+            .or_else(|| occ.and_then(|o| previews.find_span_html(&o.span)))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_previews_map(
     config: &Config,
@@ -998,8 +1073,11 @@ fn build_previews_map(
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
     inline_bibs: &BTreeMap<&str, &BibliographyOutput>,
     zh: bool,
-) -> BTreeMap<String, String> {
-    let mut previews = BTreeMap::new();
+) -> PreviewIndex {
+    let mut previews = PreviewIndex {
+        by_id: BTreeMap::new(),
+        by_span: Vec::new(),
+    };
     for part in &resolved.book.parts {
         for chapter in &part.chapters {
             for section in &chapter.sections {
@@ -1035,7 +1113,7 @@ fn build_previews_map(
                     }
                 }
                 if let Some(lead) = section_lead {
-                    previews.insert(section.id.clone(), lead);
+                    previews.by_id.insert(section.id.clone(), lead);
                 }
             }
         }
@@ -1047,6 +1125,7 @@ fn build_previews_map(
             w.text(&entry.text);
             w.raw("</p>");
             previews
+                .by_id
                 .entry(format!("bib:{}", entry.key))
                 .or_insert_with(|| w.finish());
         }
@@ -1058,7 +1137,7 @@ fn render_block_collect(
     w: &mut HtmlWriter,
     block: &BlockIr,
     ctx: &mut RenderCtx<'_>,
-    previews: &mut BTreeMap<String, String>,
+    previews: &mut PreviewIndex,
 ) {
     match &block.value {
         BlockKind::Environment { env, body } => {
@@ -1093,15 +1172,61 @@ fn render_block_collect(
             let body_html = body_w.finish();
             w.raw(&body_html);
             w.raw("</div>\n</section>\n");
+            previews
+                .by_span
+                .push((block.meta.span.clone(), body_html.clone()));
             if let Some(id) = &block.meta.id {
-                previews.insert(id.clone(), body_html);
+                previews.by_id.insert(id.clone(), body_html);
             }
+        }
+        BlockKind::List { start, items } => {
+            if let Some(s) = start {
+                w.raw("<ol");
+                if *s != 1 {
+                    w.raw(&format!(" start=\"{s}\""));
+                }
+                w.raw(">\n");
+            } else {
+                w.raw("<ul>\n");
+            }
+            for item in items {
+                w.raw("<li>\n");
+                for child in item {
+                    render_block_collect(w, child, ctx, previews);
+                }
+                w.raw("</li>\n");
+            }
+            w.raw(if start.is_some() {
+                "</ol>\n"
+            } else {
+                "</ul>\n"
+            });
+        }
+        BlockKind::Quote { children } => {
+            w.raw("<blockquote>\n");
+            for child in children {
+                render_block_collect(w, child, ctx, previews);
+            }
+            w.raw("</blockquote>\n");
+        }
+        BlockKind::Footnote { name, children } => {
+            w.raw("<aside class=\"tx-footnote\" data-footnote=\"");
+            w.attr_val(name);
+            w.raw("\">\n");
+            for child in children {
+                render_block_collect(w, child, ctx, previews);
+            }
+            w.raw("</aside>\n");
         }
         BlockKind::FigureGroup { figures, .. } => {
             let start = w.buf.len();
             render_block(w, block, ctx);
+            let rendered = w.buf[start..].to_owned();
+            previews
+                .by_span
+                .push((block.meta.span.clone(), rendered.clone()));
             if let Some(id) = &block.meta.id {
-                previews.insert(id.clone(), w.buf[start..].to_owned());
+                previews.by_id.insert(id.clone(), rendered);
             }
             for fig in figures {
                 if let Some(id) = &fig.meta.id {
@@ -1126,15 +1251,25 @@ fn render_block_collect(
                         fw.raw("</figcaption>\n");
                     }
                     fw.raw("</figure>\n");
-                    previews.insert(id.clone(), fw.finish());
+                    let sub_html = fw.finish();
+                    previews
+                        .by_span
+                        .push((fig.meta.span.clone(), sub_html.clone()));
+                    previews.by_id.insert(id.clone(), sub_html);
                 }
             }
         }
         _ => {
             let start = w.buf.len();
             render_block(w, block, ctx);
+            let rendered = w.buf[start..].to_owned();
+            if !rendered.trim().is_empty() {
+                previews
+                    .by_span
+                    .push((block.meta.span.clone(), rendered.clone()));
+            }
             if let Some(id) = &block.meta.id {
-                previews.insert(id.clone(), w.buf[start..].to_owned());
+                previews.by_id.insert(id.clone(), rendered);
             }
         }
     }
@@ -1380,14 +1515,16 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("</figure>\n");
         }
         BlockKind::Code { language, text } => {
-            w.raw("<pre><code");
             if !language.is_empty() {
-                w.raw(" class=\"language-");
+                w.raw("<pre data-lang=\"");
                 w.attr_val(language);
-                w.raw("\"");
+                w.raw("\"><code class=\"language-");
+                w.attr_val(language);
+                w.raw("\">");
+            } else {
+                w.raw("<pre><code>");
             }
-            w.raw(">");
-            w.text(text);
+            highlight::highlight_to_html(language, text, &mut w.buf);
             w.raw("</code></pre>\n");
         }
         BlockKind::Output { stream, text } => {
@@ -1752,6 +1889,7 @@ fn render_section_backlinks(
     section: &SectionIr,
     page_path: &str,
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
+    previews: &PreviewIndex,
     zh: bool,
 ) {
     let mut targets: Vec<&str> = vec![section.id.as_str()];
@@ -1803,14 +1941,19 @@ fn render_section_backlinks(
             w.raw("</a></span>");
         }
         w.raw("</div>");
+        if let Some(rich_html) = resolve_backlink_html(bl, previews) {
+            w.raw("<div class=\"tx-backlink-snippet\">");
+            w.raw(rich_html);
+            w.raw("</div>");
+        } else if let Some(occ) = bl.occurrences.first()
+            && let Some(snippet) = &occ.snippet
+            && !snippet.trim().is_empty()
+        {
+            w.raw("<div class=\"tx-backlink-snippet\"><p>");
+            w.text(snippet);
+            w.raw("</p></div>");
+        }
         if let Some(occ) = bl.occurrences.first() {
-            if let Some(snippet) = &occ.snippet
-                && !snippet.trim().is_empty()
-            {
-                w.raw("<p class=\"tx-backlink-snippet\">");
-                w.text(snippet);
-                w.raw("</p>");
-            }
             w.raw("<div class=\"tx-backlink-loc\">");
             w.text(&occ.span.source);
             if let Some(cell) = &occ.span.cell {
