@@ -1,5 +1,6 @@
 //! Explicit v2 manifests. Paths stay relative to the trust root throughout lowering.
 use super::*;
+use crate::chapters::{ChapterInput, Outlines, PartInput};
 use std::collections::BTreeSet;
 use toml::{Table, Value};
 
@@ -70,6 +71,8 @@ struct Article {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BookInfo {
+    #[serde(default)]
+    layout: BookLayout,
     id: String,
     title: String,
     subtitle: Option<String>,
@@ -84,9 +87,9 @@ struct Volume {
     schema_version: u32,
     book: BookInfo,
     #[serde(default)]
-    parts: Vec<Part>,
+    parts: Vec<PartInput>,
     #[serde(default)]
-    chapters: Vec<Chapter>,
+    chapters: Vec<ChapterInput>,
     #[serde(default)]
     appendices: Vec<Section>,
     bibliography: Option<Table>,
@@ -162,6 +165,7 @@ fn join(manifest: &str, name: &str) -> String {
         .map_or_else(|| name.into(), |(d, _)| format!("{d}/{name}"))
 }
 struct Work {
+    outlines: Outlines,
     meta: Publication,
     config: Config,
     tree: BookConfig,
@@ -220,6 +224,7 @@ fn work(
         validate_book(&tree)?;
     }
     Ok(Work {
+        outlines: Outlines::default(),
         meta,
         config: cfg,
         tree,
@@ -324,14 +329,16 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         {
             return Err(bad("书籍 ID 或章节层级冲突"));
         }
-        let mut parts = b.parts;
+        let mut inputs = b.parts;
         if !b.chapters.is_empty() {
-            parts.push(Part {
+            inputs.push(PartInput {
                 id: BODY_PART.into(),
                 title: i.title.clone(),
                 chapters: b.chapters,
             });
         }
+        let (mut parts, outlines) =
+            crate::chapters::normalize(inputs, &b.appendices, &reg.path, i.layout)?;
         if !b.appendices.is_empty() {
             parts.push(Part {
                 id: BACK_PART.into(),
@@ -347,8 +354,9 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                     .collect(),
             });
         }
-        works.push(work(
+        let mut volume = work(
             Publication {
+                layout: i.layout,
                 id: i.id,
                 title: i.title,
                 subtitle: i.subtitle.unwrap_or_default(),
@@ -362,7 +370,9 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             &t,
             r,
             [b.bibliography, b.math, b.theme, b.numbering],
-        )?);
+        )?;
+        volume.outlines = outlines;
+        works.push(volume);
     }
     let mut collection = false;
     if let Some(reg) = blog {
@@ -566,7 +576,7 @@ pub(super) fn run(
         let mut request = r.clone();
         request.execute &= r.selection.includes(&w.meta);
         w.config.publication = Some(w.meta.clone());
-        let mut p = match prepare(&request, canon, &w.config, &w.tree) {
+        let mut p = match prepare(&request, canon, &w.config, &w.tree, &w.outlines) {
             Ok(p) => p,
             Err(e) => return Ok(e),
         };
@@ -762,14 +772,20 @@ pub(super) fn run(
                 artifacts.push(a)
             }
         }
-        pages.extend(
-            b.book
-                .parts
-                .iter()
-                .flat_map(|p| &p.chapters)
-                .flat_map(|c| &c.sections)
-                .map(|s| format!("{}::{}", w.meta.id, s.id)),
-        );
+        for part in &b.book.parts {
+            for chapter in &part.chapters {
+                if w.config.chapter_page(&part.id) {
+                    pages.push(format!("{}::{}", w.meta.id, chapter.id));
+                } else {
+                    pages.extend(
+                        chapter
+                            .sections
+                            .iter()
+                            .map(|s| format!("{}::{}", w.meta.id, s.id)),
+                    );
+                }
+            }
+        }
         selected.push(w.meta);
         if !landing {
             single = Some(b);

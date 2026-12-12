@@ -2,6 +2,7 @@
 
 mod assets;
 mod bib;
+mod chapters;
 pub mod fs_safe;
 mod graph;
 mod incremental;
@@ -240,7 +241,7 @@ impl Compiler {
             block_count,
             page_ids,
             parse_cache_hits,
-        } = match prepare(request, &canon_root, &config, &book_cfg) {
+        } = match prepare(request, &canon_root, &config, &book_cfg, &BTreeMap::new()) {
             Ok(p) => p,
             Err(e) => return e,
         };
@@ -676,6 +677,7 @@ fn prepare(
     canon_root: &Path,
     config: &Config,
     book_cfg: &BookConfig,
+    outlines: &chapters::Outlines,
 ) -> Result<Prepared, BuildReport> {
     let style_overlaps = config
         .bibliography
@@ -726,7 +728,7 @@ fn prepare(
     let mut ir_parts: Vec<PartIr> = Vec::with_capacity(book_cfg.parts.len());
     let mut page_ids: Vec<String> = Vec::new();
     let mut asset_store = AssetStore::default();
-    let mut section_count = 0usize;
+    let mut source_count = 0usize;
     let mut block_count = 0usize;
     let mut parse_cache_hits = 0usize;
 
@@ -738,7 +740,8 @@ fn prepare(
                 if request.is_cancelled() {
                     return Err(cancelled_report());
                 }
-                request.emit_progress("prepare_parse", section_count, total_sections);
+                request.emit_progress("prepare_parse", source_count, total_sections);
+                source_count += 1;
                 let source_text =
                     match read_safe_utf8(&request.project_root, canon_root, &section.source) {
                         Ok(s) => s,
@@ -749,7 +752,7 @@ fn prepare(
                             return Err(runtime_failure(vec![*d]));
                         }
                     };
-                let (sec_ir, source_file) = if section.source.ends_with(".ipynb") {
+                let source_file = if section.source.ends_with(".ipynb") {
                     let (sec_ir, nb_diags) = notebook::compile_notebook_section(
                         section,
                         &source_text,
@@ -761,7 +764,8 @@ fn prepare(
                         &mut asset_store,
                     );
                     diagnostics.extend(nb_diags);
-                    (sec_ir, SourceFile::new(section.source.clone(), source_text))
+                    ir_sections.push(sec_ir);
+                    SourceFile::new(section.source.clone(), source_text)
                 } else {
                     let parse_key =
                         incremental::compute_parse_cache_key(&section.source, &source_text, config);
@@ -784,23 +788,36 @@ fn prepare(
                         }
                         fresh
                     };
-                    let (sec_ir, lower_diags) = lower::lower_section(
-                        section,
-                        &parsed.ast,
-                        config,
-                        &request.project_root,
-                        canon_root,
-                        &mut asset_store,
-                    );
                     diagnostics.extend(parsed.diagnostics);
-                    diagnostics.extend(lower_diags);
-                    (sec_ir, source_file)
+                    let outline = outlines.get(&section.id);
+                    let slices =
+                        match chapters::split(outline, chapter, section, &parsed.ast.blocks) {
+                            Ok(slices) => slices,
+                            Err(err) => {
+                                diagnostics.push(*err);
+                                Vec::new()
+                            }
+                        };
+                    for slice in slices {
+                        let (sec_ir, lower_diags) = lower::lower_section(
+                            slice,
+                            config,
+                            &request.project_root,
+                            canon_root,
+                            &mut asset_store,
+                        );
+                        diagnostics.extend(lower_diags);
+                        ir_sections.push(sec_ir);
+                    }
+                    source_file
                 };
-                section_count += 1;
-                block_count += sec_ir.blocks.len();
-                page_ids.push(section.id.clone());
                 source_files.insert(section.source.clone(), source_file);
-                ir_sections.push(sec_ir);
+            }
+            for s in &ir_sections {
+                block_count += s.blocks.len();
+                if !s.is_intro() {
+                    page_ids.push(s.id.clone());
+                }
             }
             ir_chapters.push(ChapterIr {
                 id: chapter.id.clone(),
@@ -819,6 +836,18 @@ fn prepare(
     if request.is_cancelled() {
         return Err(cancelled_report());
     }
+    // An invalid outline omits sections. Resolving that partial tree would
+    // misreport references to them as missing and obscure the heading error.
+    if !outlines.is_empty() && diagnostics.iter().any(|d| d.code == "E0105") {
+        for d in &mut diagnostics {
+            if let Some(span) = &d.primary
+                && let Some(sf) = source_files.get(&span.source)
+            {
+                d.position = sf.position(span.start);
+            }
+        }
+        return Err(runtime_failure(diagnostics));
+    }
     request.emit_progress("resolve_graph", 0, 1);
 
     let book_ir = BookIr {
@@ -830,7 +859,7 @@ fn prepare(
         diagnostics,
         source_files,
         asset_store,
-        section_count,
+        section_count: page_ids.len(),
         block_count,
         page_ids,
         parse_cache_hits,

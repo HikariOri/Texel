@@ -10,6 +10,8 @@ dist/html/
   graph.json  search.json  symbols.json  resolved.json  ir.json  manifest.json
 ```
 
+上图是默认布局。v2 书籍启用[一章一页](09-publication.md#一章一页)后，正文放在 `chapters/<章 ID>.html`，各节使用页内锚点。
+
 `graph.json`、`search.json`、`symbols.json` 是公开的机器可读产物；`manifest.json` 列出所有文件。相同输入得到字节级相同的输出。可直接用文件系统打开（`file://`），或放到任意静态服务器。
 
 ## light / dark 主题

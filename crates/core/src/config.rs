@@ -91,6 +91,26 @@ impl EnvironmentConfig {
 }
 
 impl Config {
+    /// Only v2 book chapters opt in. Appendices keep their own section pages.
+    pub fn chapter_page(&self, part_id: &str) -> bool {
+        part_id != BACK_PART
+            && self
+                .publication
+                .as_ref()
+                .is_some_and(|p| p.layout == BookLayout::Chapter)
+    }
+
+    /// Work-relative page path, without an object or section fragment.
+    pub fn section_page_path(&self, part: &str, chapter: &str, section: &str) -> String {
+        if self.chapter_page(part) {
+            format!("chapters/{chapter}.html")
+        } else if self.publication.as_ref().is_some_and(|p| p.article) {
+            "index.html".into()
+        } else {
+            format!("pages/{section}.html")
+        }
+    }
+
     pub fn resolved_counters(&self) -> DiagResult<BTreeMap<String, CounterConfig>> {
         self.numbering
             .resolved_counters_with_envs(&self.environments)
@@ -837,8 +857,17 @@ pub struct Appearance {
     pub favicon: Option<String>,
     pub banner: Option<String>,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BookLayout {
+    #[default]
+    Section,
+    Chapter,
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Publication {
+    pub layout: BookLayout,
     pub backlink_html: Vec<(SourceSpan, String)>,
     pub preview_html: BTreeMap<String, String>,
     pub preview_items: BTreeMap<String, crate::SearchItem>,

@@ -61,9 +61,11 @@ pub fn assign_numbers(
 
             let mut section_idx = 0u32;
             for section in &chapter.sections {
-                section_idx += 1;
+                if !section.is_intro() {
+                    section_idx += 1;
+                }
                 let sec_num = format!("{chapter_idx}.{section_idx}");
-                if !article {
+                if !article && !section.is_intro() {
                     state.numbers.insert(
                         format!("sec:{}", section.id),
                         if appendix { ch_num.clone() } else { sec_num },
@@ -71,6 +73,7 @@ pub fn assign_numbers(
                 }
 
                 let ctx = ScopeContext {
+                    first_heading: if config.chapter_page(&part.id) { 3 } else { 2 },
                     part_idx,
                     part_num: &part_num,
                     short: if appendix {
@@ -93,6 +96,7 @@ pub fn assign_numbers(
 }
 
 struct ScopeContext<'a> {
+    first_heading: u8,
     part_idx: u32,
     part_num: &'a str,
     short: Option<&'a str>,
@@ -114,8 +118,8 @@ impl NumberState {
         for block in blocks {
             match &block.value {
                 BlockKind::Heading { level, .. } => {
-                    if (2..=6).contains(level) {
-                        let idx = (*level - 2) as usize;
+                    if (ctx.first_heading..=6).contains(level) {
+                        let idx = (*level - ctx.first_heading) as usize;
                         sub[idx] += 1;
                         for slot in &mut sub[(idx + 1)..] {
                             *slot = 0;

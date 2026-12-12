@@ -74,6 +74,76 @@ mode = "dynamic"
 
 作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题与 v1 一致，academic 是 default 的兼容别名。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式需要浏览器访问锁定 CDN。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
 
+## 一章一页
+
+在 v2 的 `book.toml` 中给已有的 `[book]` 增加 `layout = "chapter"`。此模式下，每个正文章节生成一页，开头列出本章各节。全书和各 Part 的目录都可以直接跳到节。章可以有两种写法，同一本书可逐章选择。
+
+### 用一个 Markdown 文件写整章
+
+在章表中填写 `source`，路径相对 `book.toml`。下面是一份无 Part 的完整书籍清单。
+
+```toml
+schema_version = 2
+[book]
+id = "calculus"
+title = "微积分"
+layout = "chapter"
+
+[[chapters]]
+id = "ch-limits"
+title = "极限"
+source = "limits.md"
+```
+
+`limits.md` 的第一个块必须是与章名一致的 H1。开头可以有导言。每个 H2 开启一节，H3 开启节内小标题。
+
+```markdown
+# 极限
+
+先看函数在某一点附近的变化。
+
+## 函数极限 {#sec-limit}
+
+下一节介绍 @sec-continuity。
+
+## 连续性 {#sec-continuity}
+
+### 在一点连续
+```
+
+显式 ID 能让引用在重排后仍指向同一节。省略时，第一节自动使用 `sec-ch-limits-1`，后续按顺序递增。
+
+### 用多个节文件组成一章
+
+保留上面的书籍和章表，去掉 `source = "limits.md"`，在章表后添加以下两节。
+
+```toml
+[[chapters.sections]]
+id = "sec-limit"
+title = "函数极限"
+source = "limit.md"
+
+[[chapters.sections]]
+id = "sec-continuity"
+title = "连续性"
+source = "continuity.md"
+```
+
+章标题来自清单。两个文件分别以 `## 函数极限` 和 `## 连续性` 开始，每个文件只写一节。节 ID 已在清单中声明，可以省略 Markdown 中的 ID。若重复声明，两处必须一致。用 `texel add section` 添加节会自动写入 H2。单文件章请直接在原稿中增加 H2。
+
+### 试读和迁移
+
+在仓库根目录可直接编译[同时使用两种写法的示例](../../tests/m11/fixtures/chapters/book.toml)。有 Part 时使用 `[[parts.chapters]]` 和 `[[parts.chapters.sections]]`。
+
+```sh
+texel check --project tests/m11/fixtures/chapters
+texel build --project tests/m11/fixtures/chapters
+```
+
+从 `dist/html/index.html` 进入。原来的 `pages/sec-limit.html` 现在对应 `chapters/ch-limits.html#sec-limit`。编译器会更新语义引用，手写链接和外部书签需要自行迁移。遇到 `E0105` 时对照错误中的 Markdown 行号和清单位置，检查标题文字、ID 和层级。
+
+已有 v2 书籍省略 `layout` 或使用 `"section"` 即可保留原布局。切换前，先把各节原有的 H1 改成 H2，后续标题相应降一级，检查是否超过 H6。新布局仅接受 Markdown 正文章节。含 Notebook 正文的书请保留原布局。附录、博客与 v1 项目保持原有规则。
+
 ## 交叉引用与导出
 
 本作品内写 `@thm-spectral`。其他作品的对象写 `@ref(algebra::thm-spectral)` 或 `@refs(algebra::thm-spectral, svd::eq-svd)`。冒号前是清单中的作品 ID。书和文章共用作品 ID 空间，作品内对象可与另一本书重名。

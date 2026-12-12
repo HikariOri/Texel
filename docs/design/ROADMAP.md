@@ -28,3 +28,9 @@
 本阶段图谱只适配作品 ID 和发布范围。交互与视觉重构见[产品待办](BACKLOG.md)第 04 项。
 
 [使用示例](../manual/09-publication.md)
+
+## M11　按章编排
+
+- [x] 14a、14b、17　v2 可选章布局。支持单文件或分节写作、三级目录、标题一致性诊断及按章增量发布。见 [ADR 0025](../adr/0025-chapter-layout.md)、[任务清单](../milestones/m11/TASKS.md)与[本地验收](../milestones/m11/REPORT.md)。
+
+下一阶段建议评审待办 15、18 的分层引入与编排顺序规则。

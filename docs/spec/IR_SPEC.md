@@ -37,3 +37,7 @@ InlineIr 同 AST inline 语义，引用规范化成 Reference；citation 与 ref
 v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 part-texel-body、part-texel-post、part-texel-appendices 适配。文章使用 sec-texel-post。ResolvedRefItem 在未收录时增加 availability = "preview_only"，href 为空；正常跳转省略 availability。集合根 ir.json 是 ProjectIr v2，works 按清单展示顺序保存 id、title、article、prefix，prefix 指向作品目录。集合根 search/graph 使用限定 ID，作品内 IR 保持本地 ID。
 
 [使用示例](../manual/09-publication.md)
+
+## M11　按章布局
+
+整章 AST 按顶层 H2 划分为多个 SectionIr，允许它们共享同一个 source。H1、H2 提升为章和节的结构标题，不重复存入 blocks。新模式的 SectionIr 增加可选 `heading_span`，源位置沿用整份 Markdown 的 UTF-8 字节偏移。旧模式省略此字段。章导言如有内容，使用 `auto-intro-<章 ID>` 内部节承载，位置取 H1。导言不占正式节号，不单独进入目录、图谱节点和搜索结果，导言文本归属章。

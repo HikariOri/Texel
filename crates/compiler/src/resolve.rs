@@ -71,27 +71,36 @@ pub fn collect(book: &BookIr, config: &Config) -> Index {
             );
             for section in &chapter.sections {
                 let key = format!("sec:{}", section.id);
-                insert_symbol(
-                    &mut symbols,
-                    config,
-                    &mut diagnostics,
-                    Symbol {
-                        id: section.id.clone(),
-                        key: key.clone(),
-                        kind: "section".into(),
-                        title: Some(section.title.clone()),
-                        section: Some(section.id.clone()),
-                        span: Some(SourceSpan::new("book.toml", 0, 0)),
-                        number: numbers.get(&key).cloned(),
-                        href: if config.publication.as_ref().is_some_and(|m| m.article) {
-                            "index.html".into()
-                        } else {
-                            format!("pages/{}.html", section.id)
+                let page = config.section_page_path(&part.id, &chapter.id, &section.id);
+                if !section.is_intro() {
+                    insert_symbol(
+                        &mut symbols,
+                        config,
+                        &mut diagnostics,
+                        Symbol {
+                            id: section.id.clone(),
+                            key: key.clone(),
+                            kind: "section".into(),
+                            title: Some(section.title.clone()),
+                            section: Some(section.id.clone()),
+                            span: Some(
+                                section
+                                    .heading_span
+                                    .clone()
+                                    .unwrap_or_else(|| SourceSpan::new("book.toml", 0, 0)),
+                            ),
+                            number: numbers.get(&key).cloned(),
+                            href: if config.chapter_page(&part.id) {
+                                format!("{page}#{}", section.id)
+                            } else {
+                                page.clone()
+                            },
                         },
-                    },
-                );
+                    );
+                }
                 collect_block_symbols(
                     &section.id,
+                    &page,
                     &section.blocks,
                     &numbers,
                     &mut symbols,
@@ -105,9 +114,6 @@ pub fn collect(book: &BookIr, config: &Config) -> Index {
     if config.publication.as_ref().is_some_and(|m| m.article) {
         symbols.remove(POST_PART);
         symbols.remove("ch-texel-post");
-        for sym in symbols.values_mut() {
-            sym.href = sym.href.replace("pages/sec-texel-post.html", "index.html");
-        }
     }
     if config.publication.is_some() {
         symbols.remove(BODY_PART);
@@ -305,6 +311,7 @@ fn prefix_mismatch(id: &str, kind: &str, config: &Config) -> Option<&'static str
 
 fn collect_block_symbols(
     section_id: &str,
+    page: &str,
     blocks: &[BlockIr],
     numbers: &BTreeMap<String, String>,
     symbols: &mut BTreeMap<String, Symbol>,
@@ -338,13 +345,21 @@ fn collect_block_symbols(
                     section: Some(section_id.to_owned()),
                     span: Some(block.meta.span.clone()),
                     number: numbers.get(&block.meta.key).cloned(),
-                    href: format!("pages/{section_id}.html#{id}"),
+                    href: format!("{page}#{id}"),
                 },
             );
         }
         match &block.value {
             BlockKind::Environment { body, .. } => {
-                collect_block_symbols(section_id, body, numbers, symbols, config, diagnostics);
+                collect_block_symbols(
+                    section_id,
+                    page,
+                    body,
+                    numbers,
+                    symbols,
+                    config,
+                    diagnostics,
+                );
             }
             BlockKind::FigureGroup { figures, .. } => {
                 for fig in figures {
@@ -361,7 +376,7 @@ fn collect_block_symbols(
                                 section: Some(section_id.to_owned()),
                                 span: Some(fig.meta.span.clone()),
                                 number: numbers.get(&fig.meta.key).cloned(),
-                                href: format!("pages/{section_id}.html#{id}"),
+                                href: format!("{page}#{id}"),
                             },
                         );
                     }
@@ -369,11 +384,27 @@ fn collect_block_symbols(
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    collect_block_symbols(section_id, item, numbers, symbols, config, diagnostics);
+                    collect_block_symbols(
+                        section_id,
+                        page,
+                        item,
+                        numbers,
+                        symbols,
+                        config,
+                        diagnostics,
+                    );
                 }
             }
             BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
-                collect_block_symbols(section_id, children, numbers, symbols, config, diagnostics);
+                collect_block_symbols(
+                    section_id,
+                    page,
+                    children,
+                    numbers,
+                    symbols,
+                    config,
+                    diagnostics,
+                );
             }
             BlockKind::Paragraph { .. }
             | BlockKind::Heading { .. }

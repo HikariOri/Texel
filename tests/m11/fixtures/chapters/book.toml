@@ -1,0 +1,28 @@
+schema_version = 2
+[book]
+id = "calculus"
+title = "微积分"
+layout = "chapter"
+
+[[parts]]
+id = "part-basics"
+title = "基础"
+
+[[parts.chapters]]
+id = "ch-limits"
+title = "极限"
+source = "limits.md"
+
+[[parts.chapters]]
+id = "ch-derivatives"
+title = "导数"
+
+[[parts.chapters.sections]]
+id = "sec-definition"
+title = "导数的定义"
+source = "definition.md"
+
+[[parts.chapters.sections]]
+id = "sec-rule"
+title = "求导法则"
+source = "rule.md"

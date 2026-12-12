@@ -391,7 +391,16 @@ pub struct SectionIr {
     pub id: String,
     pub title: String,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading_span: Option<SourceSpan>,
     pub blocks: Vec<BlockIr>,
+}
+
+impl SectionIr {
+    /// Internal unnumbered content before a chapter's first H2.
+    pub fn is_intro(&self) -> bool {
+        self.id.starts_with("auto-intro-")
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

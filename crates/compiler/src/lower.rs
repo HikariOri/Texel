@@ -20,16 +20,21 @@ const RELATION_KEYS: &[&str] = &[
 ];
 
 pub fn lower_section(
-    section: &Section,
-    ast: &Document,
+    slice: crate::chapters::SectionSlice<'_>,
     config: &Config,
     project_root: &Path,
     canon_root: &Path,
     assets: &mut AssetStore,
 ) -> (SectionIr, Vec<Diagnostic>) {
+    let section = &slice.input;
     let mut ctx = LowerCtx::new(section, config, project_root, canon_root, assets);
-    let blocks = ctx.lower_blocks(&ast.blocks);
+    if slice.heading.is_some() {
+        ctx.last_heading_level = 2;
+        ctx.chapter_layout = true;
+    }
+    let blocks = ctx.lower_blocks(slice.body);
     let sec_ir = SectionIr {
+        heading_span: slice.heading.cloned(),
         id: section.id.clone(),
         title: section.title.clone(),
         source: section.source.clone(),
@@ -48,6 +53,7 @@ pub struct LowerCtx<'a> {
     pub assets: &'a mut AssetStore,
     ordinal: usize,
     seen_h1: bool,
+    chapter_layout: bool,
     last_heading_level: u8,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -71,6 +77,7 @@ impl<'a> LowerCtx<'a> {
             ordinal: 0,
             seen_h1: false,
             last_heading_level: 1,
+            chapter_layout: false,
             diagnostics: Vec::new(),
         }
     }
@@ -202,6 +209,14 @@ impl<'a> LowerCtx<'a> {
                 attrs,
             } => {
                 let lowered = self.lower_inlines(children);
+                if self.chapter_layout && *level <= 2 {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0105",
+                        "章、节标题只能位于文档顶层",
+                        Some(node.span.clone()),
+                    ));
+                    return None;
+                }
                 if *level == 1 {
                     let heading_text = plain_inline_text(&lowered);
                     if self.seen_h1 {
@@ -960,7 +975,7 @@ fn parse_and_validate_areas(
     Ok(grid)
 }
 
-fn extract_id(attrs: &[Attr]) -> Option<(String, SourceSpan)> {
+pub(super) fn extract_id(attrs: &[Attr]) -> Option<(String, SourceSpan)> {
     extract_string_attr(attrs, "id")
 }
 

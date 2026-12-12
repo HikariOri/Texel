@@ -143,17 +143,25 @@ pub fn build_graph_and_search(
                 },
             );
             for section in &chapter.sections {
-                push_edge(
-                    &mut edge_map,
-                    &chapter.id,
-                    &section.id,
-                    "contains",
-                    GraphEdgeOccurrence {
-                        source_id: chapter.id.clone(),
-                        span: SourceSpan::new("book.toml", 0, 0),
-                        snippet: Some(section.title.clone()),
-                    },
-                );
+                let owner = if section.is_intro() {
+                    &chapter.id
+                } else {
+                    push_edge(
+                        &mut edge_map,
+                        &chapter.id,
+                        &section.id,
+                        "contains",
+                        GraphEdgeOccurrence {
+                            source_id: chapter.id.clone(),
+                            span: section
+                                .heading_span
+                                .clone()
+                                .unwrap_or_else(|| SourceSpan::new("book.toml", 0, 0)),
+                            snippet: Some(section.title.clone()),
+                        },
+                    );
+                    &section.id
+                };
                 let sec_label = match symbols.get(&section.id).and_then(|s| s.number.as_deref()) {
                     Some(num) => format!("{num} {}", section.title),
                     None => section.title.clone(),
@@ -178,10 +186,14 @@ pub fn build_graph_and_search(
                     env_stack: Vec::new(),
                     current_heading: None,
                 };
-                walker.walk_blocks(&section.blocks, &section.id);
+                walker.walk_blocks(&section.blocks, owner);
 
                 let sec_text = text.blocks(&section.blocks);
-                text_by_id.insert(section.id.clone(), sec_text);
+                if section.is_intro() {
+                    text_by_id.insert(chapter.id.clone(), format!("{} {sec_text}", chapter.title));
+                } else {
+                    text_by_id.insert(section.id.clone(), sec_text);
+                }
             }
         }
     }

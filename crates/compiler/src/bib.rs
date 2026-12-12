@@ -39,12 +39,17 @@ pub fn resolve_bibliography(
 
     // Step 1: discover explicit `::: bibliography` blocks and enforce max 1 per scope.
     let mut explicit_bibs: BTreeMap<String, String> = BTreeMap::new(); // scope_key -> section_id
+    let mut section_pages = BTreeMap::new();
     let mut occurrences: Vec<RawCiteOccurrence> = Vec::new();
     let mut chapter_ids_by_scope: BTreeMap<String, Option<String>> = BTreeMap::new();
 
     for part in &book.parts {
         for chapter in &part.chapters {
             for section in &chapter.sections {
+                section_pages.insert(
+                    &section.id,
+                    config.section_page_path(&part.id, &chapter.id, &section.id),
+                );
                 let scope_key = match config.bibliography.scope {
                     BibliographyScope::Book => "book".to_owned(),
                     BibliographyScope::Chapter => chapter.id.clone(),
@@ -142,11 +147,7 @@ pub fn resolve_bibliography(
         let inline_section = explicit_bibs.get(&scope_key).cloned();
         let chapter_id = chapter_ids_by_scope.get(&scope_key).cloned().flatten();
         let target_href = if let Some(sec_id) = &inline_section {
-            if config.publication.as_ref().is_some_and(|m| m.article) {
-                "index.html".into()
-            } else {
-                format!("pages/{sec_id}.html")
-            }
+            section_pages[sec_id].clone()
         } else if config.bibliography.scope == BibliographyScope::Chapter {
             format!("chapters/{scope_key}-references.html")
         } else {

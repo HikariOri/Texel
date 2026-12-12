@@ -28,3 +28,7 @@ BuildRequest {project_root, mode: Check|Build, execute: bool, renderer_override?
 v2 根清单 → 有序作品与选择集 → 按作品复用 prepare → 编号和限定符号表 → 解析、建立反链与预览依赖 → 选择发布 → 统一验证和原子切换。仅选中作品接收 execute。v1 沿用单书入口。
 
 [使用示例](../manual/09-publication.md)
+
+## M11　章布局
+
+[ADR 0025](../adr/0025-chapter-layout.md) 在 v2 书籍中增加可选章布局。将一份已解析的 Markdown 按顶层 H2 分为借用原文位置的块序列，复用节级降低、编号和引用解析。编译器决定页路径与锚点，HTML 后端按章合并正文和缓存依赖。

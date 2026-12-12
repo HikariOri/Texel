@@ -105,6 +105,7 @@ pub fn compile_notebook_section(
     let Some(mut nb) = parsed_opt else {
         return (
             SectionIr {
+                heading_span: None,
                 id: section.id.clone(),
                 title: section.title.clone(),
                 source: section.source.clone(),
@@ -128,6 +129,7 @@ pub fn compile_notebook_section(
             ));
             return (
                 SectionIr {
+                    heading_span: None,
                     id: section.id.clone(),
                     title: section.title.clone(),
                     source: section.source.clone(),
@@ -173,6 +175,7 @@ pub fn compile_notebook_section(
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return (
                 SectionIr {
+                    heading_span: None,
                     id: section.id.clone(),
                     title: section.title.clone(),
                     source: section.source.clone(),
@@ -218,6 +221,7 @@ pub fn compile_notebook_section(
                 diagnostics.append(&mut errs);
                 return (
                     SectionIr {
+                        heading_span: None,
                         id: section.id.clone(),
                         title: section.title.clone(),
                         source: section.source.clone(),
@@ -362,6 +366,7 @@ pub fn compile_notebook_section(
     diagnostics.append(&mut lower_ctx.diagnostics);
     (
         SectionIr {
+            heading_span: None,
             id: section.id.clone(),
             title: section.title.clone(),
             source: section.source.clone(),

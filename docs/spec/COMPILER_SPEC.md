@@ -32,3 +32,9 @@ M1–M5 全局语义重算 + notebook/parse cache；M6 diff 渲染。cache key =
 create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --blog。add 支持 book/blog/part/chapter/section/appendix，创作支持 --dry-run。v2 build/check/watch/serve 接受 --book ID、可重复 --blog ID 或 --all-blogs，三者互斥。--output 指定根内相对目录。全量索引、选中执行与发布，汇总后做链接验证。
 
 [使用示例](../manual/09-publication.md)
+
+## M11　按章布局
+
+每个 Markdown 文件只解析一次，命中解析缓存后仍按最新清单校验结构。章标题或节标题错误会阻断引用解析和发布，保留上次成功结果。全书和 Part 目录链接到章与节。章页开头给出本章目录，正文按节顺序输出。manifest 的正文页 ID 取作品限定的章 ID，节统计排除导言。页缓存以整章为单位，覆盖有序节内容、目录、编号、引用、书目和反链变化。
+
+`add section` 在该模式下为分文件章生成带 H2 的 Markdown。向已有单文件章添加节或指定 `--notebook` 时拒绝写入。

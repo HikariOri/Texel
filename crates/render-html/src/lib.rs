@@ -86,6 +86,9 @@ impl OutputBackend for HtmlBackend {
 
         let mut flat_sections: Vec<(&PartIr, &ChapterIr, &SectionIr)> = Vec::new();
         for part in &book.parts {
+            if config.chapter_page(&part.id) {
+                continue;
+            }
             for chapter in &part.chapters {
                 for section in &chapter.sections {
                     flat_sections.push((part, chapter, section));
@@ -164,6 +167,9 @@ impl OutputBackend for HtmlBackend {
             bytes: render_graph_page(config, &page_math, zh).into_bytes(),
         });
 
+        let mut page_hashes = BTreeMap::new();
+        let mut reused_pages = 0usize;
+        let mut rendered_pages = 0usize;
         for part in &book.parts {
             if article {
                 continue;
@@ -175,26 +181,127 @@ impl OutputBackend for HtmlBackend {
                 });
             }
             for chapter in &part.chapters {
+                let path = format!("chapters/{}.html", chapter.id);
+                let chapter_layout = config.chapter_page(&part.id);
+                if chapter_layout {
+                    let sections: Vec<_> = chapter
+                        .sections
+                        .iter()
+                        .map(|s| {
+                            compute_section_render_hash(
+                                &global_render_hash,
+                                part,
+                                chapter,
+                                s,
+                                None,
+                                None,
+                                resolved,
+                                inline_bibs.get(s.id.as_str()).copied(),
+                                &backlinks_by_target,
+                                &previews,
+                            )
+                        })
+                        .collect();
+                    let hash = sha256_str(
+                        serde_json::json!([
+                            global_render_hash,
+                            part.id,
+                            part.title,
+                            chapter.id,
+                            chapter.title,
+                            resolved.numbers.get(&format!("part:{}", part.id)),
+                            resolved.numbers.get(&format!("ch:{}", chapter.id)),
+                            sections,
+                            resolved
+                                .bibliographies
+                                .iter()
+                                .any(|b| b.inline_section.is_none()
+                                    && b.chapter_id.as_ref() == Some(&chapter.id))
+                        ])
+                        .to_string()
+                        .as_bytes(),
+                    );
+                    let hit = prev_hashes.get(&path) == Some(&hash);
+                    page_hashes.insert(path.clone(), hash);
+                    if hit && let Some(bytes) = cached_bytes.get(&path) {
+                        reused_pages += 1;
+                        artifacts.push(Artifact {
+                            path,
+                            bytes: bytes.clone(),
+                        });
+                        continue;
+                    }
+                    rendered_pages += 1;
+                }
+                let html = render_chapter(config, resolved, part, chapter, &page_math, zh, |w| {
+                    if !chapter_layout {
+                        return;
+                    }
+                    w.raw("<article>\n");
+                    for section in &chapter.sections {
+                        let number = resolved.numbers.get(&format!("sec:{}", section.id));
+                        w.raw("<section data-section-id=\"");
+                        w.attr_val(&section.id);
+                        if section.is_intro() {
+                            w.raw("\" id=\"");
+                            w.attr_val(&section.id);
+                            w.raw("\">\n");
+                        } else {
+                            w.raw("\">\n<h2 id=\"");
+                            w.attr_val(&section.id);
+                            w.raw("\">");
+                            if let Some(num) = number {
+                                w.raw("<span class=\"tx-heading-num\">");
+                                w.text(num);
+                                w.raw("</span>");
+                            }
+                            w.text(&section.title);
+                            w.raw("</h2>\n");
+                        }
+                        let mut ctx = RenderCtx {
+                            config,
+                            section_id: &section.id,
+                            section_number: number.map(String::as_str),
+                            page_path: &path,
+                            numbers: &resolved.numbers,
+                            refs_by_occ: &refs_by_occ,
+                            cites_by_occ: &cites_by_occ,
+                            backlinks_by_target: &backlinks_by_target,
+                            inline_bib: inline_bibs.get(section.id.as_str()).copied(),
+                            precompiled_math: &resolved.precompiled_math,
+                            ref_ordinal: 0,
+                            cite_ordinal: 0,
+                            zh,
+                            preview_mode: false,
+                        };
+                        for block in &section.blocks {
+                            render_block(w, block, &mut ctx);
+                        }
+                        render_section_backlinks(
+                            w,
+                            config,
+                            resolved,
+                            section,
+                            &path,
+                            &backlinks_by_target,
+                            &previews,
+                            zh,
+                        );
+                        w.raw("</section>\n");
+                    }
+                    w.raw("</article>\n");
+                });
                 artifacts.push(Artifact {
-                    path: format!("chapters/{}.html", chapter.id),
-                    bytes: render_chapter_toc(config, resolved, part, chapter, &page_math, zh)
-                        .into_bytes(),
+                    path,
+                    bytes: html.into_bytes(),
                 });
             }
         }
 
-        let mut page_hashes = BTreeMap::new();
-        let mut reused_pages = 0usize;
-        let mut rendered_pages = 0usize;
-
         for (idx, &(part, chapter, section)) in flat_sections.iter().enumerate() {
             let prev = idx.checked_sub(1).map(|i| flat_sections[i].2);
             let next = flat_sections.get(idx + 1).map(|t| t.2);
-            let page_path = if config.publication.as_ref().is_some_and(|m| m.article) {
-                "index.html".into()
-            } else {
-                format!("pages/{}.html", section.id)
-            };
+            let page_path = config.section_page_path(&part.id, &chapter.id, &section.id);
             let inline_bib = inline_bibs.get(section.id.as_str()).copied();
             let page_hash = compute_section_render_hash(
                 &global_render_hash,
@@ -297,7 +404,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .map(|b| format!("{b:02x}"))
         .collect();
     let payload = serde_json::json!({
-        "schema": 7,
+        "schema": 8,
         "publication": &config.publication,
         "title": &config.project.title,
         "language": &config.project.language,
@@ -360,9 +467,24 @@ fn compute_section_render_hash(
         .filter_map(|t| backlinks_by_target.get(t))
         .flatten()
         .collect();
-    let sec_backlink_html: Vec<Option<&str>> = sec_backlinks
+    // Byte offsets locate the preview but are never printed. Moving the same
+    // paragraph in another chapter should not invalidate this page.
+    let cards: Vec<_> = sec_backlinks
         .iter()
-        .map(|bl| resolve_backlink_html(bl, previews))
+        .map(|bl| {
+            (
+                &bl.target,
+                &bl.from,
+                &bl.from_title,
+                &bl.from_number,
+                &bl.from_href,
+                &bl.kind,
+                bl.occurrences
+                    .first()
+                    .map(|occ| (&occ.span.source, &occ.span.cell, &occ.snippet)),
+                resolve_backlink_html(bl, previews),
+            )
+        })
         .collect();
 
     let payload = serde_json::json!({
@@ -377,8 +499,7 @@ fn compute_section_render_hash(
         "refs": sec_refs,
         "cites": sec_cites,
         "inline_bib": inline_bib,
-        "backlinks": sec_backlinks,
-        "backlink_html": sec_backlink_html,
+        "backlinks": cards,
     });
     sha256_str(payload.to_string().as_bytes())
 }
@@ -462,18 +583,7 @@ fn render_index(
             w.raw(".html\">");
             write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
             w.raw("</a>\n<ul>\n");
-            for section in &chapter.sections {
-                let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
-                w.raw("<li><a href=\"pages/");
-                w.attr_val(&section.id);
-                w.raw(".html\">");
-                if let Some(num) = s_num {
-                    w.text(num);
-                    w.raw(" ");
-                }
-                w.text(&section.title);
-                w.raw("</a></li>\n");
-            }
+            write_section_links(&mut w, resolved, chapter, "index.html");
             w.raw("</ul>\n</li>\n");
         }
         if !flat {
@@ -600,31 +710,47 @@ fn render_part_toc(
         w.raw(".html\">");
         write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
         w.raw("</a>\n<ul>\n");
-        for section in &chapter.sections {
-            let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
-            w.raw("<li><a href=\"../pages/");
-            w.attr_val(&section.id);
-            w.raw(".html\">");
-            if let Some(num) = s_num {
-                w.text(num);
-                w.raw(" ");
-            }
-            w.text(&section.title);
-            w.raw("</a></li>\n");
-        }
+        write_section_links(
+            &mut w,
+            resolved,
+            chapter,
+            &format!("parts/{}.html", part.id),
+        );
         w.raw("</ul>\n</li>\n");
     }
     w.raw("</ul>\n</nav>\n</main>\n</body>\n</html>\n");
     w.finish()
 }
 
-fn render_chapter_toc(
+fn write_section_links(
+    w: &mut HtmlWriter,
+    resolved: &ResolvedBook,
+    chapter: &ChapterIr,
+    page: &str,
+) {
+    for section in chapter.sections.iter().filter(|s| !s.is_intro()) {
+        if let Some(sym) = resolved.symbols.get(&section.id) {
+            w.raw("<li><a href=\"");
+            w.attr_val(&relative_href(page, &sym.href));
+            w.raw("\">");
+            if let Some(num) = &sym.number {
+                w.text(num);
+                w.raw(" ");
+            }
+            w.text(&section.title);
+            w.raw("</a></li>\n");
+        }
+    }
+}
+
+fn render_chapter(
     config: &Config,
     resolved: &ResolvedBook,
     part: &PartIr,
     chapter: &ChapterIr,
     page_math: &MathPageMeta<'_>,
     zh: bool,
+    body: impl FnOnce(&mut HtmlWriter),
 ) -> String {
     let p_num = resolved.numbers.get(&format!("part:{}", part.id));
     let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
@@ -639,7 +765,11 @@ fn render_chapter_toc(
         Some(*page_math),
         false,
     );
-    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
+    w.raw("<main>\n<nav class=\"tx-nav\"><span>");
+    if config.chapter_page(&part.id) {
+        publication::home(&mut w, config, "..");
+    }
+    w.raw("<a href=\"../index.html\">");
     w.text(&config.project.title);
     if config.publication.is_none() || part.id != BODY_PART {
         w.raw("</a> / <a href=\"../parts/");
@@ -653,18 +783,12 @@ fn render_chapter_toc(
     write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
     w.raw("</h1>");
     w.raw("\n<nav class=\"tx-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
-    for section in &chapter.sections {
-        let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
-        w.raw("<li><a href=\"../pages/");
-        w.attr_val(&section.id);
-        w.raw(".html\">");
-        if let Some(num) = s_num {
-            w.text(num);
-            w.raw(" ");
-        }
-        w.text(&section.title);
-        w.raw("</a></li>\n");
-    }
+    write_section_links(
+        &mut w,
+        resolved,
+        chapter,
+        &format!("chapters/{}.html", chapter.id),
+    );
     if let Some(ch_bib) = resolved.bibliographies.iter().find(|b| {
         b.inline_section.is_none() && b.chapter_id.as_deref() == Some(chapter.id.as_str())
     }) {
@@ -682,7 +806,9 @@ fn render_chapter_toc(
         });
         w.raw("</a></li>\n");
     }
-    w.raw("</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.raw("</ul>\n</nav>\n");
+    body(&mut w);
+    w.raw("</main>\n</body>\n</html>\n");
     w.finish()
 }
 
@@ -1226,8 +1352,11 @@ fn build_previews_map(
                 let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
                 let page_path = if at_root {
                     "index.html".into()
-                } else {
+                } else if config.publication.as_ref().is_some_and(|p| p.article) {
+                    // A book can embed this article's preview one level below its root.
                     format!("pages/{}.html", section.id)
+                } else {
+                    config.section_page_path(&part.id, &chapter.id, &section.id)
                 };
                 let inline_bib = inline_bibs.get(section.id.as_str()).copied();
                 let mut ctx = RenderCtx {
@@ -1259,7 +1388,12 @@ fn build_previews_map(
                     }
                 }
                 if let Some(lead) = section_lead {
-                    previews.by_id.insert(section.id.clone(), lead);
+                    let id = if section.is_intro() {
+                        &chapter.id
+                    } else {
+                        &section.id
+                    };
+                    previews.by_id.insert(id.clone(), lead);
                 }
             }
         }
@@ -2239,9 +2373,15 @@ fn render_section_backlinks(
         return;
     }
 
-    w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n<h2>");
+    let chapter = config
+        .publication
+        .as_ref()
+        .is_some_and(|p| p.layout == BookLayout::Chapter)
+        && page_path.starts_with("chapters/");
+    w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n");
+    w.raw(if chapter { "<h3>" } else { "<h2>" });
     w.text(if zh { "反向链接" } else { "Backlinks" });
-    w.raw("</h2>\n");
+    w.raw(if chapter { "</h3>\n" } else { "</h2>\n" });
 
     if !external_groups.is_empty() {
         for (target, list) in &external_groups {

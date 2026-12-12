@@ -6,6 +6,33 @@ import { installMathCdnRoute } from './cdn_mock.mjs';
 
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/library/dist/';
+
+test('chapter layout links book, part, chapter, section and object anchors', async ({ page }) => {
+  const external = [];
+  await installMathCdnRoute(page, external);
+  const project = 'tests/m11/fixtures/chapters';
+  execFileSync(bin, ['build', '--project', project]);
+  const root = 'http://127.0.0.1:18765/' + project + '/dist/html/';
+  await page.goto(root + 'index.html');
+  await page.locator('a[href="parts/part-basics.html"]').click();
+  await page.locator('.tx-toc a[href="../chapters/ch-limits.html#sec-limit"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-limits.html#sec-limit');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('article > section > h2')).toHaveCount(2);
+  await page.locator('[data-section-id="sec-limit"] > p a[href="ch-derivatives.html#sec-definition"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#sec-definition');
+  await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
+  await page.locator('.tx-toc a[href="#sec-rule"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#sec-rule');
+  await expect(page.locator('h2#sec-rule')).toHaveClass(/tx-jump-highlight/);
+  await page.locator('[data-section-id="sec-rule"] > p a[href="#thm-smooth"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#thm-smooth');
+  await expect(page.locator('#thm-smooth')).toHaveClass(/tx-jump-highlight/);
+  await page.locator('[data-section-id="sec-definition"] .tx-backlink-link[href="ch-limits.html#sec-limit"]').click();
+  await expect(page).toHaveURL(root + 'chapters/ch-limits.html#sec-limit');
+  expect(external).toEqual([]);
+});
+
 test('default site, NewCM and preview-only export', async ({ page }) => {
   const external = [];
   const requests = await installMathCdnRoute(page, external);

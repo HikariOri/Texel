@@ -70,3 +70,14 @@ source = "notes/integral.ipynb"
 schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（academic 为兼容别名）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖，根独占输出和 Notebook 策略。字段示例见手册。
 
 [使用示例](../manual/09-publication.md)
+
+## M11　按章布局
+
+v2 的 `[book].layout` 可取 `"section"`（默认）或 `"chapter"`。仅后者改变正文。每个 `[[chapters]]` 或 `[[parts.chapters]]` 仍要求唯一 id 和非空 title，另选以下一种输入。
+
+| 输入 | 字段 | 标题来源 |
+|---|---|---|
+| 单文件章 | 章表的 `source` | 章名与首个 H1 一致，节名取顶层 H2 |
+| 多文件章 | 非空 `sections` 数组，每节有 id、title、source | 章名取章表，节名与各文件首个 H2 一致 |
+
+章内两种输入互斥，书内可混用。正文 source 只接受 `.md`，路径相对书籍清单，复用根边界、重名及输出冲突校验。错误报 E0002。附录仍使用原 Section 配置，文章及 v1 行为不变。[完整示例](../manual/09-publication.md#一章一页)
