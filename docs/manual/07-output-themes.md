@@ -6,7 +6,7 @@
 dist/html/
   index.html  graph.html  references.html
   parts/  chapters/  pages/          每个 Part / Chapter / Section 一页
-  assets/                            CSS、JS、KaTeX/MathJax、Cytoscape、字体、favicon
+  assets/                            本地样式、脚本、Cytoscape、图片等资源
   graph.json  search.json  symbols.json  resolved.json  ir.json  manifest.json
 ```
 
@@ -31,10 +31,26 @@ dist/html/
 
 ## 数学渲染
 
-- `math.renderer` 选 `mathjax`（默认，经典 LaTeX TeX 字体 SVG 输出，覆盖更广）或 `katex`（快）。KaTeX 与 MathJax 的浏览器端 JS/CSS/字体默认通过锁定版本的 jsDelivr CDN 加载，不再内嵌到 `texel` 二进制或输出目录的 `assets/`（图谱 `cytoscape` 仍保持本地内置）。
-- `math.mode` 支持两种模式（也可由 `--math-mode` 覆盖）：
-  - **`dynamic`（默认）**：纯 Rust 零外部依赖构建，浏览器打开页面后从锁定版本 CDN 加载渲染；`mathjax` 自动启用原生右键菜单（`ui/menu`，支持查看与复制 TeX / MathML / SVG、缩放等），`katex` 自动启用官方 `copy-tex`（拖选含公式的正文按 `Ctrl+C` 自动还原 `$...$` / `$$...$$`）。
-  - **`static`（构建期预编译）**：构建时调用本地 Node worker（`workers/math/render_math.mjs`）并写入 `.texel/cache/math/` 缓存。`mathjax` 输出**完全零 JS、零 CDN、离线可读**的纯内联 `<svg>`；`katex` 输出静态 HTML+MathML（仅需 CDN 的 `katex.min.css` 与 `copy-tex.min.js`，无需 `katex.min.js`）。缺少 Node 时直接报错，不静默降级。
+**离线分发含公式的站点，选静态 MathJax。** 默认的动态模式把排版留给读者的浏览器。构建过程不会下载公式依赖，阅读时能否断网取决于以下组合。
+
+| renderer | mode | 构建端 | 浏览器阅读公式时 |
+|---|---|---|---|
+| `mathjax` | `dynamic`（默认） | 无需 Node.js | 从 jsDelivr 加载引擎、字体组件和右键菜单 |
+| `katex` | `dynamic` | 无需 Node.js | 从 jsDelivr 加载引擎、样式、字体和 `copy-tex` |
+| `mathjax` | `static` | 本地 Node.js、worker 和数学包 | 直接显示内联 SVG，公式无需脚本或 CDN |
+| `katex` | `static` | 本地 Node.js、worker 和数学包 | 已生成 HTML 与 MathML，仍从 jsDelivr 加载样式、字体和 `copy-tex` |
+
+MathJax 默认字体在 v1 为 `tex`，v2 为 `newcm`。KaTeX 的 `copy-tex` 支持选中公式后复制 TeX 源码。Cytoscape、搜索数据和主题脚本随站点发布。
+
+### 构建离线公式
+
+从仓库根使用已装好的 Node.js 及锁定依赖。若本地 pnpm 缓存已备齐，可先运行 `pnpm install --offline --frozen-lockfile`。发行包提供 `workers/math/render_math.mjs`，未附带 Node.js 和 `node_modules`。单独使用发行包时，可把 `TEXEL_MATH_WORKER` 指向已备好依赖的源码目录中的该脚本。
+
+```sh
+texel build --project examples/demo --renderer mathjax --math-mode static
+```
+
+打开 `examples/demo/dist/html/index.html`。静态公式缓存在 `.texel/cache/math/`。需要预编译而缺少依赖时，构建会报错。仅运行 `check` 不能验证静态排版。
 
 ## 代码语法高亮
 
@@ -42,10 +58,9 @@ dist/html/
 
 ## 安全与离线
 
-- 页面通过 CSP 限制为仅同源脚本与样式，禁止外部连接。
+- CSP 限制资源来源。需要在线公式资源时，允许从 `cdn.jsdelivr.net` 加载脚本、样式与字体。
 - 原始 HTML 作为文本输出，`javascript:` 等危险链接被拒绝，SVG 与 notebook HTML 会净化。
-- 构建不会修改你的源文件，不会读取项目根之外的文件，拒绝符号链接与越界路径。
-- 构建不联网，不自动下载依赖。
+- 编译器不改写笔记，拒绝越界的项目文件和符号链接。显式执行的 Notebook 代码拥有当前用户的权限，可能读写其他文件或访问网络。
 
 **v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
 

@@ -2,7 +2,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [manual/](manual/README.md) | **使用手册**（用户入口） |
+| [manual/](manual/README.md) | **使用手册**（用户入口） · [配置与编号](manual/02-project.md) · [命令参考](manual/06-cli.md) · [公式渲染依赖](manual/07-output-themes.md#数学渲染) |
 | [spec/](spec) | 权威规范：LANGUAGE、CONFIG、IR、AST、GRAPH、NOTEBOOK、NUMBERING、REFERENCE、PLUGIN、COMPILER |
 | [design/](design) | PRD、架构、技术栈、[路线图](design/ROADMAP.md)、测试 |
 | [产品待办](design/BACKLOG.md) | 重要性、紧急度、前置依赖与验收目标 |

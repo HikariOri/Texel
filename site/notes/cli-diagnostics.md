@@ -1,6 +1,6 @@
 # 命令行参考与诊断码速查
 
-Texel 所有子命令均采用一致的 CLI 风格，支持 `--help`、`--version` 与机器可读的 `--json` 输出；当存在任意 `Error` 级诊断时进程以非零退出码返回，便于直接集成到 CI 流水线。
+用 `texel --version` 查看版本，用 `texel 命令名 --help` 核对选项。除 `create` 和 `add` 外，下表命令均支持 `--json`。构建错误返回非零退出码。
 
 ## 子命令一览 {#sec-cli-commands}
 
@@ -10,12 +10,14 @@ texel --help
 texel --version
 ```
 
-除 `init` 外，各命令默认以当前工作目录作为项目根，可通过 `--project PATH` 指定任意项目目录：
+`create` 后的 `--project` 表示创建站点。`init` 接受位置参数。其余命令默认在当前项目工作，可用 `--project PATH` 指定项目根。
 
 ::: table {#tbl-cli-commands caption="Texel 全部 CLI 子命令汇总"}
 | 命令 | 主要用途 | 常用选项 |
 |:---|:---|:---|
-| `texel init [PATH]` | 初始化新项目（仅允许不存在或空目录） | `[PATH]` |
+| `texel create PATH` | 创建 v2 项目，三种根类型必须选一项 | `--project`、`--book` 或 `--blog`，仅博客可用 `--collection`。另有 `--id`、`--title`、`--language`、`--dry-run` |
+| `texel add KIND ID` | 添加书、文章、部、章、节或附录 | `--book`、`--part`、`--chapter`、`--title`、`--notebook`、`--dry-run` |
+| `texel init [PATH]` | 在空目录或新目录创建 v1 笔记 | `--json` |
 | `texel check` | 完整解析、编号、引用与安全检查，不写入产物 | `--project` `--renderer` `--math-mode` `--theme` `--execute` `--no-cache` `--json` |
 | `texel build` | 编译生成静态 HTML 站点与 JSON 产物 | 同 `check` |
 | `texel graph` | 在终端查询知识图谱子图或对象反向链接 | `--focus` `--depth` `--max-nodes` `--kind` `--relation` `--include-contains` `--backlinks` `--json` |
@@ -23,6 +25,18 @@ texel --version
 | `texel serve` | 启动仅绑定回环地址的本地预览服务器 | `--host` `--port` `--watch` `--renderer` `--math-mode` `--theme` `--json` |
 | `texel trust <NOTEBOOK>` | 登记或更新指定 `.ipynb` 的内容信任哈希 | `--project` `--json` |
 :::
+
+v2 的 `check`、`build`、`watch`、`serve` 可用 `--book ID`、`--blog ID` 或 `--all-blogs` 选择范围。三者互斥，`--blog` 可重复。`--output DIR` 指定根内目录。单独导出仍检查跨作品引用，未收录作品的被引摘要可能进入预览。
+
+```bash
+texel create library --project
+texel add book algebra --project library
+texel add chapter matrices --project library --book algebra
+texel add section spectral --project library --book algebra --chapter matrices
+texel build --project library --book algebra
+```
+
+打开 `library/dist/books/algebra/index.html`，从目录进入第一章。
 
 ### 环境变量 {#sec-env-vars}
 
@@ -36,7 +50,7 @@ texel --version
 
 ## 诊断码速查 {#sec-diagnostics}
 
-所有诊断均附带精确的文件路径、行列位置（span），部分诊断同时附带关联位置（`related`）与修复建议（`hint`）。以 `E` 开头表示阻断构建的错误，以 `W` 开头表示不阻断构建的警告。
+诊断在可定位时附带源文件、行列或单元格信息，部分诊断另有相关位置（`related`）与修复建议（`hint`）。以 `E` 开头表示阻断构建的错误，以 `W` 开头表示不阻断构建的警告。
 
 ### 配置、边界与语法（`E0001`–`E0106`） {#sec-diag-syntax}
 
@@ -50,8 +64,8 @@ texel --version
 | `E0102` | Error | 同一自定义块、引用参数或 Notebook `#\|` 指令键重复出现 |
 | `E0103` | Error | 未知属性或类型不匹配、公式内使用 `\label`/`\tag`/`\ref`、`::: table` 未恰含单个表格、必填自定义属性缺失 |
 | `E0104` | Error | 在 Markdown 列表或引用块（`>`）内嵌套自定义块 |
-| `E0105` | Error | 单页存在多个 H1、首个 H1 与 `book.toml` 中 `section.title` 不一致，或 H2–H6 标题跳级 |
-| `E0106` | Error | 块级或行内嵌套深度超过 128 层上限 |
+| `E0105` | Error | 标题缺失、冲突或跳级。v1 的 H1 对应节名，v2 书籍章用 H1、节用 H2 |
+| `E0106` | Error | 按消息检查嵌套深度，或检查分层引入的路径、重复引用和层级 |
 :::
 
 ### 符号、编号、文献、Notebook 与图片（`E0201`–`E0702`） {#sec-diag-semantic}

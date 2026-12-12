@@ -1,0 +1,15 @@
+schema_version = 2
+
+[book]
+id = "algebra"
+title = "公式编号练习"
+
+[[chapters]]
+id = "ch-sums"
+title = "求和"
+source = "sums.md"
+
+[[chapters]]
+id = "ch-products"
+title = "乘积"
+source = "products.md"

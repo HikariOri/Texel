@@ -2,7 +2,9 @@
 
 你正在阅读的这份文档站点，本身就是由 **Texel** 编译生成的静态 HTML 站点。
 
-**Texel** 是一个用 Rust 编写的纯命令行数学笔记编译器：它将结构化的 Markdown（CommonMark + GFM + 数学扩展）与 Jupyter Notebook（`.ipynb`）编译为可离线浏览、字节级确定性的多页 HTML 站点，内置自动编号、交叉引用、BibTeX / CSL 参考文献、交互式知识图谱、反向链接、离线搜索、代码语法高亮、图片灯箱与多套内置主题。
+**Texel** 是一个用 Rust 编写的纯命令行数学笔记编译器：它将结构化的 Markdown（CommonMark + GFM + 数学扩展）与 Jupyter Notebook（`.ipynb`）编译为多页静态 HTML 站点，内置自动编号、交叉引用、BibTeX / CSL 参考文献、交互式知识图谱、反向链接、离线搜索、代码语法高亮、图片灯箱与多套内置主题。
+
+本站使用动态 KaTeX，浏览器需要访问 CDN 才能排版公式。离线分发时可在备好 Node.js 与依赖后运行 `texel build --renderer mathjax --math-mode static`。详见 @sec-math-modes。
 
 ![Texel 编译管线示意图](../figures/texel-pipeline.svg){#fig-texel-pipeline width="96%" align="center" caption="Texel 从源文件到静态 HTML 与知识图谱的编译管线"}
 

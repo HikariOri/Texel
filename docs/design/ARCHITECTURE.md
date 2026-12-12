@@ -1,6 +1,6 @@
 # Architecture
 ## 边界
-Rust 编译器不依赖 GUI、Python 或 Node 的内部实现；通过协议调用可替换 worker。CLI 调用统一 compiler service，产出独立离线静态 HTML 与 JSON 索引。源数据与派生缓存分离，缓存可删除重建。
+Rust 编译器不依赖 GUI、Python 或 Node 的内部实现；通过协议调用可替换 worker。CLI 调用统一 compiler service，产出静态 HTML 与 JSON 索引。静态 MathJax 内嵌 SVG，动态数学与静态 KaTeX 的浏览器依赖见[渲染表](../manual/07-output-themes.md#数学渲染)。源数据与派生缓存分离，缓存可删除重建。
 ```mermaid
 flowchart TD
  A[Markdown 和 Notebook] --> B[源适配器]
@@ -10,7 +10,7 @@ flowchart TD
  E --> F[Resolved IR]
  F --> G[HTML 输出]
  F --> H[图谱与索引]
- G[HTML 输出] --> I[CLI 与离线静态阅读器]
+ G[HTML 输出] --> I[CLI 与静态阅读器]
  H[图谱与索引] --> I
 ```
 ## Workspace 初始拆分

@@ -1,4 +1,8 @@
-# Configuration v1
+# 清单配置
+
+[逐字段参考](../manual/02-project.md) · [命令选项](../manual/06-cli.md)
+
+## v1
 阶段合同：M5 已完整接通多 Part/Chapter、Markdown/Notebook（`.ipynb`）源、`[numbering]`、`[bibliography]`、`[notebook]`、`[graph]`、`[environments]` 与 `math.renderer = "katex" | "mathjax"`；自定义主题仍报 E0001，未知键报 E0002。路径使用相对 POSIX 路径（`notebook.python` 可为绝对路径），拒绝 `..`、反斜杠、设备名与 symlink/reparse，输出不得覆盖源、配置或 `.texel`。详见 ADR 0007–0011。
 TOML UTF-8，根 texel.toml + book.toml，schema_version=1。未知键默认 error（扩展命名空间除外）；不存在必填项 error。优先级内置 defaults→project→CLI override；Notebook cell 另见 NOTEBOOK。所有路径相对配置根（图片相对源文件），禁止绝对或越界路径，Python interpreter 可用绝对路径。ID 跨结构和对象全局唯一；一个 source 只属于一个 section；空 Part/Chapter error。书籍顺序为数组顺序。
 ## texel.toml
@@ -10,7 +14,7 @@ language = "zh-CN"
 output = "dist/html"
 [math]
 renderer = "mathjax"
-mode = "dynamic"            # dynamic（默认，浏览器离线渲染）| static（构建期预编译）
+mode = "dynamic"            # dynamic（默认，浏览器通过 CDN 加载公式资源）| static（构建期预编译）
 strict = true
 [math.macros]
 RR = "\\mathbb{R}"
@@ -41,7 +45,7 @@ name = "default"            # default | github | newsprint | night | pixyll | wh
 [graph]
 max_local_nodes = 300
 ```
-bibliography.sources 默认 []，style 默认内置 numeric 样式（必须经许可、CSL golden 验证）；指定 style 必须存在。输出默认 dist/html 且不能与 source 重叠。counter 配置逐 counter 覆盖默认（完整 members）；编号格式/作用域见 NUMBERING。math.macros keys 不带反斜杠，adapter 添加；strict=true 不支持的命令在渲染时诊断，不默默修改 TeX。
+bibliography.sources 默认 []，style 默认内置 numeric 样式（必须经许可、CSL golden 验证）；指定 style 必须存在。输出默认 dist/html 且不能与 source 重叠。counter 配置逐 counter 覆盖默认（完整 members）；编号格式/作用域见 NUMBERING。math.macros keys 不带反斜杠，adapter 添加；strict 控制 KaTeX 的严格检查。动态公式在浏览器中排版，静态公式由本地 Node worker 预编译。静态 KaTeX 仍需要 CDN 上的 CSS、字体与复制脚本。静态 MathJax 以内联 SVG 支持离线阅读。
 ## book.toml
 ```toml
 schema_version = 1
@@ -67,7 +71,7 @@ source = "notes/integral.ipynb"
 
 ## M7–M10 多作品出版
 
-schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（academic 为兼容别名）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖，根独占输出和 Notebook 策略。字段示例见手册。
+schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（academic 为兼容别名）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖。作品级 math、theme、bibliography 和书籍的 numbering 覆盖各表直接字段，macros、counters 各自整体替换同名字段，再应用内置计数器默认值。作品不得设置输出或 Notebook 策略。
 
 [使用示例](../manual/09-publication.md)
 

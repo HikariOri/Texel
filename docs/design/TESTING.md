@@ -42,3 +42,7 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 ## M12　书籍分层引入
 
 解析器测试 `include` 校验字节位置和字面量。CLI 测试 `chapter_layout` 追加两级引入、相对路径、重排和失败保护。浏览器核对[分层示例](../../tests/m12/fixtures/include)的跨章往返，并对比两种编排方式的同章截图。真实内核测试 `test_v2_notebook_in_chapter` 验证授权、输出和标题错误定位。
+
+## M13　配置与命令参考
+
+`python -m pytest tests/m13 -q` 将 CLI 手册的 `text` 用法块与帮助中的子命令、长选项逐项对照。修改命令时同步编辑[命令参考](../manual/06-cli.md)和[官网速查](../../site/notes/cli-diagnostics.md)。测试读取[配置参考](../manual/02-project.md)中的最小示例、按节重置与自定义格式片段，实际运行 CLI 校验结果。`pnpm test` 通过本地锁定资源拦截器记录四种数学组合请求的 URL，检查章页公式编号和未编号公式。

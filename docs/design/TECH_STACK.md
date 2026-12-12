@@ -1,11 +1,11 @@
 # 技术选型与可行性
 ## 决策
-Rust stable + Cargo workspace；serde/toml；标准库优先实现 `watch`/`serve`/增量缓存与 CLI；Python nbformat/nbclient/jupyter_client；离线静态前端使用 KaTeX、MathJax 与 Cytoscape.js；pnpm lockfile 仅用于离线资源来源与 Playwright E2E 验证。优先使用标准库，不为每一功能添加依赖。
+Rust stable + Cargo workspace；serde/toml；标准库优先实现 `watch`/`serve`/增量缓存与 CLI；Python nbformat/nbclient/jupyter_client；静态站点使用 KaTeX、MathJax 与 Cytoscape.js。pnpm 锁定本地预排版和浏览器验收依赖。优先使用标准库，不为每一功能添加依赖。
 | 模块 | 选择 | 替代与风险 |
 |---|---|---|
 | Markdown | pulldown-cmark 0.13 系列候选 | offset event 易保留位置；comrak AST 亦可，扩展块须自研；markdown-rs 备选 |
 | 参考文献 | Hayagriva | CSL processor；先确认 BibTeX 导入、页码 locator、中文 GB/T 格式，必要时 citeproc 独立进程 |
-| 数学 | 浏览器 KaTeX/MathJax 适配器 | 不依赖 Node 运行 CLI；以后可 SSR，不能承诺任意 TeX 兼容 |
+| 数学 | 浏览器 KaTeX/MathJax 适配器 | 动态模式浏览器加载 CDN 资源，静态模式通过 Node 预编译。离线公式使用静态 MathJax |
 | 图谱 | Cytoscape.js | 大图仅局部子图，布局在客户端 |
 | 搜索 | 初期 JSON 索引+前端过滤 | 大规模再用 Tantivy，中文分词需评估 |
 | PDF | 延后 Chromium print | Typst backend 会涉及独立布局语义映射，非直接转换 |

@@ -34,10 +34,12 @@
 
 ## 命令行查询
 
+以下命令使用 `texel init my-notes` 生成的定理。类型、关系和节点上限用于 `--focus` 指定的局部图。
+
 ```
-texel graph --project my-notes --focus thm-ftc --depth 2 --json
-texel graph --project my-notes --backlinks thm-ftc
-texel graph --project my-notes --kind theorem --relation depends_on --max-nodes 50
+texel graph --project my-notes --focus thm-sample --depth 2 --json
+texel graph --project my-notes --backlinks thm-sample
+texel graph --project my-notes --focus thm-sample --kind theorem --relation depends_on --max-nodes 50
 ```
 
 **v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

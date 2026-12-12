@@ -45,5 +45,5 @@ texel graph --project site --focus thm-ftc --depth 2 --json
 texel graph --project site --backlinks def-continuity
 
 # 按对象类型与关系类型过滤
-texel graph --project site --kind theorem --relation depends_on --max-nodes 50
+texel graph --project site --focus thm-ftc --kind theorem --relation depends_on --max-nodes 50
 ```

@@ -12,7 +12,7 @@ CLI: texel init [path]; build/check [--project PATH] [--execute] [--renderer kat
 | number | IR/symbols→numbers | 顺序确定 |
 | resolve | symbols→refs/cites | 无未解析目标 |
 | graph | refs/relations→Graph | endpoint 有效 |
-| render | resolved→HTML/assets | escaped、相对链接、离线 |
+| render | resolved→HTML/assets | 转义、相对链接、按数学模式限定资源来源 |
 | emit | staging→manifest/dist | 成功才发布 |
 可并行 prepare/parse/lower（不同 notebook 独立 kernel）；编号、引用顺序全局稳定。诊断聚合，但破坏 invariant 时跳过依赖阶段，不输出貌似成功的 HTML。所有 pass 可取消；进度包含 phase/current/total。
 ```rust
@@ -21,7 +21,7 @@ trait MathRenderer { fn assets(&self)-> Vec<Asset>; fn render_placeholder(&self,
 trait OutputBackend { fn emit(&self, book: &ResolvedBook, staging: &Path)-> Result<Manifest, Fatal>; }
 struct Diagnostic { code: String, severity: Severity, message: String, primary: Option<SourceSpan>, related: Vec<SourceSpan>, hint: Option<String> }
 ```
-Math renderer 支持 `dynamic`（默认）与 `static` 双模式：`dynamic` 输出转义后的 `data-tex`，在浏览器端从锁定精确版本的 jsDelivr CDN 加载 KaTeX（`0.19.1`，含 `contrib/copy-tex`）或 MathJax（`4.1.3` + `mathjax-tex` 经典字体 + `ui/menu`），不再将 KaTeX/MathJax 嵌入二进制；`static` 通过可选本地 Node worker（`workers/math/render_math.mjs`）+ `.texel/cache/math/` 内容哈希缓存在构建期预编译（`mathjax` 输出经 `sanitize_svg` 净化的纯内联 `<svg>`，完全零 JS 零 CDN；`katex` 输出静态 HTML+MathML，通过 CDN 加载 `katex.min.css` 与 `copy-tex.min.js`，省略 `katex.min.js`；缺少 Node/worker 时报 `E0002` 不静默降级）。编号独立 HTML 元素；KaTeX `trust=false/maxExpand=1000`；MathJax 禁 `require`/外部扩展与 blob speech worker；不共享可变 macros；CSP 仅对需要在线数学资源的页面放行 `https://cdn.jsdelivr.net`。
+Math renderer 支持 `dynamic`（默认）与 `static` 双模式：`dynamic` 输出转义后的 `data-tex`，在浏览器端从锁定精确版本的 jsDelivr CDN 加载 KaTeX（`0.19.1`，含 `contrib/copy-tex`）或 MathJax（`4.1.3` + `mathjax-tex` 经典字体或 NewCM 字体 + `ui/menu`），不再将 KaTeX/MathJax 嵌入二进制；`static` 通过可选本地 Node worker（`workers/math/render_math.mjs`）+ `.texel/cache/math/` 内容哈希缓存在构建期预编译（`mathjax` 输出经 `sanitize_svg` 净化的纯内联 `<svg>`，公式无需 JS 或 CDN；`katex` 输出静态 HTML+MathML，通过 CDN 加载 `katex.min.css`、字体与 `copy-tex.min.js`，省略 `katex.min.js`；缺少 Node/worker 时报 `E0002` 不静默降级）。编号独立 HTML 元素；KaTeX `trust=false/maxExpand=1000`；MathJax 禁 `require`/外部扩展与 blob speech worker；不共享可变 macros；CSP 仅对需要在线数学资源的页面放行 `https://cdn.jsdelivr.net`。
 ## Manifest
 schema_version, config_hash, files[{path,sha256}], page_ids, generation；持久 manifest 不含 wall-clock。发布前检查链接和资源存在，拒绝 dist 下 symlink 指向根外。Windows 无法原子替换非空目录，使用 staging/backup rename+rollback，遇占用报告错误，不删除旧版本。仅删除此前 manifest 管理的生成物，未知文件拒绝覆盖。
 ## 增量
@@ -29,7 +29,7 @@ M1–M5 全局语义重算 + notebook/parse cache；M6 diff 渲染。cache key =
 
 ## M7–M10 多作品出版
 
-create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --blog。add 支持 book/blog/part/chapter/section/appendix，创作支持 --dry-run。v2 build/check/watch/serve 接受 --book ID、可重复 --blog ID 或 --all-blogs，三者互斥。--output 指定根内相对目录。全量索引、选中执行与发布，汇总后做链接验证。
+create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --blog。add 支持 book/blog/part/chapter/section/appendix，创作支持 --dry-run。create --collection 与 --project 或 --book 同用时必须在写文件前报参数错误，退出码 2。仅 init、trust、check、build、graph、watch、serve 提供 --json。详见[命令参考](../manual/06-cli.md)。v2 build/check/watch/serve 接受 --book ID、可重复 --blog ID 或 --all-blogs，三者互斥。--output 指定根内相对目录。全量索引、选中执行与发布，汇总后做链接验证。
 
 [使用示例](../manual/09-publication.md)
 

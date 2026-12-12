@@ -9,7 +9,7 @@
 只有当作者显式信任并传入 `--execute` 时，Texel 才会通过外部 Python worker 执行代码单元格：
 
 ```bash
-# 第一步：审阅代码后登记信任（基于项目根路径 + 文件内容 SHA-256）
+# 第一步：审阅代码后登记信任（绑定项目根、相对路径和代码指纹）
 texel trust notes/demo-ftc.ipynb --project site
 
 # 第二步：启用执行模式构建
@@ -17,14 +17,14 @@ texel build --project site --execute
 ```
 
 ::: remark
-**安全提醒**：信任记录保存在 `.texel/trust.json`，一旦 `.ipynb` 内容发生任何修改就需要重新运行 `texel trust`，否则 `--execute` 会以 `E0501` 中止。**信任机制并非沙箱**——被信任的 Notebook 代码拥有当前用户的系统权限，请仅信任自己审阅过的代码。
+**安全提醒**：信任记录保存在 `.texel/trust.json`，更换路径或修改代码单元格的内容、顺序、ID 或执行开关后需要重新运行 `texel trust`，否则 `--execute` 会以 `E0501` 中止。**信任机制并非沙箱**——被信任的 Notebook 代码拥有当前用户的系统权限，请仅信任自己审阅过的代码。
 :::
 
 ## 执行环境与缓存机制 {#sec-nb-cache}
 
-- **依赖要求**：执行模式需要本机具备可用的 Python 与 `ipykernel`（Texel 不会自动联网安装）。解释器路径与内核名可在 `texel.toml` 的 `[notebook]` 段配置；worker 位于发行包中的 `workers/python/`，也可通过 `TEXEL_WORKER_DIR` 环境变量指定。
-- **进程与超时保护**：单个 Notebook 内的单元格按顺序在隔离内核中执行，超出 `timeout_sec` 或 `total_timeout_sec` 时会自动终止内核及其整个进程树。
-- **内容寻址缓存**：执行结果按「Notebook 内容 + Python 解释器 + kernelspec + `inputs` 声明的数据文件哈希 + 单元格选项」进行缓存；传入 `--no-cache` 可强制重跑。若 Notebook 读取外部 CSV/JSON 数据，请在 `[notebook].inputs` 中声明这些路径以便数据更新时自动失效缓存。
+- **依赖要求**：执行模式需要本机具备Python、worker 依赖和可用的 Jupyter 内核（Texel 不会自动联网安装）。解释器路径与内核名可在 `texel.toml` 的 `[notebook]` 段配置；worker 位于发行包中的 `workers/python/`，也可通过 `TEXEL_WORKER_DIR` 环境变量指定。
+- **进程与超时保护**：单个 Notebook 内的单元格按顺序在同一内核中执行，超出 `timeout_sec` 或 `total_timeout_sec` 时会自动终止内核及其整个进程树。
+- **内容寻址缓存**：执行结果按代码指纹、环境指纹、超时设置和 `inputs` 声明的数据文件哈希进行缓存；传入 `--no-cache` 可强制重跑。若 Notebook 读取外部 CSV/JSON 数据，请在 `[notebook].inputs` 中声明这些路径以便数据更新时自动失效缓存。
 
 ## 单元格指令（`#|`） {#sec-nb-directives}
 

@@ -15,11 +15,11 @@
 ## 特性
 
 - **纯 CLI**：`texel create / add / init / check / build / graph / watch / serve / trust`
-- **Markdown 与 `.ipynb`**：CommonMark + GFM，加上定理 / 定义 / 证明等 17 种环境（可声明式自定义）、公式、三线表、图片与图组。
+- **Markdown 与 `.ipynb`**：CommonMark + GFM，加上定理 / 定义 / 证明等 18 种环境（可声明式自定义）、公式、三线表、图片与图组。
 - **自动编号与引用**：编号、`@thm-xxx` 交叉引用、BibTeX/CSL 文献都由编译器产生，支持前向与跨页引用。
 - **交互式知识图谱**：像 Obsidian 一样的力导向图，拖拽 / 缩放 / 悬停高亮邻居 / 点击预览 / 双击跳转，另有反向链接、悬停预览与对象搜索。
 - **light / dark 主题**：跟随系统，可手动切换并记住选择；公式、代码与图谱同步换色。
-- 动态数学使用锁定版本的 CDN，静态 MathJax 内嵌 SVG，Cytoscape 保持本地。
+- 动态公式和静态 KaTeX 都需要 CDN。离线阅读公式时，先备好 Node.js 与锁定依赖，再运行 `texel build --renderer mathjax --math-mode static`。Cytoscape 随站点发布。详见[渲染依赖](docs/manual/07-output-themes.md#数学渲染)与[公式编号](docs/manual/02-project.md#公式编号实测)。
 - **安全**：不改源文件，拒绝符号链接与越界路径，HTML/SVG 净化，Notebook 默认不执行（`--execute` 需显式信任）。
 
 ## 多作品出版
@@ -47,7 +47,7 @@ texel init my-notes
 texel build --project my-notes          # 输出 my-notes/dist/html
 texel serve --project my-notes --watch  # 本机预览
 
-# 看看 demo：覆盖全部功能
+# 编译 v1 的 Markdown 和 Notebook 示例
 texel build --project examples/demo
 ```
 
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [在线文档与完整 Demo](https://hikariori.github.io/Texel/) | 由 Texel 自身编译并自动发布至 GitHub Pages 的项目介绍、使用说明与交互式 Demo（`site/`） |
 | 📖 [使用手册](docs/manual/README.md) | 安装、配置、语法、Notebook、图谱、命令参考、诊断码 |
-| 🧪 [Demo 项目](examples/demo/README.md) | 展示全部功能的示例笔记 |
+| 🧪 [Demo 项目](examples/demo/README.md) | v1 的 Markdown 与 Notebook 示例 |
 | 📐 [规范](docs/spec) | 语言 / 配置 / IR / 图谱 / Notebook / 编号 / 引用 / 扩展 |
 | 🏗 [设计](docs/design) | PRD、架构、技术栈、路线图、测试 |
 | 🧾 [ADR](docs/adr) 与 [里程碑报告](docs/milestones) | 决策与验收证据 |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust 工作区：core · parser · compiler · render-html · cli
 workers/python Notebook 执行 worker（外部进程）
-examples/demo  完整示例项目
+examples/demo  v1 示例项目
 site/          在线文档与综合 Demo 站点（由 Texel 编译并发布到 GitHub Pages）
 tests/         pytest、Playwright 与 fixtures
 docs/          手册、规范、设计、ADR、里程碑报告
@@ -83,7 +83,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 python -m pytest tests -q          # 需先 cargo build，并安装 workers/python/requirements.lock
-pnpm install && pnpm test          # 离线浏览器验收（Playwright）
+pnpm install --frozen-lockfile && pnpm test          # 离线浏览器验收（Playwright）
 python scripts/package.py          # 生成 dist/texel-<版本>-<平台> 发行包
 ```
 

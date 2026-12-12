@@ -1,11 +1,11 @@
 # Texel 使用手册
 
-Texel 是一个纯命令行工具：输入结构化的数学笔记目录（Markdown 与 Jupyter Notebook），输出可离线浏览的静态 HTML 站点，带自动编号、交叉引用、文献、知识图谱，并支持 light / dark 主题。
+Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用、文献和知识图谱的静态 HTML 站点。默认动态公式需要浏览器访问 CDN。需要离线阅读公式时，选用[静态 MathJax](07-output-themes.md#数学渲染)。
 
 | 章节 | 内容 |
 |---|---|
 | [01 快速开始](01-quickstart.md) | 安装、创建项目、构建、预览 |
-| [02 项目与配置](02-project.md) | `texel.toml`、`book.toml`、编号、文献、自定义环境 |
+| [02 项目与配置](02-project.md) | v1 和 v2 各清单、[公式编号](02-project.md#公式编号实测)、文献、自定义环境 |
 | [03 编写笔记](03-writing.md) | Markdown 扩展语法：环境、公式、引用、表格、图片 |
 | [04 Notebook](04-notebooks.md) | `.ipynb` 源、cell 指令、执行与信任 |
 | [05 图谱与搜索](05-graph-search.md) | 关系、反向链接、交互式图谱、对象搜索 |

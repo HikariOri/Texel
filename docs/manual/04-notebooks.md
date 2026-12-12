@@ -1,6 +1,6 @@
 # 04 Notebook
 
-在 `book.toml` 中把 `source` 指向 `.ipynb`（nbformat v4）即可。Markdown cell 与普通笔记语法相同，可写环境、公式、引用；code cell 渲染为代码块加输出。
+在 `book.toml` 的节表或 v2 博客文章表中把 `source` 指向 `.ipynb`（nbformat v4）即可。Markdown cell 与普通笔记语法相同，可写环境、公式、引用；code cell 渲染为代码块加输出。
 
 ## 默认行为：不执行
 
@@ -9,14 +9,15 @@
 ## 执行
 
 ```
-texel trust notes/ftc.ipynb --project my-notes     # 记录信任（基于项目根 + 文件内容 hash）
-texel build --project my-notes --execute           # 通过外部 Python worker 执行
+# 在仓库根先审阅 examples/demo/notes/ftc.ipynb，再决定是否执行
+texel trust notes/ftc.ipynb --project examples/demo
+texel build --project examples/demo --execute
 ```
 
-- 信任记录保存在 `.texel/trust.json`；notebook 内容一改就需要重新信任。未信任时 `--execute` 报 `E0501`。
+- 信任记录保存在 `.texel/trust.json`，绑定项目根、文件相对路径与代码单元格指纹。移动文件或修改代码、代码单元格 ID、顺序或有效的 `eval` 设置后需重新信任。只改保存的输出不会改变授权。未信任时 `--execute` 报 `E0501`。
 - **信任不是沙箱**：被信任的代码拥有你的用户权限，只信任自己审阅过的 notebook。
-- 执行需要可用的 Python 与 `ipykernel`（Texel 不会自动安装）。解释器与 kernel 在 `[notebook]` 配置；worker 位于发行包的 `workers/python`，也可用环境变量 `TEXEL_WORKER_DIR` 指定。
-- 执行结果按「notebook 内容 + 解释器 + kernelspec + 声明的输入文件 hash + 选项」缓存；`--no-cache` 强制重跑。`inputs = [...]` 声明 notebook 读取的数据文件，否则变化不会使缓存失效。
+- 执行需要 Python、worker 依赖及可用的 Jupyter 内核（例如 `ipykernel`）（Texel 不会自动安装）。解释器与 kernel 在 `[notebook]` 配置；worker 位于发行包的 `workers/python`，也可用环境变量 `TEXEL_WORKER_DIR` 指定。
+- 执行缓存使用代码指纹、环境指纹、超时设置和已声明输入文件的哈希；`--no-cache` 强制重跑。`inputs = [...]` 声明 notebook 读取的数据文件，否则变化不会使缓存失效。
 - 单个 notebook 的 kernel 顺序执行；超时会终止 kernel 及其子进程。
 
 ## Cell 指令

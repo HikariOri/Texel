@@ -15,11 +15,11 @@
 ## Features
 
 - **CLI-only**: `texel create / add / init / check / build / graph / watch / serve / trust`
-- **Markdown & `.ipynb`**: CommonMark + GFM, plus 17 built-in math environments (theorem, definition, proof, etc., with declarative custom environments), equations, three-line tables, figures, and figure groups.
+- **Markdown & `.ipynb`**: CommonMark + GFM, plus 18 built-in math environments (theorem, definition, proof, etc., with declarative custom environments), equations, three-line tables, figures, and figure groups.
 - **Automatic numbering & references**: All numbering, `@thm-xxx` cross-references, and BibTeX/CSL citations are resolved by the compiler, supporting forward and cross-page references.
 - **Interactive knowledge graph**: Obsidian-style force-directed graph with drag, zoom, hover neighborhood highlighting, click preview, and double-click navigation, alongside backlinks, hover previews, and offline search.
 - **Light / dark themes**: Follows system preference with manual toggle and persistence; equations, code blocks, and the graph canvas update in sync.
-- Dynamic math uses pinned CDN assets. Static MathJax embeds SVG. Cytoscape stays local.
+- Dynamic math and static KaTeX use CDN assets. For offline math, prepare Node.js and the locked packages, then run `texel build --renderer mathjax --math-mode static`. Cytoscape stays local.
 - **Security-first**: Never modifies source files, rejects symlinks and path escapes outside the project root, sanitizes HTML/SVG, and never executes notebooks by default (`--execute` requires explicit trust).
 
 ## Publishing books and articles
@@ -47,7 +47,7 @@ texel init my-notes
 texel build --project my-notes          # outputs to my-notes/dist/html
 texel serve --project my-notes --watch  # local preview server
 
-# Try the demo covering all features
+# Build the v1 Markdown and Notebook demo
 texel build --project examples/demo
 ```
 
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
 | 📖 [User Manual](docs/manual/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics *(Chinese)* |
-| 🧪 [Demo Project](examples/demo/README.md) | Complete example project demonstrating all features |
+| 🧪 [Demo Project](examples/demo/README.md) | v1 Markdown and Notebook examples |
 | 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
 | 🏗 [Design Docs](docs/design) | PRD, architecture, tech stack, roadmap, testing |
 | 🧾 [ADRs](docs/adr) & [Milestone Reports](docs/milestones) | Architectural decisions and verification evidence |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust workspace: core · parser · compiler · render-html · cli
 workers/python Notebook execution worker (external process)
-examples/demo  Full feature demo project
+examples/demo  v1 example project
 site/          Documentation & live demo site (deployed to GitHub Pages by Texel)
 tests/         pytest, Playwright, and fixtures
 docs/          Manual, specifications, design docs, ADRs, milestone reports
@@ -83,7 +83,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 python -m pytest tests -q          # build texel first and install workers/python/requirements.lock
-pnpm install && pnpm test          # offline browser tests (Playwright)
+pnpm install --frozen-lockfile && pnpm test          # offline browser tests (Playwright)
 python scripts/package.py          # build dist/texel-<version>-<target> release archive
 ```
 

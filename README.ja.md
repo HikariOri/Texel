@@ -15,11 +15,11 @@
 ## 主な特徴
 
 - **純粋な CLI**：`texel create / add / init / check / build / graph / watch / serve / trust`
-- **Markdown と `.ipynb`**：CommonMark + GFM に加え、定理・定義・証明など 17 種類の組み込み環境（宣言的にカスタム定義可能）、数式、三線表、図・図グループに対応。
+- **Markdown と `.ipynb`**：CommonMark + GFM に加え、定理・定義・証明など 18 種類の組み込み環境（宣言的にカスタム定義可能）、数式、三線表、図・図グループに対応。
 - **自動採番と相互参照**：番号付与、`@thm-xxx` 相互参照、BibTeX / CSL による参考文献はすべてコンパイラが解決し、前方参照やページをまたぐ参照もサポートします。
 - **対話的な知識グラフ**：Obsidian 風の力学モデル（force-directed）グラフ。ドラッグ / ズーム / ホバーによる隣接ノード強調 / クリックでプレビュー / ダブルクリックで移動でき、バックリンク・ホバープレビュー・オフライン検索も備えています。
 - **ライト / ダークテーマ**：OS 設定に追従しつつ手動切替と永続化が可能。数式・コード・グラフキャンバスも連動して配色が変わります。
-- 動的な数式にはバージョンを固定した CDN を使用します。静的な MathJax は SVG を埋め込み、Cytoscape はローカルに保持します。
+- 動的な数式と静的な KaTeX は CDN を使用します。オフラインで数式を読むには、Node.js とロック済みの依存パッケージを用意し、`texel build --renderer mathjax --math-mode static` を実行します。Cytoscape はローカルで動作します。
 - **安全性重視**：ソースファイルを変更せず、シンボリックリンクやプロジェクトルート外へのパス参照を拒否。HTML / SVG のサニタイズを行い、Notebook はデフォルトで実行しません（`--execute` には明示的な信頼設定が必要）。
 
 ## 書籍と記事の公開
@@ -47,7 +47,7 @@ texel init my-notes
 texel build --project my-notes          # my-notes/dist/html に出力
 texel serve --project my-notes --watch  # ローカルプレビュー
 
-# 全機能を網羅したデモをビルド
+# v1 の Markdown と Notebook のデモをビルド
 texel build --project examples/demo
 ```
 
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [オンラインドキュメント・ライブデモ](https://hikariori.github.io/Texel/) | Texel 自身でコンパイルし GitHub Pages へ自動公開している紹介・利用ガイド・デモ（`site/`） |
 | 📖 [ユーザーマニュアル](docs/manual/README.md) | インストール、設定、記法、Notebook、グラフ、CLI リファレンス、診断コード *（中国語）* |
-| 🧪 [デモプロジェクト](examples/demo/README.md) | 全機能を示すサンプルノート |
+| 🧪 [デモプロジェクト](examples/demo/README.md) | v1 の Markdown と Notebook の例 |
 | 📐 [仕様書](docs/spec) | 言語 / 設定 / IR / グラフ / Notebook / 採番 / 参照 / 拡張 |
 | 🏗 [設計ドキュメント](docs/design) | PRD、アーキテクチャ、技術スタック、ロードマップ、テスト |
 | 🧾 [ADR](docs/adr) ・ [マイルストーン報告](docs/milestones) | 設計判断と検証記録 |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust ワークスペース：core · parser · compiler · render-html · cli
 workers/python Notebook 実行ワーカー（外部プロセス）
-examples/demo  全機能デモプロジェクト
+examples/demo  v1 のデモプロジェクト
 site/          オンラインドキュメント＆総合デモ（Texel でビルドし GitHub Pages に公開）
 tests/         pytest、Playwright、フィクスチャ
 docs/          マニュアル、仕様書、設計書、ADR、マイルストーン報告
@@ -83,7 +83,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 python -m pytest tests -q          # 事前に cargo build と workers/python/requirements.lock の導入が必要
-pnpm install && pnpm test          # オフラインブラウザ検証（Playwright）
+pnpm install --frozen-lockfile && pnpm test          # オフラインブラウザ検証（Playwright）
 python scripts/package.py          # dist/texel-<version>-<target> 配布アーカイブを生成
 ```
 

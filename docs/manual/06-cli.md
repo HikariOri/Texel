@@ -1,73 +1,148 @@
 # 06 命令参考
 
-```
-texel <command> [options]
-texel --help | --version
+用 `texel --version` 查看版本，`texel --help` 列出子命令。每条命令都支持 `-h`、`--help` 和 `texel help 命令名`。下文方括号表示可选项，尖括号里的参数需要替换，竖线表示选一项。
+
+## 从空目录到第一章
+
+在可写的父目录依次运行。第一次构建会产生 `library/dist/books/algebra/chapters/matrices.html`。最后一条命令构建单篇文章，在 `library/dist/articles/svd/index.html` 生成正文后退出。
+
+```sh
+texel create library --project
+cd library
+texel add book algebra
+texel add chapter matrices --book algebra
+texel add section spectral --book algebra --chapter matrices
+texel add blog svd
+texel check
+texel build --book algebra
+texel watch --blog svd --once
 ```
 
-除 `init` 外，命令默认以当前目录为项目根，可用 `--project PATH` 指定。`--json` 让输出（含诊断）变为机器可读的 JSON。有错误诊断时退出码非 0。
+后续示例假定已返回父目录。除 `create` 和 `init` 外，`--project PATH` 指定项目根，默认当前目录。只有用法中列出 `--json` 的命令支持机器可读结果。正常完成返回 0，文档或执行错误通常返回 1，参数或配置错误通常返回 2。
 
-| 命令 | 作用 |
+## create
+
+```text
+texel create <PATH> (--project | --book | --blog) [--collection]
+    [--id ID] [--title TITLE] [--language LANG] [--dry-run]
+```
+
+创建 v2 根目录。这里的 `--project` 是站点类型开关。三种类型必须且只能选一种。`--book` 生成空书，`--blog` 默认生成单篇 `index.md`，仅 `--blog` 可加 `--collection` 创建空文章集合。`--id` 默认取目录名的 ASCII 小写形式，无法用作 ID 时取 `notes`。标题默认目录名，语言默认 `zh-CN`。
+
+```sh
+texel create posts --blog --collection --title 札记 --dry-run
+```
+
+`create` 和 `add` 的 `--dry-run` 列出计划新增及更新的文件，不落盘。若将覆盖已有源文件，命令失败。
+
+## add
+
+```text
+texel add <KIND> <ID> [--project PATH] [--title TITLE] [--book ID]
+    [--part ID] [--chapter ID] [--notebook] [--dry-run]
+```
+
+向 v2 清单登记内容。标题默认取 ID。站点中的书内操作必须给 `--book ID`，独立书省略。`book`、`blog` 操作不接收 `--book`。
+
+| KIND | 写入内容与条件 |
 |---|---|
-| `texel init [PATH]` | 创建新项目；目标必须不存在或为空目录 |
-| `texel check` | 解析、编号、解析引用并校验，不写输出 |
-| `texel build` | 构建站点到 `project.output`（默认 `dist/html`） |
-| `texel graph` | 查询知识图谱与反向链接 |
-| `texel watch` | 监听源文件，增量重建 |
-| `texel serve` | 本地预览服务器 |
-| `texel trust <NOTEBOOK>` | 信任一个 notebook（相对路径） |
+| `book` | 在站点注册一本书，生成书籍清单 |
+| `blog` | 在站点或博客根添加文章，支持 `--notebook` |
+| `part` | 添加分部，须在添加平铺章节之前 |
+| `chapter` | 添加章。分部书必须用 `--part ID`，只有此命令接受它 |
+| `section` | 在指定章下添加带 H2 的节文件。仅此命令接受且必须提供 `--chapter ID`，支持 `--notebook` |
+| `appendix` | 添加附录，支持 `--notebook` |
 
-## check / build
+`--notebook` 生成空的 `.ipynb`。新部和新章需补齐子项才能通过检查。由 Markdown 管理顺序的父项请直接编辑[引入指令](09-publication.md#用-markdown-引入章和节)。
 
+```sh
+texel add appendix glossary --project library --book algebra --dry-run
 ```
-texel check|build [--project PATH] [--renderer katex|mathjax] [--math-mode dynamic|static] [--theme NAME] [--execute] [--no-cache] [--json]
+
+## init
+
+```text
+texel init [PATH] [--json]
 ```
 
-- `--renderer`：覆盖 `math.renderer`。
-- `--math-mode`：覆盖 `math.mode`（`dynamic` 浏览器端离线渲染；`static` 构建期预编译，需要本机 Node.js 与 `workers/math/render_math.mjs`）。
-- `--theme`：覆盖 `theme.name`（`default` / `github` / `newsprint` / `night` / `pixyll` / `whitey`）。
-- `--execute`：执行已信任的 notebook（见第 04 章）。
-- `--no-cache`：忽略执行缓存。
-- 构建先写入 staging 目录并保留备份，成功后才替换输出，失败不会破坏旧产物；未改变的页面按内容 hash 增量复用（缓存在 `.texel/cache`，可随时删除）。
+`texel init my-notes` 在新目录或空目录生成 v1 的 `texel.toml`、`book.toml` 和 `notes/intro.md`。省略路径使用当前目录。
+
+## check 与 build
+
+```text
+texel check [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output DIR]
+    [--renderer ENGINE] [--math-mode MODE] [--theme NAME] [--execute] [--no-cache] [--json]
+texel build [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output DIR]
+    [--renderer ENGINE] [--math-mode MODE] [--theme NAME] [--execute] [--no-cache] [--json]
+```
+
+`check` 校验结构、编号和引用，不发布站点，也不预编译静态公式。验证最终排版需要运行 `build` 并打开页面。`build` 成功后替换目标目录，失败保留上次成功产物。
+
+| 选项 | 适用范围与结果 |
+|---|---|
+| `--book ID`、`--blog ID`、`--all-blogs` | v2 的检查、构建、监听、预览共用。三类互斥，省略则选择整个项目。可重复 `--blog` 选择不同文章。仍检查所有作品的引用 |
+| `--output DIR` | 上述四条命令仅 v2 可用。项目根内相对路径，覆盖[所选目标的输出目录](09-publication.md#交叉引用与导出) |
+| `--renderer ENGINE` | `mathjax` 或 `katex`，覆盖作品与项目设置 |
+| `--math-mode MODE` | `dynamic` 在浏览器从 CDN 加载引擎。`static` 在构建时用本地 Node 预排版。离线阅读选[静态 MathJax](07-output-themes.md) |
+| `--theme NAME` | `default`、`academic`、`github`、`newsprint`、`night`、`pixyll`、`whitey` |
+| `--execute` | 仅 `check`、`build`。执行所选作品中已信任的 Notebook。默认读保存的输出 |
+| `--no-cache` | `check`、`build`、`watch` 跳过增量复用，需要执行时跳过执行缓存 |
+
+```sh
+texel check --project library --json
+texel build --project library --blog svd --output dist/selected
+```
+
+第二条命令生成 `library/dist/selected/index.html`。未收录作品的被引内容可能进入预览，发布前请检查。
 
 ## graph
 
-```
+```text
 texel graph [--project PATH] [--focus ID] [--depth 1|2|3] [--max-nodes N]
-            [--kind KIND] [--relation REL] [--include-contains]
-            [--backlinks ID] [--json]
+    [--kind KIND] [--relation REL] [--include-contains] [--backlinks ID] [--json]
 ```
+
+先编译检查，再查询图谱。`--focus` 指定局部图中心，`--depth` 默认 2，`--max-nodes` 为正整数，默认取 `graph.max_local_nodes`。`--kind` 与 `--relation` 可重复或用逗号分隔。深度、节点上限和过滤条件作用于局部图，省略中心时返回完整图。`--backlinks` 独立查询指向目标的来源。`--include-contains` 在局部图或反链中计入包含关系。
+
+```sh
+texel graph --project my-notes --focus thm-sample --depth 2 --json
+texel graph --project my-notes --backlinks thm-sample
+```
+
+使用上面 `init` 生成的示例。第一条返回含定理的局部图，第二条返回反链。v2 站点的汇总图使用 `作品ID::对象ID`。独立书内使用本地 ID。
 
 ## watch
 
-```
-texel watch [--project PATH] [--debounce-ms MS] [--renderer ...] [--math-mode dynamic|static] [--theme NAME] [--no-cache]
-            [--once] [--max-cycles N] [--json]
+```text
+texel watch [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output DIR]
+    [--debounce-ms MS] [--renderer ENGINE] [--math-mode MODE] [--theme NAME]
+    [--no-cache] [--once] [--max-cycles N] [--json]
 ```
 
-`--once` 构建一次后退出，`--max-cycles N` 构建 N 轮后退出（便于脚本与测试）。
+先构建一次，然后监听变更。`--debounce-ms` 合并短时间内的改动，默认 300 毫秒。`--max-cycles` 为正整数，包含首次构建。`--once` 优先，只构建一次。`--json` 每行输出一个 JSON 对象。`texel watch --project my-notes --once` 可用于单次构建验证。
 
 ## serve
 
-```
-texel serve [--project PATH] [--host 127.0.0.1] [--port PORT] [--watch]
-            [--renderer ...] [--math-mode dynamic|static] [--theme NAME] [--json]
+```text
+texel serve [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output DIR]
+    [--host HOST] [--port PORT] [--watch] [--renderer ENGINE] [--math-mode MODE]
+    [--theme NAME] [--json]
 ```
 
-出于安全，只允许绑定回环地址（`127.0.0.1`、`localhost`、`::1`）。`--watch` 在源文件变化时重建。
+`texel serve --project my-notes --watch --port 0` 先构建，再打印本机预览地址，文件变化后重建。默认绑定 `127.0.0.1:8765`，主机只接受 `127.0.0.1`、`localhost`、`::1`。端口范围 0–65535，0 由系统分配。按 Ctrl+C 停止。`watch` 和 `serve` 均不执行 Notebook。
 
 ## trust
 
+```text
+texel trust <NOTEBOOK_REL_PATH> [--project PATH] [--json]
 ```
-texel trust notes/ftc.ipynb [--project PATH] [--json]
-```
+
+在仓库根审阅示例代码后，`texel trust notes/ftc.ipynb --project examples/demo` 将授权记录写入该项目的 `.texel/trust.json`。路径相对项目根。命令本身不执行代码。[Notebook 执行条件](04-notebooks.md)
 
 ## 环境变量
 
-| 变量 | 作用 |
+| 变量 | 用途 |
 |---|---|
-| `TEXEL_WORKER_DIR` | 指定含 `texel_worker/` 的目录；默认在当前目录及可执行文件上级的 `workers/python` 中查找 |
-| `TEXEL_MATH_WORKER` | 指定静态数学预编译脚本路径（默认查找 `workers/math/render_math.mjs`） |
-| `TEXEL_NODE_BIN` | 指定静态数学模式使用的 Node.js 可执行文件（默认 `node`） |
-
-**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
+| `TEXEL_WORKER_DIR` | 指定含 `texel_worker/` 的目录，通常为 `workers/python` |
+| `TEXEL_MATH_WORKER` | 指定静态数学脚本，通常为 `workers/math/render_math.mjs` |
+| `TEXEL_NODE_BIN` | 指定静态数学使用的 Node.js 可执行文件，默认 `node` |

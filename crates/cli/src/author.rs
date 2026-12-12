@@ -25,21 +25,29 @@ pub fn finish(r: Result<()>) -> ExitCode {
 #[derive(Debug, Args)]
 #[command(group(clap::ArgGroup::new("kind").required(true).args(["project","book","blog"])))]
 pub struct Create {
+    /// Destination directory
     path: PathBuf,
+    /// Create a site for multiple works
     #[arg(long)]
     project: bool,
+    /// Create a standalone book
     #[arg(long)]
     book: bool,
+    /// Create a standalone blog
     #[arg(long)]
     blog: bool,
-    #[arg(long, requires = "blog")]
+    /// Create a collection instead of a single article (only with --blog)
+    #[arg(long, conflicts_with_all = ["book", "project"])]
     collection: bool,
+    /// Root ID (defaults to a valid lowercase directory name or "notes")
     #[arg(long)]
     id: Option<String>,
+    /// Root title (defaults to the directory name)
     #[arg(long)]
     title: Option<String>,
     #[arg(long, default_value = "zh-CN")]
     language: String,
+    /// List planned files without writing them
     #[arg(long)]
     dry_run: bool,
 }
@@ -54,20 +62,29 @@ enum Kind {
 }
 #[derive(Debug, Args)]
 pub struct Add {
+    /// Type of content to register
     kind: Kind,
+    /// Unique ID for the new content
     id: String,
+    /// Project root directory
     #[arg(long, default_value = ".")]
     project: PathBuf,
+    /// Display title (defaults to the ID)
     #[arg(long)]
     title: Option<String>,
+    /// Parent book ID in a multi-work site
     #[arg(long)]
     book: Option<String>,
+    /// Parent part ID when adding a chapter to a book with parts
     #[arg(long)]
     part: Option<String>,
+    /// Parent chapter ID (required for sections)
     #[arg(long)]
     chapter: Option<String>,
+    /// Create a notebook for a blog post, section or appendix
     #[arg(long)]
     notebook: bool,
+    /// List planned files and manifest edits without writing them
     #[arg(long)]
     dry_run: bool,
 }

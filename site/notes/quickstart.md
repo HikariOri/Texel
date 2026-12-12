@@ -10,6 +10,7 @@
 
 ```
 bin/texel            主可执行文件（已内置模板、语法高亮器、内置主题与 Cytoscape）
+workers/math/        静态数学脚本（另需 Node.js 与数学依赖）
 workers/python/      Notebook 执行 worker（仅在启用 --execute 时需要）
 examples/demo/       独立完整示例项目
 docs/manual/         离线 Markdown 使用手册
@@ -34,7 +35,7 @@ cargo build --release --locked --offline --bin texel
 
 ## 创建并构建第一个项目 {#sec-first-project}
 
-使用 `texel init` 初始化一个全新项目（目标目录必须不存在或为空，绝不覆盖已有内容）：
+使用 `texel init` 初始化 v1 项目（目标目录必须不存在或为空，绝不覆盖已有内容）：
 
 ```bash
 texel init my-notes
@@ -60,7 +61,7 @@ texel check --project my-notes
 texel build --project my-notes
 ```
 
-构建完成后，直接用浏览器打开 `my-notes/dist/html/index.html` 即可阅读。
+构建完成后，直接用浏览器打开 `my-notes/dist/html/index.html` 即可阅读。默认动态模式通过 CDN 加载公式资源。
 
 ## 本地监听与实时预览 {#sec-local-preview}
 

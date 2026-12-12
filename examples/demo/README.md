@@ -1,6 +1,6 @@
 # Texel Demo
 
-覆盖全部 CommonMark / GFM 特性与 Texel 扩展的完整示例笔记项目。命令均在仓库根目录执行（先运行 `cargo build --release --bin texel`，可执行文件位于 `target/release/texel`）：
+本目录是 v1 的 Markdown 与 Notebook 示例。命令从仓库根目录运行，需将 `texel` 加入 PATH。动态公式和静态 KaTeX 都会请求 CDN。要离线阅读公式，请先准备 Node.js 和锁定的数学依赖，再使用下方静态 MathJax 命令。见[渲染依赖表](../../docs/manual/07-output-themes.md#数学渲染)。
 
 ```bash
 texel check --project examples/demo                 # 仅校验
@@ -12,7 +12,7 @@ texel graph --project examples/demo --focus thm-ftc --depth 2
 texel graph --project examples/demo --backlinks thm-ftc --json
 texel watch --project examples/demo                 # 监听变更并增量编译
 texel serve --project examples/demo --watch         # 本地预览 http://127.0.0.1:PORT
-texel trust notes/ftc.ipynb --project examples/demo # 信任后才可用 --execute 执行 Notebook
+texel trust notes/ftc.ipynb --project examples/demo # 仅在审阅代码后授权
 texel init my-notes                                 # 新建一个空笔记项目
 ```
 

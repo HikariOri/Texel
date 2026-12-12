@@ -1,10 +1,16 @@
 # 项目配置与目录结构
 
-每个 Texel 项目的根目录包含两个 UTF-8 编码的 TOML 配置文件：`texel.toml` 与 `book.toml`，两者均声明 `schema_version = 1`。配置中所有路径必须为相对于项目根的 POSIX 路径；禁止绝对路径、`..` 越界路径与符号链接，未知配置键会直接报错（`E0002`）。
+本站使用 `texel init` 对应的 v1 双清单。v2 用 `texel create` 创建站点、独立书或博客，入口是 `texel.toml` 中的 `project.kind`。所有清单使用 UTF-8 TOML。配置路径相对所属清单，正文图片相对源文件。路径禁止越界和符号链接，`notebook.python` 可指定绝对路径。
 
-## texel.toml 完整配置 {#sec-texel-toml}
+## v2 书籍与博客
 
-以下为包含全部可配置段与默认值的参考模板：
+在 `schema_version = 2` 的项目中，`kind = "project"` 通过 `[[books]]` 的 `id`、`path` 和 `[blog]` 的 `path` 注册作品。独立书和博客分别使用 `kind = "book"`、`kind = "blog"`。独立书默认读取 `book.toml`，独立博客默认读取 `blog.toml`。
+
+v2 书籍一章一页。章表的 `source` 可指向以 H1 开头的整章文件。章内用 H2 分节，或在导言后逐行写 `\include{section.md}` 引入以 H2 开始的节文件。也可在章表下按顺序列出 `sections`，此时章名取自清单。每个父项只选一种顺序来源。
+
+## v1 根配置示例 {#sec-texel-toml}
+
+以下为 v1 根配置示例。v2 的书和文章可覆盖数学、主题和文献设置，书还可以覆盖计数器，命令行选项优先。
 
 ```toml
 schema_version = 1
@@ -16,8 +22,8 @@ output = "dist/html"        # 不得与源文件、配置、.texel 或 notebook.
 
 [math]
 renderer = "mathjax"        # mathjax（默认）| katex
-mode = "dynamic"            # dynamic（浏览器渲染）| static（构建期预编译）
-strict = true               # 不支持的 TeX 命令报错，绝不静默改写公式
+mode = "dynamic"            # dynamic（浏览器联网加载 CDN 资源）| static（构建期预编译）
+strict = true               # KaTeX 严格检查
 
 [math.macros]               # 宏名不带前导反斜杠
 RR = "\\mathbb{R}"
@@ -29,13 +35,13 @@ part = "roman"              # Part 编号：罗马数字
 chapter = "global"          # Chapter 编号：全书连续
 
 [numbering.counters.theorem]
-scope = "section"           # 计数器作用域：section | chapter | book
+scope = "section"           # 计数器作用域：section | chapter | part | book
 format = "{chapter}.{section}.{n}"
-members = ["definition", "theorem", "lemma", "corollary", "proposition"]
+members = ["definition", "theorem", "lemma", "corollary", "proposition", "axiom", "conjecture", "property", "identity"]
 
 [bibliography]
-sources = ["references.bib"] # BibTeX 文献源文件列表
-style = "styles/my.csl"      # 省略则使用内置 numeric 样式
+sources = []                 # 有文献时填写 .bib 路径
+style = "gb-t-7714-2015-numeric"
 scope = "book"               # book | chapter
 
 [notebook]
@@ -59,7 +65,20 @@ max_local_nodes = 300        # 局部知识图谱默认节点上限
 
 命令行选项 `--renderer`、`--math-mode` 与 `--theme` 会分别覆盖 `math.renderer`、`math.mode` 与 `theme.name`，便于在不改动配置文件的情况下快速切换构建目标。
 
-## book.toml 目录编排 {#sec-book-toml}
+## 公式编号
+
+行间公式默认按章编号，如 1.1、1.2。闭合行写 `$$ {numbered=false}` 可跳过一条，不占用序号。要按节重置，把下表放入 `texel.toml`，第一章第二节的首条公式将标为 1.2.1。
+
+```toml
+[numbering.counters.equation]
+scope = "section"
+format = "{chapter}.{section}.{n}"
+members = ["equation"]
+```
+
+若希望显示 E1-1、E1-2，则把 `scope` 改为 `"chapter"`，`format` 改为 `"E{chapter}-{n}"`。同一计数器只声明一次。
+
+## v1 书籍目录编排 {#sec-book-toml}
 
 `book.toml` 通过数组顺序显式声明整本书的三级结构（`parts` → `chapters` → `sections`），每个 section 绑定一个 `.md` 或 `.ipynb` 文件，同一个源文件不能重复绑定到多个 section：
 
@@ -99,7 +118,7 @@ counter = "theorem"         # 复用已有 counter（例如 theorem）
 style = "technique"         # 安全的 CSS class token
 
 [environments.technique.attributes.difficulty]
-type = "string"             # string | integer | boolean
+type = "string"             # string | int | bool
 required = false
 ```
 

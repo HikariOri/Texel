@@ -1,5 +1,5 @@
 # Notebook
-支持 nbformat v4 的 Markdown/code/raw cells；raw 默认文本显示或跳过 warning，不执行。默认读取已有 outputs，不执行、也不回写 ipynb；--execute + 本地信任记录才启动。用户可设系统 Python、venv、Conda/uv 路径及 kernelspec；不自动安装依赖。信任按项目 canonical root + notebook 内容 hash，改代码需重新确认（非沙箱）；CLI 可交互确认，非交互未授权 E0501。
+支持 nbformat v4 的 Markdown/code/raw cells；raw 默认文本显示或跳过 warning，不执行。默认读取已有 outputs，不执行、也不回写 ipynb；--execute + 本地信任记录才启动。用户可设系统 Python、venv、Conda/uv 路径及 kernelspec；不自动安装依赖。信任绑定项目规范根路径、Notebook 相对路径及按顺序计算的代码单元格指纹（ID、原始源码、有效 eval）。代码变化后须重新运行 texel trust。未授权执行报 E0501。
 ## Worker
 Rust spawn configured python -m texel_worker；stdin/stdout 单次 UTF-8 JSON line，stderr 日志；不得 shell 插值。协议：
 ```json
@@ -11,7 +11,7 @@ Rust spawn configured python -m texel_worker；stdin/stdout 单次 UTF-8 JSON li
 ## MIME
 优先 text/markdown→image/svg+xml→image/png→image/jpeg→text/latex→text/html→text/plain（每个 display bundle 只挑一种）；文本 Markdown 走 parser 可含定理/引用；图像生成 content hash asset、caption label 转 Figure；HTML 净化，只有安全 table 转 Table，否则非编号 HTML/text 降级；text/latex 作为 display math，移除最外层标准 delimiter；stream stdout/stderr 为文本；error traceback 为诊断。交互 widget/JS 不支持，使用 text/plain 或 warning。display_id update、clear_output 以 nbclient 最终结果为准。Markdown 附件引用 attachment: 解析为 assets。
 ## Cache
-key=notebook canonical content（排除旧输出/execution_count）+ python interpreter identity/version + kernelspec + environment package lock/fingerprint + declared input file hashes + worker version + options。外部未声明依赖不可保证复现；提供 --execute --no-cache（CLI 扩展）并明确提示。仅缓存成功输出，不缓存授权；不依赖 cell 粒度。测试真实 kernel 共享状态、跳过、超时、失败、PNG/Markdown/HTML XSS、离线缓存命中、环境/数据变更。
+执行缓存键包含代码指纹、eval 序列、worker 返回的环境指纹、已声明的输入路径和内容哈希、单元格与总超时。外部未声明依赖不可保证复现；提供 --execute --no-cache（CLI 扩展）并明确提示。仅缓存成功输出，不缓存授权；不依赖 cell 粒度。测试真实 kernel 共享状态、跳过、超时、失败、PNG/Markdown/HTML XSS、离线缓存命中、环境/数据变更。
 
 ## v2 书籍正文
 

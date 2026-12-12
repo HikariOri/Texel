@@ -4,7 +4,7 @@
 
 ## 输出目录与确定性产物 {#sec-output-layout}
 
-执行 `texel build` 后，目标目录（默认 `dist/html/`）包含以下结构：
+本站采用 v1，每节一页。v2 书籍的正文在 `chapters/<章 ID>.html`，各节使用页内锚点。本站的 `texel build` 生成以下结构。
 
 ```
 dist/html/
@@ -49,12 +49,12 @@ Texel 支持 `katex` 与 `mathjax` 两种数学引擎，以及 `dynamic`（动�
 | `katex` + `dynamic`（本站采用） | 渲染极快，内置 `copy-tex`（拖选正文含公式按 `Ctrl+C` 还原 TeX） | 纯 Rust 零外部依赖 | 锁定版本 jsDelivr CDN |
 | `mathjax` + `dynamic` | 经典 LaTeX TeX 字体，内置原生右键菜单（查看 / 复制 TeX、MathML、SVG） | 纯 Rust 零外部依赖 | 锁定版本 jsDelivr CDN |
 | `mathjax` + `static` | 纯内联 `<svg>`，零浏览器 JS 排版抖动 | 本机 Node.js + `workers/math/render_math.mjs` | **完全离线零 CDN** |
-| `katex` + `static` | 构建期输出静态 HTML + MathML，仍支持 `copy-tex` | 本机 Node.js + `workers/math/render_math.mjs` | 仅需 CDN 样式与 `copy-tex` |
+| `katex` + `static` | 构建期输出静态 HTML + MathML，仍支持 `copy-tex` | 本机 Node.js + `workers/math/render_math.mjs` | CDN 样式、字体与 `copy-tex` |
 :::
 
-在 `static` 模式下，预编译结果会自动缓存于 `.texel/cache/math/`；若本机缺少 Node.js 环境，编译器会直接报错而绝不静默降级。
+静态模式还需要本地安装 worker 使用的数学包。从源码构建时先在仓库根准备锁定的 Node 依赖。发行包提供脚本，未附带 node_modules。预编译结果会自动缓存于 `.texel/cache/math/`；若本机缺少 Node.js 环境，编译器会直接报错而绝不静默降级。
 
 ## 代码高亮与安全边界 {#sec-security}
 
 - **零 JS 构建期代码高亮**：内置纯 Rust 词法高亮器支持 Python、Rust、JS / TS、C / C++、Go、Java、Julia、Shell / Bash / PowerShell、JSON、TOML、YAML、Markdown、TeX / LaTeX、HTML / XML / SVG、CSS、SQL 等常见语言，悬停预览卡片内同样保持完整语法着色。
-- **严格 CSP 与内容净化**：页面输出严格的 `Content-Security-Policy` 标头，禁止任意外联（`connect-src 'none'`）；正文中的原始 HTML 标签按纯文本转义，`javascript:` 等危险链接被直接拒绝；所有用户 SVG 与 Notebook HTML 均经过严格白名单净化。
+- **严格 CSP 与内容净化**：页面输出严格的 `Content-Security-Policy` 标头，限制脚本、样式、字体来源。需要在线排版资源的页面允许 `cdn.jsdelivr.net`；正文中的原始 HTML 标签按纯文本转义，`javascript:` 等危险链接被直接拒绝；所有用户 SVG 与 Notebook HTML 均经过严格白名单净化。

@@ -1,4 +1,4 @@
-//! Texel CLI: init, trust, check, build, graph, watch, and serve powered by clap.
+//! Texel CLI for authoring, checking, publishing and previewing projects.
 
 mod author;
 use clap::error::ErrorKind;
@@ -20,12 +20,16 @@ use texel_render_html::HtmlBackend;
 
 #[derive(Debug, Args, Clone)]
 struct Selection {
-    #[arg(long,conflicts_with_all=["blog","all_blogs"])]
+    /// Select one book by ID (v2)
+    #[arg(long, conflicts_with_all = ["blog", "all_blogs"])]
     book: Option<String>,
+    /// Select an article by ID, repeat for more articles (v2)
     #[arg(long, conflicts_with = "all_blogs")]
     blog: Vec<String>,
+    /// Select the entire article collection (v2)
     #[arg(long)]
     all_blogs: bool,
+    /// Override the output directory relative to the project root (v2)
     #[arg(long)]
     output: Option<String>,
 }
@@ -783,6 +787,14 @@ mod tests {
     #[test]
     fn verify_clap_command_definition() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn collection_requires_blog_even_when_another_kind_is_present() {
+        for kind in ["--book", "--project"] {
+            assert!(parse(&["create", "test", kind, "--collection"]).is_err());
+        }
+        assert!(parse(&["create", "test", "--blog", "--collection"]).is_ok());
     }
 
     #[test]

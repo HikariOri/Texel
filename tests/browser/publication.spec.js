@@ -7,6 +7,32 @@ import { installMathCdnRoute } from './cdn_mock.mjs';
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/library/dist/';
 
+for (const renderer of ['mathjax', 'katex']) {
+  for (const mode of ['dynamic', 'static']) {
+    test(`equation reference: ${renderer} ${mode} assets and numbers`, async ({ page }) => {
+      const external = [];
+      const requests = await installMathCdnRoute(page, external);
+      const project = 'tests/m13/fixtures/equations';
+      execFileSync(bin, ['build', '--project', project, '--renderer', renderer, '--math-mode', mode]);
+      await page.goto('http://127.0.0.1:18765/' + project + '/dist/html/chapters/ch-sums.html');
+      await expect(page.locator('#eq-first ' + (renderer === 'mathjax' ? 'svg' : '.katex'))).toBeVisible();
+      await expect(page.locator('.tx-equation-number')).toHaveText(['(1.1)', '(1.2)', '(1.3)']);
+      await expect(page.locator('#eq-skip .tx-equation-number')).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      if (renderer === 'mathjax') {
+        if (mode === 'static') expect(requests).toEqual([]);
+        else expect(requests.some(u => u.includes('/mathjax@'))).toBe(true);
+      } else {
+        expect(requests.some(u => u.endsWith('/katex.min.js'))).toBe(mode === 'dynamic');
+        expect(requests.some(u => u.endsWith('/katex.min.css'))).toBe(true);
+        expect(requests.some(u => u.endsWith('/copy-tex.min.js'))).toBe(true);
+        expect(requests.some(u => u.includes('/fonts/'))).toBe(true);
+      }
+      expect(external).toEqual([]);
+    });
+  }
+}
+
 test('chapter layout links book, part, chapter, section and object anchors', async ({ page }) => {
   const external = [];
   await installMathCdnRoute(page, external);
