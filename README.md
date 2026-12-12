@@ -41,6 +41,7 @@ texel build --project examples/demo
 
 | | |
 |---|---|
+| 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
 | 📖 [User Manual](docs/manual/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics *(Chinese)* |
 | 🧪 [Demo Project](examples/demo/README.md) | Complete example project demonstrating all features |
 | 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
@@ -54,6 +55,7 @@ texel build --project examples/demo
 crates/        Rust workspace: core · parser · compiler · render-html · cli
 workers/python Notebook execution worker (external process)
 examples/demo  Full feature demo project
+site/          Documentation & live demo site (deployed to GitHub Pages by Texel)
 tests/         pytest, Playwright, and fixtures
 docs/          Manual, specifications, design docs, ADRs, milestone reports
 scripts/       package.py (release packaging), audit.py (dependency audit)

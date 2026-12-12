@@ -41,6 +41,7 @@ texel build --project examples/demo
 
 | | |
 |---|---|
+| 🌐 [在线文档与完整 Demo](https://hikariori.github.io/Texel/) | 由 Texel 自身编译并自动发布至 GitHub Pages 的项目介绍、使用说明与交互式 Demo（`site/`） |
 | 📖 [使用手册](docs/manual/README.md) | 安装、配置、语法、Notebook、图谱、命令参考、诊断码 |
 | 🧪 [Demo 项目](examples/demo/README.md) | 展示全部功能的示例笔记 |
 | 📐 [规范](docs/spec) | 语言 / 配置 / IR / 图谱 / Notebook / 编号 / 引用 / 扩展 |
@@ -54,6 +55,7 @@ texel build --project examples/demo
 crates/        Rust 工作区：core · parser · compiler · render-html · cli
 workers/python Notebook 执行 worker（外部进程）
 examples/demo  完整示例项目
+site/          在线文档与综合 Demo 站点（由 Texel 编译并发布到 GitHub Pages）
 tests/         pytest、Playwright 与 fixtures
 docs/          手册、规范、设计、ADR、里程碑报告
 scripts/       package.py（打包发行）、audit.py（依赖审计）

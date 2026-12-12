@@ -1,0 +1,74 @@
+# 命令行参考与诊断码速查
+
+Texel 所有子命令均采用一致的 CLI 风格，支持 `--help`、`--version` 与机器可读的 `--json` 输出；当存在任意 `Error` 级诊断时进程以非零退出码返回，便于直接集成到 CI 流水线。
+
+## 子命令一览 {#sec-cli-commands}
+
+```bash
+texel <command> [options]
+texel --help
+texel --version
+```
+
+除 `init` 外，各命令默认以当前工作目录作为项目根，可通过 `--project PATH` 指定任意项目目录：
+
+::: table {#tbl-cli-commands caption="Texel 全部 CLI 子命令汇总"}
+| 命令 | 主要用途 | 常用选项 |
+|:---|:---|:---|
+| `texel init [PATH]` | 初始化新项目（仅允许不存在或空目录） | `[PATH]` |
+| `texel check` | 完整解析、编号、引用与安全检查，不写入产物 | `--project` `--renderer` `--math-mode` `--theme` `--execute` `--no-cache` `--json` |
+| `texel build` | 编译生成静态 HTML 站点与 JSON 产物 | 同 `check` |
+| `texel graph` | 在终端查询知识图谱子图或对象反向链接 | `--focus` `--depth` `--max-nodes` `--kind` `--relation` `--include-contains` `--backlinks` `--json` |
+| `texel watch` | 监听项目文件变更并自动增量重建 | `--debounce-ms` `--once` `--max-cycles` `--renderer` `--math-mode` `--theme` `--no-cache` `--json` |
+| `texel serve` | 启动仅绑定回环地址的本地预览服务器 | `--host` `--port` `--watch` `--renderer` `--math-mode` `--theme` `--json` |
+| `texel trust <NOTEBOOK>` | 登记或更新指定 `.ipynb` 的内容信任哈希 | `--project` `--json` |
+:::
+
+### 环境变量 {#sec-env-vars}
+
+::: table {#tbl-env-vars caption="Texel 支持的环境变量"}
+| 环境变量 | 默认行为与用途 |
+|:---|:---|
+| `TEXEL_WORKER_DIR` | 指定包含 `texel_worker/` 的目录（默认自动查找当前目录及可执行文件上级的 `workers/python`） |
+| `TEXEL_MATH_WORKER` | 指定静态数学预编译脚本路径（默认查找 `workers/math/render_math.mjs`） |
+| `TEXEL_NODE_BIN` | 指定 `--math-mode static` 使用的 Node.js 可执行文件（默认 `node`） |
+:::
+
+## 诊断码速查 {#sec-diagnostics}
+
+所有诊断均附带精确的文件路径、行列位置（span），部分诊断同时附带关联位置（`related`）与修复建议（`hint`）。以 `E` 开头表示阻断构建的错误，以 `W` 开头表示不阻断构建的警告。
+
+### 配置、边界与语法（`E0001`–`E0106`） {#sec-diag-syntax}
+
+::: table {#tbl-diag-syntax caption="配置、文件系统与语法诊断码"}
+| 代码 | 级别 | 常见触发原因 |
+|:---|:---:|:---|
+| `E0001` | Error | 使用了未支持的功能或未知内置主题名 |
+| `E0002` | Error | CLI 参数非法、`texel.toml` / `book.toml` 未知键或字段错误、输出目录与源路径重叠、BibTeX / CSL 或 `.ipynb` 格式错误 |
+| `E0003` | Error | 路径越出项目根、遇到符号链接或重解析点、文件非合法 UTF-8、staging 发布失败或 `serve` 端口绑定失败 |
+| `E0101` | Error | 定界符未闭合（`:::` 围栏、属性块、`$...$` / `$$...$$` 公式、`@ref(...)`）或嵌套 fence 长度未递减 |
+| `E0102` | Error | 同一自定义块、引用参数或 Notebook `#\|` 指令键重复出现 |
+| `E0103` | Error | 未知属性或类型不匹配、公式内使用 `\label`/`\tag`/`\ref`、`::: table` 未恰含单个表格、必填自定义属性缺失 |
+| `E0104` | Error | 在 Markdown 列表或引用块（`>`）内嵌套自定义块 |
+| `E0105` | Error | 单页存在多个 H1、首个 H1 与 `book.toml` 中 `section.title` 不一致，或 H2–H6 标题跳级 |
+| `E0106` | Error | 块级或行内嵌套深度超过 128 层上限 |
+:::
+
+### 符号、编号、文献、Notebook 与图片（`E0201`–`E0702`） {#sec-diag-semantic}
+
+::: table {#tbl-diag-semantic caption="符号解析、编号、文献、Notebook 与图片诊断码"}
+| 代码 | 级别 | 常见触发原因 |
+|:---|:---:|:---|
+| `E0201` | Error | 引用的目标 ID 不存在（附相近候选 ID 提示） |
+| `E0202` | Error | 跨文件或 `book.toml` 存在重复对象 ID（附首次定义位置及按小节重命名建议） |
+| `E0204` | Error | `proof` 的 `of` 属性未指向定理类对象 |
+| `E0205` | Error | 对未编号对象使用了 `@ref(id, format="number")` |
+| `E0206` | Error | ID 不符合小写 ASCII 规范 `^[a-z][a-z0-9_-]*$` 或使用了保留前缀 `auto-` |
+| `W0203` | Warning | 常见 ID 前缀（如 `thm-`、`def-`、`eq-`）与对象实际类型不一致 |
+| `W0601` | Warning | 显式 `depends_on` 关系构成有向环 |
+| `E0301` | Error | 编号计数器配置冲突、未注册对象开启编号或不同 counter 产生编号碰撞 |
+| `E0401` / `E0402` | Error | 文献引用键不存在（区分大小写）或 BibTeX 中存在重复文献键 |
+| `E0501` / `E0502` / `E0505` | Error | `--execute` 遇到未信任或已修改的 `.ipynb`、内核执行超时/异常、或输出体积超限 |
+| `W0501` / `W0502` | Warning | Notebook 包含未执行的 raw cell 或已跳过的交互式 widget 输出 |
+| `E0701` / `E0702` | Error | 图片或 `figure-group` 属性/网格区域非法，或图片缺失、越界、格式不在白名单、SVG 含禁止的 `DOCTYPE`/`ENTITY` |
+:::

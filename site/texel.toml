@@ -1,0 +1,37 @@
+schema_version = 1
+
+[project]
+title = "Texel 文档与完整示例"
+language = "zh-CN"
+output = "dist/html"
+
+[math]
+renderer = "katex"
+mode = "dynamic"
+strict = true
+
+[math.macros]
+RR = "\\mathbb{R}"
+NN = "\\mathbb{N}"
+ZZ = "\\mathbb{Z}"
+eps = "\\varepsilon"
+
+[bibliography]
+sources = ["references.bib"]
+scope = "book"
+
+[theme]
+name = "default"
+
+[graph]
+max_local_nodes = 300
+
+[environments.technique]
+title = "方法"
+numbered = true
+counter = "theorem"
+style = "technique"
+
+[environments.technique.attributes.difficulty]
+type = "string"
+required = false

@@ -1,0 +1,94 @@
+# Markdown 与数学写作语法
+
+Texel 的标记语言基于 **CommonMark + GFM**（三线表、删除线、任务列表、脚注、自动链接），并在此基础上扩展了数学环境块、公式编号、语义交叉引用、文献引用与多图布局。所有 Texel 扩展在围栏代码块、缩进代码块、行内代码与数学公式内部均自动关闭保护，不会发生误解析。
+
+## 数学环境（自定义围栏块） {#sec-environments}
+
+使用三个及以上冒号 `:::` 编写数学环境块，开头行可附带花括号属性块 `{#id title="..." ...}`：
+
+```markdown
+::: theorem {#thm-ftc title="牛顿—莱布尼茨公式" depends-on="def-continuity,def-derivative"}
+设 $f$ 在闭区间 $\left[a, b\right]$ 上连续且 $F' = f$，则
+
+$$
+\int_{a}^{b} f\left(x\right) \, \mathrm{d}x = F\left(b\right) - F\left(a\right)
+$$ {#eq-ftc title="微积分基本定理公式"}
+:::
+
+::: proof {of="thm-ftc"}
+由导数定义与中值定理即可得证。$\square$
+:::
+```
+
+- **嵌套规则**：嵌套自定义块时，外层冒号数量必须严格多于内层（例如外层用 `::::`，内层用 `:::`），见 @thm-squeeze 的实际效果。
+- **结构限制**：不能在 Markdown 列表或引用块（`>`）内部嵌套自定义块（`E0104`），以保持块级语义清晰。
+- **公共属性**：`#id`（`id="..."` 的简写）、`title`、`numbered=true/false`、`of`（仅限 `proof` 环境）以及关系属性。
+
+::: table {#tbl-builtin-envs caption="Texel 18 种内置数学环境及其默认编号与语义色族"}
+| 环境类型 | 中文显示名 | 默认编号 | 语义色族 |
+|:---|:---|:---:|:---|
+| `definition` / `axiom` / `notation` / `assumption` | 定义 / 公理 / 记号 / 假设 | 定义、公理编号 | 概念设定（青绿） |
+| `theorem` / `lemma` / `corollary` / `proposition` / `property` / `identity` | 定理 / 引理 / 推论 / 命题 / 性质 / 恒等式 | 全部编号 | 核心结论（学术蓝） |
+| `example` | 例 | 编号 | 实例演示（翠绿） |
+| `algorithm` | 算法 | 编号 | 算法过程（典雅紫） |
+| `exercise` | 习题 | 编号 | 练习题目（琥珀橙） |
+| `conjecture` / `counterexample` | 猜想 / 反例 | 编号 | 开放与警示（玫瑰红） |
+| `proof` / `solution` / `remark` | 证明 / 解答 / 注 | 不编号 | 辅助推导（中性灰） |
+:::
+
+## 显式语义关系属性 {#sec-relations}
+
+在环境属性块中可以声明对象之间的逻辑关系（多个目标用逗号分隔），编译器会据此构建彩色知识图谱与反向链接：
+
+::: table {#tbl-relations caption="Texel 支持的全部显式与隐式关系类型"}
+| 属性 / 写法 | 图谱边类型 | 中文语义标签 | 说明 |
+|:---|:---|:---|:---|
+| `depends-on="a,b"` | `depends_on` | 依赖于 | 逻辑前置依赖（成环时给出 `W0601` 警告） |
+| `of="thm-x"` | `proves` | 证明了 | 仅用于 `proof`，指向被证明的定理类对象 |
+| `illustrates="def-x"` | `illustrates` | 举例说明 | 例子或算法对概念的具体诠释 |
+| `derives-from="thm-x"` | `derives_from` | 推导自 | 直接推演来源 |
+| `generalizes="thm-x"` | `generalizes` | 推广了 | 更一般的推广结论 |
+| `specializes="thm-x"` | `specializes` | 特化了 | 特殊情形 |
+| `contradicts="conj-x"` | `contradicts` | 反驳了 | 反例对猜想的否证 |
+| `related-to="id-x"` | `related_to` | 相关于 | 一般主题关联 |
+| 正文 `@id` / `[@bib]` | `references` / `cites` | 引用了 / 文献引用 | 由正文交叉引用与文献引用自动生成 |
+:::
+
+## 数学公式与自定义宏 {#sec-math-syntax}
+
+- **行内公式**：使用 `$...$`，开符后与闭符前不能有空白且不跨行；字面美元符号写作 `\$`。
+- **行间公式**：使用独占一行的 `$$` 包裹；闭合行可附加属性 `{#eq-id title="可选名称" numbered=false}`。
+  - 每个行间公式默认自动编号；不需要编号时附加 `{numbered=false}`。
+  - 可选 `title="..."` 会展示在离线搜索结果、悬浮预览与知识图谱中，而不干扰正文右侧公式编号排版（例如 @eq-geom）。
+- **多行对齐与矩阵**：使用 `\begin{aligned}...\end{aligned}`、`cases`、`pmatrix`、`bmatrix`、`vmatrix` 等标准环境；禁止在公式内手动书写 `\label`、`\tag` 或 `\ref`（编号一律交由 Texel 编译器管理）。
+- **自定义宏**：在 `texel.toml` 的 `[math.macros]` 中声明后，即可在所有页面直接使用（例如本站已声明 `\RR`、`\NN`、`\ZZ`、`\eps`）。
+
+## 交叉引用与参考文献 {#sec-refs-cites}
+
+::: table {#tbl-ref-syntax caption="交叉引用与文献引用语法速查"}
+| 写法 | 渲染效果与用途 |
+|:---|:---|
+| `@thm-ftc` | 自动解析为带编号的链接（如 @thm-ftc），支持前向与跨页引用 |
+| `@ref(def-limit, text="极限定义")` | 自定义显示文本（如 @ref(def-limit, text="极限定义")） |
+| `@ref(eq-geom, format="number")` | 仅输出纯编号（如式 @ref(eq-geom, format="number")） |
+| `@refs(def-limit, def-continuity)` | 批量合并引用（如 @refs(def-limit, def-continuity)） |
+| `[@rudin1976, pp. 83-90; @knuth1984]` | BibTeX 文献引用与定位符（独立命名空间） |
+| `\@` | 输出字面 `@` 字符 |
+:::
+
+引用任何不存在的目标 ID 或文献键都会在编译阶段直接报错（`E0201` / `E0401`），并给出相近候选拼写建议。
+
+## 三线表、单图与多图布局 {#sec-tables-figures}
+
+Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @fig-transforms 与 @fig-md-pair）：
+
+```markdown
+::: figure-group {#fig-transforms columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="网格区域布局"}
+![左大图](../figures/circle.svg){#fig-ref-circle area="a"}
+![右上图](../figures/rotate.svg){#fig-rotate area="b"}
+![右下图](../figures/scale.svg){#fig-scale area="c"}
+:::
+```
+
+- 图片路径必须位于项目目录内，允许 `png`、`jpg`、`jpeg`、`webp`、`svg`、`gif`；所有 SVG 均会经过严格净化，剔除脚本与非法实体声明。
+- 标题（H2–H6）禁止跳级，且可在行尾附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。

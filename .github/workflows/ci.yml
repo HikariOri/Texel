@@ -28,6 +28,8 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
       - run: cargo test --workspace --locked --offline
       - run: cargo build --bin texel --locked --offline
+      - run: cargo run --locked --offline --bin texel -- check --project site
+      - run: cargo run --locked --offline --bin texel -- build --project site
       - run: python -m pytest tests -q --tb=short
 
   browser:
