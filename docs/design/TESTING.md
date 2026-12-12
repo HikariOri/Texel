@@ -46,3 +46,7 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 ## M13　配置与命令参考
 
 `python -m pytest tests/m13 -q` 将 CLI 手册的 `text` 用法块与帮助中的子命令、长选项逐项对照。修改命令时同步编辑[命令参考](../manual/06-cli.md)和[官网速查](../../site/notes/cli-diagnostics.md)。测试读取[配置参考](../manual/02-project.md)中的最小示例、按节重置与自定义格式片段，实际运行 CLI 校验结果。`pnpm test` 通过本地锁定资源拦截器记录四种数学组合请求的 URL，检查章页公式编号和未编号公式。
+
+## M14　示例重建
+
+`python -m pytest tests/m14 -q` 读取[示例目录](../../examples/README.md)，确认四个示例均已登记，在临时副本中逐条运行 `sh` 代码块里的 `texel` 命令，并检查编号、Part 引入顺序、Notebook 输出、文献、附录、跨作品链接与外观资源。执行 Notebook 的命令使用测试本地内核，同时覆盖相对 `--project` 路径。测试还扫描 README、手册、站点说明、脚本、测试与 Rust 源码，禁止引用不存在的 `examples/名称`。`pnpm test` 中的出版与 M5 浏览器用例改用 `examples/site` 和 `examples/textbook`。

@@ -1,0 +1,22 @@
+schema_version = 2
+
+[project]
+kind = "project"
+title = "数学札记"
+description = "线性代数读书笔记与短文"
+language = "zh-CN"
+
+[appearance]
+favicon = "assets/favicon.svg"
+logo = "assets/logo.svg"
+banner = "assets/banner.svg"
+
+[[books]]
+id = "algebra"
+path = "books/algebra/book.toml"
+
+[blog]
+path = "blog/blog.toml"
+
+[math]
+renderer = "katex"

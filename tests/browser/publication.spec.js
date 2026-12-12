@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { installMathCdnRoute } from './cdn_mock.mjs';
 
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
-const url = 'http://127.0.0.1:18765/examples/library/dist/';
+const url = 'http://127.0.0.1:18765/examples/site/dist/';
 
 for (const renderer of ['mathjax', 'katex']) {
   for (const mode of ['dynamic', 'static']) {
@@ -54,7 +54,7 @@ test('chapter layout links book, part, chapter, section and object anchors', asy
   await page.locator('[data-section-id="sec-rule"] > p a[href="#thm-smooth"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#thm-smooth');
   await expect(page.locator('#thm-smooth')).toHaveClass(/tx-jump-highlight/);
-  await page.locator('[data-section-id="sec-definition"] .tx-backlink-link[href="ch-limits.html#sec-limit"]').click();
+  await page.locator('.tx-backlinks [data-backlink-target="sec-definition"] .tx-backlink-link[href="ch-limits.html#sec-limit"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-limits.html#sec-limit');
   expect(external).toEqual([]);
 });
@@ -63,14 +63,15 @@ test('default site, NewCM and preview-only export', async ({ page }) => {
   const external = [];
   const requests = await installMathCdnRoute(page, external);
   for (const args of [[], ['--blog', 'svd']]) {
-    execFileSync(bin, ['build', '--project', 'examples/library', ...args]);
+    // The examples default to KaTeX; select MathJax to exercise the v2 NewCM font.
+    execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'mathjax', ...args]);
   }
   await page.goto(url + 'html/index.html');
   await expect(page.locator('.tx-Books .tx-entry')).toHaveCount(1);
   await page.locator('.tx-Books .tx-entry').click();
-  await page.locator('.tx-toc a[href="chapters/matrices.html#spectral"]').click();
+  await page.locator('.tx-toc a[href="chapters/ch-matrices.html#sec-spectral"]').click();
   await expect(page.locator('.tx-side')).toHaveCount(0);
-  await expect(page.locator('.tx-toc a[href="#spectral"]')).toBeVisible();
+  await expect(page.locator('.tx-toc a[href="#sec-spectral"]')).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
   await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
   await expect(page.locator('.tx-math svg').first()).toBeVisible();
@@ -91,7 +92,7 @@ test('default site, NewCM and preview-only export', async ({ page }) => {
 test('static NewCM previews work without a CDN or the target pages', async ({ page }) => {
   const external = [];
   const requests = await installMathCdnRoute(page, external);
-  const args = ['build', '--project', 'examples/library', '--blog', 'svd',
+  const args = ['build', '--project', 'examples/site', '--blog', 'svd', '--renderer', 'mathjax',
     '--math-mode', 'static', '--output', 'dist/static-preview'];
   execFileSync(bin, args);
   await page.goto(url + 'static-preview/index.html');
@@ -99,18 +100,19 @@ test('static NewCM previews work without a CDN or the target pages', async ({ pa
   await page.locator('.tx-unavailable').first().focus();
   await expect(page.locator('.tx-hover-card svg').first()).toBeVisible();
   await expect(page.locator('.tx-backlink-snippet')).toHaveCount(0);
-  execFileSync(bin, ['build', '--project', 'examples/library', '--math-mode', 'static',
+  execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'mathjax', '--math-mode', 'static',
     '--output', 'dist/static-full']);
-  await page.goto(url + 'static-full/books/algebra/chapters/matrices.html');
-  await expect(page.locator('.tx-backlink-snippet .tx-ref-plain')).toHaveText('定理 1.1.1');
-  await expect(page.locator('.tx-backlink-snippet svg')).toBeVisible();
+  await page.goto(url + 'static-full/books/algebra/chapters/ch-matrices.html');
+  const fromPost = page.locator('[data-backlink-from="svd::sec-texel-post"] .tx-backlink-snippet');
+  await expect(fromPost.locator('.tx-ref-plain')).toHaveText('定理 1.1.1');
+  await expect(fromPost.locator('svg')).toBeVisible();
   expect(requests).toEqual([]);
   expect(external).toEqual([]);
 });
 
 test('default glossary aligns column text and fits narrow screens', async ({ page }, info) => {
   await installMathCdnRoute(page, []);
-  execFileSync(bin, ['build', '--project', 'examples/library', '--renderer', 'katex', '--output', 'dist/katex']);
+  execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'katex', '--output', 'dist/katex']);
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(url + 'katex/books/algebra/pages/glossary.html');
   for (const width of [1440, 914, 390]) {
@@ -142,8 +144,8 @@ test('default glossary aligns column text and fits narrow screens', async ({ pag
 
 test('explicit Markdown alignment applies to headers and data', async ({ page }) => {
   await installMathCdnRoute(page, []);
-  execFileSync(bin, ['build', '--project', 'examples/demo']);
-  await page.goto('http://127.0.0.1:18765/examples/demo/dist/html/pages/sec-derivative.html');
+  execFileSync(bin, ['build', '--project', 'examples/textbook']);
+  await page.goto('http://127.0.0.1:18765/examples/textbook/dist/html/chapters/ch-derivative.html');
   const table = page.locator('table.tx-table').filter({ hasText: '导数' }).first();
   for (const row of ['thead tr', 'tbody tr']) {
     const alignment = await table.locator(row).first().evaluate(tr =>
@@ -154,7 +156,7 @@ test('explicit Markdown alignment applies to headers and data', async ({ page })
 
 test('cross-work backlinks reuse rendered paragraphs and jump highlights expire', async ({ page }, info) => {
   await installMathCdnRoute(page, []);
-  execFileSync(bin, ['build', '--project', 'examples/library', '--renderer', 'katex', '--output', 'dist/katex']);
+  execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'katex', '--output', 'dist/katex']);
   await page.goto(url + 'katex/articles/svd/index.html');
   await page.setViewportSize({ width: 1440, height: 980 });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -171,13 +173,14 @@ test('cross-work backlinks reuse rendered paragraphs and jump highlights expire'
   expect.soft(await card.locator('.katex').count()).toBe(1);
   await page.screenshot({ path: info.outputPath('backlink.png'), fullPage: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('.tx-backlink-target-link').click();
+  await page.locator('.tx-backlink-group-head', { hasText: '来自其他页面' }).locator('.tx-backlink-target-link').click();
   await expect(target).toHaveClass(/tx-jump-highlight/);
   await expect(target).not.toHaveClass(/tx-jump-highlight/);
   await expect(target).toHaveCSS('box-shadow', 'none');
   await card.locator('.tx-backlink-link').click();
-  await expect(page.locator('[data-backlink-from="algebra::spectral"] .tx-backlink-snippet')).toContainText('公式 (1)');
-  await expect(page.locator('.tx-backlink-snippet .katex')).toBeVisible();
+  const fromBook = page.locator('[data-backlink-from="algebra::sec-spectral"] .tx-backlink-snippet');
+  await expect(fromBook).toContainText('公式 (1)');
+  await expect(fromBook.locator('.katex')).toBeVisible();
 });
 
 test('Markdown include navigation follows the parent file and links across chapters', async ({ page }) => {

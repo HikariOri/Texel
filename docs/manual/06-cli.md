@@ -137,7 +137,7 @@ texel serve [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output
 texel trust <NOTEBOOK_REL_PATH> [--project PATH] [--json]
 ```
 
-在仓库根审阅示例代码后，`texel trust notes/ftc.ipynb --project examples/demo` 将授权记录写入该项目的 `.texel/trust.json`。路径相对项目根。命令本身不执行代码。[Notebook 执行条件](04-notebooks.md)
+在仓库根审阅示例代码后，`texel trust analysis/ftc.ipynb --project examples/textbook` 将授权记录写入该项目的 `.texel/trust.json`。路径相对项目根。命令本身不执行代码。[Notebook 执行条件](04-notebooks.md)
 
 ## 环境变量
 

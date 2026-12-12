@@ -8,7 +8,7 @@
 bin/texel            可执行文件（内置模板、主题和 Cytoscape）
 workers/math/        静态公式脚本，需另备 Node.js 和数学依赖
 workers/python/      Notebook 执行 worker（仅 --execute 时需要）
-examples/demo/       完整示例项目
+examples/            四个示例项目
 docs/manual/         本手册
 ```
 
@@ -56,12 +56,13 @@ texel watch --project my-notes            # 文件变化时增量重新构建
 texel serve --project my-notes --watch    # 本机预览服务器（仅回环地址）
 ```
 
-## 试试 demo
+## 试试示例
 
 ```
-texel build --project examples/demo
+texel build --project examples/minimal-book
+texel build --project examples/textbook
 ```
 
-`examples/demo` 演示 v1 的 Markdown、Notebook 和图谱，对照表见其 [README](../../examples/demo/README.md)。
+`examples/minimal-book` 只有三个文件。`examples/textbook` 演示 v2 书籍的章节编排、Notebook、图谱和语法全览。各示例的用途和命令见[示例目录](../../examples/README.md)。
 
 **v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

@@ -12,7 +12,7 @@
 bin/texel            主可执行文件（已内置模板、语法高亮器、内置主题与 Cytoscape）
 workers/math/        静态数学脚本（另需 Node.js 与数学依赖）
 workers/python/      Notebook 执行 worker（仅在启用 --execute 时需要）
-examples/demo/       独立完整示例项目
+examples/            四个独立示例项目
 docs/manual/         离线 Markdown 使用手册
 ```
 
@@ -79,11 +79,11 @@ texel serve --project my-notes --watch
 
 ## 编译仓库内置示例与本站文档 {#sec-build-examples}
 
-仓库中同时提供了独立示例项目 `examples/demo` 与当前在线文档项目 `site`：
+仓库中同时提供了独立示例项目 `examples/textbook` 与当前在线文档项目 `site`。其他示例见仓库的 `examples/README.md`：
 
 ```bash
 # 编译独立示例项目
-texel build --project examples/demo
+texel build --project examples/textbook
 
 # 编译本站文档与综合 Demo（切换不同主题或数学渲染模式）
 texel build --project site

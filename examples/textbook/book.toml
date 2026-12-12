@@ -1,17 +1,62 @@
 schema_version = 2
 
 [book]
-id = "calculus"
-title = "微积分"
+id = "notes"
+title = "数学笔记"
+subtitle = "分析与代数选讲"
+authors = ["Texel 示例"]
+description = "用一本小书演示 Texel 的章节编排、交叉引用、Notebook 与图表。"
 
-[[chapters]]
-id = "limits"
-title = "极限"
+# 分析：章序和节序都写在清单里。
+[[parts]]
+id = "part-analysis"
+title = "分析"
 
-[[chapters.sections]]
-id = "sequences"
-title = "数列极限"
-source = "chapters/sequences.md"
+# 单个 Markdown 文件写整章，H2 开启各节。
+[[parts.chapters]]
+id = "ch-limits"
+title = "极限与连续"
+source = "analysis/limits.md"
+
+# 每节一个文件，节序由清单决定。
+[[parts.chapters]]
+id = "ch-derivative"
+title = "导数"
+
+[[parts.chapters.sections]]
+id = "sec-derivative"
+title = "导数的定义"
+source = "analysis/derivative.md"
+
+[[parts.chapters.sections]]
+id = "sec-product-rule"
+title = "乘积法则与数值微分"
+source = "analysis/product-rule.md"
+
+# Notebook 作为一节，标题取自清单。
+[[parts.chapters]]
+id = "ch-integral"
+title = "积分"
+
+[[parts.chapters.sections]]
+id = "sec-ftc"
+title = "微积分基本定理"
+source = "analysis/ftc.ipynb"
+
+# 代数：章序和节序写在 Markdown 的 \include 指令里。
+[[parts]]
+id = "part-algebra"
+title = "代数"
+source = "algebra/index.md"
+
+[[parts]]
+id = "part-showcase"
+title = "语法全览"
+
+[[parts.chapters]]
+id = "ch-markdown"
+title = "Markdown 与 GFM 全特性展示"
+source = "showcase/markdown.md"
 
 [[appendices]]
 id = "notation"

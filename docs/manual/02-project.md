@@ -4,14 +4,14 @@
 
 | 入口 | 配套清单 | 示例 |
 |---|---|---|
-| v1，`texel init` | 根目录 `book.toml`，按节发布 | [示例笔记](../../examples/demo/texel.toml) |
-| v2，`kind = "book"` | 根目录 `book.toml`，一章一页 | [独立书](../../examples/textbook/book.toml) |
-| v2，`kind = "blog"` | 默认 `blog.toml`，可用 `blog.path` 指定 | [文章集合](../../examples/posts/blog.toml) |
-| v2，`kind = "project"` | 注册零到多本书和至多一个博客 | [多作品站点](../../examples/library/texel.toml) |
+| v1，`texel init` | 根目录 `book.toml`，按节发布 | `texel init` 生成的模板 |
+| v2，`kind = "book"` | 根目录 `book.toml`，一章一页 | [最小书籍](../../examples/minimal-book/book.toml)、[完整教材](../../examples/textbook/book.toml) |
+| v2，`kind = "blog"` | 默认 `blog.toml`，可用 `blog.path` 指定 | [单篇文章](../../examples/minimal-blog/blog.toml) |
+| v2，`kind = "project"` | 注册零到多本书和至多一个博客 | [多作品站点](../../examples/site/texel.toml) |
 
 ## 最小示例
 
-在空目录新建 `texel.toml`、`book.toml` 和 `limits.md`。运行 `texel check` 和 `texel build`，从 `dist/html/index.html` 进入第一章。
+在空目录新建 `texel.toml`、`book.toml` 和 `limits.md`。运行 `texel check` 和 `texel build`，从 `dist/html/index.html` 进入第一章。仓库中的 [minimal-book](../../examples/minimal-book) 就是这三个文件。
 
 ```toml
 # texel.toml
@@ -20,6 +20,9 @@ schema_version = 2
 [project]
 kind = "book"
 title = "数学笔记"
+
+[math]
+renderer = "katex"
 ```
 
 ```toml
@@ -234,7 +237,7 @@ v2 不接受 `book.layout`、`book.date` 或单数 `book.author`。部 ID 保留
 
 ## 博客清单 blog.toml
 
-仅 v2。顶层 `schema_version = 2` 必填。以下为 [博客清单示例](../../examples/library/blog/blog.toml) 的字段。
+仅 v2。顶层 `schema_version = 2` 必填。以下为 [博客清单示例](../../examples/site/blog/blog.toml) 的字段。
 
 | 字段 | 类型 | 必填性、默认值与用途 |
 |---|---|---|

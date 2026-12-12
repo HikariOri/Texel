@@ -1,10 +1,25 @@
 schema_version = 2
-math = { renderer = "mathjax", font = "newcm" }
-theme = { name = "default" }
 
 [project]
-id = "calculus"
-title = "微积分"
 kind = "book"
+title = "数学笔记"
 language = "zh-CN"
-output = "dist/html"
+
+[math]
+renderer = "katex"
+
+[math.macros]
+RR = "\\mathbb{R}"
+NN = "\\mathbb{N}"
+eps = "\\varepsilon"
+
+[bibliography]
+sources = ["references.bib"]
+
+[environments.technique]
+title = "方法"
+counter = "theorem"
+
+[environments.technique.attributes.difficulty]
+type = "string"
+required = false

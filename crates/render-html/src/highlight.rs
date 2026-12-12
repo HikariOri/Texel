@@ -1461,7 +1461,7 @@ mod tests {
             ),
             (
                 "bash",
-                "texel build --project examples/demo --theme github # build\n",
+                "texel build --project examples/textbook --theme github # build\n",
                 &["tx-hl-fn", "tx-hl-key", "tx-hl-cmt"],
             ),
             (

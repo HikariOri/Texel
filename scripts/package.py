@@ -4,7 +4,7 @@ Usage: python scripts/package.py [--target NAME] [--skip-build]
 
 Produces dist/texel-<version>-<target>.(zip|tar.gz) plus a .sha256 file. The
 archive contains the `texel` binary (HTML/CSS/JS, KaTeX, MathJax and Cytoscape
-assets are embedded), the optional Python notebook worker, the demo project,
+assets are embedded), the optional Python notebook worker, the examples,
 the manual, and licenses.
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ def main() -> int:
     shutil.copy2(ROOT / "workers/python/requirements.in", stage / "workers/python/requirements.in")
     (stage / "workers/math").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "workers/math/render_math.mjs", stage / "workers/math/render_math.mjs")
-    copy_tree(ROOT / "examples/demo", stage / "examples/demo")
+    copy_tree(ROOT / "examples", stage / "examples")
     copy_tree(ROOT / "docs/manual", stage / "docs/manual")
     (stage / "docs/assets").mkdir(parents=True)
     shutil.copy2(ROOT / "docs/assets/texel-logo.svg", stage / "docs/assets/texel-logo.svg")

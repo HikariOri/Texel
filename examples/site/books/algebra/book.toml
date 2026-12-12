@@ -1,0 +1,28 @@
+schema_version = 2
+
+[book]
+id = "algebra"
+title = "线性代数"
+subtitle = "从对称矩阵到奇异值"
+authors = ["Texel 示例"]
+description = "谱定理与二次型的读书笔记。"
+cover = "cover.svg"
+
+[[chapters]]
+id = "ch-matrices"
+title = "矩阵"
+
+[[chapters.sections]]
+id = "sec-spectral"
+title = "谱定理"
+source = "chapters/spectral.md"
+
+[[chapters.sections]]
+id = "sec-quadratic"
+title = "二次型"
+source = "chapters/quadratic.md"
+
+[[appendices]]
+id = "glossary"
+title = "术语对照"
+source = "appendices/glossary.md"

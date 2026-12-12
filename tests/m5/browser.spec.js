@@ -235,11 +235,11 @@ test('M5 offline reader: local graph truncation, custom environment escaping, an
   }
 });
 
-test('M5 rich hover previews render math, code blocks, figures, and tables on examples/demo', async ({ page }) => {
+test('M5 rich hover previews render math, code blocks, figures, and tables on examples/textbook', async ({ page }) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-demo-rich-hover-'));
   let srv;
   try {
-    await fs.cp(path.join(ROOT, 'examples', 'demo'), dir, {
+    await fs.cp(path.join(ROOT, 'examples', 'textbook'), dir, {
       recursive: true,
       filter: src => !src.includes(`${path.sep}dist`) && !src.includes(`${path.sep}.texel`),
     });
@@ -252,7 +252,7 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await installMathCdnRoute(page, external);
 
-    await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
+    await page.goto(`${srv.baseUrl}/chapters/ch-limits.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
 
@@ -289,10 +289,12 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(tblCard.locator('table.tx-table mjx-container svg').first()).toBeVisible();
 
     // 5. Dedicated Markdown + GFM showcase page renders all core CommonMark/GFM blocks & inlines cleanly.
-    await page.goto(`${srv.baseUrl}/pages/sec-markdown-showcase.html`);
+    await page.goto(`${srv.baseUrl}/chapters/ch-markdown.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
-    for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+    // v2 chapter pages place the chapter H1 before the article body.
+    await expect(page.locator('main > h1')).toBeVisible();
+    for (const tag of ['h2', 'h3', 'h4', 'h5', 'h6']) {
       await expect(page.locator(`article ${tag}`).first()).toBeVisible();
     }
     await expect(page.locator('pre code.language-python').first()).toContainText('def trapezoidal');
@@ -317,8 +319,8 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(page.locator('article br').first()).toBeAttached();
     expect(await page.evaluate(() => window.__demo_xss)).toBeUndefined();
 
-    // 6. Backlinks on sec-limit group cross-page entries, color relation badges, and fold intra-page relations.
-    await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
+    // 6. Backlinks on the limits chapter group cross-page entries, color relation badges, and fold intra-page relations.
+    await page.goto(`${srv.baseUrl}/chapters/ch-limits.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     // Same-page section self-references are excluded from backlink clutter.
     await expect(page.locator('.tx-backlinks li[data-backlink-from="sec-limit"]')).toHaveCount(0);
@@ -327,7 +329,7 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(blDeriv.locator('.tx-badge.tx-rel-depends_on')).toHaveText('依赖于');
     await expect(blDeriv.locator('.tx-backlink-snippet mjx-container svg').first()).toBeVisible();
     // Cross-page prose reference renders resolved target label (not raw @def-limit).
-    const blRefText = await page.locator('.tx-backlinks li[data-backlink-from="sec-markdown-showcase"][data-backlink-target="def-limit"] .tx-backlink-snippet').textContent();
+    const blRefText = await page.locator('.tx-backlinks li[data-backlink-from="sec-md-math-link"][data-backlink-target="def-limit"] .tx-backlink-snippet').textContent();
     expect(blRefText).not.toContain('@def-limit');
     expect(blRefText).toContain('定义 1.1.1');
     // Intra-page object relations are collapsed by default in <details> and expandable.
@@ -362,7 +364,7 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(page.locator('.tx-search-results')).toHaveAttribute('data-search-math-ready', 'true');
     const eqProductSearch = page.locator('.tx-search-results a[data-search-id="eq-product"]');
     await expect(eqProductSearch.locator('.tx-search-item-context')).toContainText('乘积法则');
-    await expect(eqProductSearch.locator('.tx-search-item-context')).toContainText('导数');
+    await expect(eqProductSearch.locator('.tx-search-item-context')).toContainText('乘积法则与数值微分');
     await page.fill('.tx-search-input', '几何级数求和公式');
     await expect(page.locator('.tx-search-results a[data-search-id="eq-geom"] .tx-search-item-head')).toContainText('几何级数求和公式');
     await page.fill('.tx-search-input', 'alg-diff');
@@ -373,12 +375,12 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
 
     // Cross-page jump from search result highlights the landed target.
     await page.locator('.tx-search-results a[data-search-id="alg-diff"]').click();
-    await page.waitForURL(/pages\/sec-derivative\.html#alg-diff$/);
+    await page.waitForURL(/chapters\/ch-derivative\.html#alg-diff$/);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     await expect(page.locator('#alg-diff')).toHaveAttribute('data-jump-highlighted', 'true');
 
     // 9. Clicking a figure opens the image lightbox with zoom, gallery navigation, and Esc close.
-    await page.goto(`${srv.baseUrl}/pages/sec-matrices.html`);
+    await page.goto(`${srv.baseUrl}/chapters/ch-linear.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     await page.locator('#fig-circle img').click();
     const lightbox = page.locator('.tx-lightbox-backdrop');

@@ -32,8 +32,8 @@ texel add book algebra --project library
 texel add blog svd --project library
 texel create textbook --book
 texel create posts --blog --collection
-texel build --project examples/library
-texel build --project examples/library --blog svd
+texel build --project examples/site
+texel build --project examples/site --blog svd
 ```
 
 ## クイックスタート
@@ -47,8 +47,8 @@ texel init my-notes
 texel build --project my-notes          # my-notes/dist/html に出力
 texel serve --project my-notes --watch  # ローカルプレビュー
 
-# v1 の Markdown と Notebook のデモをビルド
-texel build --project examples/demo
+# 完全なサンプル書籍（Markdown、Notebook、階層的な取り込み、図表）をビルド
+texel build --project examples/textbook
 ```
 
 ## ドキュメント
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [オンラインドキュメント・ライブデモ](https://hikariori.github.io/Texel/) | Texel 自身でコンパイルし GitHub Pages へ自動公開している紹介・利用ガイド・デモ（`site/`） |
 | 📖 [ユーザーマニュアル](docs/manual/README.md) | インストール、設定、記法、Notebook、グラフ、CLI リファレンス、診断コード *（中国語）* |
-| 🧪 [デモプロジェクト](examples/demo/README.md) | v1 の Markdown と Notebook の例 |
+| 🧪 [サンプル](examples/README.md) | 最小の書籍とブログ、完全な教科書、複数作品のサイトと再現コマンド *（中国語）* |
 | 📐 [仕様書](docs/spec) | 言語 / 設定 / IR / グラフ / Notebook / 採番 / 参照 / 拡張 |
 | 🏗 [設計ドキュメント](docs/design) | PRD、アーキテクチャ、技術スタック、ロードマップ、テスト |
 | 🧾 [ADR](docs/adr) ・ [マイルストーン報告](docs/milestones) | 設計判断と検証記録 |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust ワークスペース：core · parser · compiler · render-html · cli
 workers/python Notebook 実行ワーカー（外部プロセス）
-examples/demo  v1 のデモプロジェクト
+examples/      v2 のサンプル 4 件（一覧は examples/README.md）
 site/          オンラインドキュメント＆総合デモ（Texel でビルドし GitHub Pages に公開）
 tests/         pytest、Playwright、フィクスチャ
 docs/          マニュアル、仕様書、設計書、ADR、マイルストーン報告

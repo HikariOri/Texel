@@ -75,7 +75,7 @@ fn single_and_split_produce_the_same_chapter() {
         assert_eq!(report["stats"]["sections"], 2);
         let html = b.out("chapters/ch-one.html");
         assert_eq!(html.matches("<h1").count(), 1);
-        assert_eq!(html.matches("<h2").count(), 2);
+        assert_eq!(html.matches("<h2 id=").count(), 2);
         assert!(html.contains("href=\"#sec-b\"") && html.contains("href=\"#thm-demo\""));
         assert!(html.contains("id=\"sec-a\"") && html.contains("id=\"sec-b\""));
         assert!(!b.0.join("dist/html/pages/sec-a.html").exists());
@@ -172,7 +172,8 @@ fn cross_chapter_links_and_cached_edits() {
         "cross",
         &format!("{SPLIT}\n[[parts.chapters]]\nid='ch-two'\ntitle='导数'\nsource='two.md'\n"),
     );
-    let second = "# 导数\n\n引言。\n\n~~~md\n## 不是节\n~~~\n\n## 微分\n\n见 @thm-demo。\n";
+    let second =
+        "# 导数\n\n引言。\n\n~~~md\n## 不是节\n~~~\n\n## 微分\n\n见 @thm-demo 与 @sec-a。\n";
     b.write("two.md", second);
     b.write("a.md", &format!("{A}\n参见 @sec-ch-two-1。\n"));
     let report = b.run("build", true);
@@ -182,6 +183,16 @@ fn cross_chapter_links_and_cached_edits() {
     assert!(a.contains("href=\"ch-two.html#sec-ch-two-1\""));
     assert!(c.contains("href=\"ch-one.html#thm-demo\""));
     assert!(a.contains("data-backlink-from=\"sec-ch-two-1\""));
+    // A chapter page lists backlinks for all of its sections once, after the last section.
+    assert_eq!(a.matches("<aside class=\"tx-backlinks\"").count(), 1);
+    assert!(a.find("<aside class=\"tx-backlinks\"") > a.rfind("</article>"));
+    let external = a.split("<aside class=\"tx-backlinks\"").nth(1).unwrap();
+    let external = external.split("<details").next().unwrap();
+    for target in ["sec-a", "thm-demo"] {
+        let group = format!("data-backlink-group=\"{target}\"");
+        assert_eq!(external.matches(&group).count(), 1, "{target}");
+    }
+    assert!(a.contains("<a class=\"tx-backlink-target-link\" href=\"#sec-a\""));
     assert!(c.contains("引言。") && c.contains("2.1</span>微分"));
     assert!(!b.out("index.html").contains("auto-intro-"));
     for path in ["graph.json", "search.json", "symbols.json"] {

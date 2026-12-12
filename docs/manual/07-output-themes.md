@@ -47,10 +47,10 @@ MathJax 默认字体在 v1 为 `tex`，v2 为 `newcm`。KaTeX 的 `copy-tex` 支
 从仓库根使用已装好的 Node.js 及锁定依赖。若本地 pnpm 缓存已备齐，可先运行 `pnpm install --offline --frozen-lockfile`。发行包提供 `workers/math/render_math.mjs`，未附带 Node.js 和 `node_modules`。单独使用发行包时，可把 `TEXEL_MATH_WORKER` 指向已备好依赖的源码目录中的该脚本。
 
 ```sh
-texel build --project examples/demo --renderer mathjax --math-mode static
+texel build --project examples/textbook --renderer mathjax --math-mode static
 ```
 
-打开 `examples/demo/dist/html/index.html`。静态公式缓存在 `.texel/cache/math/`。需要预编译而缺少依赖时，构建会报错。仅运行 `check` 不能验证静态排版。
+打开 `examples/textbook/dist/html/index.html`。静态公式缓存在 `.texel/cache/math/`。需要预编译而缺少依赖时，构建会报错。仅运行 `check` 不能验证静态排版。
 
 ## 代码语法高亮
 

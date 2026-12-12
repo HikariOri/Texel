@@ -87,6 +87,9 @@ pub fn execute_notebook(
     cfg: &NotebookConfig,
     eval_cells: &[bool],
 ) -> Result<Vec<WorkerCellOutputs>, Vec<Diagnostic>> {
+    // The worker runs inside the project root, so a relative root would be applied twice.
+    let absolute_root = std::path::absolute(project_root).unwrap_or_else(|_| project_root.into());
+    let project_root = absolute_root.as_path();
     let cwd_rel = notebook_rel
         .rsplit_once('/')
         .map_or(".", |(parent, _)| parent);

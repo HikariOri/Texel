@@ -1,0 +1,11 @@
+# book.toml
+schema_version = 2
+
+[book]
+id = "analysis"
+title = "数学笔记"
+
+[[chapters]]
+id = "ch-limits"
+title = "极限"
+source = "limits.md"

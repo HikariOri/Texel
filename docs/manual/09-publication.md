@@ -20,7 +20,7 @@ texel serve --watch
 
 书籍若需要分部，在添加第一章前先用 `texel add part foundations --book algebra`，然后给每次 add chapter 指定 `--part foundations`。同一本书不能混用两种结构。新部和新章需要继续添加子项才能通过检查。空书可以先发布封面。附录按 A、B、C 排序，可手写索引、术语对照或资料页。
 
-`add section`、`add appendix`、`add blog` 可加 `--notebook`。代码执行依旧需要对项目根相对路径显式 trust 并传 `--execute`。单独导出时，未选中的 Notebook 只读取已保存内容。创建和添加支持 `--dry-run`，遇到已有同路径源文件会停止。完成的示例见 [library](../../examples/library)。
+`add section`、`add appendix`、`add blog` 可加 `--notebook`。代码执行依旧需要对项目根相对路径显式 trust 并传 `--execute`。单独导出时，未选中的 Notebook 只读取已保存内容。创建和添加支持 `--dry-run`，遇到已有同路径源文件会停止。完成的示例见 [site](../../examples/site)。
 
 ## 无需建站的三种用法
 
@@ -33,7 +33,7 @@ texel create posts --blog --collection
 texel add blog first --project posts
 ```
 
-[独立书](../../examples/textbook)无需指定 --book。单篇文章写在 index.md，首页直接展示正文。向单篇根添加第二篇后，首页自动变成文章列表。`--collection` 创建的集合即使仅有一篇也保留列表。见 [单篇](../../examples/article) 和 [集合](../../examples/posts)。
+[完整教材](../../examples/textbook)无需指定 --book。单篇文章写在 index.md，首页直接展示正文，见 [minimal-blog](../../examples/minimal-blog)。向单篇根添加第二篇后，首页自动变成文章列表。`--collection` 创建的集合即使仅有一篇也保留列表。
 
 ## 清单与外观
 
@@ -70,7 +70,7 @@ font = "newcm"
 mode = "dynamic"
 ```
 
-书籍在 [book.toml](../../examples/library/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、description 和 cover。文章在 [blog.toml](../../examples/library/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date（引号包围的 YYYY-MM-DD）、tags、summary 和 cover。日期倒序，同日按清单顺序，无日期在最后。
+书籍在 [book.toml](../../examples/site/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、description 和 cover。文章在 [blog.toml](../../examples/site/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date（引号包围的 YYYY-MM-DD）、tags、summary 和 cover。日期倒序，同日按清单顺序，无日期在最后。
 
 作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题与 v1 一致，academic 是 default 的兼容别名。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式和静态 KaTeX 需要浏览器访问锁定 CDN，详见[渲染依赖](07-output-themes.md#数学渲染)。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
 

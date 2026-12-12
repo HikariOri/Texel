@@ -32,8 +32,8 @@ texel add book algebra --project library
 texel add blog svd --project library
 texel create textbook --book
 texel create posts --blog --collection
-texel build --project examples/library
-texel build --project examples/library --blog svd
+texel build --project examples/site
+texel build --project examples/site --blog svd
 ```
 
 ## Quick Start
@@ -47,8 +47,8 @@ texel init my-notes
 texel build --project my-notes          # outputs to my-notes/dist/html
 texel serve --project my-notes --watch  # local preview server
 
-# Build the v1 Markdown and Notebook demo
-texel build --project examples/demo
+# Build the full example book (Markdown, Notebook, includes, figures)
+texel build --project examples/textbook
 ```
 
 ## Documentation
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
 | 📖 [User Manual](docs/manual/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics *(Chinese)* |
-| 🧪 [Demo Project](examples/demo/README.md) | v1 Markdown and Notebook examples |
+| 🧪 [Examples](examples/README.md) | Minimal book and blog, full textbook, multi-work site, with commands to reproduce each *(Chinese)* |
 | 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
 | 🏗 [Design Docs](docs/design) | PRD, architecture, tech stack, roadmap, testing |
 | 🧾 [ADRs](docs/adr) & [Milestone Reports](docs/milestones) | Architectural decisions and verification evidence |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust workspace: core · parser · compiler · render-html · cli
 workers/python Notebook execution worker (external process)
-examples/demo  v1 example project
+examples/      Four v2 examples, listed in examples/README.md
 site/          Documentation & live demo site (deployed to GitHub Pages by Texel)
 tests/         pytest, Playwright, and fixtures
 docs/          Manual, specifications, design docs, ADRs, milestone reports

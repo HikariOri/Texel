@@ -277,19 +277,23 @@ impl OutputBackend for HtmlBackend {
                         for block in &section.blocks {
                             render_block(w, block, &mut ctx);
                         }
-                        render_section_backlinks(
-                            w,
-                            config,
-                            resolved,
-                            section,
-                            &path,
-                            &backlinks_by_target,
-                            &previews,
-                            zh,
-                        );
                         w.raw("</section>\n");
                     }
                     w.raw("</article>\n");
+                    let owners: Vec<&str> = std::iter::once(chapter.id.as_str())
+                        .chain(chapter.sections.iter().map(|s| s.id.as_str()))
+                        .collect();
+                    render_page_backlinks(
+                        w,
+                        config,
+                        resolved,
+                        &owners,
+                        &chapter.id,
+                        &path,
+                        &backlinks_by_target,
+                        &previews,
+                        zh,
+                    );
                 });
                 artifacts.push(Artifact {
                     path,
@@ -1056,11 +1060,12 @@ fn render_section(
         w.text(if zh { "参考文献" } else { "References" });
         w.raw("</a>");
     }
-    render_section_backlinks(
+    render_page_backlinks(
         &mut w,
         config,
         resolved,
-        section,
+        &[section.id.as_str()],
+        &section.id,
         page_path,
         backlinks_by_target,
         previews,
@@ -2331,20 +2336,26 @@ fn render_backlink_card(
     w.raw("</li>\n");
 }
 
+/// Render one backlinks panel for a page.
+///
+/// `owners` are the structure IDs published on the page (a v1 section, or a chapter with its
+/// sections). Prose in those structures referring to objects on the same page is not listed;
+/// object relations on the same page are folded. `page_id` is the page itself and gets no anchor.
 #[allow(clippy::too_many_arguments)]
-fn render_section_backlinks(
+fn render_page_backlinks(
     w: &mut HtmlWriter,
     config: &Config,
     resolved: &ResolvedBook,
-    section: &SectionIr,
+    owners: &[&str],
+    page_id: &str,
     page_path: &str,
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
     previews: &PreviewIndex,
     zh: bool,
 ) {
-    let mut targets: Vec<&str> = vec![section.id.as_str()];
+    let mut targets: Vec<&str> = owners.to_vec();
     for sym in resolved.symbols.values() {
-        if sym.section.as_deref() == Some(section.id.as_str()) && sym.id != section.id {
+        if sym.section.as_deref().is_some_and(|s| owners.contains(&s)) {
             targets.push(sym.id.as_str());
         }
     }
@@ -2363,7 +2374,7 @@ fn render_section_backlinks(
                     .unwrap_or(&bl.from_href);
                 if from_page != page_path {
                     external_groups.entry(target).or_default().push(bl);
-                } else if bl.from != section.id && bl.from != bl.target {
+                } else if !owners.contains(&bl.from.as_str()) && bl.from != bl.target {
                     local_groups.entry(target).or_default().push(bl);
                 }
             }
@@ -2373,11 +2384,9 @@ fn render_section_backlinks(
         return;
     }
 
-    let chapter = page_path.starts_with("chapters/");
-    w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n");
-    w.raw(if chapter { "<h3>" } else { "<h2>" });
+    w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n<h2>");
     w.text(if zh { "反向链接" } else { "Backlinks" });
-    w.raw(if chapter { "</h3>\n" } else { "</h2>\n" });
+    w.raw("</h2>\n");
 
     if !external_groups.is_empty() {
         for (target, list) in &external_groups {
@@ -2385,7 +2394,7 @@ fn render_section_backlinks(
             w.attr_val(target);
             w.raw("\">\n<div class=\"tx-backlink-group-head\">");
             let label = format_target_label(config, resolved, target, zh);
-            if *target != section.id {
+            if *target != page_id {
                 w.raw("<a class=\"tx-backlink-target-link\" href=\"#");
                 w.attr_val(target);
                 w.raw("\">");

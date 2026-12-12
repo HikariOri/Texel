@@ -32,8 +32,8 @@ texel add book algebra --project library
 texel add blog svd --project library
 texel create textbook --book
 texel create posts --blog --collection
-texel build --project examples/library
-texel build --project examples/library --blog svd
+texel build --project examples/site
+texel build --project examples/site --blog svd
 ```
 
 ## 快速开始
@@ -47,8 +47,8 @@ texel init my-notes
 texel build --project my-notes          # 输出 my-notes/dist/html
 texel serve --project my-notes --watch  # 本机预览
 
-# 编译 v1 的 Markdown 和 Notebook 示例
-texel build --project examples/demo
+# 编译完整示例书（Markdown、Notebook、分层引入、图表）
+texel build --project examples/textbook
 ```
 
 ## 文档
@@ -57,7 +57,7 @@ texel build --project examples/demo
 |---|---|
 | 🌐 [在线文档与完整 Demo](https://hikariori.github.io/Texel/) | 由 Texel 自身编译并自动发布至 GitHub Pages 的项目介绍、使用说明与交互式 Demo（`site/`） |
 | 📖 [使用手册](docs/manual/README.md) | 安装、配置、语法、Notebook、图谱、命令参考、诊断码 |
-| 🧪 [Demo 项目](examples/demo/README.md) | v1 的 Markdown 与 Notebook 示例 |
+| 🧪 [示例](examples/README.md) | 最小书籍与博客、完整教材、多作品站点，附可复现的命令 |
 | 📐 [规范](docs/spec) | 语言 / 配置 / IR / 图谱 / Notebook / 编号 / 引用 / 扩展 |
 | 🏗 [设计](docs/design) | PRD、架构、技术栈、路线图、测试 |
 | 🧾 [ADR](docs/adr) 与 [里程碑报告](docs/milestones) | 决策与验收证据 |
@@ -68,7 +68,7 @@ texel build --project examples/demo
 ```
 crates/        Rust 工作区：core · parser · compiler · render-html · cli
 workers/python Notebook 执行 worker（外部进程）
-examples/demo  v1 示例项目
+examples/      四个 v2 示例，目录见 examples/README.md
 site/          在线文档与综合 Demo 站点（由 Texel 编译并发布到 GitHub Pages）
 tests/         pytest、Playwright 与 fixtures
 docs/          手册、规范、设计、ADR、里程碑报告

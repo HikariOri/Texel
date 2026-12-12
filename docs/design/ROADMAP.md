@@ -41,4 +41,8 @@
 
 - [x] 03a、12、13、20　核对各清单字段、公式编号和浏览器依赖。帮助与手册选项纳入自动验收，集合参数限制为博客。见 [ADR 0027](../adr/0027-verified-reference.md)、[任务清单](../milestones/m13/TASKS.md)与[验收记录](../milestones/m13/REPORT.md)。
 
+## M14　示例重建与持续验证
+
+- [x] 21、22　旧示例替换为 `minimal-book`、`minimal-blog`、`textbook`、`site` 四个 v2 示例。[示例目录](../../examples/README.md)中的命令由测试逐条运行，浏览器断言迁移到新示例。见 [ADR 0028](../adr/0028-example-catalogue.md)、[任务清单](../milestones/m14/TASKS.md)与[验收记录](../milestones/m14/REPORT.md)。
+
 下一阶段建议处理待办 22、21，重整示例目录并对照示例入口持续验证构建、导航与展示。

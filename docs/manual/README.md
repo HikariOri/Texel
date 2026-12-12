@@ -14,4 +14,4 @@ Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用�
 | [08 诊断码](08-diagnostics.md) | 错误与警告码速查 |
 | [09 项目、书籍与博客](09-publication.md) | v2 多作品、[一章一页](09-publication.md#一章一页)、[分层引入](09-publication.md#用-markdown-引入章和节)、选择发布、跨作品引用与迁移 |
 
-完整示例见 [`examples/demo`](../../examples/demo/README.md)。设计与规范文档在 [`docs/spec`](../spec) 与 [`docs/design`](../design)。
+各示例的用途与命令见[示例目录](../../examples/README.md)。设计与规范文档在 [`docs/spec`](../spec) 与 [`docs/design`](../design)。

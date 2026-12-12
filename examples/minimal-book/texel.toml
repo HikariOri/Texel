@@ -1,0 +1,9 @@
+# texel.toml
+schema_version = 2
+
+[project]
+kind = "book"
+title = "数学笔记"
+
+[math]
+renderer = "katex"

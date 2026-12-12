@@ -9,9 +9,9 @@
 ## 执行
 
 ```
-# 在仓库根先审阅 examples/demo/notes/ftc.ipynb，再决定是否执行
-texel trust notes/ftc.ipynb --project examples/demo
-texel build --project examples/demo --execute
+# 在仓库根先审阅 examples/textbook/analysis/ftc.ipynb，再决定是否执行
+texel trust analysis/ftc.ipynb --project examples/textbook
+texel build --project examples/textbook --execute
 ```
 
 - 信任记录保存在 `.texel/trust.json`，绑定项目根、文件相对路径与代码单元格指纹。移动文件或修改代码、代码单元格 ID、顺序或有效的 `eval` 设置后需重新信任。只改保存的输出不会改变授权。未信任时 `--execute` 报 `E0501`。

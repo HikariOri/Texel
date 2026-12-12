@@ -1,0 +1,8 @@
+schema_version = 2
+
+[project]
+kind = "blog"
+title = "欧拉恒等式"
+
+[math]
+renderer = "katex"
