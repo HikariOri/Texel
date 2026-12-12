@@ -21,7 +21,7 @@
 - [x] M7　v2 清单与 create/add，ADR 0019–0020。
 - [x] M8　独立书、文章、集合和选择发布，ADR 0021。
 - [x] M9　跨作品引用和未收录预览，ADR 0022。
-- [x] M10　Academic 与 NewCM，ADR 0023–0024。
+- [x] M10　沿用 v1 默认主题与支持 NewCM，ADR 0023–0024。
 - [ ] Future　Graph 交互与视觉重构，方案另议。本轮只适配作品 ID 和发布范围。
 
 [使用示例](../manual/09-publication.md)

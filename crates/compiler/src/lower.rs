@@ -1008,6 +1008,13 @@ fn extract_relations(attrs: &[Attr]) -> Vec<Relation> {
 }
 
 pub fn plain_inline_text(inlines: &[Inline]) -> String {
+    inline_text_with_labels(inlines, &std::collections::BTreeMap::new())
+}
+
+pub fn inline_text_with_labels(
+    inlines: &[Inline],
+    labels: &std::collections::BTreeMap<&SourceSpan, String>,
+) -> String {
     let mut out = String::new();
     for inline in inlines {
         match &inline.value {
@@ -1017,9 +1024,13 @@ pub fn plain_inline_text(inlines: &[Inline]) -> String {
             | InlineKind::Strong { children }
             | InlineKind::Strike { children }
             | InlineKind::Link { children, .. }
-            | InlineKind::Image { children, .. } => out.push_str(&plain_inline_text(children)),
+            | InlineKind::Image { children, .. } => {
+                out.push_str(&inline_text_with_labels(children, labels))
+            }
             InlineKind::SoftBreak | InlineKind::HardBreak => out.push(' '),
-            InlineKind::Reference { raw } | InlineKind::Citation { raw } => out.push_str(raw),
+            InlineKind::Reference { raw } | InlineKind::Citation { raw } => {
+                out.push_str(labels.get(&inline.span).unwrap_or(raw))
+            }
             InlineKind::FootnoteRef { .. } | InlineKind::TaskMarker { .. } => {}
         }
     }

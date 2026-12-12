@@ -15,7 +15,7 @@ const CSP_MATH_CDN: &str = "default-src 'self'; script-src 'self' https://cdn.js
 pub struct HtmlBackend;
 
 impl OutputBackend for HtmlBackend {
-    fn previews(&self, c: &Config, b: &ResolvedBook) -> BTreeMap<String, String> {
+    fn previews(&self, c: &Config, b: &ResolvedBook, at_root: bool) -> PreviewIndex {
         let refs = b.refs.iter().map(|x| (x.occurrence.as_str(), x)).collect();
         let cites = b
             .citations
@@ -35,8 +35,8 @@ impl OutputBackend for HtmlBackend {
             &build_backlinks_map(&b.graph),
             &bibs,
             c.project.language.starts_with("zh"),
+            at_root,
         )
-        .by_id
     }
     fn landing(
         &self,
@@ -128,8 +128,10 @@ impl OutputBackend for HtmlBackend {
             &backlinks_by_target,
             &inline_bibs,
             zh,
+            config.publication.as_ref().is_some_and(|m| m.article),
         );
         if let Some(m) = &config.publication {
+            previews.by_span.extend(m.backlink_html.iter().cloned());
             previews.by_id.extend(m.preview_html.clone())
         }
         let previews_json = serde_json::to_string(&previews.by_id)
@@ -295,8 +297,8 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .map(|b| format!("{b:02x}"))
         .collect();
     let payload = serde_json::json!({
-        "schema": 4,"publication": &config.publication,
-        "navigation":config.publication.as_ref().map(|_|resolved.book.parts.iter().flat_map(|p|&p.chapters).map(|c|(&c.title,c.sections.iter().map(|s|(&s.id,&s.title)).collect::<Vec<_>>())).collect::<Vec<_>>()),
+        "schema": 7,
+        "publication": &config.publication,
         "title": &config.project.title,
         "language": &config.project.language,
         "renderer": &config.math.renderer,
@@ -833,7 +835,7 @@ fn render_section(
         w.raw("<a href=\"../index.html\">");
         w.text(&config.project.title);
         w.raw("</a>");
-        if config.publication.is_none() || part.id != BODY_PART {
+        if config.publication.is_none() || !matches!(part.id.as_str(), BODY_PART | BACK_PART) {
             w.raw(" / <a href=\"../parts/");
             w.attr_val(&part.id);
             w.raw(".html\">");
@@ -849,39 +851,6 @@ fn render_section(
     w.raw("</span>");
     write_nav_tools(&mut w, root, Some(&section.id), zh);
     w.raw("</nav>");
-    if config.theme.name == "academic" {
-        w.raw("<nav class=\"tx-side\" aria-label=\"Contents\">");
-        if post {
-            w.text(&config.project.title);
-        } else {
-            for p in &resolved.book.parts {
-                if p.id != BODY_PART {
-                    w.raw("<strong>");
-                    w.text(&p.title);
-                    w.raw("</strong>");
-                }
-                for ch in &p.chapters {
-                    if p.id != BACK_PART {
-                        w.raw("<div>");
-                        w.text(&ch.title);
-                        w.raw("</div>");
-                    }
-                    for sec in &ch.sections {
-                        w.raw("<a href=\"");
-                        w.attr_val(&format!("{}.html", sec.id));
-                        w.raw("\"");
-                        if sec.id == section.id {
-                            w.raw(" aria-current=\"page\"");
-                        }
-                        w.raw(">");
-                        w.text(&sec.title);
-                        w.raw("</a>");
-                    }
-                }
-            }
-        }
-        w.raw("</nav>");
-    }
     w.raw("\n<article data-section-id=\"");
     w.attr_val(&section.id);
     w.raw("\">\n");
@@ -1217,27 +1186,6 @@ struct RenderCtx<'a> {
     preview_mode: bool,
 }
 
-struct PreviewIndex {
-    by_id: BTreeMap<String, String>,
-    by_span: Vec<(SourceSpan, String)>,
-}
-
-impl PreviewIndex {
-    fn find_span_html(&self, span: &SourceSpan) -> Option<&str> {
-        self.by_span
-            .iter()
-            .filter(|(s, html)| {
-                s.source == span.source
-                    && s.cell == span.cell
-                    && s.start <= span.start
-                    && span.end <= s.end
-                    && !html.trim().is_empty()
-            })
-            .min_by_key(|(s, _)| s.end.saturating_sub(s.start))
-            .map(|(_, html)| html.as_str())
-    }
-}
-
 fn resolve_backlink_html<'a>(bl: &Backlink, previews: &'a PreviewIndex) -> Option<&'a str> {
     let occ = bl.occurrences.first();
     let prefer_span = matches!(bl.kind.as_str(), "references" | "cites" | "proves");
@@ -1266,6 +1214,7 @@ fn build_previews_map(
     backlinks_by_target: &BTreeMap<String, Vec<Backlink>>,
     inline_bibs: &BTreeMap<&str, &BibliographyOutput>,
     zh: bool,
+    at_root: bool,
 ) -> PreviewIndex {
     let mut previews = PreviewIndex {
         by_id: BTreeMap::new(),
@@ -1275,7 +1224,7 @@ fn build_previews_map(
         for chapter in &part.chapters {
             for section in &chapter.sections {
                 let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
-                let page_path = if config.publication.as_ref().is_some_and(|m| m.article) {
+                let page_path = if at_root {
                     "index.html".into()
                 } else {
                     format!("pages/{}.html", section.id)
@@ -1431,7 +1380,11 @@ fn render_block_collect(
                     let mut fw = HtmlWriter::new();
                     fw.raw("<figure class=\"tx-figure tx-figure-align-center\">\n<img data-tx-asset=\"assets/");
                     fw.attr_val(&fig.asset);
-                    fw.raw("\" src=\"../assets/");
+                    fw.raw(if ctx.page_path == "index.html" {
+                        "\" src=\"assets/"
+                    } else {
+                        "\" src=\"../assets/"
+                    });
                     fw.attr_val(&fig.asset);
                     fw.raw("\" alt=\"");
                     fw.attr_val(&fig.alt);
@@ -1909,7 +1862,9 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                 title,
                 children,
             } => {
-                if is_safe_url(destination) {
+                if ctx.preview_mode {
+                    render_inlines(w, children, ctx);
+                } else if is_safe_url(destination) {
                     w.raw("<a href=\"");
                     w.attr_val(destination);
                     w.raw("\"");

@@ -113,13 +113,23 @@ fn cross() {
     let src = f.0.join("site/books/algebra/chapters/space.md");
     fs::write(
         &src,
-        "::: theorem {#thm-a}\nSpectral $x^2$\n:::\n\nHiddenParagraph @ref(svd::thm-a)",
+        "::: theorem {#thm-a}\nSpectral $x^2$\n:::\n\nHiddenParagraph @ref(svd::thm-a) ![Matrix](matrix.svg)",
     )
     .unwrap();
     let post = f.0.join("site/blog/svd/index.md");
     fs::write(
+        f.0.join("site/blog/svd/plot.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="3"/></svg>"#,
+    )
+    .unwrap();
+    fs::write(
+        f.0.join("site/books/algebra/chapters/matrix.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>"#,
+    )
+    .unwrap();
+    fs::write(
         &post,
-        "::: theorem {#thm-a}\nLocal\n:::\n\n@ref(algebra::thm-a) and @thm-a",
+        "::: theorem {#thm-a}\nLocal\n:::\n\n@ref(algebra::thm-a) and @thm-a ![Plot](plot.svg)",
     )
     .unwrap();
     fs::write(
@@ -132,6 +142,11 @@ fn cross() {
         f.read("site/dist/html/articles/svd/index.html")
             .contains("../../books/algebra/pages/space.html#thm-a")
     );
+    assert!(!f.read("site/dist/html/search.json").contains("@ref("));
+    let book = f.read("site/dist/html/books/algebra/pages/space.html");
+    let article = f.read("site/dist/html/articles/svd/index.html");
+    assert!(book.contains("alt=\"Plot\"") && !book.contains("@ref("));
+    assert!(article.contains("alt=\"Matrix\"") && !article.contains("@ref("));
     f.run("build --project site --blog svd", true);
     let html = f.read("site/dist/articles/svd/index.html");
     assert!(html.contains("aria-disabled=\"true\"") && !html.contains("space.html"));
@@ -152,7 +167,7 @@ fn cross() {
     f.run("build --project site --blog svd", false);
 }
 #[test]
-fn academic() {
+fn newcm_with_v1_theme() {
     let f = Fixture::new("academic");
     f.run("create post --blog", true);
     fs::write(
@@ -167,10 +182,10 @@ fn academic() {
         f.read("post/dist/html/index.html")
             .contains("data-math-font=\"newcm\"")
     );
-    assert!(
-        f.read("post/dist/html/assets/theme.css")
-            .contains("Theme: academic")
-    );
+    assert!(f.read("post/texel.toml").contains("name = \"default\""));
+    let default_css = f.read("post/dist/html/assets/theme.css");
+    f.run("build --project post --theme academic", true);
+    assert_eq!(default_css, f.read("post/dist/html/assets/theme.css"));
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SourceSpan {
     pub source: String,
     pub cell: Option<String>,
@@ -633,9 +633,31 @@ pub fn valid_target(s: &str) -> bool {
     valid_id(s) || QualifiedId::parse(s).is_some()
 }
 
+#[derive(Default)]
+pub struct PreviewIndex {
+    pub by_id: BTreeMap<String, String>,
+    pub by_span: Vec<(SourceSpan, String)>,
+}
+
+impl PreviewIndex {
+    pub fn find_span_html(&self, span: &SourceSpan) -> Option<&str> {
+        self.by_span
+            .iter()
+            .filter(|(s, html)| {
+                s.source == span.source
+                    && s.cell == span.cell
+                    && s.start <= span.start
+                    && span.end <= s.end
+                    && !html.trim().is_empty()
+            })
+            .min_by_key(|(s, _)| s.end.saturating_sub(s.start))
+            .map(|(_, html)| html.as_str())
+    }
+}
+
 pub trait OutputBackend {
-    fn previews(&self, _c: &crate::Config, _b: &ResolvedBook) -> BTreeMap<String, String> {
-        BTreeMap::new()
+    fn previews(&self, _c: &crate::Config, _b: &ResolvedBook, _at_root: bool) -> PreviewIndex {
+        PreviewIndex::default()
     }
     fn landing(
         &self,

@@ -292,14 +292,12 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         "project" => (),
         _ => return Err(bad("项目类型与清单不匹配")),
     }
-    for (key, field, default) in [("math", "font", "newcm"), ("theme", "name", "academic")] {
-        t.entry(key)
-            .or_insert(Value::Table(Table::new()))
-            .as_table_mut()
-            .ok_or_else(|| bad("无效主题或字体配置"))?
-            .entry(field)
-            .or_insert(Value::String(default.into()));
-    }
+    t.entry("math")
+        .or_insert(Value::Table(Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| bad("无效数学配置"))?
+        .entry("font")
+        .or_insert(Value::String("newcm".into()));
     let mut cfg = config(&t, r)?;
     let mut home = Publication {
         description: desc,
@@ -650,7 +648,7 @@ pub(super) fn run(
     if r.mode == BuildMode::Build {
         // A static reader has no MathJax runtime. Compile the referenced works' math
         // without ever running notebook cells or publishing their pages.
-        let static_sources: BTreeSet<_> = resolved
+        let mut static_sources: BTreeSet<_> = resolved
             .iter()
             .filter(|(w, _, _)| {
                 r.selection.includes(&w.meta) && w.config.math.mode == MathMode::Static
@@ -659,6 +657,23 @@ pub(super) fn run(
             .flat_map(|x| &x.items)
             .filter_map(|i| QualifiedId::parse(&i.target).map(|q| q.work.0))
             .collect();
+        let static_readers: BTreeSet<_> = resolved
+            .iter()
+            .filter(|(w, _, _)| {
+                r.selection.includes(&w.meta) && w.config.math.mode == MathMode::Static
+            })
+            .map(|(w, _, _)| w.meta.id.as_str())
+            .collect();
+        for (w, b, _) in &resolved {
+            if r.selection.includes(&w.meta)
+                && b.graph.edges.iter().any(|e| {
+                    e.to.split_once("::")
+                        .is_some_and(|(dst, _)| static_readers.contains(dst))
+                })
+            {
+                static_sources.insert(w.meta.id.clone());
+            }
+        }
         for (w, b, _) in &mut resolved {
             if static_sources.contains(&w.meta.id)
                 && (!r.selection.includes(&w.meta) || w.config.math.mode != MathMode::Static)
@@ -832,50 +847,103 @@ fn attach_previews(
     }
     let mut previews = BTreeMap::new();
     let mut assets = BTreeMap::new();
+    // Backlink snippets are rendered in the source work's symbol context, but
+    // image URLs must be relative to the receiving page (article or book).
+    let destinations: BTreeMap<_, _> = works
+        .iter()
+        .filter(|(w, _, _)| sel.includes(&w.meta))
+        .map(|(w, _, _)| (w.meta.id.clone(), w.meta.article))
+        .collect();
+    let mut incoming: BTreeMap<String, Vec<(SourceSpan, String)>> = BTreeMap::new();
     for (w, b, store) in works.iter() {
-        let Some(ids) = wanted.get(&WorkId(w.meta.id.clone())) else {
-            continue;
-        };
+        let targets = wanted.get(&WorkId(w.meta.id.clone()));
+        let mut requests = [Vec::new(), Vec::new()];
+        if sel.includes(&w.meta) {
+            for edge in &b.graph.edges {
+                if let Some((dst, _)) = edge.to.split_once("::")
+                    && let Some(&root) = destinations.get(dst)
+                    && let Some(occ) = edge.occurrences.first()
+                {
+                    requests[usize::from(root)].push((dst, &occ.span, edge.from.as_str()));
+                }
+            }
+        }
         let mut cfg = w.config.clone();
         if !b.precompiled_math.is_empty() {
             cfg.math.mode = MathMode::Static;
         }
-        let mut html = backend.previews(&cfg, b);
-        for item in b.search.items.iter().filter(|i| ids.contains(&i.id)) {
-            let mut info = item.clone();
-            info.href.clear();
-            info.text.clear();
-            info.id = format!("{}::{}", w.meta.id, item.id);
-            let mut ctx = format!(
-                "{} · {}",
-                w.meta.title,
-                item.context.as_deref().unwrap_or(&item.id)
-            );
-            if !sel.includes(&w.meta) {
-                ctx.push_str(if w.config.project.language.starts_with("zh") {
-                    " · 此内容未包含在当前编译版本中，仅提供预览，无法跳转。"
-                } else {
-                    " · Not included in this edition. Preview only."
-                });
+        for (depth, links) in requests.into_iter().enumerate() {
+            let at_root = depth == 1;
+            let ids = targets.filter(|_| at_root == w.meta.article);
+            if ids.is_none() && links.is_empty() {
+                continue;
             }
-            info.context = Some(ctx);
-            let body = html.remove(&item.id).unwrap_or_default();
-            if !body.is_empty() {
-                info.preview.clear();
-            }
-            let ids = preview_assets(&body).map(str::to_owned).collect::<Vec<_>>();
-            for id in &ids {
-                if let Some(data) = store.files.get(id) {
-                    assets.insert(id.clone(), data.clone());
+            let mut index = backend.previews(&cfg, b, at_root);
+            for (dst, span, from) in links {
+                if let Some(body) = index
+                    .find_span_html(span)
+                    .or_else(|| index.by_id.get(from).map(String::as_str))
+                {
+                    for id in preview_assets(body) {
+                        if let Some(data) = store.files.get(id) {
+                            assets.entry(id.to_owned()).or_insert_with(|| data.clone());
+                        }
+                    }
+                    incoming
+                        .entry(dst.to_owned())
+                        .or_default()
+                        .push((span.clone(), body.to_owned()));
                 }
             }
-            previews.insert(info.id.clone(), (info, body, ids));
+            let Some(ids) = ids else { continue };
+            let html = &mut index.by_id;
+            for item in b.search.items.iter().filter(|i| ids.contains(&i.id)) {
+                let mut info = item.clone();
+                info.href.clear();
+                info.text.clear();
+                info.id = format!("{}::{}", w.meta.id, item.id);
+                let mut ctx = format!(
+                    "{} · {}",
+                    w.meta.title,
+                    item.context.as_deref().unwrap_or(&item.id)
+                );
+                if !sel.includes(&w.meta) {
+                    ctx.push_str(if w.config.project.language.starts_with("zh") {
+                        " · 此内容未包含在当前编译版本中，仅提供预览，无法跳转。"
+                    } else {
+                        " · Not included in this edition. Preview only."
+                    });
+                }
+                info.context = Some(ctx);
+                let body = html.remove(&item.id).unwrap_or_default();
+                if !body.is_empty() {
+                    info.preview.clear();
+                }
+                let ids = preview_assets(&body).map(str::to_owned).collect::<Vec<_>>();
+                for id in &ids {
+                    if let Some(data) = store.files.get(id) {
+                        assets.insert(id.clone(), data.clone());
+                    }
+                }
+                previews.insert(info.id.clone(), (info, body, ids));
+            }
         }
     }
     for (w, b, store) in works {
         let Some(m) = &mut w.config.publication else {
             continue;
         };
+        m.backlink_html = incoming.remove(&w.meta.id).unwrap_or_default();
+        for (_, html) in &m.backlink_html {
+            for id in preview_assets(html) {
+                if let Some(data) = assets.get(id) {
+                    store
+                        .files
+                        .entry(id.to_owned())
+                        .or_insert_with(|| data.clone());
+                }
+            }
+        }
         for item in b.refs.iter().flat_map(|r| &r.items) {
             if let Some((info, body, ids)) = previews.get(&item.target) {
                 m.preview_items.insert(item.target.clone(), info.clone());

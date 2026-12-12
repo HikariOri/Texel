@@ -225,7 +225,7 @@ impl Create {
         d["project"] = Item::Table(p);
         d["math"]["renderer"] = value("mathjax");
         d["math"]["font"] = value("newcm");
-        d["theme"]["name"] = value("academic");
+        d["theme"]["name"] = value("default");
         let mut files = vec![];
         if self.book {
             files.push(("book.toml".into(), book(&id, title)))

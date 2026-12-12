@@ -1,6 +1,6 @@
 //! Knowledge graph construction, Tarjan SCC cycle detection (W0601), backlinks, local BFS, and offline search index.
 
-use crate::lower::plain_inline_text;
+use crate::lower::inline_text_with_labels;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use texel_core::*;
 
@@ -26,6 +26,25 @@ pub fn build_graph_and_search(
         .iter()
         .map(|c| (c.occurrence.as_str(), c))
         .collect();
+
+    // Search and plain fallback snippets use the labels the reader actually sees.
+    // Match by source span to leave identical-looking inline code untouched.
+    let sep = if zh { "、" } else { ", " };
+    let mut labels = BTreeMap::new();
+    for r in refs {
+        labels.insert(
+            &r.span,
+            r.items
+                .iter()
+                .map(|i| i.label.as_str())
+                .collect::<Vec<_>>()
+                .join(sep),
+        );
+    }
+    for c in citations {
+        labels.insert(&c.span, c.text.clone());
+    }
+    let text = ReaderText(labels);
 
     // Map each section -> (part_id, chapter_id) and collect bibliography node info.
     let mut section_parents: BTreeMap<String, (String, String)> = BTreeMap::new();
@@ -142,6 +161,7 @@ pub fn build_graph_and_search(
                 let mut ref_ordinal = 0usize;
                 let mut cite_ordinal = 0usize;
                 let mut walker = GraphWalker {
+                    text: &text,
                     section_id: &section.id,
                     section_label: &sec_label,
                     config,
@@ -160,7 +180,7 @@ pub fn build_graph_and_search(
                 };
                 walker.walk_blocks(&section.blocks, &section.id);
 
-                let sec_text = collect_blocks_plain_text(&section.blocks);
+                let sec_text = text.blocks(&section.blocks);
                 text_by_id.insert(section.id.clone(), sec_text);
             }
         }
@@ -250,6 +270,7 @@ pub fn build_graph_and_search(
 }
 
 struct GraphWalker<'a> {
+    text: &'a ReaderText<'a>,
     section_id: &'a str,
     section_label: &'a str,
     config: &'a Config,
@@ -301,7 +322,7 @@ impl GraphWalker<'_> {
             if let BlockKind::Heading { level, children } = &block.value
                 && *level >= 2
             {
-                let heading_text = normalize_whitespace(&plain_inline_text(children));
+                let heading_text = normalize_whitespace(&self.text.inlines(children));
                 if !heading_text.is_empty() {
                     self.current_heading = Some(heading_text);
                 }
@@ -318,7 +339,7 @@ impl GraphWalker<'_> {
                         snippet: block.meta.title.clone(),
                     },
                 );
-                let plain = collect_block_plain_text(block);
+                let plain = self.text.block(block);
                 self.text_by_id.insert(id.clone(), plain);
                 if !matches!(block.value, BlockKind::Heading { level: 1, .. }) {
                     let ctx = if matches!(block.value, BlockKind::Heading { .. }) {
@@ -340,7 +361,7 @@ impl GraphWalker<'_> {
                 .filter(|t| !t.trim().is_empty())
                 .map(|t| truncate_chars(&normalize_whitespace(t), 140))
                 .or_else(|| {
-                    let s = normalize_whitespace(&collect_block_plain_text(block));
+                    let s = normalize_whitespace(&self.text.block(block));
                     (!s.is_empty()).then(|| truncate_chars(&s, 140))
                 });
 
@@ -354,7 +375,7 @@ impl GraphWalker<'_> {
             match &block.value {
                 BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
                     let snip =
-                        truncate_chars(&normalize_whitespace(&plain_inline_text(children)), 140);
+                        truncate_chars(&normalize_whitespace(&self.text.inlines(children)), 140);
                     self.walk_inlines(
                         children,
                         block_owner,
@@ -368,7 +389,7 @@ impl GraphWalker<'_> {
                     ..
                 } => {
                     let cap_snip =
-                        truncate_chars(&normalize_whitespace(&plain_inline_text(caption)), 140);
+                        truncate_chars(&normalize_whitespace(&self.text.inlines(caption)), 140);
                     self.walk_inlines(
                         caption,
                         block_owner,
@@ -376,13 +397,13 @@ impl GraphWalker<'_> {
                     );
                     for cell in header {
                         let s =
-                            truncate_chars(&normalize_whitespace(&plain_inline_text(cell)), 140);
+                            truncate_chars(&normalize_whitespace(&self.text.inlines(cell)), 140);
                         self.walk_inlines(cell, block_owner, (!s.is_empty()).then_some(s.as_str()));
                     }
                     for row in rows {
                         for cell in row {
                             let s = truncate_chars(
-                                &normalize_whitespace(&plain_inline_text(cell)),
+                                &normalize_whitespace(&self.text.inlines(cell)),
                                 140,
                             );
                             self.walk_inlines(
@@ -395,7 +416,7 @@ impl GraphWalker<'_> {
                 }
                 BlockKind::Figure { caption, .. } => {
                     let snip =
-                        truncate_chars(&normalize_whitespace(&plain_inline_text(caption)), 140);
+                        truncate_chars(&normalize_whitespace(&self.text.inlines(caption)), 140);
                     self.walk_inlines(
                         caption,
                         block_owner,
@@ -406,7 +427,7 @@ impl GraphWalker<'_> {
                     caption, figures, ..
                 } => {
                     let snip =
-                        truncate_chars(&normalize_whitespace(&plain_inline_text(caption)), 140);
+                        truncate_chars(&normalize_whitespace(&self.text.inlines(caption)), 140);
                     self.walk_inlines(
                         caption,
                         block_owner,
@@ -425,7 +446,7 @@ impl GraphWalker<'_> {
                                     snippet: fig.meta.title.clone(),
                                 },
                             );
-                            let txt = normalize_whitespace(&plain_inline_text(&fig.caption));
+                            let txt = normalize_whitespace(&self.text.inlines(&fig.caption));
                             self.text_by_id.insert(
                                 fid.clone(),
                                 if txt.is_empty() { fig.alt.clone() } else { txt },
@@ -437,7 +458,7 @@ impl GraphWalker<'_> {
                             block_owner
                         };
                         let fig_snip = truncate_chars(
-                            &normalize_whitespace(&plain_inline_text(&fig.caption)),
+                            &normalize_whitespace(&self.text.inlines(&fig.caption)),
                             140,
                         );
                         self.record_relations(
@@ -986,84 +1007,89 @@ fn kind_display_label<'a>(kind: &'a str, config: &'a Config, zh: bool) -> &'a st
     }
 }
 
-fn collect_blocks_plain_text(blocks: &[BlockIr]) -> String {
-    let mut parts = Vec::new();
-    for b in blocks {
-        let s = collect_block_plain_text(b);
-        if !s.trim().is_empty() {
-            parts.push(s);
-        }
+struct ReaderText<'a>(BTreeMap<&'a SourceSpan, String>);
+impl ReaderText<'_> {
+    fn inlines(&self, items: &[Inline]) -> String {
+        inline_text_with_labels(items, &self.0)
     }
-    parts.join(" ")
-}
+    fn blocks(&self, blocks: &[BlockIr]) -> String {
+        let mut parts = Vec::new();
+        for b in blocks {
+            let s = self.block(b);
+            if !s.trim().is_empty() {
+                parts.push(s);
+            }
+        }
+        parts.join(" ")
+    }
 
-fn collect_block_plain_text(block: &BlockIr) -> String {
-    match &block.value {
-        BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
-            plain_inline_text(children)
-        }
-        BlockKind::Environment { body, .. } => {
-            let mut buf = String::new();
-            if let Some(t) = &block.meta.title {
-                buf.push_str(t);
-                buf.push(' ');
+    fn block(&self, block: &BlockIr) -> String {
+        match &block.value {
+            BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
+                self.inlines(children)
             }
-            buf.push_str(&collect_blocks_plain_text(body));
-            buf
-        }
-        BlockKind::Equation { tex } => tex.trim().to_owned(),
-        BlockKind::Figure { alt, caption, .. } => {
-            let cap = plain_inline_text(caption);
-            if cap.trim().is_empty() {
-                alt.clone()
-            } else {
-                cap
+            BlockKind::Environment { body, .. } => {
+                let mut buf = String::new();
+                if let Some(t) = &block.meta.title {
+                    buf.push_str(t);
+                    buf.push(' ');
+                }
+                buf.push_str(&self.blocks(body));
+                buf
             }
-        }
-        BlockKind::FigureGroup {
-            caption, figures, ..
-        } => {
-            let mut parts = vec![plain_inline_text(caption)];
-            for f in figures {
-                let c = plain_inline_text(&f.caption);
-                parts.push(if c.trim().is_empty() {
-                    f.alt.clone()
+            BlockKind::Equation { tex } => tex.trim().to_owned(),
+            BlockKind::Figure { alt, caption, .. } => {
+                let cap = self.inlines(caption);
+                if cap.trim().is_empty() {
+                    alt.clone()
                 } else {
-                    c
-                });
-            }
-            parts.join(" ")
-        }
-        BlockKind::Table {
-            caption,
-            header,
-            rows,
-            ..
-        } => {
-            let mut parts = vec![plain_inline_text(caption)];
-            for c in header {
-                parts.push(plain_inline_text(c));
-            }
-            for r in rows {
-                for c in r {
-                    parts.push(plain_inline_text(c));
+                    cap
                 }
             }
-            parts.join(" ")
+            BlockKind::FigureGroup {
+                caption, figures, ..
+            } => {
+                let mut parts = vec![self.inlines(caption)];
+                for f in figures {
+                    let c = self.inlines(&f.caption);
+                    parts.push(if c.trim().is_empty() {
+                        f.alt.clone()
+                    } else {
+                        c
+                    });
+                }
+                parts.join(" ")
+            }
+            BlockKind::Table {
+                caption,
+                header,
+                rows,
+                ..
+            } => {
+                let mut parts = vec![self.inlines(caption)];
+                for c in header {
+                    parts.push(self.inlines(c));
+                }
+                for r in rows {
+                    for c in r {
+                        parts.push(self.inlines(c));
+                    }
+                }
+                parts.join(" ")
+            }
+            BlockKind::Code { text, .. } | BlockKind::Output { text, .. } => text.clone(),
+            BlockKind::List { items, .. } => items
+                .iter()
+                .map(|i| self.blocks(i))
+                .collect::<Vec<_>>()
+                .join(" "),
+            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                self.blocks(children)
+            }
+            BlockKind::Bibliography | BlockKind::ThematicBreak => String::new(),
         }
-        BlockKind::Code { text, .. } | BlockKind::Output { text, .. } => text.clone(),
-        BlockKind::List { items, .. } => items
-            .iter()
-            .map(|i| collect_blocks_plain_text(i))
-            .collect::<Vec<_>>()
-            .join(" "),
-        BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
-            collect_blocks_plain_text(children)
-        }
-        BlockKind::Bibliography | BlockKind::ThematicBreak => String::new(),
     }
 }
-
 fn normalize_whitespace(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }

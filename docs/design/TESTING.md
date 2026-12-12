@@ -31,6 +31,6 @@ Rust unit/integration + golden snapshots；Python pytest/真实 ipykernel；离�
 
 ## M7–M10 多作品出版
 
-cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离和增量更新。pnpm test tests/browser/publication.spec.js 验收 Academic、NewCM 和预览。pytest tests/m4 继续用真实内核验收。沿用 Windows/Linux Rust 与 Python 矩阵及 Windows 浏览器作业。
+cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离和增量更新。pnpm test tests/browser/publication.spec.js 验收 v1/v2 同源截图一致性、NewCM、跨作品反链、表格对齐和锚点高亮清除。pytest tests/m4 继续用真实内核验收。沿用 Windows/Linux Rust 与 Python 矩阵及 Windows 浏览器作业。
 
 [使用示例](../manual/09-publication.md)

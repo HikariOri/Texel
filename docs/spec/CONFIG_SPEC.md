@@ -67,6 +67,6 @@ source = "notes/integral.ipynb"
 
 ## M7–M10 多作品出版
 
-schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 academic、math.font=newcm，tex 可选。项目→作品→CLI 覆盖，根独占输出和 Notebook 策略。字段示例见手册。
+schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（academic 为兼容别名）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖，根独占输出和 Notebook 策略。字段示例见手册。
 
 [使用示例](../manual/09-publication.md)

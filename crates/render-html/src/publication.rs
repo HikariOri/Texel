@@ -96,11 +96,11 @@ pub(super) fn landing(
         w.attr_val(id);
         w.raw("\">");
         w.text(id);
-        w.raw("</h2><div class=\"tx-");
+        w.raw("</h2><ul class=\"tx-");
         w.attr_val(id);
         w.raw("\">");
         for m in works.iter().filter(|x| x.article == article) {
-            w.raw("<a class=\"tx-entry\" href=\"");
+            w.raw("<li><a class=\"tx-entry\" href=\"");
             w.attr_val(&m.prefix);
             w.raw("index.html\">");
             if let Some(cover) = &m.cover {
@@ -109,26 +109,26 @@ pub(super) fn landing(
                 w.raw("assets/");
                 w.attr_val(cover);
                 w.raw("\">");
-            } else if !article {
-                w.raw("<span class=\"tx-jacket\">");
-                w.text(&m.title);
-                w.raw("<small>");
-                w.text(&m.authors.join(", "));
-                w.raw("</small></span>");
             }
-            w.raw("<strong>");
             w.text(&m.title);
-            w.raw("</strong>");
+            w.raw("</a>");
+            if !m.authors.is_empty() {
+                w.raw(" · ");
+                w.text(&m.authors.join(", "));
+            }
             if let Some(date) = &m.date {
-                w.raw("<time>");
+                w.raw(" · <time>");
                 w.text(date);
                 w.raw("</time>");
             }
-            w.raw("<p>");
-            w.text(&m.description);
-            w.raw("</p></a>");
+            if !m.description.is_empty() {
+                w.raw("<p>");
+                w.text(&m.description);
+                w.raw("</p>");
+            }
+            w.raw("</li>");
         }
-        w.raw("</div>");
+        w.raw("</ul>");
     }
     w.raw("</main></body></html>");
     for (path, bytes) in [

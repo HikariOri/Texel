@@ -11,4 +11,4 @@
 
 ## Unreleased · M7–M10
 
-新增 v2 项目、独立书与文章、create/add、选择性导出、跨作品引用与未收录预览、Academic 和 MathJax NewCM。v1 继续兼容。[迁移说明](docs/manual/09-publication.md)
+新增 v2 项目、独立书与文章、create/add、选择性导出、跨作品引用与未收录预览、MathJax NewCM。默认阅读排版沿用 v1，academic 兼容映射到 default。v1 继续兼容。[迁移说明](docs/manual/09-publication.md)

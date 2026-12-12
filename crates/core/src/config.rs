@@ -839,6 +839,7 @@ pub struct Appearance {
 }
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Publication {
+    pub backlink_html: Vec<(SourceSpan, String)>,
     pub preview_html: BTreeMap<String, String>,
     pub preview_items: BTreeMap<String, crate::SearchItem>,
     pub id: String,

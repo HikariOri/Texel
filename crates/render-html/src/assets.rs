@@ -372,6 +372,10 @@ main.tx-graph-main {
   gap: 1rem;
   font-size: 0.95rem;
 }
+.tx-home .tx-logo { height: 2rem; vertical-align: middle; margin-right: .8rem; }
+.tx-home .tx-banner, .tx-cover { max-width: 100%; max-height: 20rem; }
+.tx-home .tx-entry img { max-width: 100%; max-height: 10rem; display: block; }
+.tx-ref.tx-unavailable { border-bottom-style: dashed; cursor: help; }
 .tx-ref, .tx-cite {
   text-decoration: none;
   border-bottom: 1px dotted var(--tx-accent);
@@ -540,11 +544,6 @@ a.tx-backlink-target-link:hover {
 }
 [id] {
   scroll-margin-top: 2rem;
-}
-:target {
-  outline: 2px solid var(--tx-accent);
-  outline-offset: 4px;
-  border-radius: 4px;
 }
 @keyframes tx-target-flash {
   0% {
@@ -930,6 +929,8 @@ table.tx-table caption {
   font-weight: 600;
   margin-bottom: 0.45rem;
 }
+/* A bare th is centered by the browser even when td starts at the left. */
+:where(table.tx-table th, table.tx-table td) { text-align: start; }
 table.tx-table th, table.tx-table td {
   padding: 0.45rem 0.7rem;
   border-left: none;
@@ -1328,10 +1329,10 @@ const TEXEL_JS: &str = r#"(function () {
       clearTimeout(activeHighlightTimer);
       activeHighlightTimer = null;
     }
-    if (activeHighlightEl && activeHighlightEl !== el) {
+    if (activeHighlightEl) {
       activeHighlightEl.classList.remove('tx-jump-highlight');
+      delete activeHighlightEl.dataset.jumpHighlighted;
     }
-    el.classList.remove('tx-jump-highlight');
     void el.offsetWidth;
     el.classList.add('tx-jump-highlight');
     el.dataset.jumpHighlighted = 'true';
@@ -1343,6 +1344,7 @@ const TEXEL_JS: &str = r#"(function () {
     activeHighlightTimer = setTimeout(function () {
       if (activeHighlightEl === el) {
         el.classList.remove('tx-jump-highlight');
+        delete el.dataset.jumpHighlighted;
         activeHighlightEl = null;
       }
       activeHighlightTimer = null;
@@ -1899,15 +1901,11 @@ const TEXEL_JS: &str = r#"(function () {
     initLightbox();
 
     var initialHashId = decodeHashId(window.location.hash);
-    if (initialHashId) {
-      highlightAnchorTarget(initialHashId, false);
-    }
-
     var errorCount = await renderMathInContainer(document);
     body.dataset.mathErrors = String(errorCount);
     body.dataset.mathReady = 'true';
 
-    if (initialHashId) {
+    if (initialHashId && initialHashId === decodeHashId(window.location.hash)) {
       highlightAnchorTarget(initialHashId, true);
     }
   }
