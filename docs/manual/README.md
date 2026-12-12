@@ -14,3 +14,5 @@ Texel 是一个纯命令行工具：输入结构化的数学笔记目录（Markd
 | [08 诊断码](08-diagnostics.md) | 错误与警告码速查 |
 
 完整示例见 [`examples/demo`](../../examples/demo/README.md)。设计与规范文档在 [`docs/spec`](../spec) 与 [`docs/design`](../design)。
+
+**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

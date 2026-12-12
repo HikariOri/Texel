@@ -10,3 +10,9 @@ E0201 不存在目标（最多 3 个编辑距离候选）；E0202 重复；E0204
 bib sources 按配置顺序读取，主支持 BibTeX，CSL-JSON 在格式验证后加入，BibLaTeX 扩展字段后续。key 区分大小写；重复 key E0402，缺失 E0401。引用组 [@key, pp. 8-10; @key2]；locator 支持 p./pp./ch.，传给 CSL adapter，不拼接数字文本。引用按正文遍历顺序送 processor，重复 ID 返回同一文献实体；numeric/author-date 完全由 CSL 决定。CSL 文件本地读取，locale 同配置；建议 GB/T 7714 numeric、APA、IEEE 样例，版权和许可随包验证。
 全书 scope：所有引用一次处理，默认 references.html；chapter scope：独立处理每章引用、默认 chapters/ch-x-references.html。显式 bibliography 块每 scope 最多一个，未引用条目默认不输出。书目锚点 bib-<safe key hash>，避免对象 ID 冲突。点击 citation 链到书目；图谱独立 bib:key 节点。禁联网获取 DOI；DOI/URL 仅外部链接。
 测试：跨文件前向、重排、重复 key、同名 symbol/bib、混合 locator、chapter 独立计数、中文作者、HTML escape、反向链接。
+
+## M7–M10 多作品出版
+
+同一作品内 ID 唯一，跨作品使用 @ref(work::id)。限定 ID 不存在仍为 E0201。存在但未发布时保留目标编号和净化摘要、公式、出处与必要资源，说明不可跳转原因。使用可聚焦的无 href 元素，独立于搜索数据传递预览。
+
+[使用示例](../manual/09-publication.md)

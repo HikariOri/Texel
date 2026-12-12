@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Compile structured math notes (Markdown + Jupyter) into an offline HTML site — with numbering, cross-references, citations, and an interactive knowledge graph.</b>
+  <b>Compile structured math notes (Markdown + Jupyter) into a static HTML site — with numbering, cross-references, citations, and an interactive knowledge graph.</b>
 </p>
 
 <p align="center">
@@ -14,13 +14,27 @@
 
 ## Features
 
-- **CLI-only**: `texel init / check / build / graph / watch / serve / trust` — no GUI, no runtime network dependency.
+- **CLI-only**: `texel create / add / init / check / build / graph / watch / serve / trust`
 - **Markdown & `.ipynb`**: CommonMark + GFM, plus 17 built-in math environments (theorem, definition, proof, etc., with declarative custom environments), equations, three-line tables, figures, and figure groups.
 - **Automatic numbering & references**: All numbering, `@thm-xxx` cross-references, and BibTeX/CSL citations are resolved by the compiler, supporting forward and cross-page references.
 - **Interactive knowledge graph**: Obsidian-style force-directed graph with drag, zoom, hover neighborhood highlighting, click preview, and double-click navigation, alongside backlinks, hover previews, and offline search.
 - **Light / dark themes**: Follows system preference with manual toggle and persistence; equations, code blocks, and the graph canvas update in sync.
-- **Offline & reproducible**: KaTeX, MathJax, and Cytoscape are bundled locally; strict CSP; byte-deterministic output; incremental builds.
+- Dynamic math uses pinned CDN assets. Static MathJax embeds SVG. Cytoscape stays local.
 - **Security-first**: Never modifies source files, rejects symlinks and path escapes outside the project root, sanitizes HTML/SVG, and never executes notebooks by default (`--execute` requires explicit trust).
+
+## Publishing books and articles
+
+Create a site, a standalone book or a blog. Use @ref(algebra::thm-spectral) across works. Excluded targets retain previews without links. [Manual](docs/manual/09-publication.md)
+
+```sh
+texel create library --project
+texel add book algebra --project library
+texel add blog svd --project library
+texel create textbook --book
+texel create posts --blog --collection
+texel build --project examples/library
+texel build --project examples/library --blog svd
+```
 
 ## Quick Start
 

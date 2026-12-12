@@ -1,0 +1,11 @@
+schema_version = 2
+math = { renderer = "mathjax", font = "newcm" }
+theme = { name = "academic" }
+blog = { path = "blog.toml" }
+
+[project]
+id = "posts"
+title = "随笔"
+kind = "blog"
+language = "zh-CN"
+output = "dist/html"

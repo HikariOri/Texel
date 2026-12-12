@@ -36,7 +36,7 @@ const FORBIDDEN_SVG_TAGS: &[&str] = &[
 
 #[derive(Default)]
 pub struct AssetStore {
-    files: BTreeMap<String, Vec<u8>>,
+    pub(super) files: BTreeMap<String, Vec<u8>>,
 }
 
 impl AssetStore {

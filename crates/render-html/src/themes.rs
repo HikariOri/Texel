@@ -6,6 +6,7 @@
 
 pub fn theme_override_css(theme_name: &str) -> &'static str {
     match theme_name {
+        "academic" => include_str!("academic.css"),
         "github" => GITHUB_CSS,
         "newsprint" => NEWSPRINT_CSS,
         "night" => NIGHT_CSS,

@@ -142,7 +142,11 @@ pub fn resolve_bibliography(
         let inline_section = explicit_bibs.get(&scope_key).cloned();
         let chapter_id = chapter_ids_by_scope.get(&scope_key).cloned().flatten();
         let target_href = if let Some(sec_id) = &inline_section {
-            format!("pages/{sec_id}.html")
+            if config.publication.as_ref().is_some_and(|m| m.article) {
+                "index.html".into()
+            } else {
+                format!("pages/{sec_id}.html")
+            }
         } else if config.bibliography.scope == BibliographyScope::Chapter {
             format!("chapters/{scope_key}-references.html")
         } else {

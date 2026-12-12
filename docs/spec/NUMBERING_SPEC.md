@@ -14,3 +14,9 @@ proof/solution/remark/assumption/notation 默认不编号；用户启用时必�
 算法：进入结构记录上下文→递增所属 scope 路径计数→格式化→写 numbers→更新显式 Symbol。图组整体先分配再处理子图；证明内公式正常编号。方程括号由引用和 HTML renderer 添加，number 本身为 1.1。
 示例：chapter1 sec1 定义 1.1.1、定理 1.1.2；sec2 定理 1.2.1、公式 1.1、图组 1.1、子图 1.1(a)、普通图 1.2；chapter2 公式 2.1。重排 section 后编号随遍历变而 ID、链接路径保持稳定。
 检查：插入匿名定理会改变后续号；numbered=false 不占位；多 counter 同标签碰撞报错；跨文档并行结果应等同串行。
+
+## M7–M10 多作品出版
+
+v2 每作品独立计数。无 Part 时章节从 1 连续编号。文章各计数器从 1 开始，无合成章节前缀。附录按 A…Z、AA…编号，内部计数为 A.1 等。选择集不改变编号。
+
+[使用示例](../manual/09-publication.md)

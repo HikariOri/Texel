@@ -415,6 +415,8 @@ pub struct Symbol {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedRefItem {
+    #[serde(default, skip_serializing_if = "Availability::published")]
+    pub availability: Availability,
     pub target: String,
     pub label: String,
     pub href: String,
@@ -569,6 +571,22 @@ pub fn math_fragment_key(display: bool, tex: &str) -> String {
     format!("{kind}:{tex}")
 }
 
+/// A multi-work publication keeps local IRs separate; paths point to their
+/// independent artifact roots, relative to the site index.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WorkIr {
+    pub id: String,
+    pub title: String,
+    pub article: bool,
+    pub prefix: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProjectIr {
+    pub schema_version: u32,
+    pub works: Vec<WorkIr>,
+    pub graph: Graph,
+    pub search: SearchIndex,
+}
 pub type DiagResult<T> = Result<T, Box<Diagnostic>>;
 
 pub struct Artifact {
@@ -583,7 +601,55 @@ pub struct IncrementalRenderOutput {
     pub rendered_pages: usize,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Availability {
+    #[default]
+    Published,
+    PreviewOnly,
+}
+impl Availability {
+    fn published(&self) -> bool {
+        *self == Self::Published
+    }
+}
+#[derive(Clone, Debug, Ord, PartialOrd, PartialEq, Eq)]
+pub struct WorkId(pub String);
+#[derive(Clone, Debug, Ord, PartialOrd, PartialEq, Eq)]
+pub struct QualifiedId {
+    pub work: WorkId,
+    pub object: String,
+}
+impl QualifiedId {
+    pub fn parse(s: &str) -> Option<Self> {
+        let (w, o) = s.split_once("::")?;
+        (valid_id(w) && valid_id(o)).then(|| Self {
+            work: WorkId(w.into()),
+            object: o.into(),
+        })
+    }
+}
+pub fn valid_target(s: &str) -> bool {
+    valid_id(s) || QualifiedId::parse(s).is_some()
+}
+
 pub trait OutputBackend {
+    fn previews(&self, _c: &crate::Config, _b: &ResolvedBook) -> BTreeMap<String, String> {
+        BTreeMap::new()
+    }
+    fn landing(
+        &self,
+        _config: &crate::Config,
+        _works: &[crate::Publication],
+        _graph: &Graph,
+        _search: &SearchIndex,
+    ) -> DiagResult<Vec<Artifact>> {
+        Err(Box::new(Diagnostic::error(
+            "E0002",
+            "Backend does not support collections",
+            None,
+        )))
+    }
     fn render(&self, book: &ResolvedBook, config: &crate::Config) -> DiagResult<Vec<Artifact>>;
 
     fn render_incremental(

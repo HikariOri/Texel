@@ -22,3 +22,9 @@ flowchart TD
 BuildRequest {project_root, mode: Check|Build, execute: bool, renderer_override?, cancellation}; BuildReport {status, diagnostics, manifest?, stats}; Compiler::build(request, progress_sink) 不直接写 stdout。CLI、人机界面通过不同 sink 订阅。构建一次只允许一个发布者；并行解析但按书籍顺序分配编号。每次构建的 snapshot 绑定 generation，旧预览事件不得覆盖新版本。临时目录构建成功后发布，失败保留上次成功输出。
 ## 安全及部署
 用户输入、Notebook HTML、SVG、链接和扩展属性都是不可信数据。禁 raw HTML 默认；转义文本与属性、限制 URL scheme、净化 MIME HTML/SVG，外部链接明确标注；CSP 禁任意脚本（`connect-src 'none'`）。`serve` 预览服务仅绑定本机回环并严格限制在发布目录内。Notebook 执行授权不等于沙箱。分发时打包字体、渲染 JS、主题；Python 作为用户配置的外部环境。依赖许可证和 SBOM 在发行时审计。
+
+## M7–M10 多作品出版
+
+v2 根清单 → 有序作品与选择集 → 按作品复用 prepare → 编号和限定符号表 → 解析、建立反链与预览依赖 → 选择发布 → 统一验证和原子切换。仅选中作品接收 execute。v1 沿用单书入口。
+
+[使用示例](../manual/09-publication.md)

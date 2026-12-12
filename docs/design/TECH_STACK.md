@@ -30,3 +30,9 @@ M0 输出 ADR、锁文件和测试日志。不要硬编码未经验证的最新�
 
 ## M0 实测选型（2026-12-10）
 pulldown-cmark 0.13.6；Hayagriva 0.10.1 + 本地 citationberg 0.7.0 补丁（quick-xml 0.42.0）；KaTeX 0.19.1；MathJax 4.1.3 + 同版 newcm 本地字体；Cytoscape.js 3.35.1；nbclient 0.11.0 / nbformat 5.11.1 / ipykernel 7.4.0 / jupyter_client 8.10.0。精确传递依赖见锁文件。相关验证记录见 `docs/milestones/m0/REPORT.md`。
+
+## M7–M10 多作品出版
+
+清单编辑使用 toml_edit 0.25.21（MIT OR Apache-2.0）。静态与动态 MathJax 新增 @mathjax/mathjax-newcm-font 4.1.3（Apache-2.0），沿用已有 pnpm 锁及 CDN 边界。
+
+[使用示例](../manual/09-publication.md)

@@ -14,3 +14,4 @@ texel-compiler = { path = "../compiler" }
 texel-render-html = { path = "../render-html" }
 serde_json.workspace = true
 clap.workspace = true
+toml_edit = "=0.25.21"

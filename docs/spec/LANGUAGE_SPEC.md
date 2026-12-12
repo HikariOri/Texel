@@ -58,3 +58,9 @@ columns 可整数 1–6 或 1–6 个正数 fr 权重；areas 可选，各行用
 ::: bibliography 独立块闭合；全书 scope 默认生成 references.html；若显式放置则全书仅一处，生成该处作为目标。chapter scope 每章独立，见 REFERENCE。
 ## 解析约束
 先用保护区扫描找到 code fences、inline code、math、转义和 Markdown 容器边界；自定义块由有栈的 scanner 切分，再用 Markdown 库解析普通内容，映射原始 offsets；不要全文件正则替换。解析器 fixture 覆盖嵌套、CRLF、中文、转义、属性字符串中括号、引用/链接冲突。
+
+## M7–M10 多作品出版
+
+显式 @ref、@refs 和语义关系目标可用 work-id::object-id，两个分量各自满足现有 ID 语法。定义 ID 和简写 @id 不允许限定名。
+
+[使用示例](../manual/09-publication.md)

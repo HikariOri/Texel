@@ -1,5 +1,6 @@
 //! Texel CLI: init, trust, check, build, graph, watch, and serve powered by clap.
 
+mod author;
 use clap::error::ErrorKind;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
@@ -14,14 +15,35 @@ use texel_compiler::{
     BuildMode, BuildReport, BuildRequest, BuildStatus, Compiler, PreviewServer, WatchOptions,
     init_project, query_backlinks, query_local_graph, run_watch, trust_notebook,
 };
-use texel_core::{Diagnostic, MathMode, Severity, parse_config};
+use texel_core::{Diagnostic, MathMode, Severity};
 use texel_render_html::HtmlBackend;
 
+#[derive(Debug, Args, Clone)]
+struct Selection {
+    #[arg(long,conflicts_with_all=["blog","all_blogs"])]
+    book: Option<String>,
+    #[arg(long, conflicts_with = "all_blogs")]
+    blog: Vec<String>,
+    #[arg(long)]
+    all_blogs: bool,
+    #[arg(long)]
+    output: Option<String>,
+}
+impl From<Selection> for texel_compiler::BuildSelection {
+    fn from(s: Selection) -> Self {
+        Self {
+            book: s.book,
+            articles: s.blog,
+            all_blogs: s.all_blogs,
+            output: s.output,
+        }
+    }
+}
 #[derive(Debug, Parser)]
 #[command(
     name = "texel",
     version,
-    about = "Compile structured math notes (Markdown + Jupyter) into an offline HTML site"
+    about = "Compile structured math notes (Markdown + Jupyter) into a static HTML site"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -30,13 +52,17 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Create a project, book or blog
+    Create(author::Create),
+    /// Register a work or add book content
+    Add(author::Add),
     /// Create a new Texel project in an empty or non-existent directory
     Init(InitArgs),
     /// Explicitly trust a notebook path for `--execute`
     Trust(TrustArgs),
     /// Parse, number, resolve references, and validate without writing output
     Check(CompileArgs),
-    /// Build offline HTML site into `project.output`
+    /// Build static HTML site into `project.output`
     Build(CompileArgs),
     /// Query the compiled knowledge graph and backlinks
     Graph(GraphArgs),
@@ -89,6 +115,8 @@ impl From<CliMathMode> for MathMode {
 
 #[derive(Debug, Args)]
 struct CompileArgs {
+    #[command(flatten)]
+    selection: Selection,
     /// Project root directory
     #[arg(long, value_name = "PATH", default_value = ".")]
     project: PathBuf,
@@ -109,7 +137,7 @@ struct CompileArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -159,6 +187,8 @@ struct GraphArgs {
 
 #[derive(Debug, Args)]
 struct WatchArgs {
+    #[command(flatten)]
+    selection: Selection,
     /// Project root directory
     #[arg(long, value_name = "PATH", default_value = ".")]
     project: PathBuf,
@@ -175,7 +205,7 @@ struct WatchArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -198,6 +228,8 @@ struct WatchArgs {
 
 #[derive(Debug, Args)]
 struct ServeArgs {
+    #[command(flatten)]
+    selection: Selection,
     /// Project root directory
     #[arg(long, value_name = "PATH", default_value = ".")]
     project: PathBuf,
@@ -222,7 +254,7 @@ struct ServeArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -266,6 +298,8 @@ fn run_cli(args: &[String]) -> ExitCode {
     };
 
     match cli.command {
+        Commands::Create(a) => author::finish(a.run()),
+        Commands::Add(a) => author::finish(a.run()),
         Commands::Init(a) => handle_init(a),
         Commands::Trust(a) => handle_trust(a),
         Commands::Check(a) => handle_compile("check", BuildMode::Check, a),
@@ -372,6 +406,7 @@ fn handle_compile(command: &str, mode: BuildMode, args: CompileArgs) -> ExitCode
         no_cache: args.no_cache,
         renderer_override: args.renderer,
         math_mode_override: args.math_mode.map(MathMode::from),
+        selection: args.selection.clone().into(),
         theme_override: args.theme,
         job_id: 1,
         generation: 1,
@@ -403,6 +438,7 @@ fn handle_watch(args: WatchArgs) -> ExitCode {
         debounce_ms: args.debounce_ms,
         renderer_override: args.renderer,
         math_mode_override: args.math_mode.map(MathMode::from),
+        selection: args.selection.clone().into(),
         theme_override: args.theme,
         no_cache: args.no_cache,
         max_cycles,
@@ -460,6 +496,7 @@ fn handle_serve(args: ServeArgs) -> ExitCode {
         no_cache: false,
         renderer_override: args.renderer.clone(),
         math_mode_override: args.math_mode.map(MathMode::from),
+        selection: args.selection.clone().into(),
         theme_override: args.theme.clone(),
         job_id: 1,
         generation: 1,
@@ -490,18 +527,13 @@ fn handle_serve(args: ServeArgs) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let cfg = match parse_config(&cfg_raw) {
-        Ok(c) => c,
+    let dist_dir = match texel_compiler::output_path(&cfg_raw, &req.selection) {
+        Ok(path) => args.project.join(path),
         Err(d) => {
             emit_simple_error("serve", &d, as_json);
             return ExitCode::from(2);
         }
     };
-    let dist_dir = args.project.join(
-        cfg.project
-            .output
-            .replace('/', std::path::MAIN_SEPARATOR_STR),
-    );
     let server = match PreviewServer::start(dist_dir, &args.host, args.port) {
         Ok(s) => s,
         Err(d) => {
@@ -533,6 +565,7 @@ fn handle_serve(args: ServeArgs) -> ExitCode {
             debounce_ms: 300,
             renderer_override: args.renderer,
             math_mode_override: args.math_mode.map(MathMode::from),
+            selection: args.selection.clone().into(),
             theme_override: args.theme,
             no_cache: false,
             max_cycles: None,
@@ -576,16 +609,21 @@ fn handle_graph(args: GraphArgs) -> ExitCode {
         };
     }
 
-    let Some(resolved) = &report.resolved else {
+    let Some(graph) = report
+        .project
+        .as_ref()
+        .map(|p| &p.graph)
+        .or_else(|| report.resolved.as_ref().map(|b| &b.graph))
+    else {
         let diag = Diagnostic::error("E0003", "内部错误：缺少 ResolvedBook", None);
         emit_simple_error("graph", &diag, as_json);
         return ExitCode::from(1);
     };
 
     let selected_graph = if let Some(focus_id) = &args.focus {
-        let limit = args.max_nodes.unwrap_or(resolved.graph.max_local_nodes);
+        let limit = args.max_nodes.unwrap_or(graph.max_local_nodes);
         match query_local_graph(
-            &resolved.graph,
+            graph,
             focus_id,
             args.depth,
             limit,
@@ -601,11 +639,11 @@ fn handle_graph(args: GraphArgs) -> ExitCode {
             }
         }
     } else {
-        resolved.graph.clone()
+        graph.clone()
     };
 
     let backlinks = if let Some(target) = &args.backlinks {
-        match query_backlinks(&resolved.graph, target, args.include_contains) {
+        match query_backlinks(graph, target, args.include_contains) {
             Ok(list) => Some(list),
             Err(diag) => {
                 let code = if diag.code == "E0002" { 2 } else { 1 };
@@ -780,7 +818,7 @@ mod tests {
         assert!(matches!(
             build.command,
             Commands::Build(CompileArgs {
-                ref project,
+                selection: _, ref project,
                 execute: true,
                 no_cache: true,
                 renderer: Some(ref r),

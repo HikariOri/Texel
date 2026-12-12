@@ -49,7 +49,7 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
         )));
     }
     let target = args[0].trim();
-    if !valid_id(target) {
+    if !texel_core::valid_target(target) {
         return Err(Box::new(Diagnostic::error(
             "E0206",
             format!("@ref 目标 ID 非法：{target}"),
@@ -170,7 +170,7 @@ fn parse_multi_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReference
                 Some(span.clone()),
             )));
         }
-        if !valid_id(item) {
+        if !texel_core::valid_target(item) {
             return Err(Box::new(Diagnostic::error(
                 "E0206",
                 format!("@refs 目标 ID 非法：{item}"),

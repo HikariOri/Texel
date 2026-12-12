@@ -1,0 +1,95 @@
+# 项目、书籍与博客
+
+## 建站
+
+以下命令使用 v2，创建后在站点根目录操作。也可给 add、check、build、watch、serve 传 `--project PATH`。
+
+```sh
+texel create library --project --language zh-CN --title "数学札记"
+cd library
+texel add book algebra --title "线性代数"
+texel add chapter matrices --book algebra --title "矩阵"
+texel add section spectral --book algebra --chapter matrices --title "谱定理"
+texel add appendix glossary --book algebra --title "术语对照"
+texel add blog svd --title "理解奇异值分解"
+texel add blog geometry --title "矩阵的几何意义"
+texel check
+texel build
+texel serve --watch
+```
+
+书籍若需要分部，在添加第一章前先用 `texel add part foundations --book algebra`，然后给每次 add chapter 指定 `--part foundations`。同一本书不能混用两种结构。新部和新章需要继续添加子项才能通过检查。空书可以先发布封面。附录按 A、B、C 排序，可手写索引、术语对照或资料页。
+
+`add section`、`add appendix`、`add blog` 可加 `--notebook`。代码执行依旧需要对项目根相对路径显式 trust 并传 `--execute`。单独导出时，未选中的 Notebook 只读取已保存内容。创建和添加支持 `--dry-run`，遇到已有同路径源文件会停止。完成的示例见 [library](../../examples/library)。
+
+## 无需建站的三种用法
+
+```sh
+texel create textbook --book --title "数学分析"
+texel add chapter limits --project textbook
+texel add section sequences --chapter limits --project textbook
+texel create article --blog --id euler
+texel create posts --blog --collection
+texel add blog first --project posts
+```
+
+[独立书](../../examples/textbook)无需指定 --book。单篇文章写在 index.md，首页直接展示正文。向单篇根添加第二篇后，首页自动变成文章列表。`--collection` 创建的集合即使仅有一篇也保留列表。见 [单篇](../../examples/article) 和 [集合](../../examples/posts)。
+
+## 清单与外观
+
+项目直接编辑 texel.toml。以下是完整的站点配置示例。图片是可选项，填写时必须存在。用 create 生成的内联表和方括号表等价，替换原表即可，避免重复定义。
+
+```toml
+schema_version = 2
+
+[project]
+kind = "project"
+title = "数学札记"
+description = "线性代数与分析"
+language = "zh-CN"
+output = "dist/html"
+
+[appearance]
+favicon = "assets/favicon.svg"
+logo = "assets/logo.svg"
+banner = "assets/banner.webp"
+
+[[books]]
+id = "algebra"
+path = "books/algebra/book.toml"
+
+[blog]
+path = "blog/blog.toml"
+
+[theme]
+name = "academic"
+
+[math]
+renderer = "mathjax"
+font = "newcm"
+mode = "dynamic"
+```
+
+书籍在 [book.toml](../../examples/library/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、description 和 cover。文章在 [blog.toml](../../examples/library/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date（引号包围的 YYYY-MM-DD）、tags、summary 和 cover。日期倒序，同日按清单顺序，无日期在最后。
+
+作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。Academic 提供长文目录和深浅色模式。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式需要浏览器访问锁定 CDN。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
+
+## 交叉引用与导出
+
+本作品内写 `@thm-spectral`。其他作品的对象写 `@ref(algebra::thm-spectral)` 或 `@refs(algebra::thm-spectral, svd::eq-svd)`。冒号前是清单中的作品 ID。书和文章共用作品 ID 空间，作品内对象可与另一本书重名。
+
+| 命令 | 默认输出 |
+|---|---|
+| texel build | dist/html |
+| texel build --book algebra | dist/books/algebra |
+| texel build --blog svd | dist/articles/svd |
+| texel build --blog geometry --blog svd | dist/blog |
+| texel build --all-blogs | dist/blog |
+
+check、watch、serve 支持同样的选择参数。一次选择一本书或一组文章。多次导出不同集合会复用 dist/blog，可用 `--output dist/selected` 分开。输出必须在项目内。发布时复制整个所选目录。
+
+**隐私提示**　选择性编译仍会解析所有登记作品并验证引用。未收录的目标不生成页面，也不进入搜索列表，但其出处、富文本摘要、公式和预览所需图片会随产物分发。可悬浮、聚焦或触碰虚线引用查看原因。目标不存在时修复 E0201 后再发布。
+
+## 从 v1 升级
+
+原有 texel init 和 v1 双清单继续工作。迁移时先备份，手动将两份清单的 schema_version 改为 2，在 texel.toml 的 [project] 增加 kind = "book"，在 book.toml 增加 [book]、id 和 title。保留原有 [[parts]] 层级和相对路径。要保持原样式，显式指定 theme.name = "default" 和 math.font = "tex"。运行 texel check 后再 build。要加入网站，将书稿连同资源放在 books/作品ID 下，在站点注册 book.toml，并将信任和输出配置放在站点根。

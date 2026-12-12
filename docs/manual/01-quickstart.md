@@ -58,3 +58,5 @@ texel build --project examples/demo
 ```
 
 `examples/demo` 展示了全部功能，对照表见其 [README](../../examples/demo/README.md)。
+
+**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

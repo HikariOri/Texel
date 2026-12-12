@@ -26,3 +26,9 @@ Math renderer 支持 `dynamic`（默认）与 `static` 双模式：`dynamic` 输
 schema_version, config_hash, files[{path,sha256}], page_ids, generation；持久 manifest 不含 wall-clock。发布前检查链接和资源存在，拒绝 dist 下 symlink 指向根外。Windows 无法原子替换非空目录，使用 staging/backup rename+rollback，遇占用报告错误，不删除旧版本。仅删除此前 manifest 管理的生成物，未知文件拒绝覆盖。
 ## 增量
 M1–M5 全局语义重算 + notebook/parse cache；M6 diff 渲染。cache key = schema/compiler+source bytes+syntax/config hash；执行 cache 单独；编号/引用更新后比较每页 resolved hash（含引用标签、路径、TOC、文献、反链）；影响传播到依赖页面；构建依赖图不等同语义图。主题、资源、CSS、renderer 变化失效相应层级。缓存损坏丢弃重算。全量/增量输出字节相同（固定 outputs）。
+
+## M7–M10 多作品出版
+
+create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --blog。add 支持 book/blog/part/chapter/section/appendix，创作支持 --dry-run。v2 build/check/watch/serve 接受 --book ID、可重复 --blog ID 或 --all-blogs，三者互斥。--output 指定根内相对目录。全量索引、选中执行与发布，汇总后做链接验证。
+
+[使用示例](../manual/09-publication.md)

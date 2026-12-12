@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>構造化された数学ノート（Markdown + Jupyter）を、自動採番・相互参照・参考文献・対話的な知識グラフ付きのオフライン HTML サイトへコンパイルします。</b>
+  <b>構造化された数学ノート（Markdown + Jupyter）を、自動採番・相互参照・参考文献・対話的な知識グラフ付きの静的 HTML サイトへコンパイルします。</b>
 </p>
 
 <p align="center">
@@ -14,13 +14,27 @@
 
 ## 主な特徴
 
-- **純粋な CLI**：`texel init / check / build / graph / watch / serve / trust`。GUI や実行時のネットワーク接続は不要です。
+- **純粋な CLI**：`texel create / add / init / check / build / graph / watch / serve / trust`
 - **Markdown と `.ipynb`**：CommonMark + GFM に加え、定理・定義・証明など 17 種類の組み込み環境（宣言的にカスタム定義可能）、数式、三線表、図・図グループに対応。
 - **自動採番と相互参照**：番号付与、`@thm-xxx` 相互参照、BibTeX / CSL による参考文献はすべてコンパイラが解決し、前方参照やページをまたぐ参照もサポートします。
 - **対話的な知識グラフ**：Obsidian 風の力学モデル（force-directed）グラフ。ドラッグ / ズーム / ホバーによる隣接ノード強調 / クリックでプレビュー / ダブルクリックで移動でき、バックリンク・ホバープレビュー・オフライン検索も備えています。
 - **ライト / ダークテーマ**：OS 設定に追従しつつ手動切替と永続化が可能。数式・コード・グラフキャンバスも連動して配色が変わります。
-- **オフライン・再現性**：KaTeX / MathJax / Cytoscape をすべてローカルに同梱。厳格な CSP、バイト単位で決定的な出力、インクリメンタルビルドに対応。
+- 動的な数式にはバージョンを固定した CDN を使用します。静的な MathJax は SVG を埋め込み、Cytoscape はローカルに保持します。
 - **安全性重視**：ソースファイルを変更せず、シンボリックリンクやプロジェクトルート外へのパス参照を拒否。HTML / SVG のサニタイズを行い、Notebook はデフォルトで実行しません（`--execute` には明示的な信頼設定が必要）。
+
+## 書籍と記事の公開
+
+サイト、単独の書籍、ブログを作成できます。作品間の参照は @ref(algebra::thm-spectral) と書きます。収録外の参照先はプレビューのみ表示します。 [Manual](docs/manual/09-publication.md)
+
+```sh
+texel create library --project
+texel add book algebra --project library
+texel add blog svd --project library
+texel create textbook --book
+texel create posts --blog --collection
+texel build --project examples/library
+texel build --project examples/library --blog svd
+```
 
 ## クイックスタート
 

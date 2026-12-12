@@ -1,0 +1,12 @@
+schema_version = 2
+blog = { title = "随笔", collection = true }
+
+[[articles]]
+id = "one"
+title = "one"
+source = "one/index.md"
+
+[[articles]]
+id = "two"
+title = "two"
+source = "two/index.md"

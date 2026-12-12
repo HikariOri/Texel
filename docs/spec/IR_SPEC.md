@@ -31,3 +31,9 @@ InlineIr 同 AST inline 语义，引用规范化成 Reference；citation 与 ref
 {"id":"thm-ftc","kind":"theorem","title":"牛顿—莱布尼茨公式","number":"1.2.1","href":"pages/sec-integral.html#thm-ftc"}
 ```
 不允许 ResolvedBook 带未解析引用发布；Check 可返回部分模型用于编辑诊断。IR snapshots 必须排序并不含绝对路径/时间。版本升级需 migration 或明确拒绝旧 schema；缓存可丢弃。
+
+## M7–M10 多作品出版
+
+v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 part-texel-body、part-texel-post、part-texel-appendices 适配。文章使用 sec-texel-post。ResolvedRefItem 在未收录时增加 availability = "preview_only"，href 为空；正常跳转省略 availability。集合根 ir.json 是 ProjectIr v2，works 按清单展示顺序保存 id、title、article、prefix，prefix 指向作品目录。集合根 search/graph 使用限定 ID，作品内 IR 保持本地 ID。
+
+[使用示例](../manual/09-publication.md)

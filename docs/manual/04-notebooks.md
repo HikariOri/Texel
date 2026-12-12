@@ -42,3 +42,5 @@ print("代码隐藏，输出保留")
 ## 输出的渲染
 
 每个输出按优先级选一种 MIME：`text/markdown` → SVG → PNG → JPEG → `text/latex` → `text/html` → `text/plain`。Markdown 输出会再走一遍 Texel 解析；HTML 会被净化，只有安全的表格被保留为表格；图片生成内容寻址的资源文件。交互式 widget / JS 不支持。
+
+**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

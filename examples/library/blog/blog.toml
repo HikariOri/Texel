@@ -1,0 +1,15 @@
+schema_version = 2
+blog = { title = "文章", collection = true }
+
+[[articles]]
+id = "svd"
+date = "2026-12-12"
+summary = "从实对称矩阵的谱定理出发。"
+tags = ["线性代数"]
+title = "理解奇异值分解"
+source = "svd/index.md"
+
+[[articles]]
+id = "geometry"
+title = "矩阵的几何意义"
+source = "geometry/index.md"

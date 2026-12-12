@@ -219,7 +219,10 @@ pub fn parse_with_custom(
         ]
         .contains(&key.as_str())
             && let AttrValue::String(ids) = &value
-            && (ids.split(',').any(|id| !valid_id(id.trim())) || (key == "of" && ids.contains(',')))
+            && (ids
+                .split(',')
+                .any(|id| !texel_core::valid_target(id.trim()))
+                || (key == "of" && ids.contains(',')))
         {
             diagnostics.push(err("E0206", "关系属性包含无效 ID", start, i));
         }

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>把结构化的数学笔记编译成可离线阅读的 HTML —— 带编号、交叉引用、文献与可交互的知识图谱。</b>
+  <b>把结构化的数学笔记编译成静态 HTML —— 带编号、交叉引用、文献与可交互的知识图谱。</b>
 </p>
 
 <p align="center">
@@ -14,13 +14,27 @@
 
 ## 特性
 
-- **纯 CLI**：`texel init / check / build / graph / watch / serve / trust`，无 GUI、无网络依赖。
+- **纯 CLI**：`texel create / add / init / check / build / graph / watch / serve / trust`
 - **Markdown 与 `.ipynb`**：CommonMark + GFM，加上定理 / 定义 / 证明等 17 种环境（可声明式自定义）、公式、三线表、图片与图组。
 - **自动编号与引用**：编号、`@thm-xxx` 交叉引用、BibTeX/CSL 文献都由编译器产生，支持前向与跨页引用。
 - **交互式知识图谱**：像 Obsidian 一样的力导向图，拖拽 / 缩放 / 悬停高亮邻居 / 点击预览 / 双击跳转，另有反向链接、悬停预览与对象搜索。
 - **light / dark 主题**：跟随系统，可手动切换并记住选择；公式、代码与图谱同步换色。
-- **离线、可复现**：KaTeX / MathJax / Cytoscape 全部内置；严格 CSP；输出字节级确定；增量构建。
+- 动态数学使用锁定版本的 CDN，静态 MathJax 内嵌 SVG，Cytoscape 保持本地。
 - **安全**：不改源文件，拒绝符号链接与越界路径，HTML/SVG 净化，Notebook 默认不执行（`--execute` 需显式信任）。
+
+## 多作品出版
+
+创建网站、独立书或博客。用 @ref(algebra::thm-spectral) 跨作品引用。未收录目标保留预览并禁用跳转。 [Manual](docs/manual/09-publication.md)
+
+```sh
+texel create library --project
+texel add book algebra --project library
+texel add blog svd --project library
+texel create textbook --book
+texel create posts --blog --collection
+texel build --project examples/library
+texel build --project examples/library --blog svd
+```
 
 ## 快速开始
 

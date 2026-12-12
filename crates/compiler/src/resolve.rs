@@ -15,7 +15,23 @@ pub fn resolve_book(
     project_root: &Path,
     canon_root: &Path,
 ) -> (ResolvedBook, Vec<Diagnostic>) {
-    let (numbers, mut diagnostics) = assign_numbers(&book, config);
+    let index = collect(&book, config);
+    resolve_indexed(
+        book,
+        config,
+        project_root,
+        canon_root,
+        index,
+        &BTreeMap::new(),
+    )
+}
+pub struct Index {
+    pub symbols: BTreeMap<String, Symbol>,
+    numbers: BTreeMap<String, String>,
+    diagnostics: Vec<Diagnostic>,
+}
+pub fn collect(book: &BookIr, config: &Config) -> Index {
+    let (numbers, mut diagnostics) = assign_numbers(book, config);
     let mut symbols: BTreeMap<String, Symbol> = BTreeMap::new();
 
     // Pass 1: collect all structural and explicit-ID block symbols in deterministic book order.
@@ -67,7 +83,11 @@ pub fn resolve_book(
                         section: Some(section.id.clone()),
                         span: Some(SourceSpan::new("book.toml", 0, 0)),
                         number: numbers.get(&key).cloned(),
-                        href: format!("pages/{}.html", section.id),
+                        href: if config.publication.as_ref().is_some_and(|m| m.article) {
+                            "index.html".into()
+                        } else {
+                            format!("pages/{}.html", section.id)
+                        },
                     },
                 );
                 collect_block_symbols(
@@ -82,6 +102,36 @@ pub fn resolve_book(
         }
     }
 
+    if config.publication.as_ref().is_some_and(|m| m.article) {
+        symbols.remove(POST_PART);
+        symbols.remove("ch-texel-post");
+        for sym in symbols.values_mut() {
+            sym.href = sym.href.replace("pages/sec-texel-post.html", "index.html");
+        }
+    }
+    if config.publication.is_some() {
+        symbols.remove(BODY_PART);
+    }
+    Index {
+        symbols,
+        numbers,
+        diagnostics,
+    }
+}
+pub fn resolve_indexed(
+    book: BookIr,
+    config: &Config,
+    project_root: &Path,
+    canon_root: &Path,
+    index: Index,
+    external: &BTreeMap<String, Symbol>,
+) -> (ResolvedBook, Vec<Diagnostic>) {
+    let Index {
+        mut symbols,
+        numbers,
+        mut diagnostics,
+    } = index;
+    symbols.extend(external.clone());
     // Pass 2: validate relation targets and resolve all cross-references across the entire book.
     let zh = config
         .project
@@ -112,7 +162,7 @@ pub fn resolve_book(
     diagnostics.extend(bib.diagnostics);
 
     // Pass 4: build deterministic knowledge graph, Tarjan SCC depends_on cycle warnings (W0601), and offline search index.
-    let (graph, search, graph_diags) = build_graph_and_search(
+    let (mut graph, mut search, graph_diags) = build_graph_and_search(
         &book,
         &symbols,
         &refs,
@@ -122,6 +172,18 @@ pub fn resolve_book(
     );
     diagnostics.extend(graph_diags);
 
+    if config.publication.is_some() {
+        symbols.retain(|id, _| !id.contains("::"));
+        let keep = |id: &str| symbols.contains_key(id) || id.starts_with("bib:");
+        graph.edges.retain(|e| {
+            let ok = |s: &str| keep(s) || external.get(s).is_some_and(|s| !s.href.is_empty());
+            ok(&e.from) && ok(&e.to)
+        });
+        let used: std::collections::BTreeSet<_> =
+            graph.edges.iter().flat_map(|e| [&e.from, &e.to]).collect();
+        graph.nodes.retain(|n| keep(&n.id) || used.contains(&n.id));
+        search.items.retain(|n| keep(&n.id));
+    }
     let resolved = ResolvedBook {
         schema_version: 1,
         book,
@@ -545,6 +607,11 @@ fn resolve_inlines(
                     let label =
                         format_ref_label(sym, parsed.format, parsed.text.as_deref(), config, zh);
                     items.push(ResolvedRefItem {
+                        availability: if sym.href.is_empty() {
+                            Availability::PreviewOnly
+                        } else {
+                            Availability::Published
+                        },
                         target: target.clone(),
                         label,
                         href: sym.href.clone(),
@@ -612,6 +679,13 @@ fn format_ref_label(
             None => sym.title.clone().unwrap_or_else(|| sym.id.clone()),
         },
         "section" | "heading" => match &sym.number {
+            Some(n) if n.bytes().all(|c| c.is_ascii_uppercase()) => {
+                if zh {
+                    format!("附录 {n}")
+                } else {
+                    format!("Appendix {n}")
+                }
+            }
             Some(n) if zh => format!("第 {n} 节"),
             Some(n) => format!("Section {n}"),
             None => sym.title.clone().unwrap_or_else(|| sym.id.clone()),

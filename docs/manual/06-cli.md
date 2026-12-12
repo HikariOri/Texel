@@ -69,3 +69,5 @@ texel trust notes/ftc.ipynb [--project PATH] [--json]
 | `TEXEL_WORKER_DIR` | 指定含 `texel_worker/` 的目录；默认在当前目录及可执行文件上级的 `workers/python` 中查找 |
 | `TEXEL_MATH_WORKER` | 指定静态数学预编译脚本路径（默认查找 `workers/math/render_math.mjs`） |
 | `TEXEL_NODE_BIN` | 指定静态数学模式使用的 Node.js 可执行文件（默认 `node`） |
+
+**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

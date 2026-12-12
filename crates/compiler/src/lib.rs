@@ -11,7 +11,9 @@ mod notebook;
 mod notebook_proc;
 mod notebook_trust;
 mod number;
+mod publication;
 mod publish;
+pub use publication::{BuildSelection, output_path};
 mod resolve;
 pub mod serve;
 pub mod watch;
@@ -56,6 +58,7 @@ pub struct BuildRequest {
     pub no_cache: bool,
     pub renderer_override: Option<String>,
     pub math_mode_override: Option<MathMode>,
+    pub selection: BuildSelection,
     pub theme_override: Option<String>,
     pub job_id: u64,
     pub generation: u64,
@@ -73,6 +76,7 @@ impl BuildRequest {
             renderer_override: None,
             math_mode_override: None,
             theme_override: None,
+            selection: BuildSelection::default(),
             job_id: 0,
             generation: 0,
             cancel: None,
@@ -125,6 +129,8 @@ pub struct BuildStats {
 pub struct BuildReport {
     pub status: BuildStatus,
     pub diagnostics: Vec<Diagnostic>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<Box<ProjectIr>>,
     pub ir: Option<BookIr>,
     pub resolved: Option<ResolvedBook>,
     pub manifest: Option<Manifest>,
@@ -188,6 +194,20 @@ impl Compiler {
             Ok(s) => s,
             Err(d) => return config_failure(*d),
         };
+        if publication::is_v2(&config_raw) {
+            return publication::run(request, backend, &canon_root, &config_raw).unwrap_or_else(
+                |d| {
+                    if d.code == "E0002" {
+                        config_failure(*d)
+                    } else {
+                        runtime_failure(vec![*d])
+                    }
+                },
+            );
+        }
+        if request.selection != BuildSelection::default() {
+            return config_failure(Diagnostic::error("E0002", "作品选择需要 v2 项目", None));
+        }
         let book_raw = match read_safe_utf8(&request.project_root, &canon_root, "book.toml") {
             Ok(s) => s,
             Err(d) => return config_failure(*d),
@@ -211,156 +231,18 @@ impl Compiler {
             Err(d) => return config_failure(*d),
         };
 
-        let style_overlaps = config
-            .bibliography
-            .style
-            .as_deref()
-            .filter(|s| s.ends_with(".csl"))
-            .is_some_and(|s| paths_overlap(&config.project.output, s));
-        if paths_overlap(&config.project.output, "texel.toml")
-            || paths_overlap(&config.project.output, "book.toml")
-            || paths_overlap(&config.project.output, ".texel")
-            || style_overlaps
-            || config
-                .bibliography
-                .sources
-                .iter()
-                .any(|b| paths_overlap(&config.project.output, b))
-            || config
-                .notebook
-                .inputs
-                .iter()
-                .any(|i| paths_overlap(&config.project.output, i))
-        {
-            return config_failure(Diagnostic::error(
-                "E0002",
-                "project.output 不得与配置、.texel、文献源、样式或 notebook.inputs 路径重叠",
-                Some(SourceSpan::new("texel.toml", 0, 0)),
-            ));
-        }
-        let mut total_sections = 0usize;
-        for part in &book_cfg.parts {
-            for chapter in &part.chapters {
-                for section in &chapter.sections {
-                    total_sections += 1;
-                    if paths_overlap(&config.project.output, &section.source) {
-                        return config_failure(Diagnostic::error(
-                            "E0002",
-                            format!("project.output 不得与源文件路径重叠：{}", section.source),
-                            Some(SourceSpan::new("texel.toml", 0, 0)),
-                        ));
-                    }
-                }
-            }
-        }
-        request.emit_progress("load", 1, 1);
-
-        let mut source_files: BTreeMap<String, SourceFile> = BTreeMap::new();
-        let mut diagnostics: Vec<Diagnostic> = Vec::new();
-        let mut ir_parts: Vec<PartIr> = Vec::with_capacity(book_cfg.parts.len());
-        let mut page_ids: Vec<String> = Vec::new();
-        let mut asset_store = AssetStore::default();
-        let mut section_count = 0usize;
-        let mut block_count = 0usize;
-        let mut parse_cache_hits = 0usize;
-
-        for part in &book_cfg.parts {
-            let mut ir_chapters = Vec::with_capacity(part.chapters.len());
-            for chapter in &part.chapters {
-                let mut ir_sections = Vec::with_capacity(chapter.sections.len());
-                for section in &chapter.sections {
-                    if request.is_cancelled() {
-                        return cancelled_report();
-                    }
-                    request.emit_progress("prepare_parse", section_count, total_sections);
-                    let source_text =
-                        match read_safe_utf8(&request.project_root, &canon_root, &section.source) {
-                            Ok(s) => s,
-                            Err(d) => {
-                                if d.code == "E0002" {
-                                    return config_failure(*d);
-                                }
-                                return runtime_failure(vec![*d]);
-                            }
-                        };
-                    let (sec_ir, source_file) = if section.source.ends_with(".ipynb") {
-                        let (sec_ir, nb_diags) = notebook::compile_notebook_section(
-                            section,
-                            &source_text,
-                            &config,
-                            &request.project_root,
-                            &canon_root,
-                            request.execute,
-                            request.no_cache,
-                            &mut asset_store,
-                        );
-                        diagnostics.extend(nb_diags);
-                        (sec_ir, SourceFile::new(section.source.clone(), source_text))
-                    } else {
-                        let parse_key = incremental::compute_parse_cache_key(
-                            &section.source,
-                            &source_text,
-                            &config,
-                        );
-                        let source_file = SourceFile::new(section.source.clone(), source_text);
-                        let parsed = if !request.no_cache
-                            && let Some(cached) =
-                                incremental::load_parse_cache(&request.project_root, &parse_key)
-                        {
-                            parse_cache_hits += 1;
-                            cached
-                        } else {
-                            let fresh =
-                                texel_parser::parse_with_envs(&source_file, &config.environments);
-                            if !request.no_cache {
-                                incremental::save_parse_cache(
-                                    &request.project_root,
-                                    &parse_key,
-                                    &fresh,
-                                );
-                            }
-                            fresh
-                        };
-                        let (sec_ir, lower_diags) = lower::lower_section(
-                            section,
-                            &parsed.ast,
-                            &config,
-                            &request.project_root,
-                            &canon_root,
-                            &mut asset_store,
-                        );
-                        diagnostics.extend(parsed.diagnostics);
-                        diagnostics.extend(lower_diags);
-                        (sec_ir, source_file)
-                    };
-                    section_count += 1;
-                    block_count += sec_ir.blocks.len();
-                    page_ids.push(section.id.clone());
-                    source_files.insert(section.source.clone(), source_file);
-                    ir_sections.push(sec_ir);
-                }
-                ir_chapters.push(ChapterIr {
-                    id: chapter.id.clone(),
-                    title: chapter.title.clone(),
-                    sections: ir_sections,
-                });
-            }
-            ir_parts.push(PartIr {
-                id: part.id.clone(),
-                title: part.title.clone(),
-                chapters: ir_chapters,
-            });
-        }
-        request.emit_progress("prepare_parse", total_sections, total_sections);
-
-        if request.is_cancelled() {
-            return cancelled_report();
-        }
-        request.emit_progress("resolve_graph", 0, 1);
-
-        let book_ir = BookIr {
-            schema_version: 1,
-            parts: ir_parts,
+        let Prepared {
+            book_ir,
+            mut diagnostics,
+            source_files,
+            asset_store,
+            section_count,
+            block_count,
+            page_ids,
+            parse_cache_hits,
+        } = match prepare(request, &canon_root, &config, &book_cfg) {
+            Ok(p) => p,
+            Err(e) => return e,
         };
         let (mut resolved, resolve_diags) =
             resolve::resolve_book(book_ir.clone(), &config, &request.project_root, &canon_root);
@@ -400,6 +282,7 @@ impl Compiler {
             return BuildReport {
                 status: BuildStatus::Failed,
                 diagnostics,
+                project: None,
                 ir: Some(book_ir),
                 resolved: Some(resolved),
                 manifest: None,
@@ -412,6 +295,7 @@ impl Compiler {
             return BuildReport {
                 status: BuildStatus::Ok,
                 diagnostics,
+                project: None,
                 ir: Some(book_ir),
                 resolved: Some(resolved),
                 manifest: None,
@@ -454,6 +338,7 @@ impl Compiler {
                     return BuildReport {
                         status: BuildStatus::Failed,
                         diagnostics,
+                        project: None,
                         ir: Some(book_ir),
                         resolved: Some(resolved),
                         manifest: None,
@@ -488,6 +373,7 @@ impl Compiler {
                     return BuildReport {
                         status: BuildStatus::Failed,
                         diagnostics,
+                        project: None,
                         ir: Some(book_ir),
                         resolved: Some(resolved),
                         manifest: None,
@@ -536,6 +422,7 @@ impl Compiler {
             return BuildReport {
                 status: BuildStatus::Failed,
                 diagnostics,
+                project: None,
                 ir: Some(book_ir),
                 resolved: Some(resolved),
                 manifest: None,
@@ -579,6 +466,7 @@ impl Compiler {
             return BuildReport {
                 status: BuildStatus::Failed,
                 diagnostics,
+                project: None,
                 ir: Some(book_ir),
                 resolved: Some(resolved),
                 manifest: None,
@@ -602,6 +490,7 @@ impl Compiler {
         BuildReport {
             status: BuildStatus::Ok,
             diagnostics,
+            project: None,
             ir: Some(book_ir),
             resolved: Some(resolved),
             manifest: Some(manifest),
@@ -615,6 +504,7 @@ fn cancelled_report() -> BuildReport {
     BuildReport {
         status: BuildStatus::Cancelled,
         diagnostics: Vec::new(),
+        project: None,
         ir: None,
         resolved: None,
         manifest: None,
@@ -727,6 +617,7 @@ fn config_failure(diag: Diagnostic) -> BuildReport {
     BuildReport {
         status: BuildStatus::Failed,
         diagnostics: vec![diag],
+        project: None,
         ir: None,
         resolved: None,
         manifest: None,
@@ -747,6 +638,7 @@ fn runtime_failure(mut diagnostics: Vec<Diagnostic>) -> BuildReport {
     BuildReport {
         status: BuildStatus::Failed,
         diagnostics,
+        project: None,
         ir: None,
         resolved: None,
         manifest: None,
@@ -766,4 +658,181 @@ fn sort_diagnostics(diags: &mut [Diagnostic]) {
         let b_start = b.primary.as_ref().map_or(usize::MAX, |s| s.start);
         (a_src, a_start, &a.code, &a.message).cmp(&(b_src, b_start, &b.code, &b.message))
     });
+}
+
+struct Prepared {
+    book_ir: BookIr,
+    diagnostics: Vec<Diagnostic>,
+    source_files: BTreeMap<String, SourceFile>,
+    asset_store: AssetStore,
+    section_count: usize,
+    block_count: usize,
+    page_ids: Vec<String>,
+    parse_cache_hits: usize,
+}
+#[allow(clippy::result_large_err)]
+fn prepare(
+    request: &BuildRequest,
+    canon_root: &Path,
+    config: &Config,
+    book_cfg: &BookConfig,
+) -> Result<Prepared, BuildReport> {
+    let style_overlaps = config
+        .bibliography
+        .style
+        .as_deref()
+        .filter(|s| s.ends_with(".csl"))
+        .is_some_and(|s| paths_overlap(&config.project.output, s));
+    if paths_overlap(&config.project.output, "texel.toml")
+        || paths_overlap(&config.project.output, "book.toml")
+        || paths_overlap(&config.project.output, ".texel")
+        || style_overlaps
+        || config
+            .bibliography
+            .sources
+            .iter()
+            .any(|b| paths_overlap(&config.project.output, b))
+        || config
+            .notebook
+            .inputs
+            .iter()
+            .any(|i| paths_overlap(&config.project.output, i))
+    {
+        return Err(config_failure(Diagnostic::error(
+            "E0002",
+            "project.output 不得与配置、.texel、文献源、样式或 notebook.inputs 路径重叠",
+            Some(SourceSpan::new("texel.toml", 0, 0)),
+        )));
+    }
+    let mut total_sections = 0usize;
+    for part in &book_cfg.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                total_sections += 1;
+                if paths_overlap(&config.project.output, &section.source) {
+                    return Err(config_failure(Diagnostic::error(
+                        "E0002",
+                        format!("project.output 不得与源文件路径重叠：{}", section.source),
+                        Some(SourceSpan::new("texel.toml", 0, 0)),
+                    )));
+                }
+            }
+        }
+    }
+    request.emit_progress("load", 1, 1);
+
+    let mut source_files: BTreeMap<String, SourceFile> = BTreeMap::new();
+    let mut diagnostics: Vec<Diagnostic> = Vec::new();
+    let mut ir_parts: Vec<PartIr> = Vec::with_capacity(book_cfg.parts.len());
+    let mut page_ids: Vec<String> = Vec::new();
+    let mut asset_store = AssetStore::default();
+    let mut section_count = 0usize;
+    let mut block_count = 0usize;
+    let mut parse_cache_hits = 0usize;
+
+    for part in &book_cfg.parts {
+        let mut ir_chapters = Vec::with_capacity(part.chapters.len());
+        for chapter in &part.chapters {
+            let mut ir_sections = Vec::with_capacity(chapter.sections.len());
+            for section in &chapter.sections {
+                if request.is_cancelled() {
+                    return Err(cancelled_report());
+                }
+                request.emit_progress("prepare_parse", section_count, total_sections);
+                let source_text =
+                    match read_safe_utf8(&request.project_root, canon_root, &section.source) {
+                        Ok(s) => s,
+                        Err(d) => {
+                            if d.code == "E0002" {
+                                return Err(config_failure(*d));
+                            }
+                            return Err(runtime_failure(vec![*d]));
+                        }
+                    };
+                let (sec_ir, source_file) = if section.source.ends_with(".ipynb") {
+                    let (sec_ir, nb_diags) = notebook::compile_notebook_section(
+                        section,
+                        &source_text,
+                        config,
+                        &request.project_root,
+                        canon_root,
+                        request.execute,
+                        request.no_cache,
+                        &mut asset_store,
+                    );
+                    diagnostics.extend(nb_diags);
+                    (sec_ir, SourceFile::new(section.source.clone(), source_text))
+                } else {
+                    let parse_key =
+                        incremental::compute_parse_cache_key(&section.source, &source_text, config);
+                    let source_file = SourceFile::new(section.source.clone(), source_text);
+                    let parsed = if !request.no_cache
+                        && let Some(cached) =
+                            incremental::load_parse_cache(&request.project_root, &parse_key)
+                    {
+                        parse_cache_hits += 1;
+                        cached
+                    } else {
+                        let fresh =
+                            texel_parser::parse_with_envs(&source_file, &config.environments);
+                        if !request.no_cache {
+                            incremental::save_parse_cache(
+                                &request.project_root,
+                                &parse_key,
+                                &fresh,
+                            );
+                        }
+                        fresh
+                    };
+                    let (sec_ir, lower_diags) = lower::lower_section(
+                        section,
+                        &parsed.ast,
+                        config,
+                        &request.project_root,
+                        canon_root,
+                        &mut asset_store,
+                    );
+                    diagnostics.extend(parsed.diagnostics);
+                    diagnostics.extend(lower_diags);
+                    (sec_ir, source_file)
+                };
+                section_count += 1;
+                block_count += sec_ir.blocks.len();
+                page_ids.push(section.id.clone());
+                source_files.insert(section.source.clone(), source_file);
+                ir_sections.push(sec_ir);
+            }
+            ir_chapters.push(ChapterIr {
+                id: chapter.id.clone(),
+                title: chapter.title.clone(),
+                sections: ir_sections,
+            });
+        }
+        ir_parts.push(PartIr {
+            id: part.id.clone(),
+            title: part.title.clone(),
+            chapters: ir_chapters,
+        });
+    }
+    request.emit_progress("prepare_parse", total_sections, total_sections);
+
+    if request.is_cancelled() {
+        return Err(cancelled_report());
+    }
+    request.emit_progress("resolve_graph", 0, 1);
+
+    let book_ir = BookIr {
+        schema_version: 1,
+        parts: ir_parts,
+    };
+    Ok(Prepared {
+        book_ir,
+        diagnostics,
+        source_files,
+        asset_store,
+        section_count,
+        block_count,
+        page_ids,
+        parse_cache_hits,
+    })
 }

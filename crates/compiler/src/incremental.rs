@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use texel_core::{Artifact, Config, ParseResult};
 
-const PARSE_CACHE_SCHEMA: u32 = 1;
+const PARSE_CACHE_SCHEMA: u32 = 2;
 const RENDER_STATE_SCHEMA: u32 = 1;
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 

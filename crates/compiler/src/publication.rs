@@ -1,0 +1,929 @@
+//! Explicit v2 manifests. Paths stay relative to the trust root throughout lowering.
+use super::*;
+use std::collections::BTreeSet;
+use toml::{Table, Value};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BuildSelection {
+    pub book: Option<String>,
+    pub articles: Vec<String>,
+    pub all_blogs: bool,
+    pub output: Option<String>,
+}
+impl BuildSelection {
+    fn full(&self) -> bool {
+        self.book.is_none() && !self.all_blogs && self.articles.is_empty()
+    }
+    fn includes(&self, p: &Publication) -> bool {
+        self.full()
+            || if p.article {
+                self.all_blogs || self.articles.contains(&p.id)
+            } else {
+                self.book.as_ref() == Some(&p.id)
+            }
+    }
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Registration {
+    id: String,
+    path: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BlogPath {
+    path: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Blog {
+    title: String,
+    #[serde(default)]
+    collection: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Posts {
+    schema_version: u32,
+    blog: Blog,
+    #[serde(default)]
+    articles: Vec<Article>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Article {
+    id: String,
+    title: String,
+    source: String,
+    date: Option<String>,
+    summary: Option<String>,
+    cover: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    authors: Vec<String>,
+    author: Option<String>,
+    bibliography: Option<Table>,
+    math: Option<Table>,
+    theme: Option<Table>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BookInfo {
+    id: String,
+    title: String,
+    subtitle: Option<String>,
+    description: Option<String>,
+    cover: Option<String>,
+    #[serde(default)]
+    authors: Vec<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Volume {
+    schema_version: u32,
+    book: BookInfo,
+    #[serde(default)]
+    parts: Vec<Part>,
+    #[serde(default)]
+    chapters: Vec<Chapter>,
+    #[serde(default)]
+    appendices: Vec<Section>,
+    bibliography: Option<Table>,
+    math: Option<Table>,
+    theme: Option<Table>,
+    numbering: Option<Table>,
+}
+fn bad(msg: &str) -> Box<Diagnostic> {
+    Box::new(Diagnostic::error("E0002", msg, None))
+}
+fn decode<T: serde::de::DeserializeOwned>(v: Value) -> DiagResult<T> {
+    v.try_into().map_err(|_| bad("v2 清单字段不正确"))
+}
+fn parse<T: serde::de::DeserializeOwned>(raw: &str) -> DiagResult<T> {
+    toml::from_str(raw).map_err(|_| bad("无效的 v2 清单，请检查字段名和必填项"))
+}
+pub fn is_v2(raw: &str) -> bool {
+    toml::from_str::<Table>(raw)
+        .ok()
+        .and_then(|t| t.get("schema_version").and_then(Value::as_integer))
+        == Some(2)
+}
+pub fn output_path(raw: &str, s: &BuildSelection) -> DiagResult<String> {
+    if !is_v2(raw) {
+        return Ok(parse_config(raw)?.project.output);
+    }
+    if (s.book.is_some() && (s.all_blogs || !s.articles.is_empty()))
+        || (s.all_blogs && !s.articles.is_empty())
+    {
+        return Err(bad("编译目标冲突"));
+    }
+    let t: Table = parse(raw)?;
+    let path = if let Some(out) = &s.output {
+        out.clone()
+    } else if let Some(id) = &s.book {
+        format!("dist/books/{id}")
+    } else if s.articles.len() == 1 {
+        format!("dist/articles/{}", s.articles[0])
+    } else if !s.full() {
+        "dist/blog".into()
+    } else {
+        t.get("project")
+            .and_then(|p| p.get("output"))
+            .and_then(Value::as_str)
+            .unwrap_or("dist/html")
+            .into()
+    };
+    validate_rel_posix_path(&path).map_err(bad)?;
+    if paths_overlap(&path, "texel.toml")
+        || paths_overlap(&path, ".texel")
+        || paths_overlap(&path, ".git")
+    {
+        return Err(bad("非法输出目录"));
+    }
+    Ok(path)
+}
+fn config(t: &Table, r: &BuildRequest) -> DiagResult<Config> {
+    let mut c = parse_config(&toml::to_string(t).map_err(|_| bad("配置错误"))?)?;
+    if let Some(x) = &r.renderer_override {
+        c.math.renderer = x.clone()
+    }
+    if let Some(x) = &r.theme_override {
+        c.theme.name = x.clone()
+    }
+    if let Some(x) = r.math_mode_override {
+        c.math.mode = x
+    }
+    Ok(c)
+}
+fn join(manifest: &str, name: &str) -> String {
+    manifest
+        .rsplit_once('/')
+        .map_or_else(|| name.into(), |(d, _)| format!("{d}/{name}"))
+}
+struct Work {
+    meta: Publication,
+    config: Config,
+    tree: BookConfig,
+}
+fn work(
+    mut meta: Publication,
+    mut parts: Vec<Part>,
+    manifest: &str,
+    root: &Table,
+    r: &BuildRequest,
+    overrides: [Option<Table>; 4],
+) -> DiagResult<Work> {
+    let mut t = root.clone();
+    for (k, opt) in ["bibliography", "math", "theme", "numbering"]
+        .into_iter()
+        .zip(overrides)
+    {
+        if let Some(mut fields) = opt {
+            if k == "bibliography" {
+                if let Some(arr) = fields.get_mut("sources").and_then(Value::as_array_mut) {
+                    for v in arr {
+                        if let Some(s) = v.as_str() {
+                            *v = Value::String(join(manifest, s));
+                        }
+                    }
+                }
+                if let Some(v) = fields.get_mut("style")
+                    && let Some(s) = v.as_str()
+                    && s.ends_with(".csl")
+                {
+                    *v = Value::String(join(manifest, s));
+                }
+            }
+            t.entry(k)
+                .or_insert(Value::Table(Table::new()))
+                .as_table_mut()
+                .ok_or_else(|| bad("配置错误"))?
+                .extend(fields);
+        }
+    }
+    let mut cfg = config(&t, r)?;
+    cfg.project.title = meta.title.clone();
+    meta.cover = meta.cover.map(|s| join(manifest, &s));
+    for part in &mut parts {
+        for c in &mut part.chapters {
+            for sec in &mut c.sections {
+                sec.source = join(manifest, &sec.source);
+            }
+        }
+    }
+    let tree = BookConfig {
+        schema_version: 1,
+        parts,
+    };
+    if !tree.parts.is_empty() {
+        validate_book(&tree)?;
+    }
+    Ok(Work {
+        meta,
+        config: cfg,
+        tree,
+    })
+}
+struct Site {
+    config: Config,
+    works: Vec<Work>,
+    landing: bool,
+}
+pub(super) fn trust_config(root: &Path, canon: &Path, raw: &str) -> DiagResult<Config> {
+    if !is_v2(raw) {
+        return parse_config(raw);
+    }
+    Ok(load(
+        &BuildRequest::simple(root.to_owned(), BuildMode::Check),
+        canon,
+        raw,
+    )?
+    .config)
+}
+fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
+    let sel = &r.selection;
+    if sel.articles.iter().collect::<BTreeSet<_>>().len() != sel.articles.len() {
+        return Err(bad("文章重复选择"));
+    }
+    let mut t: Table = parse(raw)?;
+    if let Some(out) = t.get("project").and_then(|p| p.get("output")) {
+        validate_rel_posix_path(out.as_str().ok_or_else(|| bad("非法输出目录"))?).map_err(bad)?;
+    }
+    t.insert("schema_version".into(), Value::Integer(1));
+    let p = t
+        .get_mut("project")
+        .and_then(Value::as_table_mut)
+        .ok_or_else(|| bad("缺少 project"))?;
+    let kind: String = decode(p.remove("kind").ok_or_else(|| bad("缺少 project.kind"))?)?;
+    if let Some(v) = p.remove("id")
+        && !v.as_str().is_some_and(valid_id)
+    {
+        return Err(bad("project.id 无效"));
+    }
+    let desc = p
+        .remove("description")
+        .map(decode)
+        .transpose()?
+        .unwrap_or_default();
+    let output = output_path(raw, sel)?;
+    p.insert("output".into(), Value::String(output.clone()));
+    let appearance = t
+        .remove("appearance")
+        .map(decode)
+        .transpose()?
+        .unwrap_or_default();
+    let mut books: Vec<Registration> = t
+        .remove("books")
+        .map(decode)
+        .transpose()?
+        .unwrap_or_default();
+    let mut blog: Option<BlogPath> = t.remove("blog").map(decode).transpose()?;
+    match kind.as_str() {
+        "book" if books.is_empty() && blog.is_none() => books.push(Registration {
+            id: String::new(),
+            path: "book.toml".into(),
+        }),
+        "blog" if books.is_empty() => {
+            blog.get_or_insert(BlogPath {
+                path: "blog.toml".into(),
+            });
+        }
+        "project" => (),
+        _ => return Err(bad("项目类型与清单不匹配")),
+    }
+    for (key, field, default) in [("math", "font", "newcm"), ("theme", "name", "academic")] {
+        t.entry(key)
+            .or_insert(Value::Table(Table::new()))
+            .as_table_mut()
+            .ok_or_else(|| bad("无效主题或字体配置"))?
+            .entry(field)
+            .or_insert(Value::String(default.into()));
+    }
+    let mut cfg = config(&t, r)?;
+    let mut home = Publication {
+        description: desc,
+        appearance,
+        title: cfg.project.title.clone(),
+        ..Default::default()
+    };
+    let mut works = Vec::new();
+    let read = |name: &str| {
+        if paths_overlap(&output, name) {
+            return Err(bad("输出与清单重叠"));
+        }
+        read_safe_utf8(&r.project_root, canon, name)
+    };
+    for reg in books {
+        let b: Volume = parse(&read(&reg.path)?)?;
+        let i = b.book;
+        if b.schema_version != 2
+            || (kind == "project" && reg.id != i.id)
+            || (!b.parts.is_empty() && !b.chapters.is_empty())
+            || b.parts
+                .iter()
+                .any(|p| matches!(p.id.as_str(), BODY_PART | POST_PART | BACK_PART))
+        {
+            return Err(bad("书籍 ID 或章节层级冲突"));
+        }
+        let mut parts = b.parts;
+        if !b.chapters.is_empty() {
+            parts.push(Part {
+                id: BODY_PART.into(),
+                title: i.title.clone(),
+                chapters: b.chapters,
+            });
+        }
+        if !b.appendices.is_empty() {
+            parts.push(Part {
+                id: BACK_PART.into(),
+                title: "附录".into(),
+                chapters: b
+                    .appendices
+                    .into_iter()
+                    .map(|sec| Chapter {
+                        id: format!("ch-texel-{}", sec.id),
+                        title: sec.title.clone(),
+                        sections: vec![sec],
+                    })
+                    .collect(),
+            });
+        }
+        works.push(work(
+            Publication {
+                id: i.id,
+                title: i.title,
+                subtitle: i.subtitle.unwrap_or_default(),
+                authors: i.authors,
+                description: i.description.unwrap_or_default(),
+                cover: i.cover,
+                ..Default::default()
+            },
+            parts,
+            &reg.path,
+            &t,
+            r,
+            [b.bibliography, b.math, b.theme, b.numbering],
+        )?);
+    }
+    let mut collection = false;
+    if let Some(reg) = blog {
+        let mut b: Posts = parse(&read(&reg.path)?)?;
+        if b.schema_version != 2 {
+            return Err(bad("blog.toml 需要 v2"));
+        }
+        collection = b.blog.collection;
+        if kind == "blog" || sel.all_blogs || sel.articles.len() > 1 {
+            home.title = b.blog.title.clone();
+            cfg.project.title = home.title.clone();
+        }
+        b.articles.sort_by(|a, b| b.date.cmp(&a.date));
+        for mut a in b.articles {
+            if let Some(date) = &a.date {
+                let d = date
+                    .parse::<toml::value::Datetime>()
+                    .map_err(|_| bad("日期格式应为 YYYY-MM-DD"))?;
+                if d.time.is_some() || d.date.is_none() {
+                    return Err(bad("日期格式应为 YYYY-MM-DD"));
+                }
+            }
+            a.authors.extend(a.author);
+            let parts = vec![Part {
+                id: POST_PART.into(),
+                title: b.blog.title.clone(),
+                chapters: vec![Chapter {
+                    id: "ch-texel-post".into(),
+                    title: a.title.clone(),
+                    sections: vec![Section {
+                        id: "sec-texel-post".into(),
+                        title: a.title.clone(),
+                        source: a.source,
+                    }],
+                }],
+            }];
+            works.push(work(
+                Publication {
+                    id: a.id,
+                    title: a.title,
+                    authors: a.authors,
+                    description: a.summary.unwrap_or_default(),
+                    date: a.date,
+                    tags: a.tags,
+                    cover: a.cover,
+                    article: true,
+                    ..Default::default()
+                },
+                parts,
+                &reg.path,
+                &t,
+                r,
+                [a.bibliography, a.math, a.theme, None],
+            )?);
+        }
+    }
+    let mut ids = BTreeSet::new();
+    let mut sources = BTreeSet::new();
+    for w in &works {
+        let m = &w.meta;
+        if !valid_id(&m.id)
+            || validate_rel_posix_path(&m.id).is_err()
+            || !ids.insert(&m.id)
+            || m.title.trim().is_empty()
+        {
+            return Err(bad("作品 ID 无效、重复或标题为空"));
+        }
+        for sec in w
+            .tree
+            .parts
+            .iter()
+            .flat_map(|p| &p.chapters)
+            .flat_map(|c| &c.sections)
+        {
+            if !sources.insert(sec.source.to_lowercase()) {
+                return Err(bad("作品源文件重复"));
+            }
+        }
+    }
+    if sel
+        .book
+        .as_ref()
+        .is_some_and(|id| !works.iter().any(|w| !w.meta.article && w.meta.id == *id))
+        || sel
+            .articles
+            .iter()
+            .any(|id| !works.iter().any(|w| w.meta.article && w.meta.id == *id))
+    {
+        return Err(bad("找不到所选作品"));
+    }
+    let landing = if sel.full() {
+        kind == "project" || (kind == "blog" && (collection || works.len() != 1))
+    } else {
+        sel.all_blogs || sel.articles.len() > 1
+    };
+    if landing {
+        for w in &mut works {
+            w.meta.prefix = format!(
+                "{}/{}/",
+                if w.meta.article { "articles" } else { "books" },
+                w.meta.id
+            );
+        }
+    }
+    cfg.publication = Some(home);
+    Ok(Site {
+        config: cfg,
+        works,
+        landing,
+    })
+}
+fn image(
+    r: &BuildRequest,
+    canon: &Path,
+    store: &mut AssetStore,
+    path: &mut Option<String>,
+    output: &str,
+) -> DiagResult<()> {
+    if let Some(p) = path {
+        validate_rel_posix_path(p).map_err(bad)?;
+        if paths_overlap(output, p) {
+            return Err(bad("输出与图片重叠"));
+        }
+        *p = store.load_image(
+            &r.project_root,
+            canon,
+            "texel.toml",
+            p,
+            &SourceSpan::new("texel.toml", 0, 0),
+        )?;
+    }
+    Ok(())
+}
+fn json<T: Serialize>(path: &str, v: &T) -> DiagResult<Artifact> {
+    Ok(Artifact {
+        path: path.into(),
+        bytes: to_pretty_json_bytes(v).map_err(|_| bad("序列化失败"))?,
+    })
+}
+fn scoped<T: Clone>(map: &BTreeMap<String, T>, prefix: &str) -> BTreeMap<String, T> {
+    map.iter()
+        .filter_map(|(k, v)| k.strip_prefix(prefix).map(|p| (p.into(), v.clone())))
+        .collect()
+}
+fn aggregate(graph: &mut Graph, search: &mut SearchIndex, m: &Publication, b: &ResolvedBook) {
+    let qualify = |s: &str| {
+        if s.contains("::") {
+            s.to_owned()
+        } else {
+            format!("{}::{s}", m.id)
+        }
+    };
+    for mut n in b.graph.nodes.clone() {
+        if n.id.contains("::") {
+            continue;
+        }
+        n.id = qualify(&n.id);
+        n.href.insert_str(0, &m.prefix);
+        graph.nodes.push(n)
+    }
+    for mut e in b.graph.edges.clone() {
+        e.from = qualify(&e.from);
+        e.to = qualify(&e.to);
+        for occ in &mut e.occurrences {
+            occ.source_id = qualify(&occ.source_id)
+        }
+        graph.edges.push(e)
+    }
+    for mut i in b.search.items.clone() {
+        i.id = qualify(&i.id);
+        i.href.insert_str(0, &m.prefix);
+        search.items.push(i)
+    }
+}
+pub(super) fn run(
+    r: &BuildRequest,
+    backend: &dyn OutputBackend,
+    canon: &Path,
+    raw: &str,
+) -> DiagResult<BuildReport> {
+    let Site {
+        mut config,
+        works,
+        landing,
+    } = load(r, canon, raw)?;
+    let output = &config.project.output;
+    let mut home_assets = AssetStore::default();
+    if let Some(home) = &mut config.publication {
+        for p in [
+            &mut home.appearance.logo,
+            &mut home.appearance.banner,
+            &mut home.appearance.favicon,
+        ] {
+            image(r, canon, &mut home_assets, p, output)?;
+        }
+    }
+    let mut prepared = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut stats = BuildStats::default();
+    for mut w in works {
+        let mut request = r.clone();
+        request.execute &= r.selection.includes(&w.meta);
+        w.config.publication = Some(w.meta.clone());
+        let mut p = match prepare(&request, canon, &w.config, &w.tree) {
+            Ok(p) => p,
+            Err(e) => return Ok(e),
+        };
+        if let Some(home) = &config.publication
+            && let Some(icon) = &home.appearance.favicon
+            && let Some(bytes) = home_assets.files.get(icon)
+        {
+            w.meta.appearance.favicon = Some(icon.clone());
+            p.asset_store.files.insert(icon.clone(), bytes.clone());
+        }
+        image(r, canon, &mut p.asset_store, &mut w.meta.cover, output)?;
+        w.config.publication = Some(w.meta.clone());
+        stats.sections += p.section_count;
+        stats.blocks += p.block_count;
+        stats.parse_cache_hits += p.parse_cache_hits;
+        prepared.push((w, p));
+    }
+    let mut resolved = Vec::new();
+    let mut external = BTreeMap::new();
+    let mut indexed = Vec::new();
+    for (w, p) in prepared {
+        let index = resolve::collect(&p.book_ir, &w.config);
+        for sym in index.symbols.values() {
+            let mut target = sym.clone();
+            target.id = format!("{}::{}", w.meta.id, sym.id);
+            target.href = if r.selection.includes(&w.meta) {
+                if landing {
+                    format!("../../{}{}", w.meta.prefix, sym.href)
+                } else {
+                    sym.href.clone()
+                }
+            } else {
+                String::new()
+            };
+            external.insert(target.id.clone(), target);
+        }
+        indexed.push((w, p, index));
+    }
+    for (w, mut p, index) in indexed {
+        let (mut b, ds) = resolve::resolve_indexed(
+            p.book_ir,
+            &w.config,
+            &r.project_root,
+            canon,
+            index,
+            &external,
+        );
+        p.diagnostics.extend(ds);
+        for mut d in p.diagnostics {
+            if d.position.is_none()
+                && let Some(span) = &d.primary
+                && let Some(sf) = p.source_files.get(&span.source)
+            {
+                d.position = sf.position(span.start)
+            }
+            diagnostics.push(d)
+        }
+        if r.selection.includes(&w.meta)
+            && r.mode == BuildMode::Build
+            && w.config.math.mode == MathMode::Static
+        {
+            match math_static::precompile_book_math(
+                &r.project_root,
+                &b.book,
+                &w.config,
+                r.no_cache,
+                r.cancel.as_deref(),
+            ) {
+                Ok(m) => b.precompiled_math = m,
+                Err(ds) => diagnostics.extend(ds),
+            }
+        }
+        resolved.push((w, b, p.asset_store));
+    }
+    sort_diagnostics(&mut diagnostics);
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Ok(runtime_failure(diagnostics));
+    }
+    if r.mode == BuildMode::Build {
+        // A static reader has no MathJax runtime. Compile the referenced works' math
+        // without ever running notebook cells or publishing their pages.
+        let static_sources: BTreeSet<_> = resolved
+            .iter()
+            .filter(|(w, _, _)| {
+                r.selection.includes(&w.meta) && w.config.math.mode == MathMode::Static
+            })
+            .flat_map(|(_, b, _)| &b.refs)
+            .flat_map(|x| &x.items)
+            .filter_map(|i| QualifiedId::parse(&i.target).map(|q| q.work.0))
+            .collect();
+        for (w, b, _) in &mut resolved {
+            if static_sources.contains(&w.meta.id)
+                && (!r.selection.includes(&w.meta) || w.config.math.mode != MathMode::Static)
+            {
+                let mut cfg = w.config.clone();
+                cfg.math.mode = MathMode::Static;
+                match math_static::precompile_book_math(
+                    &r.project_root,
+                    &b.book,
+                    &cfg,
+                    r.no_cache,
+                    r.cancel.as_deref(),
+                ) {
+                    Ok(m) => b.precompiled_math = m,
+                    Err(ds) => return Ok(runtime_failure(ds)),
+                }
+            }
+        }
+        attach_previews(backend, &r.selection, &mut resolved);
+    }
+    stats.warnings = diagnostics.len();
+    let mut artifacts = Vec::new();
+    let mut pages = Vec::new();
+    let mut hashes = BTreeMap::new();
+    let (prev, bytes) = if r.no_cache || r.mode == BuildMode::Check {
+        Default::default()
+    } else {
+        incremental::load_render_cache(&r.project_root)
+    };
+    let mut graph = Graph {
+        schema_version: 1,
+        max_local_nodes: config.graph.max_local_nodes,
+        ..Default::default()
+    };
+    let mut search = SearchIndex {
+        schema_version: 1,
+        ..Default::default()
+    };
+    let mut selected = Vec::new();
+    let mut single = None;
+    if landing {
+        for (w, b, _) in &resolved {
+            if r.selection.includes(&w.meta) {
+                aggregate(&mut graph, &mut search, &w.meta, b);
+            }
+        }
+        graph.nodes.sort_by(|a, b| a.id.cmp(&b.id));
+        graph
+            .edges
+            .sort_by(|a, b| (&a.from, &a.to, &a.kind).cmp(&(&b.from, &b.to, &b.kind)));
+        search.items.sort_by(|a, b| a.id.cmp(&b.id));
+        attach_backlinks(&graph, &mut resolved);
+    }
+    for (w, b, store) in resolved {
+        if !r.selection.includes(&w.meta) {
+            continue;
+        }
+        if r.is_cancelled() {
+            return Ok(cancelled_report());
+        }
+        let prefix = &w.meta.prefix;
+        if r.mode == BuildMode::Build {
+            let mut out = backend.render_incremental(
+                &b,
+                &w.config,
+                &scoped(&prev, prefix),
+                &scoped(&bytes, prefix),
+            )?;
+            stats.rendered_pages += out.rendered_pages;
+            stats.reused_pages += out.reused_pages;
+            hashes.extend(
+                out.page_hashes
+                    .into_iter()
+                    .map(|(k, v)| (format!("{prefix}{k}"), v)),
+            );
+            out.artifacts.extend(store.into_artifacts());
+            out.artifacts.extend([
+                json("ir.json", &b.book)?,
+                json("resolved.json", &b)?,
+                json("symbols.json", &b.symbols)?,
+                json("graph.json", &b.graph)?,
+                json("search.json", &b.search)?,
+            ]);
+            for mut a in out.artifacts {
+                a.path.insert_str(0, prefix);
+                artifacts.push(a)
+            }
+        }
+        pages.extend(
+            b.book
+                .parts
+                .iter()
+                .flat_map(|p| &p.chapters)
+                .flat_map(|c| &c.sections)
+                .map(|s| format!("{}::{}", w.meta.id, s.id)),
+        );
+        selected.push(w.meta);
+        if !landing {
+            single = Some(b);
+        }
+    }
+    let project = if landing {
+        let works = selected
+            .iter()
+            .map(|m| WorkIr {
+                id: m.id.clone(),
+                title: m.title.clone(),
+                article: m.article,
+                prefix: m.prefix.clone(),
+            })
+            .collect();
+        let project = Box::new(ProjectIr {
+            schema_version: 2,
+            works,
+            graph,
+            search,
+        });
+        if r.mode == BuildMode::Build {
+            let graph = &project.graph;
+            let search = &project.search;
+            artifacts.push(json("ir.json", &project)?);
+            artifacts.extend(home_assets.into_artifacts());
+            artifacts.extend(backend.landing(&config, &selected, graph, search)?);
+            artifacts.extend([json("graph.json", graph)?, json("search.json", search)?]);
+        }
+        Some(project)
+    } else {
+        None
+    };
+    let manifest = if r.mode == BuildMode::Build {
+        artifacts.sort_by(|a, b| a.path.cmp(&b.path));
+        publish::verify_artifacts(&artifacts)?;
+        let manifest = publish::build_manifest(sha256_hex(raw.as_bytes()), &artifacts, pages);
+        let lock = project_publish_lock(canon);
+        let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        if r.is_cancelled() {
+            return Ok(cancelled_report());
+        }
+        publish::publish(&r.project_root, output, &artifacts, &manifest)?;
+        if !r.no_cache {
+            incremental::save_render_cache(&r.project_root, &hashes, &artifacts)
+        }
+        Some(manifest)
+    } else {
+        None
+    };
+    Ok(BuildReport {
+        status: BuildStatus::Ok,
+        diagnostics,
+        stats,
+        project,
+        ir: single.as_ref().map(|b| b.book.clone()),
+        resolved: single,
+        manifest,
+        is_config_error: false,
+    })
+}
+
+fn attach_previews(
+    backend: &dyn OutputBackend,
+    sel: &BuildSelection,
+    works: &mut [(Work, ResolvedBook, AssetStore)],
+) {
+    let mut wanted: BTreeMap<WorkId, BTreeSet<String>> = BTreeMap::new();
+    for (_, b, _) in works.iter().filter(|(w, _, _)| sel.includes(&w.meta)) {
+        for item in b.refs.iter().flat_map(|r| &r.items) {
+            if let Some(q) = QualifiedId::parse(&item.target) {
+                wanted.entry(q.work).or_default().insert(q.object);
+            }
+        }
+    }
+    let mut previews = BTreeMap::new();
+    let mut assets = BTreeMap::new();
+    for (w, b, store) in works.iter() {
+        let Some(ids) = wanted.get(&WorkId(w.meta.id.clone())) else {
+            continue;
+        };
+        let mut cfg = w.config.clone();
+        if !b.precompiled_math.is_empty() {
+            cfg.math.mode = MathMode::Static;
+        }
+        let mut html = backend.previews(&cfg, b);
+        for item in b.search.items.iter().filter(|i| ids.contains(&i.id)) {
+            let mut info = item.clone();
+            info.href.clear();
+            info.text.clear();
+            info.id = format!("{}::{}", w.meta.id, item.id);
+            let mut ctx = format!(
+                "{} · {}",
+                w.meta.title,
+                item.context.as_deref().unwrap_or(&item.id)
+            );
+            if !sel.includes(&w.meta) {
+                ctx.push_str(if w.config.project.language.starts_with("zh") {
+                    " · 此内容未包含在当前编译版本中，仅提供预览，无法跳转。"
+                } else {
+                    " · Not included in this edition. Preview only."
+                });
+            }
+            info.context = Some(ctx);
+            let body = html.remove(&item.id).unwrap_or_default();
+            if !body.is_empty() {
+                info.preview.clear();
+            }
+            let ids = preview_assets(&body).map(str::to_owned).collect::<Vec<_>>();
+            for id in &ids {
+                if let Some(data) = store.files.get(id) {
+                    assets.insert(id.clone(), data.clone());
+                }
+            }
+            previews.insert(info.id.clone(), (info, body, ids));
+        }
+    }
+    for (w, b, store) in works {
+        let Some(m) = &mut w.config.publication else {
+            continue;
+        };
+        for item in b.refs.iter().flat_map(|r| &r.items) {
+            if let Some((info, body, ids)) = previews.get(&item.target) {
+                m.preview_items.insert(item.target.clone(), info.clone());
+                m.preview_html.insert(item.target.clone(), body.clone());
+                for id in ids {
+                    if let Some(data) = assets.get(id) {
+                        store.files.insert(id.clone(), data.clone());
+                    }
+                }
+            }
+        }
+    }
+}
+fn preview_assets(html: &str) -> impl Iterator<Item = &str> {
+    html.split("data-tx-asset=\"assets/")
+        .skip(1)
+        .filter_map(|s| s.split_once('"').map(|(id, _)| id))
+}
+// Project edges use qualified IDs. Project incoming edges back to their target
+// work so its normal backlink renderer can link to another published work.
+fn attach_backlinks(graph: &Graph, works: &mut [(Work, ResolvedBook, AssetStore)]) {
+    let indices: BTreeMap<_, _> = works
+        .iter()
+        .enumerate()
+        .map(|(i, (w, _, _))| (w.meta.id.clone(), i))
+        .collect();
+    let nodes: BTreeMap<_, _> = graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    for e in &graph.edges {
+        let Some((src, _)) = e.from.split_once("::") else {
+            continue;
+        };
+        let Some((dst, target)) = e.to.split_once("::") else {
+            continue;
+        };
+        if src == dst {
+            continue;
+        }
+        let (Some(&idx), Some(&node)) = (indices.get(dst), nodes.get(e.from.as_str())) else {
+            continue;
+        };
+        let local = &mut works[idx].1.graph;
+        if !local.nodes.iter().any(|n| n.id == e.from) {
+            let mut from = node.clone();
+            from.href.insert_str(0, "../../");
+            local.nodes.push(from);
+        }
+        let mut incoming = e.clone();
+        incoming.to = target.into();
+        local.edges.push(incoming);
+    }
+}

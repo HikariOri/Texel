@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NODE_MODULES = path.join(ROOT, 'node_modules');
 
+const mathRequire = createRequire(createRequire(import.meta.url).resolve('mathjax'));
 const CDN_PREFIXES = [
+  ['https://cdn.jsdelivr.net/npm/@mathjax/mathjax-newcm-font@4.1.3/',
+    path.dirname(mathRequire.resolve('@mathjax/mathjax-newcm-font/svg.js'))],
   ['https://cdn.jsdelivr.net/npm/katex@0.19.1/', path.join(NODE_MODULES, 'katex')],
   ['https://cdn.jsdelivr.net/npm/mathjax@4.1.3/', path.join(NODE_MODULES, 'mathjax')],
   [

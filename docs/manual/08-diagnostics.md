@@ -57,3 +57,5 @@
 |---|---|---|
 | `E0701` | Error | 图片或 `figure-group` 布局属性非法：`width`（需 1–100%）、`align`（仅 `left`/`center`/`right`）、`gap`（0–64px）、`columns` 与 `layout` 同时指定、`area` 用于非图组子图、图组内含非图片内容或为空、`areas` 非矩形/未声明/重复占用/存在未使用区域 |
 | `E0702` | Error | 图片与资源文件错误：找不到图片或内置附件、路径非法或越出项目根、包含符号链接、格式不在白名单（`png`/`jpg`/`jpeg`/`webp`/`svg`/`gif`）、读取失败、SVG 非 UTF-8 或包含禁止的 `DOCTYPE`/`ENTITY` 声明 |
+
+**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)

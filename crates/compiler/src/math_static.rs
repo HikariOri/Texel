@@ -25,6 +25,7 @@ static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Serialize)]
 struct WorkerRequest<'a> {
+    font: MathFont,
     schema_version: u32,
     renderer: &'a str,
     strict: bool,
@@ -86,8 +87,12 @@ pub fn precompile_book_math(
     let mut missing: Vec<(&String, &MathOccurrence, String)> = Vec::new();
 
     for (key, occ) in &unique {
-        let cache_key =
-            compute_math_cache_key(&config.math.renderer, config.math.strict, &macros_json, key);
+        let cache_key = compute_math_cache_key(
+            &format!("{}:{:?}", config.math.renderer, config.math.font),
+            config.math.strict,
+            &macros_json,
+            key,
+        );
         if !no_cache && let Some(cached) = load_math_cache(project_root, &cache_key) {
             out.insert(key.clone(), cached);
         } else {
@@ -108,6 +113,7 @@ pub fn precompile_book_math(
     };
 
     let req = WorkerRequest {
+        font: config.math.font,
         schema_version: 1,
         renderer: &config.math.renderer,
         strict: config.math.strict,

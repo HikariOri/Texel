@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    #[serde(skip)]
+    pub publication: Option<Publication>,
     pub schema_version: u32,
     pub project: ProjectConfig,
     #[serde(default)]
@@ -241,6 +243,7 @@ pub const BUILTIN_THEMES: &[&str] = &[
     "night",
     "pixyll",
     "whitey",
+    "academic",
 ];
 
 pub fn is_supported_theme(name: &str) -> bool {
@@ -277,6 +280,8 @@ impl MathMode {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MathConfig {
+    #[serde(default, skip_serializing_if = "MathFont::legacy")]
+    pub font: MathFont,
     #[serde(default = "default_renderer")]
     pub renderer: String,
     #[serde(default)]
@@ -290,6 +295,7 @@ impl Default for MathConfig {
     fn default() -> Self {
         Self {
             renderer: default_renderer(),
+            font: MathFont::Tex,
             mode: MathMode::Dynamic,
             strict: true,
             macros: BTreeMap::new(),
@@ -752,6 +758,10 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
 pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
     let book: BookConfig = toml::from_str(text)
         .map_err(|_| config_error("book.toml", "未知键、无效 TOML 或缺少必填书籍配置"))?;
+    validate_book(&book)?;
+    Ok(book)
+}
+pub fn validate_book(book: &BookConfig) -> DiagResult<()> {
     if book.schema_version != 1 {
         return Err(config_error("book.toml", "schema_version 必须为 1"));
     }
@@ -806,5 +816,43 @@ pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
             }
         }
     }
-    Ok(book)
+    Ok(())
 }
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MathFont {
+    #[default]
+    Tex,
+    Newcm,
+}
+impl MathFont {
+    fn legacy(&self) -> bool {
+        *self == Self::Tex
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appearance {
+    pub logo: Option<String>,
+    pub favicon: Option<String>,
+    pub banner: Option<String>,
+}
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Publication {
+    pub preview_html: BTreeMap<String, String>,
+    pub preview_items: BTreeMap<String, crate::SearchItem>,
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub authors: Vec<String>,
+    pub description: String,
+    pub date: Option<String>,
+    pub tags: Vec<String>,
+    pub cover: Option<String>,
+    pub prefix: String,
+    pub article: bool,
+    pub appearance: Appearance,
+}
+pub const BODY_PART: &str = "part-texel-body";
+pub const BACK_PART: &str = "part-texel-appendices";
+pub const POST_PART: &str = "part-texel-post";

@@ -21,8 +21,9 @@ async function readStdinUtf8() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function renderMathJaxBatch(items, rawMacros) {
+async function renderMathJaxBatch(items, rawMacros, font) {
   const MathJax = require('mathjax');
+  const fontRequire = font === 'newcm' ? createRequire(require.resolve('mathjax')) : require;
   const macros = Object.create(null);
   for (const [k, v] of Object.entries(rawMacros || {})) {
     macros[k] = v;
@@ -31,7 +32,7 @@ async function renderMathJaxBatch(items, rawMacros) {
   await MathJax.init({
     loader: {
       require: (file) =>
-        import(pathToFileURL(path.isAbsolute(file) ? file : require.resolve(file)).href),
+        import(pathToFileURL(path.isAbsolute(file) ? file : fontRequire.resolve(file)).href),
       load: [
         'input/tex-base',
         '[tex]/ams',
@@ -46,7 +47,7 @@ async function renderMathJaxBatch(items, rawMacros) {
       macros,
     },
     output: {
-      font: 'mathjax-tex',
+      font: font === 'newcm' ? 'mathjax-newcm' : 'mathjax-tex',
     },
     svg: {
       fontCache: 'none',
@@ -129,7 +130,7 @@ async function main() {
   const results =
     renderer === 'katex'
       ? renderKatexBatch(req.items, req.strict !== false, req.macros || {})
-      : await renderMathJaxBatch(req.items, req.macros || {});
+      : await renderMathJaxBatch(req.items, req.macros || {}, req.font);
 
   process.stdout.write(JSON.stringify({ schema_version: 1, results }));
 }

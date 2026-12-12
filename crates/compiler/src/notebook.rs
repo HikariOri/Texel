@@ -70,7 +70,9 @@ pub fn trust_notebook(project_root: &Path, notebook_rel: &str) -> DiagResult<()>
     }
     let nb_cfg = read_safe_utf8(project_root, &canon_root, "texel.toml")
         .ok()
-        .and_then(|raw_cfg| parse_config(&raw_cfg).ok())
+        .and_then(|raw_cfg| {
+            crate::publication::trust_config(project_root, &canon_root, &raw_cfg).ok()
+        })
         .map(|c| c.notebook)
         .unwrap_or_default();
     let raw = read_safe_utf8(project_root, &canon_root, notebook_rel)?;

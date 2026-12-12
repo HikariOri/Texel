@@ -26,3 +26,8 @@ M1–M3 文档出版 MVP；M4–M5 满足全部语义与离线阅读功能；M6 
 ## 主题（ADR 0013）
 输出 HTML 同时支持 light 与 dark：默认跟随 prefers-color-scheme，导航栏提供切换按钮，选择存入 localStorage（键 texel-theme）；无脚本时回退到媒体查询。公式、代码、图谱均随主题变化。
 
+## M7–M10 多作品出版
+
+R13 多作品与独立书稿、文章根。R14 按清单选择发布并保留限定引用预览。R15 学术排版及 NewCM。验收覆盖作者创建、读者导航、错误诊断与未收录正文隔离。
+
+[使用示例](../manual/09-publication.md)

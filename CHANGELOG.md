@@ -8,3 +8,7 @@
 - light / dark 主题。
 - 增量构建、`watch`、`serve`；KaTeX / MathJax 双渲染器；全部资源离线内置。
 - 发行包（`scripts/package.py`）与 GitHub Actions CI / Release。
+
+## Unreleased · M7–M10
+
+新增 v2 项目、独立书与文章、create/add、选择性导出、跨作品引用与未收录预览、Academic 和 MathJax NewCM。v1 继续兼容。[迁移说明](docs/manual/09-publication.md)

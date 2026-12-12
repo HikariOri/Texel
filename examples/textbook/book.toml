@@ -1,0 +1,19 @@
+schema_version = 2
+
+[book]
+id = "calculus"
+title = "微积分"
+
+[[chapters]]
+id = "limits"
+title = "极限"
+
+[[chapters.sections]]
+id = "sequences"
+title = "数列极限"
+source = "chapters/sequences.md"
+
+[[appendices]]
+id = "notation"
+title = "符号表"
+source = "appendices/notation.md"

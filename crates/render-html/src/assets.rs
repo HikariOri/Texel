@@ -1153,7 +1153,10 @@ const TEXEL_JS: &str = r#"(function () {
   function ensureMathJax(rawMacros) {
     if (mathJaxReadyPromise) return mathJaxReadyPromise;
     var mjBase = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3';
-    var mjFontBase = 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3';
+    var fontName = document.body.dataset.mathFont === 'newcm' ? 'mathjax-newcm' : 'mathjax-tex';
+    var mjFontBase = fontName === 'mathjax-newcm'
+      ? 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-newcm-font@4.1.3'
+      : 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3';
     var mjMacros = {};
     Object.keys(rawMacros).forEach(function (key) {
       mjMacros[key] = rawMacros[key];
@@ -1163,11 +1166,11 @@ const TEXEL_JS: &str = r#"(function () {
         load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg', 'ui/menu'],
         paths: {
           mathjax: mjBase,
-          'mathjax-tex': mjFontBase,
+          [fontName]: mjFontBase,
         },
       },
       output: {
-        font: 'mathjax-tex',
+        font: fontName,
       },
       tex: {
         packages: ['base', 'ams', 'newcommand', 'configmacros'],
@@ -1382,7 +1385,7 @@ const TEXEL_JS: &str = r#"(function () {
   }
 
   function initHoverPreviews(searchById, previewsById, renderMathIn) {
-    var links = Array.prototype.slice.call(document.querySelectorAll('a.tx-ref, a.tx-cite'));
+    var links = Array.prototype.slice.call(document.querySelectorAll('.tx-ref[data-target], a.tx-cite'));
     if (links.length === 0) return;
     var card = null;
     var showTimer = null;
@@ -1476,7 +1479,7 @@ const TEXEL_JS: &str = r#"(function () {
       var targetId = el.classList.contains('tx-cite')
         ? ('bib:' + (el.dataset.bibKey || ''))
         : (el.dataset.target || '');
-      var item = searchById[targetId];
+      var item = searchById[targetId] || (window.TEXEL_EXTERNAL || {})[targetId];
       if (!item) return;
 
       function scheduleShow() {
@@ -1485,6 +1488,7 @@ const TEXEL_JS: &str = r#"(function () {
       }
       el.addEventListener('mouseenter', scheduleShow);
       el.addEventListener('focusin', scheduleShow);
+      if (el.classList.contains('tx-unavailable')) el.addEventListener('click', function () {clearTimers();showCard(el,item);});
       el.addEventListener('mouseleave', scheduleHide);
       el.addEventListener('focusout', scheduleHide);
     });

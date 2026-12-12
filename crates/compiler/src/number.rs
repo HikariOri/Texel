@@ -38,13 +38,23 @@ pub fn assign_numbers(
         } else {
             to_roman(part_idx)
         };
-        state
-            .numbers
-            .insert(format!("part:{}", part.id), part_num.clone());
+        if config.publication.is_none()
+            || !matches!(part.id.as_str(), BACK_PART | POST_PART | BODY_PART)
+        {
+            state
+                .numbers
+                .insert(format!("part:{}", part.id), part_num.clone());
+        }
 
-        for chapter in &part.chapters {
+        for (index, chapter) in part.chapters.iter().enumerate() {
             chapter_idx += 1;
-            let ch_num = chapter_idx.to_string();
+            let appendix = config.publication.is_some() && part.id == BACK_PART;
+            let article = config.publication.as_ref().is_some_and(|p| p.article);
+            let ch_num = if appendix {
+                excel_letters(index).to_uppercase()
+            } else {
+                chapter_idx.to_string()
+            };
             state
                 .numbers
                 .insert(format!("ch:{}", chapter.id), ch_num.clone());
@@ -53,11 +63,23 @@ pub fn assign_numbers(
             for section in &chapter.sections {
                 section_idx += 1;
                 let sec_num = format!("{chapter_idx}.{section_idx}");
-                state.numbers.insert(format!("sec:{}", section.id), sec_num);
+                if !article {
+                    state.numbers.insert(
+                        format!("sec:{}", section.id),
+                        if appendix { ch_num.clone() } else { sec_num },
+                    );
+                }
 
                 let ctx = ScopeContext {
                     part_idx,
                     part_num: &part_num,
+                    short: if appendix {
+                        Some(&ch_num)
+                    } else if article {
+                        Some("")
+                    } else {
+                        None
+                    },
                     chapter_idx,
                     section_idx,
                 };
@@ -73,6 +95,7 @@ pub fn assign_numbers(
 struct ScopeContext<'a> {
     part_idx: u32,
     part_num: &'a str,
+    short: Option<&'a str>,
     chapter_idx: u32,
     section_idx: u32,
 }
@@ -102,7 +125,11 @@ impl NumberState {
                             .map(u32::to_string)
                             .collect::<Vec<_>>()
                             .join(".");
-                        let num = format!("{}.{}.{}", ctx.chapter_idx, ctx.section_idx, tail);
+                        let num = match ctx.short {
+                            Some("") => tail,
+                            Some(prefix) => format!("{prefix}.{tail}"),
+                            None => format!("{}.{}.{}", ctx.chapter_idx, ctx.section_idx, tail),
+                        };
                         self.numbers.insert(block.meta.key.clone(), num);
                     }
                 }
@@ -183,12 +210,16 @@ impl NumberState {
         *count += 1;
         let n = *count;
 
-        let formatted = cfg
-            .format
-            .replace("{part}", ctx.part_num)
-            .replace("{chapter}", &ctx.chapter_idx.to_string())
-            .replace("{section}", &ctx.section_idx.to_string())
-            .replace("{n}", &n.to_string());
+        let formatted = match ctx.short {
+            Some("") => n.to_string(),
+            Some(prefix) => format!("{prefix}.{n}"),
+            None => cfg
+                .format
+                .replace("{part}", ctx.part_num)
+                .replace("{chapter}", &ctx.chapter_idx.to_string())
+                .replace("{section}", &ctx.section_idx.to_string())
+                .replace("{n}", &n.to_string()),
+        };
 
         let label_group = if member == "figure-group" {
             "figure"

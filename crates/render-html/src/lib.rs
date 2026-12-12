@@ -2,6 +2,7 @@
 
 mod assets;
 mod highlight;
+mod publication;
 mod themes;
 
 use sha2::{Digest, Sha256};
@@ -14,6 +15,38 @@ const CSP_MATH_CDN: &str = "default-src 'self'; script-src 'self' https://cdn.js
 pub struct HtmlBackend;
 
 impl OutputBackend for HtmlBackend {
+    fn previews(&self, c: &Config, b: &ResolvedBook) -> BTreeMap<String, String> {
+        let refs = b.refs.iter().map(|x| (x.occurrence.as_str(), x)).collect();
+        let cites = b
+            .citations
+            .iter()
+            .map(|x| (x.occurrence.as_str(), x))
+            .collect();
+        let bibs = b
+            .bibliographies
+            .iter()
+            .filter_map(|x| Some((x.inline_section.as_deref()?, x)))
+            .collect();
+        build_previews_map(
+            c,
+            b,
+            &refs,
+            &cites,
+            &build_backlinks_map(&b.graph),
+            &bibs,
+            c.project.language.starts_with("zh"),
+        )
+        .by_id
+    }
+    fn landing(
+        &self,
+        c: &Config,
+        w: &[Publication],
+        g: &Graph,
+        s: &SearchIndex,
+    ) -> DiagResult<Vec<Artifact>> {
+        publication::landing(c, w, g, s)
+    }
     fn render(&self, resolved: &ResolvedBook, config: &Config) -> DiagResult<Vec<Artifact>> {
         let out = self.render_incremental(resolved, config, &BTreeMap::new(), &BTreeMap::new())?;
         Ok(out.artifacts)
@@ -27,7 +60,7 @@ impl OutputBackend for HtmlBackend {
         cached_bytes: &BTreeMap<String, Vec<u8>>,
     ) -> DiagResult<IncrementalRenderOutput> {
         let book = &resolved.book;
-        if book.parts.is_empty() {
+        if book.parts.is_empty() && config.publication.is_none() {
             return Err(Box::new(Diagnostic::error(
                 "E0002",
                 "BookIr 缺少 Part",
@@ -77,12 +110,17 @@ impl OutputBackend for HtmlBackend {
         let macros_json = serde_json::to_string(&config.math.macros)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化数学宏失败", None)))?;
         let page_math = MathPageMeta {
+            font: config.math.font,
+            icon: config
+                .publication
+                .as_ref()
+                .and_then(|m| m.appearance.favicon.as_deref()),
             renderer: &config.math.renderer,
             mode: config.math.mode,
             strict: config.math.strict,
             macros_json: &macros_json,
         };
-        let previews = build_previews_map(
+        let mut previews = build_previews_map(
             config,
             resolved,
             &refs_by_occ,
@@ -91,6 +129,9 @@ impl OutputBackend for HtmlBackend {
             &inline_bibs,
             zh,
         );
+        if let Some(m) = &config.publication {
+            previews.by_id.extend(m.preview_html.clone())
+        }
         let previews_json = serde_json::to_string(&previews.by_id)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化悬浮预览数据失败", None)))?;
         artifacts.push(Artifact {
@@ -98,25 +139,39 @@ impl OutputBackend for HtmlBackend {
             bytes: js_global_bytes("TEXEL_GRAPH", &graph_json),
         });
         let mut search_and_previews = js_global_bytes("TEXEL_SEARCH", &search_json);
+        if let Some(m) = &config.publication {
+            search_and_previews.extend(js_global_bytes(
+                "TEXEL_EXTERNAL",
+                &serde_json::json!(m.preview_items).to_string(),
+            ))
+        }
         search_and_previews.extend_from_slice(&js_global_bytes("TEXEL_PREVIEWS", &previews_json));
         artifacts.push(Artifact {
             path: "assets/search-data.js".into(),
             bytes: search_and_previews,
         });
-        artifacts.push(Artifact {
-            path: "index.html".into(),
-            bytes: render_index(config, resolved, &page_math, zh).into_bytes(),
-        });
+        let article = config.publication.as_ref().is_some_and(|m| m.article);
+        if !article {
+            artifacts.push(Artifact {
+                path: "index.html".into(),
+                bytes: render_index(config, resolved, &page_math, zh).into_bytes(),
+            });
+        }
         artifacts.push(Artifact {
             path: "graph.html".into(),
             bytes: render_graph_page(config, &page_math, zh).into_bytes(),
         });
 
         for part in &book.parts {
-            artifacts.push(Artifact {
-                path: format!("parts/{}.html", part.id),
-                bytes: render_part_toc(config, resolved, part, &page_math, zh).into_bytes(),
-            });
+            if article {
+                continue;
+            }
+            if config.publication.is_none() || part.id != BODY_PART {
+                artifacts.push(Artifact {
+                    path: format!("parts/{}.html", part.id),
+                    bytes: render_part_toc(config, resolved, part, &page_math, zh).into_bytes(),
+                });
+            }
             for chapter in &part.chapters {
                 artifacts.push(Artifact {
                     path: format!("chapters/{}.html", chapter.id),
@@ -133,7 +188,11 @@ impl OutputBackend for HtmlBackend {
         for (idx, &(part, chapter, section)) in flat_sections.iter().enumerate() {
             let prev = idx.checked_sub(1).map(|i| flat_sections[i].2);
             let next = flat_sections.get(idx + 1).map(|t| t.2);
-            let page_path = format!("pages/{}.html", section.id);
+            let page_path = if config.publication.as_ref().is_some_and(|m| m.article) {
+                "index.html".into()
+            } else {
+                format!("pages/{}.html", section.id)
+            };
             let inline_bib = inline_bibs.get(section.id.as_str()).copied();
             let page_hash = compute_section_render_hash(
                 &global_render_hash,
@@ -236,10 +295,12 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .map(|b| format!("{b:02x}"))
         .collect();
     let payload = serde_json::json!({
-        "schema": 2,
+        "schema": 4,"publication": &config.publication,
+        "navigation":config.publication.as_ref().map(|_|resolved.book.parts.iter().flat_map(|p|&p.chapters).map(|c|(&c.title,c.sections.iter().map(|s|(&s.id,&s.title)).collect::<Vec<_>>())).collect::<Vec<_>>()),
         "title": &config.project.title,
         "language": &config.project.language,
         "renderer": &config.math.renderer,
+        "math_font":config.math.font,
         "math_mode": config.math.mode.as_str(),
         "precompiled_math": precompiled_digest,
         "strict": config.math.strict,
@@ -337,19 +398,61 @@ fn render_index(
         false,
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span>");
+    publication::home(&mut w, config, ".");
     w.text(&config.project.title);
     w.raw("</span>");
     write_nav_tools(&mut w, ".", None, zh);
     w.raw("</nav>\n<h1>");
     w.text(&config.project.title);
-    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Table of Contents\">\n<ul>\n");
+    w.raw("</h1>");
+    if let Some(m) = &config.publication {
+        publication::details(&mut w, m);
+    }
+    w.raw("\n<nav class=\"tx-toc\" aria-label=\"Table of Contents\">\n<ul>\n");
+    let references = resolved
+        .bibliographies
+        .iter()
+        .any(|b| b.inline_section.is_none() && b.target_href == "references.html");
+    let write_bib = |w: &mut HtmlWriter| {
+        if references {
+            w.raw("<li><a href=\"references.html\">");
+            w.text(if zh { "参考文献" } else { "References" });
+            w.raw("</a></li>\n");
+        }
+    };
+    let mut back_matter = false;
     for part in &resolved.book.parts {
-        let p_num = resolved.numbers.get(&format!("part:{}", part.id));
-        w.raw("<li><a href=\"parts/");
-        w.attr_val(&part.id);
-        w.raw(".html\">");
-        write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
-        w.raw("</a>\n<ul>\n");
+        if config.publication.is_some() && part.id == BACK_PART {
+            back_matter = true;
+            write_bib(&mut w);
+            for chapter in &part.chapters {
+                if let Some(section) = chapter.sections.first() {
+                    w.raw("<li><a href=\"pages/");
+                    w.attr_val(&section.id);
+                    w.raw(".html\">");
+                    write_chapter_heading(
+                        &mut w,
+                        resolved
+                            .numbers
+                            .get(&format!("ch:{}", chapter.id))
+                            .map(String::as_str),
+                        &chapter.title,
+                        zh,
+                    );
+                    w.raw("</a></li>\n");
+                }
+            }
+            continue;
+        }
+        let flat = config.publication.is_some() && part.id == BODY_PART;
+        if !flat {
+            let p_num = resolved.numbers.get(&format!("part:{}", part.id));
+            w.raw("<li><a href=\"parts/");
+            w.attr_val(&part.id);
+            w.raw(".html\">");
+            write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+            w.raw("</a>\n<ul>\n");
+        }
         for chapter in &part.chapters {
             let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
             w.raw("<li><a href=\"chapters/");
@@ -371,16 +474,12 @@ fn render_index(
             }
             w.raw("</ul>\n</li>\n");
         }
-        w.raw("</ul>\n</li>\n");
+        if !flat {
+            w.raw("</ul>\n</li>\n");
+        }
     }
-    if resolved
-        .bibliographies
-        .iter()
-        .any(|b| b.inline_section.is_none() && b.target_href == "references.html")
-    {
-        w.raw("<li><a href=\"references.html\">");
-        w.text(if zh { "参考文献" } else { "References" });
-        w.raw("</a></li>\n");
+    if !back_matter {
+        write_bib(&mut w);
     }
     w.raw("<li><a href=\"graph.html\">");
     w.text(if zh {
@@ -490,7 +589,8 @@ fn render_part_toc(
     write_nav_tools(&mut w, "..", Some(&part.id), zh);
     w.raw("</nav>\n<h1>");
     write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
-    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Part Contents\">\n<ul>\n");
+    w.raw("</h1>");
+    w.raw("\n<nav class=\"tx-toc\" aria-label=\"Part Contents\">\n<ul>\n");
     for chapter in &part.chapters {
         let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
         w.raw("<li><a href=\"../chapters/");
@@ -539,15 +639,18 @@ fn render_chapter_toc(
     );
     w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
     w.text(&config.project.title);
-    w.raw("</a> / <a href=\"../parts/");
-    w.attr_val(&part.id);
-    w.raw(".html\">");
-    write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+    if config.publication.is_none() || part.id != BODY_PART {
+        w.raw("</a> / <a href=\"../parts/");
+        w.attr_val(&part.id);
+        w.raw(".html\">");
+        write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+    }
     w.raw("</a></span>");
     write_nav_tools(&mut w, "..", Some(&chapter.id), zh);
     w.raw("</nav>\n<h1>");
     write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
-    w.raw("</h1>\n<nav class=\"tx-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
+    w.raw("</h1>");
+    w.raw("\n<nav class=\"tx-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
     for section in &chapter.sections {
         let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
         w.raw("<li><a href=\"../pages/");
@@ -694,15 +797,22 @@ fn render_section(
     zh: bool,
 ) -> String {
     let macros_json = serde_json::to_string(&config.math.macros).unwrap_or_else(|_| "{}".into());
+    let post = config.publication.as_ref().is_some_and(|m| m.article);
+    let root = if post { "." } else { ".." };
     let title = format!("{} — {}", section.title, config.project.title);
     let mut w = HtmlWriter::new();
     write_head(
         &mut w,
         &config.project.language,
         &title,
-        "../assets",
-        "..",
+        if post { "assets" } else { "../assets" },
+        root,
         Some(MathPageMeta {
+            font: config.math.font,
+            icon: config
+                .publication
+                .as_ref()
+                .and_then(|m| m.appearance.favicon.as_deref()),
             renderer: &config.math.renderer,
             mode: config.math.mode,
             strict: config.math.strict,
@@ -715,19 +825,64 @@ fn render_section(
     let c_num = resolved.numbers.get(&format!("ch:{}", chapter.id));
     let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
 
-    w.raw("<main>\n<nav class=\"tx-nav\"><span><a href=\"../index.html\">");
-    w.text(&config.project.title);
-    w.raw("</a> / <a href=\"../parts/");
-    w.attr_val(&part.id);
-    w.raw(".html\">");
-    write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
-    w.raw("</a> / <a href=\"../chapters/");
-    w.attr_val(&chapter.id);
-    w.raw(".html\">");
-    write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
-    w.raw("</a></span>");
-    write_nav_tools(&mut w, "..", Some(&section.id), zh);
-    w.raw("</nav>\n<article data-section-id=\"");
+    w.raw("<main>\n<nav class=\"tx-nav\"><span>");
+    publication::home(&mut w, config, root);
+    if post {
+        w.text(&config.project.title);
+    } else {
+        w.raw("<a href=\"../index.html\">");
+        w.text(&config.project.title);
+        w.raw("</a>");
+        if config.publication.is_none() || part.id != BODY_PART {
+            w.raw(" / <a href=\"../parts/");
+            w.attr_val(&part.id);
+            w.raw(".html\">");
+            write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+            w.raw("</a>");
+        }
+        w.raw(" / <a href=\"../chapters/");
+        w.attr_val(&chapter.id);
+        w.raw(".html\">");
+        write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
+        w.raw("</a>");
+    }
+    w.raw("</span>");
+    write_nav_tools(&mut w, root, Some(&section.id), zh);
+    w.raw("</nav>");
+    if config.theme.name == "academic" {
+        w.raw("<nav class=\"tx-side\" aria-label=\"Contents\">");
+        if post {
+            w.text(&config.project.title);
+        } else {
+            for p in &resolved.book.parts {
+                if p.id != BODY_PART {
+                    w.raw("<strong>");
+                    w.text(&p.title);
+                    w.raw("</strong>");
+                }
+                for ch in &p.chapters {
+                    if p.id != BACK_PART {
+                        w.raw("<div>");
+                        w.text(&ch.title);
+                        w.raw("</div>");
+                    }
+                    for sec in &ch.sections {
+                        w.raw("<a href=\"");
+                        w.attr_val(&format!("{}.html", sec.id));
+                        w.raw("\"");
+                        if sec.id == section.id {
+                            w.raw(" aria-current=\"page\"");
+                        }
+                        w.raw(">");
+                        w.text(&sec.title);
+                        w.raw("</a>");
+                    }
+                }
+            }
+        }
+        w.raw("</nav>");
+    }
+    w.raw("\n<article data-section-id=\"");
     w.attr_val(&section.id);
     w.raw("\">\n");
 
@@ -739,6 +894,9 @@ fn render_section(
         w.raw("<h1>");
         if let Some(num) = s_num {
             w.raw("<span class=\"tx-heading-num\">");
+            if config.publication.is_some() && part.id == BACK_PART {
+                w.text(if zh { "附录 " } else { "Appendix " });
+            }
             w.text(num);
             w.raw("</span>");
         }
@@ -746,6 +904,9 @@ fn render_section(
         w.raw("</h1>\n");
     }
 
+    if post && let Some(m) = &config.publication {
+        publication::details(&mut w, m);
+    }
     let outline = collect_outline(&section.blocks, &resolved.numbers);
     if !outline.is_empty() {
         w.raw("<nav class=\"tx-outline\" aria-label=\"Page Outline\">\n<div class=\"tx-outline-title\">");
@@ -788,6 +949,18 @@ fn render_section(
         render_block(&mut w, block, &mut ctx);
     }
 
+    if post
+        && let Some(bib) = resolved
+            .bibliographies
+            .iter()
+            .find(|b| b.inline_section.is_none())
+    {
+        w.raw("<a href=\"");
+        w.attr_val(&bib.target_href);
+        w.raw("\">");
+        w.text(if zh { "参考文献" } else { "References" });
+        w.raw("</a>");
+    }
     render_section_backlinks(
         &mut w,
         config,
@@ -826,6 +999,8 @@ fn render_section(
 
 #[derive(Clone, Copy)]
 struct MathPageMeta<'a> {
+    font: MathFont,
+    icon: Option<&'a str>,
     renderer: &'a str,
     mode: MathMode,
     strict: bool,
@@ -883,9 +1058,15 @@ fn write_head(
     }
     w.raw("<link rel=\"stylesheet\" href=\"");
     w.attr_val(assets_prefix);
-    w.raw("/theme.css\">\n<link rel=\"icon\" type=\"image/svg+xml\" href=\"");
+    w.raw("/theme.css\">\n<link rel=\"icon\"");
+    if math.and_then(|m| m.icon).is_none() {
+        w.raw(" type=\"image/svg+xml\"");
+    }
+    w.raw(" href=\"");
     w.attr_val(assets_prefix);
-    w.raw("/favicon.svg\">\n<script src=\"");
+    w.raw("/");
+    w.attr_val(math.and_then(|m| m.icon).unwrap_or("favicon.svg"));
+    w.raw("\">\n<script src=\"");
     w.attr_val(assets_prefix);
     w.raw("/theme.js\"></script>\n");
     if let Some(m) = &math
@@ -919,6 +1100,9 @@ fn write_head(
     w.attr_val(root_prefix);
     w.raw("\"");
     if let Some(m) = math {
+        if m.font == MathFont::Newcm {
+            w.raw(" data-math-font=\"newcm\"");
+        }
         w.raw(" data-math-renderer=\"");
         w.attr_val(m.renderer);
         w.raw("\" data-math-strict=\"");
@@ -947,9 +1131,17 @@ fn write_part_heading(w: &mut HtmlWriter, num: Option<&str>, title: &str, zh: bo
 fn write_chapter_heading(w: &mut HtmlWriter, num: Option<&str>, title: &str, zh: bool) {
     if let Some(n) = num {
         if zh {
-            w.text(&format!("第 {n} 章 "));
+            if n.bytes().all(|c| c.is_ascii_uppercase()) {
+                w.text(&format!("附录 {n} "));
+            } else {
+                w.text(&format!("第 {n} 章 "));
+            }
         } else {
-            w.text(&format!("Chapter {n} "));
+            if n.bytes().all(|c| c.is_ascii_uppercase()) {
+                w.text(&format!("Appendix {n} "));
+            } else {
+                w.text(&format!("Chapter {n} "));
+            }
         }
     }
     w.text(title);
@@ -1083,7 +1275,11 @@ fn build_previews_map(
         for chapter in &part.chapters {
             for section in &chapter.sections {
                 let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
-                let page_path = format!("pages/{}.html", section.id);
+                let page_path = if config.publication.as_ref().is_some_and(|m| m.article) {
+                    "index.html".into()
+                } else {
+                    format!("pages/{}.html", section.id)
+                };
                 let inline_bib = inline_bibs.get(section.id.as_str()).copied();
                 let mut ctx = RenderCtx {
                     config,
@@ -1416,7 +1612,11 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
                 w.attr_val(asset);
                 w.raw("\" ");
             }
-            w.raw("src=\"../assets/");
+            w.raw(if ctx.page_path == "index.html" {
+                "src=\"assets/"
+            } else {
+                "src=\"../assets/"
+            });
             w.attr_val(asset);
             w.raw("\" alt=\"");
             w.attr_val(alt);
@@ -1483,7 +1683,11 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
                     w.attr_val(&fig.asset);
                     w.raw("\" ");
                 }
-                w.raw("src=\"../assets/");
+                w.raw(if ctx.page_path == "index.html" {
+                    "src=\"assets/"
+                } else {
+                    "src=\"../assets/"
+                });
                 w.attr_val(&fig.asset);
                 w.raw("\" alt=\"");
                 w.attr_val(&fig.alt);
@@ -1738,7 +1942,11 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                     w.attr_val(destination);
                     w.raw("\" ");
                 }
-                w.raw("src=\"../assets/");
+                w.raw(if ctx.page_path == "index.html" {
+                    "src=\"assets/"
+                } else {
+                    "src=\"../assets/"
+                });
                 w.attr_val(destination);
                 w.raw("\" alt=\"");
                 w.attr_val(&alt);
@@ -1761,6 +1969,12 @@ fn render_inlines(w: &mut HtmlWriter, inlines: &[Inline], ctx: &mut RenderCtx<'_
                         }
                         if ctx.preview_mode {
                             w.raw("<span class=\"tx-ref-plain\">");
+                            w.text(&item.label);
+                            w.raw("</span>");
+                        } else if item.availability == Availability::PreviewOnly {
+                            w.raw("<span class=\"tx-ref tx-unavailable\" tabindex=\"0\" aria-disabled=\"true\" data-target=\"");
+                            w.attr_val(&item.target);
+                            w.raw("\">");
                             w.text(&item.label);
                             w.raw("</span>");
                         } else {

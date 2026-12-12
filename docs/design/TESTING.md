@@ -28,3 +28,9 @@ Rust unit/integration + golden snapshots；Python pytest/真实 ipykernel；离�
 诊断其余：E0104 unsupported nesting、E0105 heading mismatch、E0301 counter、E0501 untrusted、E0505 size、E0701 layout、E0702 asset；error 阻断发布，warning 不阻断，--json 有稳定 code/span。
 ## 性能目标（待测，不是承诺）
 参考 i5/Ryzen 5 级 CPU、16GB RAM、SSD，记录 CPU/OS/版本。1000 sections、每页 2KiB、10k symbols，禁 notebook 执行：release clean build 目标 5s 内，峰值 RAM 512MiB 内；单页编辑后 1s 内（M6），graph local 300 nodes 交互 30fps；超标先 profile 不盲目优化。测试 100k symbols stress 不崩溃。离线 E2E 拦截网络请求；检查所有 href；截图仅辅助，DOM 断言优先。
+
+## M7–M10 多作品出版
+
+cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离和增量更新。pnpm test tests/browser/publication.spec.js 验收 Academic、NewCM 和预览。pytest tests/m4 继续用真实内核验收。沿用 Windows/Linux Rust 与 Python 矩阵及 Windows 浏览器作业。
+
+[使用示例](../manual/09-publication.md)

@@ -1,0 +1,10 @@
+schema_version = 2
+math = { renderer = "mathjax", font = "newcm" }
+theme = { name = "academic" }
+
+[project]
+id = "calculus"
+title = "微积分"
+kind = "book"
+language = "zh-CN"
+output = "dist/html"
