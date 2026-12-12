@@ -160,7 +160,7 @@ pub fn parse_with_custom(
         ];
         let custom_attr_cfg = custom_env.and_then(|c| c.attributes.get(&key));
         let known = match kind {
-            "equation" => ["id", "numbered"].contains(&key.as_str()),
+            "equation" => ["id", "title", "numbered"].contains(&key.as_str()),
             "heading" => key == "id",
             "bibliography" => false,
             "table" => {

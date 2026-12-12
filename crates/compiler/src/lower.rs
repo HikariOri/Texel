@@ -296,13 +296,14 @@ impl<'a> LowerCtx<'a> {
             },
             Block::DisplayMath { tex, attrs } => {
                 let id = extract_id(attrs);
+                let title = extract_string_attr(attrs, "title").map(|(v, _)| v);
                 let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
                 Some(BlockIr {
                     meta: Meta {
                         key: self.next_key(),
                         id: id.map(|(v, _)| v),
                         span: node.span.clone(),
-                        title: None,
+                        title,
                         numbered,
                         relations: Vec::new(),
                         custom_attrs: BTreeMap::new(),

@@ -722,6 +722,15 @@ fn print_diagnostic(diag: &Diagnostic) {
     } else {
         eprintln!("{level}[{}]: {}", diag.code, diag.message);
     }
+    for rel in &diag.related {
+        eprintln!(
+            "  note: 关联位置 {} ({}..{})",
+            rel.source, rel.start, rel.end
+        );
+    }
+    if let Some(hint) = &diag.hint {
+        eprintln!("  hint: {hint}");
+    }
 }
 
 #[cfg(test)]

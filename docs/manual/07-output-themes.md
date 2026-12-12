@@ -17,6 +17,7 @@ dist/html/
 - 默认跟随系统 `prefers-color-scheme`。
 - 导航栏的主题按钮可手动切换，选择保存在浏览器 `localStorage`（键 `texel-theme`）。
 - 公式、代码、表格、图谱都随主题变化；没有 JavaScript 时仍按系统偏好显示。
+- 数学环境按语义族区分颜色（概念设定青绿、核心定理蓝、例题方法翠绿、算法紫、习题琥珀橙、猜想与反例玫瑰红、证明/解答/注中性灰），并与知识图谱节点配色保持一致。
 - 内置主题（通过 `texel.toml` 的 `[theme].name` 或命令行 `--theme` 指定，均完整支持 light/dark 切换与图谱配色）：
   - `default`：默认学术衬线主题；
   - `github`：Typora 风格清爽无衬线文档主题；

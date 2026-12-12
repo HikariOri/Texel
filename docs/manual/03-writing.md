@@ -26,7 +26,7 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 ## 数学
 
 - 行内：`$x^2$`（开符后、闭符前不能有空白，不跨行；字面美元写 `\$`）。
-- 行间：独占一行的 `$$ … $$`；结束行可附 `{#eq-id}` 或 `{numbered=false}`。默认每个行间公式编号。
+- 行间：独占一行的 `$$ … $$`；结束行可附 `{#eq-id title="可选标题" numbered=false}`（`title` 用于搜索、悬浮预览与图谱，不影响正文公式排版）。默认每个行间公式编号。
 - 多行对齐用 `aligned`，不要用 TeX 自带的 `label/tag`。
 - 宏在 `texel.toml` 的 `[math.macros]` 声明，例如 `\RR`。
 

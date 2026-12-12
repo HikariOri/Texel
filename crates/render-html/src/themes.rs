@@ -109,9 +109,9 @@ blockquote {
   color: var(--tx-muted);
 }
 .tx-env {
-  border-left: 4px solid var(--tx-accent);
+  border-left: 4px solid var(--tx-env-color, var(--tx-accent));
   border-radius: 3px;
-  background: var(--tx-surface);
+  background: var(--tx-env-tint, var(--tx-surface));
 }
 .tx-env-proof, .tx-env-solution, .tx-env-remark {
   border-left-color: var(--tx-border);
@@ -224,9 +224,9 @@ blockquote {
   color: var(--tx-muted);
 }
 .tx-env {
-  border-left: 4px solid var(--tx-accent);
+  border-left: 4px solid var(--tx-env-color, var(--tx-accent));
   border-radius: 0;
-  background: var(--tx-surface);
+  background: var(--tx-env-tint, var(--tx-surface));
 }
 .tx-env-proof, .tx-env-solution, .tx-env-remark {
   border-left: 3px solid var(--tx-border);
@@ -277,6 +277,32 @@ const NIGHT_CSS: &str = r#"
   --tx-hl-const: #79c0ff;
   --tx-hl-type: #ffa657;
   --tx-hl-key: #7ee787;
+  --tx-env-concept: #2dd4bf;
+  --tx-env-concept-bg: rgba(45, 212, 191, 0.09);
+  --tx-env-result: #6dc1e7;
+  --tx-env-result-bg: rgba(109, 193, 231, 0.09);
+  --tx-env-example: #68d391;
+  --tx-env-example-bg: rgba(104, 211, 145, 0.09);
+  --tx-env-algorithm: #b794f4;
+  --tx-env-algorithm-bg: rgba(183, 148, 244, 0.1);
+  --tx-env-exercise: #fbbf24;
+  --tx-env-exercise-bg: rgba(251, 191, 36, 0.09);
+  --tx-env-alert: #fc8181;
+  --tx-env-alert-bg: rgba(252, 129, 129, 0.1);
+  --tx-rel-depends: #fc8181;
+  --tx-rel-depends-bg: rgba(252, 129, 129, 0.16);
+  --tx-rel-proves: #68d391;
+  --tx-rel-proves-bg: rgba(104, 211, 145, 0.16);
+  --tx-rel-illustrates: #2dd4bf;
+  --tx-rel-illustrates-bg: rgba(45, 212, 191, 0.16);
+  --tx-rel-derives: #b794f4;
+  --tx-rel-derives-bg: rgba(183, 148, 244, 0.16);
+  --tx-rel-contradicts: #fb7185;
+  --tx-rel-contradicts-bg: rgba(251, 113, 133, 0.18);
+  --tx-rel-references: #6dc1e7;
+  --tx-rel-references-bg: rgba(109, 193, 231, 0.16);
+  --tx-rel-related: #9da2a6;
+  --tx-rel-related-bg: rgba(157, 162, 166, 0.16);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -312,6 +338,32 @@ const NIGHT_CSS: &str = r#"
   --tx-hl-const: #0550ae;
   --tx-hl-type: #953800;
   --tx-hl-key: #116329;
+  --tx-env-concept: #0f766e;
+  --tx-env-concept-bg: rgba(15, 118, 110, 0.06);
+  --tx-env-result: #1d4ed8;
+  --tx-env-result-bg: rgba(29, 78, 216, 0.055);
+  --tx-env-example: #047857;
+  --tx-env-example-bg: rgba(4, 120, 87, 0.06);
+  --tx-env-algorithm: #7c3aed;
+  --tx-env-algorithm-bg: rgba(124, 58, 237, 0.06);
+  --tx-env-exercise: #b45309;
+  --tx-env-exercise-bg: rgba(180, 83, 9, 0.065);
+  --tx-env-alert: #be123c;
+  --tx-env-alert-bg: rgba(190, 18, 60, 0.06);
+  --tx-rel-depends: #dc2626;
+  --tx-rel-depends-bg: rgba(220, 38, 38, 0.1);
+  --tx-rel-proves: #059669;
+  --tx-rel-proves-bg: rgba(5, 150, 105, 0.1);
+  --tx-rel-illustrates: #0f766e;
+  --tx-rel-illustrates-bg: rgba(15, 118, 110, 0.1);
+  --tx-rel-derives: #7c3aed;
+  --tx-rel-derives-bg: rgba(124, 58, 237, 0.1);
+  --tx-rel-contradicts: #be123c;
+  --tx-rel-contradicts-bg: rgba(190, 18, 60, 0.11);
+  --tx-rel-references: #1d4ed8;
+  --tx-rel-references-bg: rgba(29, 78, 216, 0.1);
+  --tx-rel-related: #475569;
+  --tx-rel-related-bg: rgba(71, 85, 105, 0.1);
 }
 body {
   font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
@@ -349,8 +401,8 @@ blockquote {
   color: var(--tx-muted);
 }
 .tx-env {
-  border-left: 3px solid var(--tx-accent);
-  background: var(--tx-surface);
+  border-left: 3px solid var(--tx-env-color, var(--tx-accent));
+  background: var(--tx-env-tint, var(--tx-surface));
   border-radius: 4px;
 }
 .tx-env-proof, .tx-env-solution, .tx-env-remark {
@@ -454,8 +506,8 @@ blockquote {
   color: var(--tx-muted);
 }
 .tx-env {
-  border-left: 4px solid var(--tx-accent);
-  background: var(--tx-surface);
+  border-left: 4px solid var(--tx-env-color, var(--tx-accent));
+  background: var(--tx-env-tint, var(--tx-surface));
   border-radius: 3px;
 }
 .tx-env-proof, .tx-env-solution, .tx-env-remark {
@@ -559,8 +611,8 @@ blockquote {
 }
 .tx-env {
   border: 1px solid var(--tx-border);
-  border-left: 3px solid var(--tx-accent);
-  background: var(--tx-surface);
+  border-left: 3px solid var(--tx-env-color, var(--tx-accent));
+  background: var(--tx-env-tint, var(--tx-surface));
   border-radius: 2px;
 }
 .tx-env-proof, .tx-env-solution, .tx-env-remark {

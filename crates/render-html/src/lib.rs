@@ -790,6 +790,7 @@ fn render_section(
 
     render_section_backlinks(
         &mut w,
+        config,
         resolved,
         section,
         page_path,
@@ -1160,9 +1161,9 @@ fn render_block_collect(
                 w.raw("</span>");
             }
             if let Some(title) = &block.meta.title {
-                w.raw("<span class=\"tx-env-title\">(");
+                w.raw("<span class=\"tx-env-title\">");
                 w.text(title);
-                w.raw(")</span>");
+                w.raw("</span>");
             }
             w.raw("</header>\n<div class=\"tx-env-body\">\n");
             let mut body_w = HtmlWriter::new();
@@ -1332,9 +1333,9 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
                 w.raw("</span>");
             }
             if let Some(title) = &block.meta.title {
-                w.raw("<span class=\"tx-env-title\">(");
+                w.raw("<span class=\"tx-env-title\">");
                 w.text(title);
-                w.raw(")</span>");
+                w.raw("</span>");
             }
             w.raw("</header>\n<div class=\"tx-env-body\">\n");
             for child in body {
@@ -1883,8 +1884,154 @@ fn build_backlinks_map(graph: &Graph) -> BTreeMap<String, Vec<Backlink>> {
     out
 }
 
+fn relation_display_label(kind: &str, zh: bool) -> &str {
+    if zh {
+        match kind {
+            "depends_on" => "依赖于",
+            "proves" => "证明了",
+            "illustrates" => "举例说明",
+            "references" => "引用了",
+            "derives_from" => "推导自",
+            "generalizes" => "推广了",
+            "specializes" => "特化自",
+            "contradicts" => "反驳了",
+            "related_to" => "关联",
+            "cites" => "引证",
+            other => other,
+        }
+    } else {
+        match kind {
+            "depends_on" => "depends on",
+            "proves" => "proves",
+            "illustrates" => "illustrates",
+            "references" => "references",
+            "derives_from" => "derives from",
+            "generalizes" => "generalizes",
+            "specializes" => "specializes",
+            "contradicts" => "contradicts",
+            "related_to" => "related to",
+            "cites" => "cites",
+            other => other,
+        }
+    }
+}
+
+fn format_target_label(
+    config: &Config,
+    resolved: &ResolvedBook,
+    target_id: &str,
+    zh: bool,
+) -> String {
+    if let Some(sym) = resolved.symbols.get(target_id) {
+        let mut parts: Vec<String> = Vec::new();
+        let kind_label = match sym.kind.as_str() {
+            "section" => {
+                if zh {
+                    "节"
+                } else {
+                    "Section"
+                }
+            }
+            "equation" => {
+                if zh {
+                    "公式"
+                } else {
+                    "Equation"
+                }
+            }
+            "table" => {
+                if zh {
+                    "表"
+                } else {
+                    "Table"
+                }
+            }
+            "figure" | "figure-group" => {
+                if zh {
+                    "图"
+                } else {
+                    "Figure"
+                }
+            }
+            "heading" => "",
+            other => config.env_display_label(other, zh),
+        };
+        if !kind_label.is_empty() {
+            parts.push(kind_label.to_owned());
+        }
+        if let Some(num) = &sym.number {
+            parts.push(num.clone());
+        }
+        if let Some(title) = &sym.title
+            && !title.is_empty()
+        {
+            parts.push(title.clone());
+        }
+        if !parts.is_empty() {
+            return parts.join(" ");
+        }
+    }
+    format!("#{target_id}")
+}
+
+fn render_backlink_card(
+    w: &mut HtmlWriter,
+    bl: &Backlink,
+    page_path: &str,
+    previews: &PreviewIndex,
+    zh: bool,
+) {
+    let href = relative_href(page_path, &bl.from_href);
+    w.raw("<li data-backlink-from=\"");
+    w.attr_val(&bl.from);
+    w.raw("\" data-backlink-target=\"");
+    w.attr_val(&bl.target);
+    w.raw("\" data-backlink-kind=\"");
+    w.attr_val(&bl.kind);
+    w.raw("\"><div class=\"tx-backlink-meta\"><a class=\"tx-backlink-link\" href=\"");
+    w.attr_val(&href);
+    w.raw("\">");
+    if let Some(num) = &bl.from_number {
+        w.text(num);
+        w.raw(" ");
+    }
+    w.text(bl.from_title.as_deref().unwrap_or(&bl.from));
+    w.raw("</a><span class=\"tx-badge tx-rel-");
+    w.attr_val(&bl.kind);
+    w.raw("\" data-rel-kind=\"");
+    w.attr_val(&bl.kind);
+    w.raw("\">");
+    w.text(relation_display_label(&bl.kind, zh));
+    w.raw("</span></div>");
+    if let Some(rich_html) = resolve_backlink_html(bl, previews) {
+        w.raw("<div class=\"tx-backlink-snippet\">");
+        w.raw(rich_html);
+        w.raw("</div>");
+    } else if let Some(occ) = bl.occurrences.first()
+        && let Some(snippet) = &occ.snippet
+        && !snippet.trim().is_empty()
+    {
+        w.raw("<div class=\"tx-backlink-snippet\"><p>");
+        w.text(snippet);
+        w.raw("</p></div>");
+    }
+    if let Some(occ) = bl.occurrences.first() {
+        w.raw("<div class=\"tx-backlink-loc\">");
+        w.text(&occ.span.source);
+        if let Some(cell) = &occ.span.cell {
+            w.text(" [cell:");
+            w.text(cell);
+            w.text("]");
+        }
+        w.raw("</div>");
+    }
+    w.raw("</li>\n");
+}
+
+#[allow(clippy::too_many_arguments)]
 fn render_section_backlinks(
     w: &mut HtmlWriter,
+    config: &Config,
     resolved: &ResolvedBook,
     section: &SectionIr,
     page_path: &str,
@@ -1901,71 +2048,95 @@ fn render_section_backlinks(
     targets.sort();
     targets.dedup();
 
-    let mut entries: Vec<&Backlink> = Vec::new();
+    let mut external_groups: BTreeMap<&str, Vec<&Backlink>> = BTreeMap::new();
+    let mut local_groups: BTreeMap<&str, Vec<&Backlink>> = BTreeMap::new();
     for target in targets {
         if let Some(list) = backlinks_by_target.get(target) {
-            entries.extend(list.iter());
+            for bl in list {
+                let from_page = bl
+                    .from_href
+                    .split_once('#')
+                    .map(|(p, _)| p)
+                    .unwrap_or(&bl.from_href);
+                if from_page != page_path {
+                    external_groups.entry(target).or_default().push(bl);
+                } else if bl.from != section.id && bl.from != bl.target {
+                    local_groups.entry(target).or_default().push(bl);
+                }
+            }
         }
     }
-    if entries.is_empty() {
+    if external_groups.is_empty() && local_groups.is_empty() {
         return;
     }
 
     w.raw("<aside class=\"tx-backlinks\" aria-label=\"Backlinks\">\n<h2>");
     w.text(if zh { "反向链接" } else { "Backlinks" });
-    w.raw("</h2>\n<ul class=\"tx-backlinks-list\">\n");
-    for bl in entries {
-        let href = relative_href(page_path, &bl.from_href);
-        w.raw("<li data-backlink-from=\"");
-        w.attr_val(&bl.from);
-        w.raw("\" data-backlink-target=\"");
-        w.attr_val(&bl.target);
-        w.raw("\" data-backlink-kind=\"");
-        w.attr_val(&bl.kind);
-        w.raw("\"><div class=\"tx-backlink-meta\"><a class=\"tx-backlink-link\" href=\"");
-        w.attr_val(&href);
-        w.raw("\">");
-        if let Some(num) = &bl.from_number {
-            w.text(num);
-            w.raw(" ");
-        }
-        w.text(bl.from_title.as_deref().unwrap_or(&bl.from));
-        w.raw("</a><span class=\"tx-badge\">");
-        w.text(&bl.kind);
-        w.raw("</span>");
-        if bl.target != section.id {
-            w.raw("<span>→ <a href=\"#");
-            w.attr_val(&bl.target);
-            w.raw("\">#");
-            w.text(&bl.target);
-            w.raw("</a></span>");
-        }
-        w.raw("</div>");
-        if let Some(rich_html) = resolve_backlink_html(bl, previews) {
-            w.raw("<div class=\"tx-backlink-snippet\">");
-            w.raw(rich_html);
-            w.raw("</div>");
-        } else if let Some(occ) = bl.occurrences.first()
-            && let Some(snippet) = &occ.snippet
-            && !snippet.trim().is_empty()
-        {
-            w.raw("<div class=\"tx-backlink-snippet\"><p>");
-            w.text(snippet);
-            w.raw("</p></div>");
-        }
-        if let Some(occ) = bl.occurrences.first() {
-            w.raw("<div class=\"tx-backlink-loc\">");
-            w.text(&occ.span.source);
-            if let Some(cell) = &occ.span.cell {
-                w.text(" [cell:");
-                w.text(cell);
-                w.text("]");
+    w.raw("</h2>\n");
+
+    if !external_groups.is_empty() {
+        for (target, list) in &external_groups {
+            w.raw("<div class=\"tx-backlink-group\" data-backlink-group=\"");
+            w.attr_val(target);
+            w.raw("\">\n<div class=\"tx-backlink-group-head\">");
+            let label = format_target_label(config, resolved, target, zh);
+            if *target != section.id {
+                w.raw("<a class=\"tx-backlink-target-link\" href=\"#");
+                w.attr_val(target);
+                w.raw("\">");
+                w.text(&label);
+                w.raw("</a>");
+            } else {
+                w.raw("<span class=\"tx-backlink-target-link\">");
+                w.text(&label);
+                w.raw("</span>");
             }
-            w.raw("</div>");
+            w.raw("<span class=\"tx-backlink-count\">");
+            if zh {
+                w.text(&format!("{} 处来自其他页面", list.len()));
+            } else {
+                w.text(&format!("{} incoming", list.len()));
+            }
+            w.raw("</span></div>\n<ul class=\"tx-backlinks-list\">\n");
+            for bl in list {
+                render_backlink_card(w, bl, page_path, previews, zh);
+            }
+            w.raw("</ul>\n</div>\n");
         }
-        w.raw("</li>\n");
     }
-    w.raw("</ul>\n</aside>\n");
+
+    if !local_groups.is_empty() {
+        let local_total: usize = local_groups.values().map(Vec::len).sum();
+        w.raw("<details class=\"tx-backlinks-local\"><summary>");
+        if zh {
+            w.text(&format!("本页内部对象关联（{local_total} 项）"));
+        } else {
+            w.text(&format!("Intra-page relations ({local_total})"));
+        }
+        w.raw("</summary>\n");
+        for (target, list) in &local_groups {
+            w.raw("<div class=\"tx-backlink-group\" data-backlink-group=\"");
+            w.attr_val(target);
+            w.raw("\">\n<div class=\"tx-backlink-group-head\"><a class=\"tx-backlink-target-link\" href=\"#");
+            w.attr_val(target);
+            w.raw("\">");
+            w.text(&format_target_label(config, resolved, target, zh));
+            w.raw("</a><span class=\"tx-backlink-count\">");
+            if zh {
+                w.text(&format!("{} 项", list.len()));
+            } else {
+                w.text(&format!("{} items", list.len()));
+            }
+            w.raw("</span></div>\n<ul class=\"tx-backlinks-list\">\n");
+            for bl in list {
+                render_backlink_card(w, bl, page_path, previews, zh);
+            }
+            w.raw("</ul>\n</div>\n");
+        }
+        w.raw("</details>\n");
+    }
+
+    w.raw("</aside>\n");
 }
 
 pub fn relative_href(from_page: &str, target_root_href: &str) -> String {

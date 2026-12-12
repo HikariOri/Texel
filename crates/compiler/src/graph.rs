@@ -106,6 +106,7 @@ pub fn build_graph_and_search(
     // Walk book hierarchy to collect edges and searchable text per explicit node ID.
     let mut edge_map: BTreeMap<EdgeKey, Vec<GraphEdgeOccurrence>> = BTreeMap::new();
     let mut text_by_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut context_by_id: BTreeMap<String, String> = BTreeMap::new();
 
     for part in &book.parts {
         text_by_id.insert(part.id.clone(), part.title.clone());
@@ -134,10 +135,17 @@ pub fn build_graph_and_search(
                         snippet: Some(section.title.clone()),
                     },
                 );
+                let sec_label = match symbols.get(&section.id).and_then(|s| s.number.as_deref()) {
+                    Some(num) => format!("{num} {}", section.title),
+                    None => section.title.clone(),
+                };
                 let mut ref_ordinal = 0usize;
                 let mut cite_ordinal = 0usize;
                 let mut walker = GraphWalker {
                     section_id: &section.id,
+                    section_label: &sec_label,
+                    config,
+                    zh,
                     symbols,
                     bib_nodes: &bib_nodes,
                     refs_by_occ: &refs_by_occ,
@@ -146,6 +154,9 @@ pub fn build_graph_and_search(
                     cite_ordinal: &mut cite_ordinal,
                     edge_map: &mut edge_map,
                     text_by_id: &mut text_by_id,
+                    context_by_id: &mut context_by_id,
+                    env_stack: Vec::new(),
+                    current_heading: None,
                 };
                 walker.walk_blocks(&section.blocks, &section.id);
 
@@ -202,6 +213,7 @@ pub fn build_graph_and_search(
     // Build deterministic offline search index (sorted by id, same order as graph.nodes).
     let mut items = Vec::with_capacity(nodes.len());
     for node in &nodes {
+        let context = context_by_id.get(&node.id).cloned();
         let raw_text = text_by_id
             .get(&node.id)
             .cloned()
@@ -209,7 +221,11 @@ pub fn build_graph_and_search(
             .unwrap_or_default();
         let cleaned = normalize_whitespace(&raw_text);
         let preview = truncate_chars(&cleaned, 240);
-        let text = truncate_chars(&cleaned, 2000);
+        let searchable = match &context {
+            Some(ctx) if !ctx.is_empty() => format!("{ctx} {cleaned}"),
+            _ => cleaned,
+        };
+        let text = truncate_chars(&searchable, 2000);
         items.push(SearchItem {
             id: node.id.clone(),
             kind: node.kind.clone(),
@@ -220,6 +236,7 @@ pub fn build_graph_and_search(
             part: node.part.clone(),
             chapter: node.chapter.clone(),
             section: node.section.clone(),
+            context,
             preview,
             text,
         });
@@ -234,6 +251,9 @@ pub fn build_graph_and_search(
 
 struct GraphWalker<'a> {
     section_id: &'a str,
+    section_label: &'a str,
+    config: &'a Config,
+    zh: bool,
     symbols: &'a BTreeMap<String, Symbol>,
     bib_nodes: &'a BTreeMap<String, (String, String)>,
     refs_by_occ: &'a BTreeMap<&'a str, &'a ResolvedRef>,
@@ -242,11 +262,50 @@ struct GraphWalker<'a> {
     cite_ordinal: &'a mut usize,
     edge_map: &'a mut BTreeMap<EdgeKey, Vec<GraphEdgeOccurrence>>,
     text_by_id: &'a mut BTreeMap<String, String>,
+    context_by_id: &'a mut BTreeMap<String, String>,
+    env_stack: Vec<String>,
+    current_heading: Option<String>,
 }
 
 impl GraphWalker<'_> {
+    fn current_context(&self) -> String {
+        if let Some(parent_env) = self.env_stack.last() {
+            format!("{parent_env} · {}", self.section_label)
+        } else if let Some(h) = &self.current_heading {
+            format!("{h} · {}", self.section_label)
+        } else {
+            self.section_label.to_owned()
+        }
+    }
+
+    fn format_env_label(&self, env: &str, meta: &Meta) -> String {
+        let mut parts: Vec<String> = vec![self.config.env_display_label(env, self.zh).to_owned()];
+        if let Some(num) = meta
+            .id
+            .as_deref()
+            .and_then(|id| self.symbols.get(id))
+            .and_then(|s| s.number.as_deref())
+        {
+            parts.push(num.to_owned());
+        }
+        if let Some(title) = &meta.title
+            && !title.trim().is_empty()
+        {
+            parts.push(title.trim().to_owned());
+        }
+        parts.join(" ")
+    }
+
     fn walk_blocks(&mut self, blocks: &[BlockIr], owner: &str) {
         for block in blocks {
+            if let BlockKind::Heading { level, children } = &block.value
+                && *level >= 2
+            {
+                let heading_text = normalize_whitespace(&plain_inline_text(children));
+                if !heading_text.is_empty() {
+                    self.current_heading = Some(heading_text);
+                }
+            }
             let block_owner: &str = if let Some(id) = &block.meta.id {
                 push_edge(
                     self.edge_map,
@@ -261,6 +320,14 @@ impl GraphWalker<'_> {
                 );
                 let plain = collect_block_plain_text(block);
                 self.text_by_id.insert(id.clone(), plain);
+                if !matches!(block.value, BlockKind::Heading { level: 1, .. }) {
+                    let ctx = if matches!(block.value, BlockKind::Heading { .. }) {
+                        self.section_label.to_owned()
+                    } else {
+                        self.current_context()
+                    };
+                    self.context_by_id.insert(id.clone(), ctx);
+                }
                 id.as_str()
             } else {
                 owner
@@ -363,6 +430,8 @@ impl GraphWalker<'_> {
                                 fid.clone(),
                                 if txt.is_empty() { fig.alt.clone() } else { txt },
                             );
+                            self.context_by_id
+                                .insert(fid.clone(), self.current_context());
                             fid.as_str()
                         } else {
                             block_owner
@@ -384,8 +453,11 @@ impl GraphWalker<'_> {
                         );
                     }
                 }
-                BlockKind::Environment { body, .. } => {
+                BlockKind::Environment { env, body } => {
+                    let label = self.format_env_label(env, &block.meta);
+                    self.env_stack.push(label);
                     self.walk_blocks(body, block_owner);
+                    self.env_stack.pop();
                 }
                 BlockKind::List { items, .. } => {
                     for item in items {

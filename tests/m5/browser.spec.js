@@ -317,24 +317,54 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(page.locator('article br').first()).toBeAttached();
     expect(await page.evaluate(() => window.__demo_xss)).toBeUndefined();
 
-    // 6. Backlinks on sec-limit render rich HTML (real MathJax SVG, resolved refs, no raw @id).
+    // 6. Backlinks on sec-limit group cross-page entries, color relation badges, and fold intra-page relations.
     await page.goto(`${srv.baseUrl}/pages/sec-limit.html`);
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
-    const blDeriv = page.locator('.tx-backlinks li[data-backlink-from="def-derivative"] .tx-backlink-snippet');
-    await expect(blDeriv.locator('mjx-container svg').first()).toBeVisible();
-    const blRefText = await page.locator('.tx-backlinks li[data-backlink-from="sec-limit"][data-backlink-target="def-continuity"] .tx-backlink-snippet').textContent();
+    // Same-page section self-references are excluded from backlink clutter.
+    await expect(page.locator('.tx-backlinks li[data-backlink-from="sec-limit"]')).toHaveCount(0);
+    // Cross-page object backlink renders rich MathJax SVG + colored localized relation badge.
+    const blDeriv = page.locator('.tx-backlinks li[data-backlink-from="def-derivative"]');
+    await expect(blDeriv.locator('.tx-badge.tx-rel-depends_on')).toHaveText('依赖于');
+    await expect(blDeriv.locator('.tx-backlink-snippet mjx-container svg').first()).toBeVisible();
+    // Cross-page prose reference renders resolved target label (not raw @def-limit).
+    const blRefText = await page.locator('.tx-backlinks li[data-backlink-from="sec-markdown-showcase"][data-backlink-target="def-limit"] .tx-backlink-snippet').textContent();
     expect(blRefText).not.toContain('@def-limit');
     expect(blRefText).toContain('定义 1.1.1');
+    // Intra-page object relations are collapsed by default in <details> and expandable.
+    const localDetails = page.locator('.tx-backlinks details.tx-backlinks-local');
+    await expect(localDetails).toBeVisible();
+    await expect(localDetails).not.toHaveAttribute('open', '');
+    await localDetails.locator('summary').click();
+    await expect(localDetails).toHaveAttribute('open', '');
+    await expect(localDetails.locator('.tx-badge.tx-rel-illustrates').first()).toHaveText('举例说明');
+    // Environment titles render without hardcoded outer parentheses (Style 1).
+    await expect(page.locator('#thm-squeeze .tx-env-title')).toHaveText('夹逼定理');
+    // Distinct semantic colors for definition (teal) vs theorem (blue) vs example (emerald).
+    const envColors = await page.evaluate(() => ({
+      def: getComputedStyle(document.querySelector('#def-limit')).borderLeftColor,
+      thm: getComputedStyle(document.querySelector('#thm-squeeze')).borderLeftColor,
+      ex: getComputedStyle(document.querySelector('#ex-abs')).borderLeftColor,
+    }));
+    expect(envColors.def).not.toEqual(envColors.thm);
+    expect(envColors.thm).not.toEqual(envColors.ex);
+    expect(envColors.def).not.toEqual(envColors.ex);
 
     // 7. Clicking a same-page anchor link highlights the target element.
     await page.locator('a.tx-ref[data-target="def-limit"]').first().click();
     await expect(page.locator('#def-limit')).toHaveAttribute('data-jump-highlighted', 'true');
     await expect(page.locator('#def-limit')).toHaveClass(/tx-jump-highlight/);
 
-    // 8. Search dialog on index.html renders rich HTML (math SVG + syntax-highlighted code).
+    // 8. Search dialog on index.html renders rich HTML (math SVG + syntax-highlighted code) and equation context/titles.
     await page.goto(`${srv.baseUrl}/index.html`);
     await page.click('.tx-search-trigger');
     await expect(page.locator('.tx-search-dialog')).toBeVisible();
+    await page.fill('.tx-search-input', '乘积法则');
+    await expect(page.locator('.tx-search-results')).toHaveAttribute('data-search-math-ready', 'true');
+    const eqProductSearch = page.locator('.tx-search-results a[data-search-id="eq-product"]');
+    await expect(eqProductSearch.locator('.tx-search-item-context')).toContainText('乘积法则');
+    await expect(eqProductSearch.locator('.tx-search-item-context')).toContainText('导数');
+    await page.fill('.tx-search-input', '几何级数求和公式');
+    await expect(page.locator('.tx-search-results a[data-search-id="eq-geom"] .tx-search-item-head')).toContainText('几何级数求和公式');
     await page.fill('.tx-search-input', 'alg-diff');
     await expect(page.locator('.tx-search-results')).toHaveAttribute('data-search-math-ready', 'true');
     const algSearchItem = page.locator('.tx-search-results a[data-search-id="alg-diff"] .tx-search-item-preview');

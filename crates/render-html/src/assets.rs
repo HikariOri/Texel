@@ -55,6 +55,32 @@ const THEME_CSS: &str = r#":root {
   --tx-hl-const: #0550ae;
   --tx-hl-type: #953800;
   --tx-hl-key: #116329;
+  --tx-env-concept: #0f766e;
+  --tx-env-concept-bg: rgba(15, 118, 110, 0.06);
+  --tx-env-result: #1d4ed8;
+  --tx-env-result-bg: rgba(29, 78, 216, 0.055);
+  --tx-env-example: #047857;
+  --tx-env-example-bg: rgba(4, 120, 87, 0.06);
+  --tx-env-algorithm: #7c3aed;
+  --tx-env-algorithm-bg: rgba(124, 58, 237, 0.06);
+  --tx-env-exercise: #b45309;
+  --tx-env-exercise-bg: rgba(180, 83, 9, 0.065);
+  --tx-env-alert: #be123c;
+  --tx-env-alert-bg: rgba(190, 18, 60, 0.06);
+  --tx-rel-depends: #dc2626;
+  --tx-rel-depends-bg: rgba(220, 38, 38, 0.1);
+  --tx-rel-proves: #059669;
+  --tx-rel-proves-bg: rgba(5, 150, 105, 0.1);
+  --tx-rel-illustrates: #0f766e;
+  --tx-rel-illustrates-bg: rgba(15, 118, 110, 0.1);
+  --tx-rel-derives: #7c3aed;
+  --tx-rel-derives-bg: rgba(124, 58, 237, 0.1);
+  --tx-rel-contradicts: #be123c;
+  --tx-rel-contradicts-bg: rgba(190, 18, 60, 0.11);
+  --tx-rel-references: #1d4ed8;
+  --tx-rel-references-bg: rgba(29, 78, 216, 0.1);
+  --tx-rel-related: #475569;
+  --tx-rel-related-bg: rgba(71, 85, 105, 0.1);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
@@ -91,6 +117,32 @@ const THEME_CSS: &str = r#":root {
   --tx-hl-const: #79c0ff;
   --tx-hl-type: #ffa657;
   --tx-hl-key: #7ee787;
+  --tx-env-concept: #2dd4bf;
+  --tx-env-concept-bg: rgba(45, 212, 191, 0.09);
+  --tx-env-result: #60a5fa;
+  --tx-env-result-bg: rgba(96, 165, 250, 0.09);
+  --tx-env-example: #34d399;
+  --tx-env-example-bg: rgba(52, 211, 153, 0.09);
+  --tx-env-algorithm: #a78bfa;
+  --tx-env-algorithm-bg: rgba(167, 139, 250, 0.1);
+  --tx-env-exercise: #fbbf24;
+  --tx-env-exercise-bg: rgba(251, 191, 36, 0.09);
+  --tx-env-alert: #fb7185;
+  --tx-env-alert-bg: rgba(251, 113, 133, 0.1);
+  --tx-rel-depends: #f87171;
+  --tx-rel-depends-bg: rgba(248, 113, 113, 0.16);
+  --tx-rel-proves: #34d399;
+  --tx-rel-proves-bg: rgba(52, 211, 153, 0.16);
+  --tx-rel-illustrates: #2dd4bf;
+  --tx-rel-illustrates-bg: rgba(45, 212, 191, 0.16);
+  --tx-rel-derives: #a78bfa;
+  --tx-rel-derives-bg: rgba(167, 139, 250, 0.16);
+  --tx-rel-contradicts: #fb7185;
+  --tx-rel-contradicts-bg: rgba(251, 113, 133, 0.18);
+  --tx-rel-references: #60a5fa;
+  --tx-rel-references-bg: rgba(96, 165, 250, 0.16);
+  --tx-rel-related: #94a3b8;
+  --tx-rel-related-bg: rgba(148, 163, 184, 0.16);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -116,6 +168,32 @@ const THEME_CSS: &str = r#":root {
     --tx-hl-const: #79c0ff;
     --tx-hl-type: #ffa657;
     --tx-hl-key: #7ee787;
+    --tx-env-concept: #2dd4bf;
+    --tx-env-concept-bg: rgba(45, 212, 191, 0.09);
+    --tx-env-result: #60a5fa;
+    --tx-env-result-bg: rgba(96, 165, 250, 0.09);
+    --tx-env-example: #34d399;
+    --tx-env-example-bg: rgba(52, 211, 153, 0.09);
+    --tx-env-algorithm: #a78bfa;
+    --tx-env-algorithm-bg: rgba(167, 139, 250, 0.1);
+    --tx-env-exercise: #fbbf24;
+    --tx-env-exercise-bg: rgba(251, 191, 36, 0.09);
+    --tx-env-alert: #fb7185;
+    --tx-env-alert-bg: rgba(251, 113, 133, 0.1);
+    --tx-rel-depends: #f87171;
+    --tx-rel-depends-bg: rgba(248, 113, 113, 0.16);
+    --tx-rel-proves: #34d399;
+    --tx-rel-proves-bg: rgba(52, 211, 153, 0.16);
+    --tx-rel-illustrates: #2dd4bf;
+    --tx-rel-illustrates-bg: rgba(45, 212, 191, 0.16);
+    --tx-rel-derives: #a78bfa;
+    --tx-rel-derives-bg: rgba(167, 139, 250, 0.16);
+    --tx-rel-contradicts: #fb7185;
+    --tx-rel-contradicts-bg: rgba(251, 113, 133, 0.18);
+    --tx-rel-references: #60a5fa;
+    --tx-rel-references-bg: rgba(96, 165, 250, 0.16);
+    --tx-rel-related: #94a3b8;
+    --tx-rel-related-bg: rgba(148, 163, 184, 0.16);
   }
 }
 .tx-theme-toggle {
@@ -183,21 +261,66 @@ main.tx-graph-main {
 .tx-env {
   margin: 1.25rem 0;
   padding: 0.85rem 1.1rem;
-  border-left: 3px solid var(--tx-accent);
-  background: var(--tx-surface);
+  border-left: 3px solid var(--tx-env-color, var(--tx-accent));
+  background: var(--tx-env-tint, var(--tx-surface));
   border-radius: 0 4px 4px 0;
 }
-.tx-env-proof, .tx-env-solution, .tx-env-remark {
-  border-left-color: var(--tx-muted);
-  background: transparent;
+.tx-env[data-env="definition"],
+.tx-env[data-env="axiom"],
+.tx-env[data-env="notation"],
+.tx-env[data-env="assumption"] {
+  --tx-env-color: var(--tx-env-concept);
+  --tx-env-tint: var(--tx-env-concept-bg);
+}
+.tx-env[data-env="theorem"],
+.tx-env[data-env="lemma"],
+.tx-env[data-env="corollary"],
+.tx-env[data-env="proposition"],
+.tx-env[data-env="property"],
+.tx-env[data-env="identity"] {
+  --tx-env-color: var(--tx-env-result);
+  --tx-env-tint: var(--tx-env-result-bg);
+}
+.tx-env[data-env="example"],
+.tx-env[data-env="technique"] {
+  --tx-env-color: var(--tx-env-example);
+  --tx-env-tint: var(--tx-env-example-bg);
+}
+.tx-env[data-env="algorithm"] {
+  --tx-env-color: var(--tx-env-algorithm);
+  --tx-env-tint: var(--tx-env-algorithm-bg);
+}
+.tx-env[data-env="exercise"] {
+  --tx-env-color: var(--tx-env-exercise);
+  --tx-env-tint: var(--tx-env-exercise-bg);
+}
+.tx-env[data-env="conjecture"],
+.tx-env[data-env="counterexample"] {
+  --tx-env-color: var(--tx-env-alert);
+  --tx-env-tint: var(--tx-env-alert-bg);
+}
+.tx-env-proof, .tx-env-solution, .tx-env-remark,
+.tx-env[data-env="proof"],
+.tx-env[data-env="solution"],
+.tx-env[data-env="remark"] {
+  --tx-env-color: var(--tx-muted);
+  --tx-env-tint: transparent;
 }
 .tx-env-header {
   font-weight: 700;
   margin-bottom: 0.35rem;
 }
+.tx-env-header .tx-env-kind,
+.tx-env-header .tx-env-num {
+  color: var(--tx-env-color, var(--tx-accent));
+}
+.tx-env-header .tx-env-num {
+  margin-left: 0.3rem;
+}
 .tx-env-title {
-  margin-left: 0.45rem;
+  margin-left: 0.55rem;
   font-weight: 600;
+  color: var(--tx-fg);
 }
 .tx-equation {
   margin: 1.1rem 0;
@@ -267,6 +390,51 @@ main.tx-graph-main {
   margin: 0 0 0.65rem;
   font-size: 1.05rem;
 }
+.tx-backlink-group {
+  margin-top: 0.85rem;
+}
+.tx-backlink-group:first-of-type {
+  margin-top: 0.25rem;
+}
+.tx-backlink-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px dashed var(--tx-border);
+}
+.tx-backlink-target-link {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--tx-fg);
+  text-decoration: none;
+}
+a.tx-backlink-target-link:hover {
+  color: var(--tx-accent);
+  text-decoration: underline;
+}
+.tx-backlink-count {
+  font-size: 0.78rem;
+  color: var(--tx-muted);
+}
+.tx-backlinks-local {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--tx-border);
+}
+.tx-backlinks-local > summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--tx-muted);
+  user-select: none;
+}
+.tx-backlinks-local > summary:hover {
+  color: var(--tx-fg);
+}
 .tx-backlinks-list {
   list-style: none;
   margin: 0;
@@ -290,13 +458,44 @@ main.tx-graph-main {
 }
 .tx-badge {
   display: inline-block;
-  padding: 0.05rem 0.45rem;
-  border-radius: 3px;
-  font-size: 0.78rem;
-  background: var(--tx-accent-soft);
-  color: var(--tx-accent);
-  border: 1px solid var(--tx-chip-border);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--tx-badge-bg, var(--tx-accent-soft));
+  color: var(--tx-badge-fg, var(--tx-accent));
+  border: 1px solid var(--tx-badge-fg, var(--tx-chip-border));
+}
+.tx-rel-depends_on {
+  --tx-badge-fg: var(--tx-rel-depends);
+  --tx-badge-bg: var(--tx-rel-depends-bg);
+}
+.tx-rel-proves {
+  --tx-badge-fg: var(--tx-rel-proves);
+  --tx-badge-bg: var(--tx-rel-proves-bg);
+}
+.tx-rel-illustrates {
+  --tx-badge-fg: var(--tx-rel-illustrates);
+  --tx-badge-bg: var(--tx-rel-illustrates-bg);
+}
+.tx-rel-derives_from,
+.tx-rel-generalizes,
+.tx-rel-specializes {
+  --tx-badge-fg: var(--tx-rel-derives);
+  --tx-badge-bg: var(--tx-rel-derives-bg);
+}
+.tx-rel-contradicts {
+  --tx-badge-fg: var(--tx-rel-contradicts);
+  --tx-badge-bg: var(--tx-rel-contradicts-bg);
+}
+.tx-rel-references,
+.tx-rel-cites {
+  --tx-badge-fg: var(--tx-rel-references);
+  --tx-badge-bg: var(--tx-rel-references-bg);
+}
+.tx-rel-related_to {
+  --tx-badge-fg: var(--tx-rel-related);
+  --tx-badge-bg: var(--tx-rel-related-bg);
 }
 .tx-backlink-snippet {
   margin: 0.4rem 0 0.3rem;
@@ -520,6 +719,16 @@ main.tx-graph-main {
 .tx-search-item-head {
   font-weight: 700;
   font-size: 0.94rem;
+}
+.tx-search-item-context {
+  font-size: 0.78rem;
+  color: var(--tx-muted);
+  margin-top: 0.12rem;
+}
+.tx-hover-card-context {
+  font-size: 0.78rem;
+  color: var(--tx-muted);
+  margin-bottom: 0.35rem;
 }
 .tx-search-item-preview {
   font-size: 0.86rem;
@@ -1232,6 +1441,13 @@ const TEXEL_JS: &str = r#"(function () {
       idSpan.textContent = '#' + item.id;
       header.appendChild(idSpan);
 
+      var ctxEl = null;
+      if (item.context) {
+        ctxEl = document.createElement('div');
+        ctxEl.className = 'tx-hover-card-context';
+        ctxEl.textContent = item.context;
+      }
+
       var body = document.createElement('div');
       body.className = 'tx-hover-card-body';
 
@@ -1239,6 +1455,7 @@ const TEXEL_JS: &str = r#"(function () {
       var hasContent = populateRichPreview(body, richHtml, item.preview, false);
 
       card.appendChild(header);
+      if (ctxEl) card.appendChild(ctxEl);
       if (hasContent) card.appendChild(body);
       document.body.appendChild(card);
 
@@ -1360,12 +1577,14 @@ const TEXEL_JS: &str = r#"(function () {
         var idLow = (it.id || '').toLowerCase();
         var titleLow = (it.title || '').toLowerCase();
         var numLow = (it.number || '').toLowerCase();
+        var ctxLow = (it.context || '').toLowerCase();
         var textLow = (it.text || '').toLowerCase();
         var labelLow = (it.kind_label || '').toLowerCase();
         var score = 0;
         if (idLow === q || numLow === q) score = 100;
         else if (idLow.indexOf(q) !== -1) score = 80;
         else if (titleLow.indexOf(q) !== -1) score = 70;
+        else if (ctxLow.indexOf(q) !== -1) score = 60;
         else if (numLow.indexOf(q) !== -1 || labelLow.indexOf(q) !== -1) score = 50;
         else if (textLow.indexOf(q) !== -1) score = 30;
         if (score > 0) matched.push({ score: score, item: it });
@@ -1400,6 +1619,12 @@ const TEXEL_JS: &str = r#"(function () {
         head.textContent = parts.join(' ') + ' [' + entry.id + ']';
 
         a.appendChild(head);
+        if (entry.context) {
+          var ctxLine = document.createElement('div');
+          ctxLine.className = 'tx-search-item-context';
+          ctxLine.textContent = entry.context;
+          a.appendChild(ctxLine);
+        }
         var richHtml = previewsById && previewsById[entry.id];
         if (richHtml || entry.preview) {
           var prev = document.createElement('div');
@@ -1867,8 +2092,28 @@ const GRAPH_JS: &str = r#"(function () {
           },
         },
         {
-          selector: 'node[kind = "definition"]',
-          style: { 'background-color': themeColor('--tx-g-def') },
+          selector: 'node[kind = "definition"], node[kind = "axiom"], node[kind = "notation"], node[kind = "assumption"]',
+          style: { 'background-color': themeColor('--tx-env-concept') || themeColor('--tx-g-def') },
+        },
+        {
+          selector: 'node[kind = "theorem"], node[kind = "lemma"], node[kind = "corollary"], node[kind = "proposition"], node[kind = "property"], node[kind = "identity"]',
+          style: { 'background-color': themeColor('--tx-env-result') || themeColor('--tx-g-node') },
+        },
+        {
+          selector: 'node[kind = "example"], node[kind = "technique"]',
+          style: { 'background-color': themeColor('--tx-env-example') || themeColor('--tx-g-proof') },
+        },
+        {
+          selector: 'node[kind = "algorithm"]',
+          style: { 'background-color': themeColor('--tx-env-algorithm') || themeColor('--tx-g-bib') },
+        },
+        {
+          selector: 'node[kind = "exercise"]',
+          style: { 'background-color': themeColor('--tx-env-exercise') || themeColor('--tx-g-node') },
+        },
+        {
+          selector: 'node[kind = "conjecture"], node[kind = "counterexample"]',
+          style: { 'background-color': themeColor('--tx-env-alert') || themeColor('--tx-g-dep') },
         },
         {
           selector: 'node[kind = "bibliography"]',
@@ -1912,21 +2157,59 @@ const GRAPH_JS: &str = r#"(function () {
         {
           selector: 'edge[kind = "depends_on"]',
           style: {
-            'line-color': themeColor('--tx-g-dep'),
-            'target-arrow-color': themeColor('--tx-g-dep'),
+            'line-color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
+            'target-arrow-color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
+            'color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
             'width': 2.4,
           },
         },
         {
           selector: 'edge[kind = "proves"]',
           style: {
-            'line-color': themeColor('--tx-g-proof'),
-            'target-arrow-color': themeColor('--tx-g-proof'),
+            'line-color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
+            'target-arrow-color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
+            'color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
+            'width': 2.1,
+          },
+        },
+        {
+          selector: 'edge[kind = "illustrates"]',
+          style: {
+            'line-color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
+            'target-arrow-color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
+            'color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
+          },
+        },
+        {
+          selector: 'edge[kind = "derives_from"], edge[kind = "generalizes"], edge[kind = "specializes"]',
+          style: {
+            'line-color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
+            'target-arrow-color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
+            'color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
+          },
+        },
+        {
+          selector: 'edge[kind = "contradicts"]',
+          style: {
+            'line-color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
+            'target-arrow-color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
+            'color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
+            'line-style': 'dotted',
+            'width': 2.2,
+          },
+        },
+        {
+          selector: 'edge[kind = "references"], edge[kind = "cites"]',
+          style: {
+            'line-color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
+            'target-arrow-color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
+            'color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
           },
         },
         {
           selector: 'edge[kind = "related_to"]',
           style: {
+            'line-color': themeColor('--tx-rel-related') || themeColor('--tx-g-edge'),
             'target-arrow-shape': 'none',
             'line-style': 'dashed',
           },

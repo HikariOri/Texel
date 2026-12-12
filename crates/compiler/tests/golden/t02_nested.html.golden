@@ -17,7 +17,7 @@
 <article data-section-id="sec-intro">
 <h1><span class="tx-heading-num">1.1</span>入门</h1>
 <section class="tx-env tx-env-theorem" data-env="theorem" data-numbered="true" data-node-key="sec-intro:0" id="thm-a">
-<header class="tx-env-header"><span class="tx-env-kind">定理</span><span class="tx-env-num">1.1.1</span><span class="tx-env-title">(中文 } 标题)</span></header>
+<header class="tx-env-header"><span class="tx-env-kind">定理</span><span class="tx-env-num">1.1.1</span><span class="tx-env-title">中文 } 标题</span></header>
 <div class="tx-env-body">
 <p>若 <span class="tx-math tx-math-inline" data-display="false" data-tex="x&gt;0" data-source="notes/intro.md" data-span="51-56">x&gt;0</span>。</p>
 <section class="tx-env tx-env-proof" data-env="proof" data-numbered="false" data-node-key="sec-intro:2">

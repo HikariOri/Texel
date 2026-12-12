@@ -31,7 +31,7 @@ $$ {#eq-ftc}
 ## 标题与结构
 文件第一条 H1 可作为页面标题，若存在必须与 book.toml section.title 相同，否则 E0105；配置负责 Part/Chapter/Section 编号。H2–H6 映射 subsection 层级，禁止跳级；可尾随 {#sec-detail} 显式 ID。标题正文不写数字。
 ## 数学
-行内 $...$（开符后、闭符前不可空白；转义美元为文本；不得跨行）；行间独占行 $$ 开始及 $$ 结束，结束可附 {#eq-id numbered=false}（ID 与 numbered=false 可同时存在）；未闭合报错。默认全部 display 编号，inline 不编号。支持 aligned/cases/matrix 等两个引擎公共子集；align 单组编号 MVP：用 aligned，禁止 TeX 自带 label/tag/ref 与自动 numbering；多行独立编号后续通过显式 equation-group 扩展。数学文本不做 Markdown 引用扫描。
+行内 $...$（开符后、闭符前不可空白；转义美元为文本；不得跨行）；行间独占行 $$ 开始及 $$ 结束，结束可附 {#eq-id title="可选标题" numbered=false}（ID、title 与 numbered=false 可同时存在；title 用于搜索、悬浮预览、反链与图谱，不影响正文公式排版）；未闭合报错。默认全部 display 编号，inline 不编号。支持 aligned/cases/matrix 等两个引擎公共子集；align 单组编号 MVP：用 aligned，禁止 TeX 自带 label/tag/ref 与自动 numbering；多行独立编号后续通过显式 equation-group 扩展。数学文本不做 Markdown 引用扫描。
 ## 引用
 普通语法 @thm-ftc，仅在边界（前非 ASCII 字母数字/_/@，后完整 ID）；邮箱、URL、代码不解析，\@ 为字面量。显式 @ref(thm-ftc, text="自定义")、@ref(eq-ftc, format="number")、@refs(thm-ftc, def-continuity)。文献使用 [@rudin1976, pp. 8-10; @other]，与普通引用独立命名空间。错误目标不静默降级。
 ## 三线表

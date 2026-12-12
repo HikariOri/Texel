@@ -206,6 +206,13 @@ fn duplicate_ids_across_document_and_book_report_e0202_with_related_span() {
         .collect();
     assert_eq!(dupes.len(), 2, "{:?}", report.diagnostics);
     assert!(dupes.iter().all(|d| d.related.len() == 1));
+    assert!(
+        dupes.iter().all(|d| d
+            .hint
+            .as_deref()
+            .is_some_and(|h| h.contains("建议") && h.contains("intro"))),
+        "E0202 should include actionable rename hint: {dupes:?}"
+    );
 }
 
 #[test]

@@ -138,6 +138,27 @@ pub fn resolve_book(
     (resolved, diagnostics)
 }
 
+fn suggest_scoped_id(id: &str, section: Option<&str>) -> String {
+    let raw_slug = section
+        .unwrap_or("alt")
+        .strip_prefix("sec-")
+        .unwrap_or_else(|| section.unwrap_or("alt"));
+    let slug: String = raw_slug
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let slug = if slug.is_empty() {
+        "alt"
+    } else {
+        slug.as_str()
+    };
+    if let Some((prefix, rest)) = id.split_once('-') {
+        format!("{prefix}-{slug}-{rest}")
+    } else {
+        format!("{id}-{slug}")
+    }
+}
+
 fn insert_symbol(
     symbols: &mut BTreeMap<String, Symbol>,
     config: &Config,
@@ -149,6 +170,16 @@ fn insert_symbol(
         if let Some(prev_span) = &prev.span {
             diag.related.push(prev_span.clone());
         }
+        let first_loc = prev
+            .span
+            .as_ref()
+            .map(|s| s.source.as_str())
+            .or(prev.section.as_deref())
+            .unwrap_or("book.toml");
+        let suggestion = suggest_scoped_id(&sym.id, sym.section.as_deref());
+        diag.hint = Some(format!(
+            "全局 ID 须在全书唯一（首次定义位于 {first_loc}）；建议按所属主题重命名，例如 `{suggestion}`，若无需被引用可移除该 ID"
+        ));
         diagnostics.push(diag);
         return;
     }
@@ -225,7 +256,7 @@ fn collect_block_symbols(
                     ("heading".to_owned(), Some(plain_inline_text(children)))
                 }
                 BlockKind::Environment { env, .. } => (env.clone(), block.meta.title.clone()),
-                BlockKind::Equation { .. } => ("equation".to_owned(), None),
+                BlockKind::Equation { .. } => ("equation".to_owned(), block.meta.title.clone()),
                 BlockKind::Table { .. } => ("table".to_owned(), block.meta.title.clone()),
                 BlockKind::Figure { .. } => ("figure".to_owned(), block.meta.title.clone()),
                 BlockKind::FigureGroup { .. } => {

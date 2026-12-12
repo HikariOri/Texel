@@ -86,7 +86,7 @@ $$ {#eq-diff-squares}
 
 $$
 \sum_{n = 0}^{\infty} r^n = \frac{1}{1 - r}
-$$ {#eq-geom}
+$$ {#eq-geom title="几何级数求和公式"}
 :::
 
 > **排版与转义示例**：正文支持 **粗体**、*斜体*、~~删除线~~、`行内代码` 以及 [CommonMark 规范](https://commonmark.org/) 等标准链接；同时金额 \$100、转义符 \@author、邮箱 texel@example.org 以及原始标签 `<span>literal</span>`（或直接书写 <span>安全转义文本</span>）都不会被误解析为公式、引用或可执行 HTML。

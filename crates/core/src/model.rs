@@ -532,6 +532,8 @@ pub struct SearchItem {
     pub chapter: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
     pub preview: String,
     pub text: String,
 }
