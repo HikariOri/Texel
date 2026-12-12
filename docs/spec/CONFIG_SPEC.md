@@ -37,7 +37,7 @@ warning = true
 cache = true
 inputs = []
 [theme]
-name = "default"
+name = "default"            # default | github | newsprint | night | pixyll | whitey
 [graph]
 max_local_nodes = 300
 ```

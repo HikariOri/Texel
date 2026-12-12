@@ -17,7 +17,14 @@ dist/html/
 - 默认跟随系统 `prefers-color-scheme`。
 - 导航栏的主题按钮可手动切换，选择保存在浏览器 `localStorage`（键 `texel-theme`）。
 - 公式、代码、表格、图谱都随主题变化；没有 JavaScript 时仍按系统偏好显示。
-- 目前主题只有内置的 `default`，自定义主题配置会报 `E0001`。
+- 内置主题（通过 `texel.toml` 的 `[theme].name` 或命令行 `--theme` 指定，均完整支持 light/dark 切换与图谱配色）：
+  - `default`：默认学术衬线主题；
+  - `github`：Typora 风格清爽无衬线文档主题；
+  - `newsprint`：Typora 风格暖米纸学术报刊衬线主题；
+  - `night`：Typora 风格深石板暗色主题（默认暗色启动，仍可手动切换浅色）；
+  - `pixyll`：Typora 风格衬线正文 + 无衬线标题编辑主题；
+  - `whitey`：Typora 风格极简留白书卷主题。
+- 未列出的自定义主题配置会报 `E0001`。
 
 ## 数学渲染
 

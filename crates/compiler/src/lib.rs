@@ -56,6 +56,7 @@ pub struct BuildRequest {
     pub no_cache: bool,
     pub renderer_override: Option<String>,
     pub math_mode_override: Option<MathMode>,
+    pub theme_override: Option<String>,
     pub job_id: u64,
     pub generation: u64,
     pub cancel: Option<Arc<AtomicBool>>,
@@ -71,6 +72,7 @@ impl BuildRequest {
             no_cache: false,
             renderer_override: None,
             math_mode_override: None,
+            theme_override: None,
             job_id: 0,
             generation: 0,
             cancel: None,
@@ -164,6 +166,18 @@ impl Compiler {
                 None,
             ));
         }
+        if let Some(theme) = &request.theme_override
+            && !is_supported_theme(theme)
+        {
+            return config_failure(Diagnostic::error(
+                "E0002",
+                format!(
+                    "未知 theme 参数：{theme}（内置主题：{}）",
+                    BUILTIN_THEMES.join(" / ")
+                ),
+                None,
+            ));
+        }
 
         let canon_root = match check_root_dir(&request.project_root) {
             Ok(p) => p,
@@ -188,6 +202,9 @@ impl Compiler {
         }
         if let Some(math_mode) = request.math_mode_override {
             config.math.mode = math_mode;
+        }
+        if let Some(theme) = &request.theme_override {
+            config.theme.name = theme.clone();
         }
         let book_cfg = match parse_book(&book_raw) {
             Ok(b) => b,

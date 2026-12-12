@@ -234,6 +234,19 @@ fn default_renderer() -> String {
 fn yes() -> bool {
     true
 }
+pub const BUILTIN_THEMES: &[&str] = &[
+    "default",
+    "github",
+    "newsprint",
+    "night",
+    "pixyll",
+    "whitey",
+];
+
+pub fn is_supported_theme(name: &str) -> bool {
+    BUILTIN_THEMES.contains(&name)
+}
+
 fn theme() -> String {
     "default".into()
 }
@@ -603,10 +616,14 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
             "未知 math.renderer（仅支持 katex 或 mathjax）",
         ));
     }
-    if config.theme.name != "default" {
+    if !is_supported_theme(&config.theme.name) {
         return Err(Box::new(Diagnostic::error(
             "E0001",
-            "M3 仅支持 default 主题",
+            format!(
+                "不支持的主题：{}（内置主题：{}）",
+                config.theme.name,
+                BUILTIN_THEMES.join(" / ")
+            ),
             Some(SourceSpan::new("texel.toml", 0, 0)),
         )));
     }

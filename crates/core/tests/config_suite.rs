@@ -147,6 +147,16 @@ inputs = ["data/a.csv"]
     let bad_mode = "schema_version = 1\n[project]\ntitle = \"Bad\"\n[math]\nmode = \"hybrid\"\n";
     assert_eq!(parse_config(bad_mode).unwrap_err().code, "E0002");
 
+    for name in BUILTIN_THEMES {
+        let raw =
+            format!("schema_version = 1\n[project]\ntitle = \"T\"\n[theme]\nname = \"{name}\"\n");
+        let parsed = parse_config(&raw).expect(name);
+        assert_eq!(parsed.theme.name, *name);
+    }
+    let bad_theme =
+        "schema_version = 1\n[project]\ntitle = \"T\"\n[theme]\nname = \"unknown-theme\"\n";
+    assert_eq!(parse_config(bad_theme).unwrap_err().code, "E0001");
+
     let mathjax = "schema_version = 1\n[project]\ntitle = \"A\"\n[math]\nrenderer = \"mathjax\"\n[bibliography]\nsources = [\"references.bib\"]\nstyle = \"apa\"\nscope = \"chapter\"\n";
     let mj_cfg = parse_config(mathjax).expect("M3 supports mathjax and bibliography");
     assert_eq!(mj_cfg.math.renderer, "mathjax");

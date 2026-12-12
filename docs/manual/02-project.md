@@ -47,13 +47,13 @@ cache = true
 inputs = []                             # 声明 notebook 读取的数据文件，参与缓存键
 
 [theme]
-name = "default"                        # 目前仅支持 default（含 light/dark）
+name = "default"                        # 内置主题：default | github | newsprint | night | pixyll | whitey（均支持 light/dark）
 
 [graph]
 max_local_nodes = 300
 ```
 
-命令行选项 `--renderer` 会覆盖 `math.renderer`，`--math-mode` 会覆盖 `math.mode`。
+命令行选项 `--renderer` 会覆盖 `math.renderer`，`--math-mode` 会覆盖 `math.mode`，`--theme` 会覆盖 `theme.name`。
 
 ## book.toml
 

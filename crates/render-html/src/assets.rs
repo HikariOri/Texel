@@ -1,5 +1,6 @@
 //! Embedded Cytoscape 3.35.1, Hayagriva notice, CSS, and reader JS (KaTeX/MathJax load from pinned CDN).
 
+use crate::themes;
 use texel_core::Artifact;
 
 pub const KATEX_CDN_CSS: &str = "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css";
@@ -1631,7 +1632,50 @@ const THEME_JS: &str = r#"(function () {
 })();
 "#;
 
-pub fn static_assets(include_hayagriva_notice: bool) -> Vec<Artifact> {
+const THEME_JS_NIGHT_PREF: &str = r#"(function () {
+  var KEY = 'texel-theme';
+  var root = document.documentElement;
+  function stored() {
+    try {
+      var v = window.localStorage.getItem(KEY);
+      return v === 'light' || v === 'dark' ? v : null;
+    } catch (e) { return null; }
+  }
+  function current() { return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+  var zh = /^zh/i.test(root.lang || '');
+  function sync() {
+    var dark = current() === 'dark';
+    var label = dark ? (zh ? '浅色' : 'Light') : (zh ? '深色' : 'Dark');
+    var btns = document.querySelectorAll('.tx-theme-toggle');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].textContent = label;
+      btns[i].setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btns[i].setAttribute('aria-label', zh ? '切换主题' : 'Toggle theme');
+    }
+  }
+  function apply(theme, persist) {
+    root.setAttribute('data-theme', theme);
+    if (persist) {
+      try { window.localStorage.setItem(KEY, theme); } catch (e) { /* ignore */ }
+    }
+    sync();
+    document.dispatchEvent(new CustomEvent('tx-theme-change', { detail: { theme: theme } }));
+  }
+  root.setAttribute('data-theme', stored() || 'dark');
+  document.addEventListener('DOMContentLoaded', function () {
+    sync();
+    var btns = document.querySelectorAll('.tx-theme-toggle');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function () {
+        apply(current() === 'dark' ? 'light' : 'dark', true);
+      });
+    }
+  });
+  window.texelTheme = { get: current, set: function (t) { apply(t === 'dark' ? 'dark' : 'light', true); } };
+})();
+"#;
+
+pub fn static_assets(theme_name: &str, include_hayagriva_notice: bool) -> Vec<Artifact> {
     let mut out = Vec::with_capacity(CYTOSCAPE_ASSETS.len() + 6);
     out.push(Artifact {
         path: "assets/texel.js".into(),
@@ -1645,13 +1689,20 @@ pub fn static_assets(include_hayagriva_notice: bool) -> Vec<Artifact> {
         path: "assets/favicon.svg".into(),
         bytes: include_bytes!("../assets/favicon.svg").to_vec(),
     });
+    let theme_js = if themes::default_prefers_dark(theme_name) {
+        THEME_JS_NIGHT_PREF
+    } else {
+        THEME_JS
+    };
     out.push(Artifact {
         path: "assets/theme.js".into(),
-        bytes: THEME_JS.as_bytes().to_vec(),
+        bytes: theme_js.as_bytes().to_vec(),
     });
+    let mut css = String::from(THEME_CSS);
+    css.push_str(themes::theme_override_css(theme_name));
     out.push(Artifact {
         path: "assets/theme.css".into(),
-        bytes: THEME_CSS.as_bytes().to_vec(),
+        bytes: css.into_bytes(),
     });
     for &(path, bytes) in CYTOSCAPE_ASSETS {
         out.push(Artifact {

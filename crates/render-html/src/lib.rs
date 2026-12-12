@@ -1,6 +1,7 @@
 //! Structured, escaped multi-page offline HTML renderer backed by KaTeX 0.19.1 or MathJax 4.1.3.
 
 mod assets;
+mod themes;
 
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -67,7 +68,7 @@ impl OutputBackend for HtmlBackend {
         let backlinks_by_target = build_backlinks_map(&resolved.graph);
         let global_render_hash = compute_global_render_hash(config, resolved);
 
-        let mut artifacts = assets::static_assets(resolved.uses_bundled_csl);
+        let mut artifacts = assets::static_assets(&config.theme.name, resolved.uses_bundled_csl);
         let graph_json = serde_json::to_string(&resolved.graph)
             .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
         let search_json = serde_json::to_string(&resolved.search)
@@ -1724,7 +1725,7 @@ mod tests {
 
     #[test]
     fn ships_light_dark_theme_assets_and_toggle() {
-        let arts = assets::static_assets(false);
+        let arts = assets::static_assets("default", false);
         let get = |p: &str| {
             let a = arts.iter().find(|a| a.path == p).expect(p);
             String::from_utf8(a.bytes.clone()).unwrap()
@@ -1748,6 +1749,37 @@ mod tests {
         let mut w = HtmlWriter::new();
         write_nav_tools(&mut w, ".", None, false);
         assert!(w.finish().contains("tx-theme-toggle"));
+
+        // Verify Typora-inspired built-in themes emit distinct palettes and night defaults dark.
+        for (name, needle) in [
+            ("github", "#4183c4"),
+            ("newsprint", "#f3f2ee"),
+            ("night", "#363b40"),
+            ("pixyll", "#463f5c"),
+            ("whitey", "#2484c1"),
+        ] {
+            let themed = assets::static_assets(name, false);
+            let tcss = String::from_utf8(
+                themed
+                    .iter()
+                    .find(|a| a.path == "assets/theme.css")
+                    .unwrap()
+                    .bytes
+                    .clone(),
+            )
+            .unwrap();
+            assert!(tcss.contains(needle), "theme {name} missing {needle}");
+        }
+        let night_js = String::from_utf8(
+            assets::static_assets("night", false)
+                .iter()
+                .find(|a| a.path == "assets/theme.js")
+                .unwrap()
+                .bytes
+                .clone(),
+        )
+        .unwrap();
+        assert!(night_js.contains("stored() || 'dark'"));
     }
 
     #[test]

@@ -6,7 +6,7 @@
 
 | 代码 | 级别 | 触发条件 |
 |---|---|---|
-| `E0001` | Error | 使用当前版本不支持的功能（例如 `[theme].name` 非 `"default"`） |
+| `E0001` | Error | 使用当前版本不支持的功能（例如 `[theme].name` 非内置主题名） |
 | `E0002` | Error | 命令行参数、配置文件或输入格式非法：未知子命令/参数、缺少参数值、`init` 目标非空、`serve` 绑定非回环地址、`texel.toml`/`book.toml` 未知键或字段非法、`project.output` 与源文件/配置/`.texel`/CSL/`notebook.inputs` 重叠、路径大小写与磁盘不一致、BibTeX/CSL 解析失败或依赖型 CSL、非 nbformat v4 或 JSON 无效、`graph` 查询参数越界 |
 | `E0003` | Error | 文件系统、边界与发布错误：项目根或文件不存在/不可读、非合法 UTF-8、遇到符号链接或 Windows 重解析点、路径越出项目根、`.texel/` 状态文件异常、staging 发布或回滚失败、`serve` 地址绑定失败 |
 
