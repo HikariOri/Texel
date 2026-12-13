@@ -2,6 +2,12 @@
 
 [简体中文](../05-graph-search.md) · **English** · [日本語](../ja/05-graph-search.md) · [Contents](README.md)
 
+## Inspect an image
+
+Click a figure or focus it with Tab and press Enter or Space. Left and Right switch images on the page. Navigation is disabled for a single image.
+
+Click the image to toggle between the initial view and 2× zoom. Use the wheel, zoom buttons or `+` and `-` keys for smaller steps. Drag with a mouse or finger to see the edges of an enlarged image. Click the percentage or press `0` to reset. Changing images also resets the view. Esc closes the viewer and returns focus to the original image.
+
 ## Explore a dependency
 
 Open `graph.html` or use the graph control from a page to center on its current object. In global mode nodes cluster by part and chapter. In local mode choose a depth of 1–3 and limit the size with `graph.max_local_nodes`. Drag nodes, zoom with the wheel or buttons, and fit the view. Hover highlights neighbors. Click for a preview, double-click to read the source, or use the keyboard-accessible node list. Filter by kind, relation, part or text.

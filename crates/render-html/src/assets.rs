@@ -1006,22 +1006,33 @@ table.tx-table thead th {
 .tx-lightbox-backdrop {
   position: fixed;
   inset: 0;
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
   z-index: 1400;
   background: rgba(10, 14, 22, 0.84);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
-  gap: 0.75rem;
+  padding: clamp(6px, 2vw, 20px);
+  gap: 0.5rem;
 }
+.tx-lightbox-backdrop::backdrop { background: transparent; }
 .tx-lightbox-backdrop[hidden] { display: none; }
 .tx-lightbox-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.6rem;
-  border-radius: 999px;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: clamp(2px, 1vw, 8px);
+  padding: 4px;
+  border-radius: 14px;
   background: rgba(20, 24, 32, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f3f4f6;
@@ -1029,15 +1040,25 @@ table.tx-table thead th {
   z-index: 2;
 }
 .tx-lightbox-toolbar button {
-  font: inherit;
-  min-width: 2rem;
-  padding: 0.22rem 0.55rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  font: 20px/1 system-ui, sans-serif;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   color: #f3f4f6;
   cursor: pointer;
 }
+.tx-lightbox-toolbar .tx-lightbox-reset {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+  background: rgba(255,255,255,.1);
+}
+.tx-lightbox-toolbar .tx-lightbox-close { background: rgba(255,255,255,.14); }
+img[aria-haspopup="dialog"] { cursor: zoom-in; }
+img[aria-haspopup="dialog"]:focus-visible { outline: 3px solid var(--tx-accent); }
 .tx-lightbox-toolbar button:hover,
 .tx-lightbox-toolbar button:focus-visible {
   background: rgba(255, 255, 255, 0.2);
@@ -1049,18 +1070,18 @@ table.tx-table thead th {
   cursor: default;
 }
 .tx-lightbox-stage {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
-  max-height: 78vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: auto;
+  overflow: hidden;
 }
 .tx-lightbox-img {
   display: block;
-  max-width: 88vw;
-  max-height: 76vh;
+  max-width: 100%;
+  max-height: 100%;
   height: auto;
   object-fit: contain;
   background: var(--tx-bg);
@@ -1068,14 +1089,19 @@ table.tx-table thead th {
   border-radius: 6px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   transform-origin: center center;
-  transition: transform 140ms ease;
+  user-select: none;
+  touch-action: none;
   cursor: zoom-in;
 }
 .tx-lightbox-img[data-zoomed="true"] {
-  cursor: zoom-out;
+  cursor: grab;
 }
+.tx-lightbox-img[data-zoomed="true"]:active { cursor: grabbing; }
 .tx-lightbox-caption {
-  max-width: 48rem;
+  max-width: min(100%, 48rem);
+  max-height: 20vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   text-align: center;
   color: #e5e7eb;
   font-size: 0.92rem;
@@ -1774,12 +1800,15 @@ const TEXEL_JS: &str = r#"(function () {
   }
 
   function initLightbox() {
-    var zh = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
-    var backdrop = document.createElement('div');
+    var lang = document.documentElement.lang.toLowerCase().split(/[-_]/)[0];
+    function label(zh, en, ja) {
+      return lang === 'zh' ? zh : lang === 'ja' ? ja : en;
+    }
+    var backdrop = document.createElement('dialog');
     backdrop.className = 'tx-lightbox-backdrop';
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-label', zh ? '图片灯箱预览' : 'Image Lightbox');
+    backdrop.setAttribute('aria-label', label('图片灯箱预览', 'Image lightbox', '画像プレビュー'));
     backdrop.hidden = true;
 
     var toolbar = document.createElement('div');
@@ -1789,37 +1818,37 @@ const TEXEL_JS: &str = r#"(function () {
     prevBtn.type = 'button';
     prevBtn.className = 'tx-lightbox-prev';
     prevBtn.textContent = '←';
-    prevBtn.setAttribute('aria-label', zh ? '上一张' : 'Previous image');
+    prevBtn.title = label('上一张', 'Previous image', '前の画像');
 
     var nextBtn = document.createElement('button');
     nextBtn.type = 'button';
     nextBtn.className = 'tx-lightbox-next';
     nextBtn.textContent = '→';
-    nextBtn.setAttribute('aria-label', zh ? '下一张' : 'Next image');
+    nextBtn.title = label('下一张', 'Next image', '次の画像');
 
     var zoomOutBtn = document.createElement('button');
     zoomOutBtn.type = 'button';
     zoomOutBtn.className = 'tx-lightbox-zoom-out';
     zoomOutBtn.textContent = '−';
-    zoomOutBtn.setAttribute('aria-label', zh ? '缩小' : 'Zoom out');
+    zoomOutBtn.title = label('缩小', 'Zoom out', '縮小');
 
     var resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'tx-lightbox-reset';
     resetBtn.textContent = '100%';
-    resetBtn.setAttribute('aria-label', zh ? '重置缩放' : 'Reset zoom');
+    resetBtn.title = label('重置缩放', 'Reset zoom', '倍率をリセット');
 
     var zoomInBtn = document.createElement('button');
     zoomInBtn.type = 'button';
     zoomInBtn.className = 'tx-lightbox-zoom-in';
     zoomInBtn.textContent = '+';
-    zoomInBtn.setAttribute('aria-label', zh ? '放大' : 'Zoom in');
+    zoomInBtn.title = label('放大', 'Zoom in', '拡大');
 
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'tx-lightbox-close';
     closeBtn.textContent = '×';
-    closeBtn.setAttribute('aria-label', zh ? '关闭灯箱' : 'Close lightbox');
+    closeBtn.title = label('关闭灯箱', 'Close lightbox', '閉じる');
 
     toolbar.appendChild(prevBtn);
     toolbar.appendChild(nextBtn);
@@ -1827,16 +1856,21 @@ const TEXEL_JS: &str = r#"(function () {
     toolbar.appendChild(resetBtn);
     toolbar.appendChild(zoomInBtn);
     toolbar.appendChild(closeBtn);
+    Array.from(toolbar.children).forEach(function (button) {
+      button.setAttribute('aria-label', button.title);
+    });
 
     var stage = document.createElement('div');
     stage.className = 'tx-lightbox-stage';
 
     var lbImg = document.createElement('img');
     lbImg.className = 'tx-lightbox-img';
+    lbImg.draggable = false;
     stage.appendChild(lbImg);
 
     var caption = document.createElement('div');
     caption.className = 'tx-lightbox-caption';
+    caption.setAttribute('aria-live', 'polite');
 
     backdrop.appendChild(toolbar);
     backdrop.appendChild(stage);
@@ -1847,6 +1881,8 @@ const TEXEL_JS: &str = r#"(function () {
     var currentIdx = -1;
     var zoom = 1;
     var lastFocused = null;
+    var previousOverflow;
+    var x = 0, y = 0, drag = null, moved = false;
 
     function isZoomableImg(el) {
       if (!el || el.tagName !== 'IMG') return false;
@@ -1866,12 +1902,25 @@ const TEXEL_JS: &str = r#"(function () {
       return img.getAttribute('alt') || '';
     }
 
+    function positionImage() {
+      var limitX = Math.max(0, (lbImg.offsetWidth * zoom - stage.clientWidth) / 2);
+      var limitY = Math.max(0, (lbImg.offsetHeight * zoom - stage.clientHeight) / 2);
+      x = Math.max(-limitX, Math.min(limitX, x));
+      y = Math.max(-limitY, Math.min(limitY, y));
+      lbImg.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')';
+    }
+    new ResizeObserver(positionImage).observe(stage);
+    lbImg.addEventListener('load', positionImage);
+
     function applyZoom(nextZoom) {
       zoom = Math.max(0.5, Math.min(4, Math.round(nextZoom * 100) / 100));
-      lbImg.style.transform = 'scale(' + zoom + ')';
+      drag = null;
+      if (zoom <= 1) x = y = 0;
+      positionImage();
       lbImg.dataset.zoomed = zoom > 1 ? 'true' : 'false';
       backdrop.dataset.zoom = String(zoom);
       resetBtn.textContent = Math.round(zoom * 100) + '%';
+      resetBtn.setAttribute('aria-label', resetBtn.title + ' (' + resetBtn.textContent + ')');
     }
 
     function showIndex(idx) {
@@ -1883,13 +1932,14 @@ const TEXEL_JS: &str = r#"(function () {
       lbImg.alt = srcImg.getAttribute('alt') || '';
       var isSvg = /\.svg(?:$|[?#])/i.test(src);
       if (isSvg && srcImg.naturalWidth > 0 && srcImg.naturalWidth < 360) {
-        lbImg.style.width = Math.min(480, Math.round(window.innerWidth * 0.72)) + 'px';
+        lbImg.style.width = 'min(480px, 72vw)';
       } else {
         lbImg.style.width = '';
       }
       var cap = captionFor(srcImg);
-      caption.textContent = cap;
-      caption.hidden = !cap;
+      caption.textContent = (gallery.length > 1 ? (currentIdx + 1) + ' / ' + gallery.length + '  ' : '') + cap;
+      caption.hidden = !caption.textContent;
+      caption.scrollTop = 0;
       prevBtn.disabled = gallery.length <= 1;
       nextBtn.disabled = gallery.length <= 1;
       applyZoom(1);
@@ -1906,8 +1956,10 @@ const TEXEL_JS: &str = r#"(function () {
       } else {
         gallery = pageImgs;
       }
-      lastFocused = document.activeElement;
+      lastFocused = img.tabIndex >= 0 ? img : document.activeElement;
+      previousOverflow = document.body.style.overflow;
       backdrop.hidden = false;
+      backdrop.showModal();
       document.body.style.overflow = 'hidden';
       showIndex(idx);
       closeBtn.focus();
@@ -1915,13 +1967,31 @@ const TEXEL_JS: &str = r#"(function () {
 
     function closeLightbox() {
       if (backdrop.hidden) return;
+      drag = null;
+      backdrop.close();
       backdrop.hidden = true;
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
       if (lastFocused && typeof lastFocused.focus === 'function') {
-        lastFocused.focus();
+        lastFocused.focus({ preventScroll: true });
       }
     }
 
+    backdrop.addEventListener('cancel', function (ev) {
+      ev.preventDefault();
+      closeLightbox();
+    });
+    document.querySelectorAll('article figure img, article img.tx-nb-img').forEach(function (img) {
+      if (!isZoomableImg(img)) return;
+      img.tabIndex = 0;
+      img.setAttribute('role', 'button');
+      img.setAttribute('aria-haspopup', 'dialog');
+      img.setAttribute('aria-label', label('查看图片', 'View image', '画像を表示') + ' ' + captionFor(img));
+      img.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        ev.preventDefault();
+        openFor(img);
+      });
+    });
     document.addEventListener('click', function (ev) {
       var target = ev.target;
       if (isZoomableImg(target)) {
@@ -1937,8 +2007,28 @@ const TEXEL_JS: &str = r#"(function () {
     resetBtn.addEventListener('click', function () { applyZoom(1); });
     closeBtn.addEventListener('click', closeLightbox);
 
+    lbImg.addEventListener('pointerdown', function (ev) {
+      if (!ev.isPrimary || ev.button !== 0) return;
+      moved = false;
+      if (zoom <= 1) return;
+      drag = { id: ev.pointerId, left: ev.clientX, top: ev.clientY, x: x, y: y };
+      lbImg.setPointerCapture(ev.pointerId);
+    });
+    lbImg.addEventListener('pointermove', function (ev) {
+      if (!drag || drag.id !== ev.pointerId) return;
+      var dx = ev.clientX - drag.left, dy = ev.clientY - drag.top;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      x = drag.x + dx;
+      y = drag.y + dy;
+      positionImage();
+    });
+    lbImg.addEventListener('lostpointercapture', function (ev) {
+      if (drag && drag.id === ev.pointerId) drag = null;
+    });
     lbImg.addEventListener('click', function (ev) {
       ev.stopPropagation();
+      if (moved) return;
       applyZoom(zoom > 1 ? 1 : 2);
     });
     backdrop.addEventListener('click', function (ev) {
@@ -1951,14 +2041,21 @@ const TEXEL_JS: &str = r#"(function () {
       ev.preventDefault();
       applyZoom(zoom + (ev.deltaY < 0 ? 0.25 : -0.25));
     }, { passive: false });
-    document.addEventListener('keydown', function (ev) {
-      if (backdrop.hidden) return;
-      if (ev.key === 'Escape') closeLightbox();
+    backdrop.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === 'Tab') {
+        var first = prevBtn.disabled ? zoomOutBtn : prevBtn;
+        if (ev.shiftKey && ev.target === first) closeBtn.focus();
+        else if (!ev.shiftKey && ev.target === closeBtn) first.focus();
+        else return;
+      } else if (ev.key === 'Escape') closeLightbox();
       else if (ev.key === 'ArrowLeft' && gallery.length > 1) showIndex(currentIdx - 1);
       else if (ev.key === 'ArrowRight' && gallery.length > 1) showIndex(currentIdx + 1);
       else if (ev.key === '+' || ev.key === '=') applyZoom(zoom + 0.25);
       else if (ev.key === '-') applyZoom(zoom - 0.25);
       else if (ev.key === '0') applyZoom(1);
+      else return;
+      ev.preventDefault();
     });
   }
 

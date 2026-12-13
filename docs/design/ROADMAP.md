@@ -77,4 +77,8 @@
 
 - [x] 11　正文代码块可复制纯文本，成功和失败均提供提示。见 [ADR 0037](../adr/0037-code-copy.md)、[任务清单](../milestones/m22/TASKS.md)与[验收记录](../milestones/m22/REPORT.md)。
 
-下一阶段建议处理待办 05，优化图片灯箱的窄屏与键盘操作。
+## M23　图片灯箱
+
+- [x] 05　改善窄屏控件、拖动和键盘操作。见 [ADR 0038](../adr/0038-lightbox.md)、[任务清单](../milestones/m23/TASKS.md)与[验收记录](../milestones/m23/REPORT.md)。
+
+下一阶段建议处理待办 02a，制定排版规范并整理修改前后对照。

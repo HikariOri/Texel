@@ -7,6 +7,49 @@ import { installMathCdnRoute } from './cdn_mock.mjs';
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/site/dist/';
 
+test('lightbox keeps controls reachable and supports keyboard, drag and reset', async ({ page }) => {
+  await installMathCdnRoute(page, []);
+  execFileSync(bin, ['build', '--project', 'examples/textbook']);
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto('http://127.0.0.1:18765/examples/textbook/dist/html/chapters/ch-linear.html');
+  const source = page.locator('#fig-circle img');
+  const dialog = page.locator('.tx-lightbox-backdrop');
+  const image = dialog.locator('img');
+  await expect(source).toHaveJSProperty('naturalWidth', 160);
+  await source.click();
+  await expect(dialog).toBeVisible();
+  for (const button of await dialog.locator('button').all()) {
+    const box = await button.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await image.click();
+  const start = await image.boundingBox();
+  await page.mouse.move(160, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(220, start.y + start.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toHaveAttribute('data-zoom', '2');
+  expect((await image.boundingBox()).x).toBeGreaterThan(start.x + 30);
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog).toHaveAttribute('data-zoom', '1');
+  await expect(dialog.locator('.tx-lightbox-caption')).toContainText('单位圆参考');
+  await page.keyboard.press('=');
+  await page.keyboard.press('0');
+  await expect(dialog).toHaveAttribute('data-zoom', '1');
+  await page.keyboard.press('Escape');
+  await expect(source).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.locator('.tx-lightbox-close')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.locator('.tx-lightbox-prev')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.locator('.tx-lightbox-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('copy code preserves highlighted and plain text and reports denied access', async ({ page }) => {
   await installMathCdnRoute(page, []);
   const project = 'tests/m22/fixture';
@@ -43,6 +86,30 @@ test('copy code preserves highlighted and plain text and reports denied access',
   await page.emulateMedia({ media: 'print' });
   await expect(buttons.first()).toBeHidden();
   await expect(page.locator('pre code').first()).toBeVisible();
+});
+
+test.describe('single-image lightbox', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 670 } });
+  test('touch controls reset zoom and skip disabled navigation', async ({ page }) => {
+    await installMathCdnRoute(page, []);
+    execFileSync(bin, ['build', '--project', 'site']);
+    await page.goto('http://127.0.0.1:18765/site/dist/html/books/guide/chapters/ch-overview.html');
+    const source = page.locator('#fig-texel-pipeline img');
+    await source.tap();
+    const dialog = page.getByRole('dialog', { name: '图片灯箱预览' });
+    await expect(dialog.getByRole('button', { name: '上一张' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: '下一张' })).toBeDisabled();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: '缩小' })).toBeFocused();
+    await dialog.getByRole('button', { name: '放大' }).tap();
+    await expect(dialog).toHaveAttribute('data-zoom', '1.25');
+    await page.setViewportSize({ width: 670, height: 375 });
+    await dialog.getByRole('button', { name: /重置缩放/ }).tap();
+    await expect(dialog).toHaveAttribute('data-zoom', '1');
+    await dialog.getByRole('button', { name: '关闭灯箱' }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(source).toBeFocused();
+  });
 });
 
 test('language links keep the reader in the same guide chapter', async ({ page }) => {

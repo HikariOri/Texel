@@ -110,3 +110,7 @@ cargo test --workspace --doc --locked --offline
 ## M22　复制代码
 
 运行 `cargo build --bin texel --locked --offline`，再运行 `pnpm test -g "copy code"`。浏览器打开由 [M22 示例](../../tests/m22/fixture)生成的章页，捕获剪贴板接口收到的文本，核对高亮、缩进、空行、转义和末尾换行。覆盖键盘与点击、拒绝授权、缺少接口、状态复位和打印。完整 `pnpm test` 还检查 Notebook 输出没有复制控件。
+
+## M23　图片灯箱
+
+运行 `cargo build --bin texel --locked --offline` 和 `pnpm test -g lightbox`。浏览器从教材的线性代数章加载真实 SVG，在 320 像素视口检查按钮尺寸、拖动、切图、复位与焦点返回。官网概览页用于单图触摸操作和横竖屏切换。测试服务器应以 `image/svg+xml` 提供 SVG，先验证图片解码再测缩放。

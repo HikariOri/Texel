@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 const root = await realpath('.');
-const types = {'.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.woff2':'font/woff2', '.woff':'font/woff'};
+const types = {'.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.woff2':'font/woff2', '.woff':'font/woff', '.svg':'image/svg+xml'};
 http.createServer(async (req, res) => {
   try {
     const file = await realpath(path.join(root, decodeURIComponent(new URL(req.url, 'http://localhost').pathname)));
