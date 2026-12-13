@@ -143,6 +143,12 @@ def check_outputs(name: str, project: Path) -> None:
         index = read(out / "index.html")
         assert "线性代数" in index and "理解奇异值分解" in index
         assert 'class="tx-logo"' in index and 'class="tx-banner"' in index
+        assert '<p class="tx-subtitle">从对称矩阵到奇异值</p>' in index
+        assert '更新于 <time datetime="2026-12-12">' in index and '<ul class="tx-tags"><li>线性代数</li></ul>' in index
+        assert '<h2 id="books">书籍</h2>' in index and '<h2 id="articles">文章</h2>' in index
+        assert '<p class="tx-profile-name">林知</p>' in index and 'class="tx-avatar"' in index
+        footer = '<footer class="tx-footer"><p>© 2026 林知 · 本站内容采用 CC BY 4.0 许可</p></footer>'
+        assert footer in index and footer in read(out / "articles/geometry/index.html")
         assert 'id="thm-spectral"' in read(out / "books/algebra/chapters/ch-matrices.html")
         assert "ch-matrices.html#thm-spectral" in read(out / "articles/svd/index.html")
         assert (project / "dist/books/algebra/chapters/ch-matrices.html").is_file()

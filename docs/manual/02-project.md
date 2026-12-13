@@ -65,6 +65,11 @@ $$ {#eq-limit}
 | `appearance.logo` | 路径字符串 | 仅 v2，默认无项目标志 |
 | `appearance.favicon` | 路径字符串 | 仅 v2，默认不指定自定义页签图标 |
 | `appearance.banner` | 路径字符串 | 仅 v2，默认无横幅 |
+| `profile.name` | 字符串 | 仅 v2 站点或博客，`[profile]` 表内必填且非空。站长信息显示在首页标题与简介之后，独立书写该表报 `E0002` |
+| `profile.bio` | 字符串 | 默认无介绍 |
+| `profile.avatar` | 路径字符串 | 默认无头像，填写时图片必须存在 |
+| `[[profile.links]]` | 表数组 | 默认 `[]`。每项必填非空 `label` 与 `url`，`url` 仅支持 `https://`、`http://`、`mailto:` |
+| `footer.text` | 字符串 | 仅 v2，`[footer]` 表内必填且非空。按纯文本显示在每个页面底部，常用于版权或许可声明 |
 | `[[books]]` | 表数组 | 仅 v2 站点，默认 `[]`。每本书一项，按登记顺序展示 |
 | `books.id` | ID 字符串 | 必填，与该书的 `book.id` 一致 |
 | `books.path` | 路径字符串 | 必填，指向书籍清单，如 `books/algebra/book.toml` |
@@ -224,6 +229,8 @@ v2 要求 `schema_version = 2` 与 `[book]`。下表的作品信息只适用于 
 | `book.subtitle` | 字符串 | 默认无副标题 |
 | `book.description` | 字符串 | 默认无简介 |
 | `book.authors` | 字符串数组 | `[]`，作者顺序按数组 |
+| `book.date` | 字符串 | 默认无，首版日期，写成 `"2026-09-01"` |
+| `book.updated` | 字符串 | 默认无，最近更新日期，格式同上，不得早于 `book.date` |
 | `book.cover` | 路径字符串 | 默认无封面，相对本清单 |
 | `parts` | 表数组 | v1 必填，v2 默认 `[]`。顺序为分部顺序 |
 | `chapters` | 表数组 | 分部下必填，v2 可由分部 `source` 代替。v2 无分部时写在顶层，默认 `[]` |
@@ -233,7 +240,7 @@ v2 要求 `schema_version = 2` 与 `[book]`。下表的作品信息只适用于 
 | 部或章的 `source` | 路径字符串 | 仅 v2，代替子表时必填，指向 `.md`。部文件引入章，章文件以 H1 开头 |
 | 节或附录的 `source` | 路径字符串 | 必填，`.md` 或 `.ipynb`。v2 正文独立节文件以 H2 开始，Notebook 由节表提供标题 |
 
-v2 不接受 `book.layout`、`book.date` 或单数 `book.author`。部 ID 保留 `part-texel-body`、`part-texel-post` 和 `part-texel-appendices`。多处出现的结构标题和 ID 必须一致。
+v2 不接受 `book.layout` 或单数 `book.author`。部 ID 保留 `part-texel-body`、`part-texel-post` 和 `part-texel-appendices`。多处出现的结构标题和 ID 必须一致。
 
 ## 博客清单 blog.toml
 

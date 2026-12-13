@@ -67,8 +67,8 @@ test('default site, NewCM and preview-only export', async ({ page }) => {
     execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'mathjax', ...args]);
   }
   await page.goto(url + 'html/index.html');
-  await expect(page.locator('.tx-Books .tx-entry')).toHaveCount(1);
-  await page.locator('.tx-Books .tx-entry').click();
+  await expect(page.locator('.tx-books .tx-entry')).toHaveCount(1);
+  await page.locator('.tx-books .tx-entry').click();
   await page.locator('.tx-toc a[href="chapters/ch-matrices.html#sec-spectral"]').click();
   await expect(page.locator('.tx-side')).toHaveCount(0);
   await expect(page.locator('.tx-toc a[href="#sec-spectral"]')).toBeVisible();

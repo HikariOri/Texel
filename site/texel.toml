@@ -12,6 +12,9 @@ output = "dist/html"
 favicon = "assets/favicon.svg"
 logo = "assets/logo.svg"
 
+[footer]
+text = "© 2026 Texel contributors · MIT License"
+
 [[books]]
 id = "guide"
 path = "guide/book.toml"

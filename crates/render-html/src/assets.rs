@@ -375,6 +375,16 @@ main.tx-graph-main {
 .tx-home .tx-logo { height: 2rem; vertical-align: middle; margin-right: .8rem; }
 .tx-home .tx-banner, .tx-cover { max-width: 100%; max-height: 20rem; }
 .tx-home .tx-entry img { max-width: 100%; max-height: 10rem; display: block; }
+.tx-subtitle { font-size: 1.15rem; margin: .25rem 0; }
+.tx-meta, .tx-description { color: var(--tx-muted); margin: .25rem 0; }
+.tx-tags { list-style: none; padding: 0; margin: .4rem 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.tx-tags li { font-size: .85rem; padding: .05rem .55rem; border: 1px solid var(--tx-chip-border); border-radius: 999px; background: var(--tx-badge-bg); color: var(--tx-badge-fg); }
+.tx-profile { display: flex; gap: 1rem; align-items: flex-start; margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--tx-border); border-radius: 8px; background: var(--tx-surface); }
+.tx-profile p { margin: .2rem 0; }
+.tx-profile-name { font-weight: 600; }
+.tx-avatar { width: 4.5rem; height: 4.5rem; border-radius: 50%; object-fit: cover; flex: none; }
+.tx-links { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.tx-footer { max-width: var(--tx-page-width, 52rem); margin: 3rem auto 1.5rem; padding: 1rem 1.5rem 0; border-top: 1px solid var(--tx-border); color: var(--tx-muted); font-size: .9rem; text-align: center; }
 .tx-ref.tx-unavailable { border-bottom-style: dashed; cursor: help; }
 .tx-ref, .tx-cite {
   text-decoration: none;

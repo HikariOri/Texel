@@ -7,6 +7,8 @@ subtitle = "从对称矩阵到奇异值"
 authors = ["Texel 示例"]
 description = "谱定理与二次型的读书笔记。"
 cover = "cover.svg"
+date = "2026-09-01"
+updated = "2026-12-12"
 
 [[chapters]]
 id = "ch-matrices"

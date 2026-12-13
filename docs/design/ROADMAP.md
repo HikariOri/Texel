@@ -49,4 +49,8 @@
 
 - [x] 23　官网改为 `kind = "project"`，登记《Texel 使用说明》与《数学笔记》两本书。示例书是 `examples/textbook` 的副本，说明书用跨作品引用指向示例，站内链接、锚点与资源纳入自动验收。见 [ADR 0030](../adr/0030-site-project.md)、[任务清单](../milestones/m15/TASKS.md)与[验收记录](../milestones/m15/REPORT.md)。
 
-下一阶段建议处理待办 24a、24b：首页展示书籍副标题与文章标签，中文站点的导航分组名本地化，并盘点个人站点所需的元数据。
+## M16　作品元数据与个人站点
+
+- [x] 24a、24b　书籍增加首版与更新日期，首页与作品页统一展示带标注的元数据，首页分组名本地化。根配置新增站长信息与页脚。见 [ADR 0031](../adr/0031-work-metadata-profile.md)、[任务清单](../milestones/m16/TASKS.md)与[验收记录](../milestones/m16/REPORT.md)。
+
+下一阶段建议处理待办 03b，补齐 README、手册与官网的英文、日文版本。

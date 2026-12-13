@@ -11,6 +11,24 @@ favicon = "assets/favicon.svg"
 logo = "assets/logo.svg"
 banner = "assets/banner.svg"
 
+# 站长信息显示在首页标题与简介之后。
+[profile]
+name = "林知"
+bio = "整理线性代数读书笔记，偶尔写短文。"
+avatar = "assets/avatar.svg"
+
+[[profile.links]]
+label = "GitHub"
+url = "https://github.com/HikariOri/Texel"
+
+[[profile.links]]
+label = "邮箱"
+url = "mailto:notes@example.org"
+
+# 页脚出现在每个页面底部。
+[footer]
+text = "© 2026 林知 · 本站内容采用 CC BY 4.0 许可"
+
 [[books]]
 id = "algebra"
 path = "books/algebra/book.toml"

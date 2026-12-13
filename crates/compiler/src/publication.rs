@@ -78,6 +78,8 @@ struct BookInfo {
     cover: Option<String>,
     #[serde(default)]
     authors: Vec<String>,
+    date: Option<String>,
+    updated: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,6 +99,39 @@ struct Volume {
 }
 fn bad(msg: &str) -> Box<Diagnostic> {
     Box::new(Diagnostic::error("E0002", msg, None))
+}
+/// Accepts only quoted calendar dates (`YYYY-MM-DD`).
+fn check_date(date: Option<&String>) -> DiagResult<()> {
+    if let Some(date) = date {
+        let d = date
+            .parse::<toml::value::Datetime>()
+            .map_err(|_| bad("日期格式应为 YYYY-MM-DD"))?;
+        if d.time.is_some() || d.offset.is_some() || d.date.is_none() || date.len() != 10 {
+            return Err(bad("日期格式应为 YYYY-MM-DD"));
+        }
+    }
+    Ok(())
+}
+fn check_profile(p: &Profile) -> DiagResult<()> {
+    if p.name.trim().is_empty() {
+        return Err(bad("profile.name 不能为空"));
+    }
+    for link in &p.links {
+        let url = link.url.trim();
+        let scheme_ok = ["https://", "http://", "mailto:"]
+            .iter()
+            .any(|s| url.len() > s.len() && url[..s.len()].eq_ignore_ascii_case(s));
+        if link.label.trim().is_empty()
+            || !scheme_ok
+            || url != link.url
+            || url.chars().any(char::is_control)
+        {
+            return Err(bad(
+                "profile.links 需要非空 label，url 仅支持 https、http 或 mailto",
+            ));
+        }
+    }
+    Ok(())
 }
 fn decode<T: serde::de::DeserializeOwned>(v: Value) -> DiagResult<T> {
     v.try_into().map_err(|_| bad("v2 清单字段不正确"))
@@ -273,6 +308,17 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         .map(decode)
         .transpose()?
         .unwrap_or_default();
+    let profile: Option<Profile> = t.remove("profile").map(decode).transpose()?;
+    let footer: Option<Footer> = t.remove("footer").map(decode).transpose()?;
+    if let Some(p) = &profile {
+        if kind == "book" {
+            return Err(bad("profile 只用于站点或博客首页，独立书不支持"));
+        }
+        check_profile(p)?;
+    }
+    if footer.as_ref().is_some_and(|f| f.text.trim().is_empty()) {
+        return Err(bad("footer.text 不能为空"));
+    }
     let mut books: Vec<Registration> = t
         .remove("books")
         .map(decode)
@@ -303,6 +349,8 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         description: desc,
         appearance,
         title: cfg.project.title.clone(),
+        profile,
+        footer: footer.map(|f| f.text),
         ..Default::default()
     };
     let mut works = Vec::new();
@@ -315,6 +363,13 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     for reg in books {
         let b: Volume = parse(&read(&reg.path)?)?;
         let i = b.book;
+        check_date(i.date.as_ref())?;
+        check_date(i.updated.as_ref())?;
+        if let (Some(d), Some(u)) = (&i.date, &i.updated)
+            && u < d
+        {
+            return Err(bad("book.updated 不得早于 book.date"));
+        }
         if b.schema_version != 2
             || (kind == "project" && reg.id != i.id)
             || (!b.parts.is_empty() && !b.chapters.is_empty())
@@ -358,6 +413,8 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 authors: i.authors,
                 description: i.description.unwrap_or_default(),
                 cover: i.cover,
+                date: i.date,
+                updated: i.updated,
                 ..Default::default()
             },
             parts,
@@ -376,20 +433,14 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             return Err(bad("blog.toml 需要 v2"));
         }
         collection = b.blog.collection;
+        home.blog_title = b.blog.title.clone();
         if kind == "blog" || sel.all_blogs || sel.articles.len() > 1 {
             home.title = b.blog.title.clone();
             cfg.project.title = home.title.clone();
         }
         b.articles.sort_by(|a, b| b.date.cmp(&a.date));
         for mut a in b.articles {
-            if let Some(date) = &a.date {
-                let d = date
-                    .parse::<toml::value::Datetime>()
-                    .map_err(|_| bad("日期格式应为 YYYY-MM-DD"))?;
-                if d.time.is_some() || d.date.is_none() {
-                    return Err(bad("日期格式应为 YYYY-MM-DD"));
-                }
-            }
+            check_date(a.date.as_ref())?;
             a.authors.extend(a.author);
             let parts = vec![Part {
                 id: POST_PART.into(),
@@ -468,6 +519,9 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     } else {
         sel.all_blogs || sel.articles.len() > 1
     };
+    for w in &mut works {
+        w.meta.footer = home.footer.clone();
+    }
     if landing {
         for w in &mut works {
             w.meta.prefix = format!(
@@ -567,6 +621,9 @@ pub(super) fn run(
             &mut home.appearance.favicon,
         ] {
             image(r, canon, &mut home_assets, p, output)?;
+        }
+        if let Some(profile) = &mut home.profile {
+            image(r, canon, &mut home_assets, &mut profile.avatar, output)?;
         }
     }
     let mut prepared = Vec::new();

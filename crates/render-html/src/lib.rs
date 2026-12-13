@@ -408,7 +408,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .map(|b| format!("{b:02x}"))
         .collect();
     let payload = serde_json::json!({
-        "schema": 8,
+        "schema": 9,
         "publication": &config.publication,
         "title": &config.project.title,
         "language": &config.project.language,
@@ -533,7 +533,7 @@ fn render_index(
     w.text(&config.project.title);
     w.raw("</h1>");
     if let Some(m) = &config.publication {
-        publication::details(&mut w, m);
+        publication::details(&mut w, m, config.project.language.starts_with("zh"));
     }
     w.raw("\n<nav class=\"tx-toc\" aria-label=\"Table of Contents\">\n<ul>\n");
     let references = resolved
@@ -603,7 +603,8 @@ fn render_index(
     } else {
         "Knowledge Graph"
     });
-    w.raw("</a></li>\n</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.raw("</a></li>\n</ul>\n</nav>\n</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 
@@ -676,7 +677,8 @@ fn render_graph_page(config: &Config, page_math: &MathPageMeta<'_>, zh: bool) ->
     } else {
         "Node List (Keyboard Accessible)"
     });
-    w.raw("</h2>\n<ul id=\"tx-graph-list\" class=\"tx-graph-node-list\"></ul>\n</section>\n</aside>\n</div>\n</main>\n</body>\n</html>\n");
+    w.raw("</h2>\n<ul id=\"tx-graph-list\" class=\"tx-graph-node-list\"></ul>\n</section>\n</aside>\n</div>\n</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 
@@ -722,7 +724,8 @@ fn render_part_toc(
         );
         w.raw("</ul>\n</li>\n");
     }
-    w.raw("</ul>\n</nav>\n</main>\n</body>\n</html>\n");
+    w.raw("</ul>\n</nav>\n</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 
@@ -812,7 +815,8 @@ fn render_chapter(
     }
     w.raw("</ul>\n</nav>\n");
     body(&mut w);
-    w.raw("</main>\n</body>\n</html>\n");
+    w.raw("</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 
@@ -868,7 +872,8 @@ fn render_bibliography_page(
     w.text(heading);
     w.raw("</h1>\n");
     render_bib_list(&mut w, bib, &bib.target_href, backlinks_by_target, zh);
-    w.raw("</main>\n</body>\n</html>\n");
+    w.raw("</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 
@@ -1004,7 +1009,7 @@ fn render_section(
     }
 
     if post && let Some(m) = &config.publication {
-        publication::details(&mut w, m);
+        publication::details(&mut w, m, config.project.language.starts_with("zh"));
     }
     let outline = collect_outline(&section.blocks, &resolved.numbers);
     if !outline.is_empty() {
@@ -1093,7 +1098,8 @@ fn render_section(
         w.raw("\n</nav>\n");
     }
 
-    w.raw("</article>\n</main>\n</body>\n</html>\n");
+    w.raw("</article>\n</main>\n");
+    publication::close_page(&mut w, config);
     w.finish()
 }
 

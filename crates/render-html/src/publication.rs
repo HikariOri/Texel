@@ -8,21 +8,98 @@ fn img(w: &mut HtmlWriter, id: &Option<String>, class: &str) {
         w.raw("\">");
     }
 }
-pub(super) fn details(w: &mut HtmlWriter, m: &Publication) {
-    img(w, &m.cover, "tx-cover");
-    for s in [
-        &m.subtitle,
-        &m.authors.join(" · "),
-        m.date.as_deref().unwrap_or_default(),
-        &m.tags.join(" · "),
-        &m.description,
-    ] {
-        if !s.is_empty() {
-            w.raw("<p class=\"tx-meta\">");
-            w.text(s);
-            w.raw("</p>");
-        }
+fn time(w: &mut HtmlWriter, date: &str) {
+    w.raw("<time datetime=\"");
+    w.attr_val(date);
+    w.raw("\">");
+    w.text(date);
+    w.raw("</time>");
+}
+/// Subtitle, byline (authors, dates), tags and description shared by work pages and home entries.
+fn metadata(w: &mut HtmlWriter, m: &Publication, zh: bool) {
+    if !m.subtitle.is_empty() {
+        w.raw("<p class=\"tx-subtitle\">");
+        w.text(&m.subtitle);
+        w.raw("</p>");
     }
+    if !m.authors.is_empty() || m.date.is_some() || m.updated.is_some() {
+        w.raw("<p class=\"tx-meta\">");
+        let mut first = true;
+        let mut sep = |w: &mut HtmlWriter| {
+            if !std::mem::take(&mut first) {
+                w.raw(" · ");
+            }
+        };
+        if !m.authors.is_empty() {
+            sep(w);
+            w.raw("<span class=\"tx-authors\">");
+            w.text(&m.authors.join(if zh { "、" } else { ", " }));
+            w.raw("</span>");
+        }
+        if let Some(date) = &m.date {
+            sep(w);
+            time(w, date);
+        }
+        if let Some(updated) = &m.updated {
+            sep(w);
+            w.raw("<span class=\"tx-updated\">");
+            w.text(if zh { "更新于 " } else { "Updated " });
+            time(w, updated);
+            w.raw("</span>");
+        }
+        w.raw("</p>");
+    }
+    if !m.tags.is_empty() {
+        w.raw("<ul class=\"tx-tags\">");
+        for tag in &m.tags {
+            w.raw("<li>");
+            w.text(tag);
+            w.raw("</li>");
+        }
+        w.raw("</ul>");
+    }
+    if !m.description.is_empty() {
+        w.raw("<p class=\"tx-description\">");
+        w.text(&m.description);
+        w.raw("</p>");
+    }
+}
+pub(super) fn details(w: &mut HtmlWriter, m: &Publication, zh: bool) {
+    img(w, &m.cover, "tx-cover");
+    metadata(w, m, zh);
+}
+/// Writes the optional v2 footer, then closes the document.
+pub(super) fn close_page(w: &mut HtmlWriter, c: &Config) {
+    if let Some(text) = c.publication.as_ref().and_then(|m| m.footer.as_ref()) {
+        w.raw("<footer class=\"tx-footer\"><p>");
+        w.text(text);
+        w.raw("</p></footer>\n");
+    }
+    w.raw("</body>\n</html>\n");
+}
+fn profile(w: &mut HtmlWriter, p: &Profile) {
+    w.raw("<section class=\"tx-profile\">");
+    img(w, &p.avatar, "tx-avatar");
+    w.raw("<div><p class=\"tx-profile-name\">");
+    w.text(&p.name);
+    w.raw("</p>");
+    if !p.bio.is_empty() {
+        w.raw("<p class=\"tx-profile-bio\">");
+        w.text(&p.bio);
+        w.raw("</p>");
+    }
+    if !p.links.is_empty() {
+        w.raw("<ul class=\"tx-links\">");
+        for link in &p.links {
+            w.raw("<li><a rel=\"me noopener\" href=\"");
+            w.attr_val(&link.url);
+            w.raw("\">");
+            w.text(&link.label);
+            w.raw("</a></li>");
+        }
+        w.raw("</ul>");
+    }
+    w.raw("</div></section>");
 }
 pub(super) fn home(w: &mut HtmlWriter, c: &Config, root: &str) {
     if c.publication.as_ref().is_some_and(|m| !m.prefix.is_empty()) {
@@ -71,12 +148,19 @@ pub(super) fn landing(
     img(&mut w, &home.appearance.logo, "tx-logo");
     w.text(&home.title);
     w.raw("</span>");
-    for (article, id) in [(false, "Books"), (true, "Articles")] {
+    let books = if zh { "书籍" } else { "Books" };
+    let articles = if home.blog_title.is_empty() {
+        if zh { "文章" } else { "Articles" }
+    } else {
+        home.blog_title.as_str()
+    };
+    let groups = [(false, "books", books), (true, "articles", articles)];
+    for (article, id, label) in groups {
         if works.iter().any(|x| x.article == article) {
             w.raw("<a href=\"#");
             w.attr_val(id);
             w.raw("\">");
-            w.text(id);
+            w.text(label);
             w.raw("</a>");
         }
     }
@@ -85,17 +169,23 @@ pub(super) fn landing(
     img(&mut w, &home.appearance.banner, "tx-banner");
     w.raw("<h1>");
     w.text(&home.title);
-    w.raw("</h1><p>");
-    w.text(&home.description);
-    w.raw("</p>");
-    for (article, id) in [(false, "Books"), (true, "Articles")] {
+    w.raw("</h1>");
+    if !home.description.is_empty() {
+        w.raw("<p>");
+        w.text(&home.description);
+        w.raw("</p>");
+    }
+    if let Some(p) = &home.profile {
+        profile(&mut w, p);
+    }
+    for (article, id, label) in groups {
         if !works.iter().any(|x| x.article == article) {
             continue;
         }
         w.raw("<h2 id=\"");
         w.attr_val(id);
         w.raw("\">");
-        w.text(id);
+        w.text(label);
         w.raw("</h2><ul class=\"tx-");
         w.attr_val(id);
         w.raw("\">");
@@ -112,25 +202,13 @@ pub(super) fn landing(
             }
             w.text(&m.title);
             w.raw("</a>");
-            if !m.authors.is_empty() {
-                w.raw(" · ");
-                w.text(&m.authors.join(", "));
-            }
-            if let Some(date) = &m.date {
-                w.raw(" · <time>");
-                w.text(date);
-                w.raw("</time>");
-            }
-            if !m.description.is_empty() {
-                w.raw("<p>");
-                w.text(&m.description);
-                w.raw("</p>");
-            }
+            metadata(&mut w, m, zh);
             w.raw("</li>");
         }
         w.raw("</ul>");
     }
-    w.raw("</main></body></html>");
+    w.raw("</main>\n");
+    close_page(&mut w, c);
     for (path, bytes) in [
         ("index.html", w.finish().into_bytes()),
         ("graph.html", render_graph_page(c, &math, zh).into_bytes()),

@@ -22,7 +22,7 @@ site/
 
 ## 站点根配置 {#sec-texel-toml}
 
-以下为本站的根配置。`[[books]]` 的顺序就是首页和导航中的顺序，`id` 必须与书籍清单的 `book.id` 一致，也是跨作品引用的前缀。
+以下为本站的根配置。`[[books]]` 的顺序就是首页和导航中的顺序，`id` 必须与书籍清单的 `book.id` 一致，也是跨作品引用的前缀。书籍清单的 `[book]` 还可以写 `subtitle`、`authors`、`date`（首版）、`updated`（最近更新）与 `description`，首页条目和书籍目录页会显示这些信息。
 
 ```toml
 schema_version = 2
@@ -37,6 +37,18 @@ output = "dist/html"        # 不得与源文件、配置、.texel 或 notebook.
 [appearance]                # 可选；填写的图片必须存在
 favicon = "assets/favicon.svg"
 logo = "assets/logo.svg"
+
+[footer]                    # 可选；纯文本，显示在每个页面底部
+text = "© 2026 Texel contributors · MIT License"
+
+# 个人站点可加站长信息，显示在首页：
+# [profile]
+# name = "林知"
+# bio = "整理数学笔记"
+# avatar = "assets/avatar.svg"
+# [[profile.links]]
+# label = "GitHub"
+# url = "https://github.com/example"
 
 [[books]]
 id = "guide"

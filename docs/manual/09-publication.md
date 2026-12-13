@@ -54,6 +54,18 @@ favicon = "assets/favicon.svg"
 logo = "assets/logo.svg"
 banner = "assets/banner.webp"
 
+[profile]
+name = "林知"
+bio = "整理线性代数读书笔记"
+avatar = "assets/avatar.svg"
+
+[[profile.links]]
+label = "GitHub"
+url = "https://github.com/example"
+
+[footer]
+text = "© 2026 林知 · CC BY 4.0"
+
 [[books]]
 id = "algebra"
 path = "books/algebra/book.toml"
@@ -70,7 +82,9 @@ font = "newcm"
 mode = "dynamic"
 ```
 
-书籍在 [book.toml](../../examples/site/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、description 和 cover。文章在 [blog.toml](../../examples/site/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date（引号包围的 YYYY-MM-DD）、tags、summary 和 cover。日期倒序，同日按清单顺序，无日期在最后。
+书籍在 [book.toml](../../examples/site/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、date（首版）、updated（最近更新，不得早于 date）、description 和 cover。文章在 [blog.toml](../../examples/site/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date、tags、summary 和 cover。日期都写成引号包围的 YYYY-MM-DD。文章按日期倒序，同日按清单顺序，无日期在最后。
+
+首页和作品页显示同一组信息：副标题；作者、日期和“更新于”日期合为一行；标签；简介或摘要。未填写的字段不占位。首页的书籍分组按站点语言显示“书籍”或 Books，文章分组使用 `blog.title`。`[profile]` 在首页标题与简介之后展示站长姓名、介绍、头像和外部链接，只用于站点和博客。`[footer]` 的文字出现在每个页面底部，独立书也可使用。字段约束见[配置参考](02-project.md#根配置-texeltoml)。
 
 作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题与 v1 一致，academic 是 default 的兼容别名。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式和静态 KaTeX 需要浏览器访问锁定 CDN，详见[渲染依赖](07-output-themes.md#数学渲染)。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
 

@@ -54,3 +54,7 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 ## M15　官网
 
 `python -m pytest tests/m15 -q` 确认 [site](../../site/texel.toml) 是登记 `guide` 与 `notes` 两本书的 v2 站点，`site/textbook` 与 `examples/textbook` 逐文件一致，且站点根包含示例书所需的宏、环境和文献。测试在临时副本中运行 `check` 与 `build`，要求无警告，检查两本书的章页、跨作品链接，并逐一解析全部 HTML 中的相对链接、锚点与资源。另核对 Pages 工作流仍发布 `site/dist/html`。修改 `examples/textbook` 后运行 `python scripts/sync_site_demo.py` 同步官网副本，测试还在临时目录中验证该脚本的新增、更新、删除与 `--check`。
+
+## M16　作品元数据
+
+`python -m pytest tests/m16 -q` 在临时目录构建含两本书和一个博客的站点，检查首页分组名、副标题、作者、`<time>` 日期与更新日期、标签、简介和站长信息，确认页脚只出现一次且位于全部 v2 页面的正文之后。另验证英文界面标签、独立书的日期与页脚，以及非法日期、早于首版的更新日期、不安全链接协议、空字段、未知字段、缺失头像和独立书的 `[profile]` 均被拒绝且不写产物。M14 用例同时检查 `examples/site` 的新字段。

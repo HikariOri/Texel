@@ -85,7 +85,8 @@ texel watch --project examples/site --blog svd --once
 | 功能 | 位置 |
 |---|---|
 | 站点标题、简介、页签图标、标志、横幅 | [`texel.toml`](site/texel.toml)、[`assets/`](site/assets) |
-| 书籍副标题、作者、简介、封面与附录 | [`books/algebra/book.toml`](site/books/algebra/book.toml) |
+| 站长姓名、介绍、头像与外部链接，每页页脚 | [`texel.toml`](site/texel.toml) 的 `[profile]`、`[footer]` |
+| 书籍副标题、作者、首版与更新日期、简介、封面与附录 | [`books/algebra/book.toml`](site/books/algebra/book.toml) |
 | 文章日期、作者、摘要、标签，以及只填必填字段的文章 | [`blog/blog.toml`](site/blog/blog.toml) |
 | 书与文章互相引用 `@ref(作品::ID)` | [`books/algebra/chapters/spectral.md`](site/books/algebra/chapters/spectral.md)、[`blog/svd/index.md`](site/blog/svd/index.md) |
 | 单独导出时未收录目标的悬浮说明 | `--blog svd` 的产物 |

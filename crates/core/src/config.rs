@@ -853,6 +853,30 @@ pub struct Appearance {
     pub favicon: Option<String>,
     pub banner: Option<String>,
 }
+/// One external link in the site owner's profile.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProfileLink {
+    pub label: String,
+    pub url: String,
+}
+/// Site owner shown on the home page of a project or blog collection.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    pub name: String,
+    #[serde(default)]
+    pub bio: String,
+    pub avatar: Option<String>,
+    #[serde(default)]
+    pub links: Vec<ProfileLink>,
+}
+/// Plain-text footer repeated on every v2 page.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Footer {
+    pub text: String,
+}
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Publication {
     pub backlink_html: Vec<(SourceSpan, String)>,
@@ -864,11 +888,16 @@ pub struct Publication {
     pub authors: Vec<String>,
     pub description: String,
     pub date: Option<String>,
+    pub updated: Option<String>,
     pub tags: Vec<String>,
     pub cover: Option<String>,
     pub prefix: String,
     pub article: bool,
     pub appearance: Appearance,
+    /// Heading of the article group on the home page (the blog title).
+    pub blog_title: String,
+    pub profile: Option<Profile>,
+    pub footer: Option<String>,
 }
 pub const BODY_PART: &str = "part-texel-body";
 pub const BACK_PART: &str = "part-texel-appendices";
