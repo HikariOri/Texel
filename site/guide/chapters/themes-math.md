@@ -1,5 +1,7 @@
 # 输出产物、内置主题与数学渲染
 
+简体中文 · @ref(guide-en::ch-themes-math, text="English") · @ref(guide-ja::ch-themes-math, text="日本語")
+
 本章说明 Texel 生成的静态站点目录结构、6 套内置排版主题、MathJax / KaTeX 双渲染器与 `dynamic` / `static` 双模式的区别，以及构建期安全机制。
 
 ## 输出目录与确定性产物 {#sec-output-layout}

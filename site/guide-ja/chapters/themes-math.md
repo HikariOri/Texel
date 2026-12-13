@@ -1,0 +1,28 @@
+# テーマ、出力、オフラインでの数式表示
+
+@ref(guide::ch-themes-math, text="简体中文") · @ref(guide-en::ch-themes-math, text="English") · 日本語
+
+## 公開するファイル
+
+出力ディレクトリ全体をコピーします。入口は `index.html` です。`graph.html`、文献がある場合の `references.html`、`assets/`、`graph.json`、`search.json`、`symbols.json`、`resolved.json`、`ir.json`、`manifest.json` などが生成されます。v1 の部と章には目次があり、本文は `pages/` に節単位で入ります。v2 の書籍は `chapters/ID.html#SECTION`、複数作品のサイトは `books/` と `articles/` を使います。サブディレクトリで公開するときは相対リンクを使います。
+
+## テーマを選ぶ
+
+`theme.name` または `--theme` で指定します。セリフ体の `default` は `academic` でも選べます。サンセリフ体なら `github`、暖色の紙面は `newsprint`、暗色で始めるなら `night`、見出しと本文の書体を変えるなら `pixyll`、余白を広くするなら `whitey` です。明暗は既定でシステムに従い、手動設定は端末に保存されます。コードはビルド時に色分けされ、表、グラフ、数式も配色に合わせて変わります。
+
+## 数式の組版とネットワーク
+
+| エンジン | 方式 | ビルド | 閲覧 |
+|---|---|---|---|
+| mathjax | dynamic | Node.js 不要 | CDN からエンジン、フォント、メニューを取得 |
+| katex | dynamic | Node.js 不要 | CDN からエンジン、CSS、フォント、copy-tex を取得 |
+| mathjax | static | Node.js と依存パッケージ | インライン SVG。数式用の CDN やスクリプトは不要 |
+| katex | static | Node.js と依存パッケージ | HTML と MathML を生成。CSS、フォント、copy-tex は CDN を利用 |
+
+オフラインで数式を読む場合は静的 MathJax を選びます。配布物には `workers/math/render_math.mjs` が含まれます。Node.js と固定バージョンの依存パッケージは別途用意します。pnpm のキャッシュがそろっていれば、ソースのルートで `pnpm install --offline --frozen-lockfile` を実行できます。別の実行ファイルから使う場合は `TEXEL_MATH_WORKER` でスクリプトを指定します。事前組版時に依存関係が足りなければビルドは失敗します。数式のキャッシュは `.texel/cache/math/` にあります。
+
+```sh
+texel build --project examples/textbook --renderer mathjax --math-mode static
+```
+
+`examples/textbook/dist/html/index.html` を開きます。既定は動的組版です。オンラインの数式リソースはバージョンを固定した jsDelivr から取得します。グラフと検索データはローカルです。CSP でスクリプトや取得元を制限し、本文の生 HTML をエスケープします。SVG と Notebook の HTML には安全処理を行います。Notebook は現在のユーザー権限でファイルやネットワークにアクセスできるため、実行前にコードを確認してください。

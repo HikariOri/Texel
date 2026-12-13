@@ -1,5 +1,7 @@
 # Texel 使用手册
 
+**简体中文** · [English](en/README.md) · [日本語](ja/README.md)
+
 Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用、文献和知识图谱的静态 HTML 站点。默认动态公式需要浏览器访问 CDN。需要离线阅读公式时，选用[静态 MathJax](07-output-themes.md#数学渲染)。
 
 | 章节 | 内容 |

@@ -1,5 +1,7 @@
 # 04 Notebook
 
+**简体中文** · [English](en/04-notebooks.md) · [日本語](ja/04-notebooks.md)
+
 在 `book.toml` 的节表或 v2 博客文章表中把 `source` 指向 `.ipynb`（nbformat v4）即可。Markdown cell 与普通笔记语法相同，可写环境、公式、引用；code cell 渲染为代码块加输出。
 
 ## 默认行为：不执行

@@ -1,5 +1,7 @@
 # 知识图谱、反向链接与离线搜索
 
+简体中文 · @ref(guide-en::ch-graph-search, text="English") · @ref(guide-ja::ch-graph-search, text="日本語")
+
 Texel 在编译期自动为所有带显式 ID 的数学对象、章节结构与被引用的参考文献构建语义知识图谱（`graph.json`）和搜索索引（`search.json`），无需后端数据库即可在静态站点中提供类 Obsidian 的知识探索体验。每部作品有自己的图谱与索引；站点根另有汇总全部作品的版本，其中的 ID 写成 `作品ID::对象ID`。
 
 ## 知识图谱结构与语义边色 {#sec-graph-model}

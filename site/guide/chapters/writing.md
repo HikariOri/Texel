@@ -1,5 +1,7 @@
 # Markdown 与数学写作语法
 
+简体中文 · @ref(guide-en::ch-writing, text="English") · @ref(guide-ja::ch-writing, text="日本語")
+
 Texel 的标记语言基于 **CommonMark + GFM**（三线表、删除线、任务列表、脚注、自动链接），并在此基础上扩展了数学环境块、公式编号、语义交叉引用、文献引用与多图布局。所有 Texel 扩展在围栏代码块、缩进代码块、行内代码与数学公式内部均自动关闭保护，不会发生误解析。
 
 ## 数学环境（自定义围栏块） {#sec-environments}

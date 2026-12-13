@@ -24,7 +24,7 @@
 
 ## Publishing books and articles
 
-Create a site, a standalone book or a blog. Use @ref(algebra::thm-spectral) across works. Excluded targets retain previews without links. [Manual](docs/manual/09-publication.md)
+Create a site, a standalone book or a blog. Use @ref(algebra::thm-spectral) across works. Excluded targets retain previews without links. [Manual](docs/manual/en/09-publication.md)
 
 ```sh
 texel create library --project
@@ -55,9 +55,9 @@ texel build --project examples/textbook
 
 | | |
 |---|---|
-| 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
-| 📖 [User Manual](docs/manual/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics *(Chinese)* |
-| 🧪 [Examples](examples/README.md) | Minimal book and blog, full textbook, multi-work site, with commands to reproduce each *(Chinese)* |
+| 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/books/guide-en/index.html) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
+| 📖 [User Manual](docs/manual/en/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics |
+| 🧪 [Examples](examples/README.en.md) | Minimal book and blog, full textbook, multi-work site, with commands to reproduce each |
 | 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
 | 🏗 [Design Docs](docs/design) | PRD, architecture, tech stack, roadmap, testing |
 | 🧾 [ADRs](docs/adr) & [Milestone Reports](docs/milestones) | Architectural decisions and verification evidence |
@@ -68,7 +68,7 @@ texel build --project examples/textbook
 ```
 crates/        Rust workspace: core · parser · compiler · render-html · cli
 workers/python Notebook execution worker (external process)
-examples/      Four v2 examples, listed in examples/README.md
+examples/      Four v2 examples, listed in examples/README.en.md
 site/          Documentation & live demo site (deployed to GitHub Pages by Texel)
 tests/         pytest, Playwright, and fixtures
 docs/          Manual, specifications, design docs, ADRs, milestone reports

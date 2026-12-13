@@ -1,0 +1,58 @@
+schema_version = 2
+
+[book]
+id = "guide-ja"
+title = "Texel ガイド"
+authors = ["Texel"]
+
+[[parts]]
+id = "part-getting-started"
+title = "はじめに"
+
+[[parts.chapters]]
+id = "ch-overview"
+title = "Texel でできること"
+source = "chapters/overview.md"
+
+[[parts.chapters]]
+id = "ch-quickstart"
+title = "インストールと最初のビルド"
+source = "chapters/quickstart.md"
+
+[[parts]]
+id = "part-authoring"
+title = "設定と執筆"
+
+[[parts.chapters]]
+id = "ch-config"
+title = "設定、書籍と記事の公開"
+source = "chapters/config.md"
+
+[[parts.chapters]]
+id = "ch-writing"
+title = "Markdown と数式の書き方"
+source = "chapters/writing.md"
+
+[[parts.chapters]]
+id = "ch-notebooks"
+title = "Jupyter Notebook の安全な実行"
+source = "chapters/notebooks.md"
+
+[[parts]]
+id = "part-reader-cli"
+title = "閲覧とコマンド"
+
+[[parts.chapters]]
+id = "ch-graph-search"
+title = "グラフ、被参照リンク、検索"
+source = "chapters/graph-search.md"
+
+[[parts.chapters]]
+id = "ch-themes-math"
+title = "テーマ、出力、オフラインでの数式表示"
+source = "chapters/themes-math.md"
+
+[[parts.chapters]]
+id = "ch-cli-diagnostics"
+title = "コマンドと診断コード"
+source = "chapters/cli-diagnostics.md"

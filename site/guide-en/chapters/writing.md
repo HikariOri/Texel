@@ -1,0 +1,63 @@
+# Writing mathematics in Markdown
+
+@ref(guide::ch-writing, text="简体中文") · English · @ref(guide-ja::ch-writing, text="日本語")
+
+## Headings and environments
+
+Use CommonMark with GFM tables, task lists, strikethrough and footnotes. Code and math protect literal examples from Texel extensions. In v2 books, H1 names a chapter, H2 starts a section, and H3–H6 subdivide it. In v1, an optional H1 matches the section title. Never skip a level. Append `{#sec-detail}` to provide a stable ID. Let Texel supply numbers.
+
+```markdown
+::: definition {#def-even}
+An integer is even if it is twice an integer.
+:::
+
+:::: theorem {#thm-even depends-on="def-even"}
+The sum of two even integers is even.
+
+::: proof {of="thm-even"}
+$2a+2b=2(a+b)$.
+:::
+::::
+```
+
+Use more colons on outer fences. Keep custom blocks out of lists and block quotes. Common attributes include `#id`, `title` and `numbered`. Use `of` to connect a proof to its claim. For multiple targets, separate IDs with commas in `depends-on`, `related-to`, `derives-from`, `generalizes`, `specializes`, `illustrates` or `contradicts`.
+
+| Default | Environments |
+|---|---|
+| Numbered | `definition theorem lemma corollary proposition axiom conjecture property identity example counterexample exercise algorithm` |
+| Unnumbered | `proof solution remark assumption notation` |
+
+## Math and references
+
+Write inline math as `$x^2$` on one line without spaces inside the delimiters. Escape a literal dollar as `\$`. Put `$$` on separate lines around display math. Use `aligned` for a single numbered group, and configure macros such as `RR` under `[math.macros]`. Avoid TeX numbering commands like `\label` or `\tag`. Optional titles appear in previews and search.
+
+```markdown
+$$
+(a+b)^2=a^2+2ab+b^2
+$$ {#eq-square title="Expansion"}
+
+@thm-even · @ref(eq-square, format="number") · @refs(def-even, thm-even)
+```
+
+Plain references support forward and cross-page targets. Use `@ref(thm-even, text="proof idea")` for custom wording, `@ref(notes::thm-ftc)` for another work and `\@` for a literal sign. Missing targets stop the build. A number-only link needs a numbered target.
+
+## Tables, figures and bibliography
+
+```markdown
+::: table {#tbl-d caption="Derivatives"}
+| Function | Derivative |
+|---|---|
+| $x^2$ | $2x$ |
+:::
+
+![Circle](circle.svg){#fig-circle width="40%" align="center"}
+
+::: figure-group {#fig-g columns="1fr 1fr" gap="16px" caption="Transforms"}
+![Rotation](rotate.svg){#fig-rotate}
+![Scaling](scale.svg){#fig-scale}
+:::
+```
+
+Place the three images beside the source or adjust the paths. Standalone images and GFM tables get numbers automatically. Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
+
+Register BibTeX files under `bibliography.sources` and cite with `[@rudin1976, pp. 8-10; @lang2002]`. Citation keys have their own namespace. Only cited entries appear. Use an empty `::: bibliography` block to choose placement or open `references.html`. Texel does not fetch DOI data.

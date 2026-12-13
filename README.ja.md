@@ -24,7 +24,7 @@
 
 ## 書籍と記事の公開
 
-サイト、単独の書籍、ブログを作成できます。作品間の参照は @ref(algebra::thm-spectral) と書きます。収録外の参照先はプレビューのみ表示します。 [Manual](docs/manual/09-publication.md)
+サイト、単独の書籍、ブログを作成できます。作品間の参照は @ref(algebra::thm-spectral) と書きます。収録外の参照先はプレビューのみ表示します。 [公開ガイド](docs/manual/ja/09-publication.md)
 
 ```sh
 texel create library --project
@@ -55,9 +55,9 @@ texel build --project examples/textbook
 
 | | |
 |---|---|
-| 🌐 [オンラインドキュメント・ライブデモ](https://hikariori.github.io/Texel/) | Texel 自身でコンパイルし GitHub Pages へ自動公開している紹介・利用ガイド・デモ（`site/`） |
-| 📖 [ユーザーマニュアル](docs/manual/README.md) | インストール、設定、記法、Notebook、グラフ、CLI リファレンス、診断コード *（中国語）* |
-| 🧪 [サンプル](examples/README.md) | 最小の書籍とブログ、完全な教科書、複数作品のサイトと再現コマンド *（中国語）* |
+| 🌐 [オンラインドキュメント・ライブデモ](https://hikariori.github.io/Texel/books/guide-ja/index.html) | Texel 自身でコンパイルし GitHub Pages へ自動公開している紹介・利用ガイド・デモ（`site/`） |
+| 📖 [ユーザーマニュアル](docs/manual/ja/README.md) | インストール、設定、記法、Notebook、グラフ、CLI リファレンス、診断コード |
+| 🧪 [サンプル](examples/README.ja.md) | 最小の書籍とブログ、完全な教科書、複数作品のサイトと再現コマンド |
 | 📐 [仕様書](docs/spec) | 言語 / 設定 / IR / グラフ / Notebook / 採番 / 参照 / 拡張 |
 | 🏗 [設計ドキュメント](docs/design) | PRD、アーキテクチャ、技術スタック、ロードマップ、テスト |
 | 🧾 [ADR](docs/adr) ・ [マイルストーン報告](docs/milestones) | 設計判断と検証記録 |
@@ -68,7 +68,7 @@ texel build --project examples/textbook
 ```
 crates/        Rust ワークスペース：core · parser · compiler · render-html · cli
 workers/python Notebook 実行ワーカー（外部プロセス）
-examples/      v2 のサンプル 4 件（一覧は examples/README.md）
+examples/      v2 のサンプル 4 件（一覧は examples/README.ja.md）
 site/          オンラインドキュメント＆総合デモ（Texel でビルドし GitHub Pages に公開）
 tests/         pytest、Playwright、フィクスチャ
 docs/          マニュアル、仕様書、設計書、ADR、マイルストーン報告

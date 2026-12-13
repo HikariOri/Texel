@@ -1,5 +1,7 @@
 # 命令行参考与诊断码速查
 
+简体中文 · @ref(guide-en::ch-cli-diagnostics, text="English") · @ref(guide-ja::ch-cli-diagnostics, text="日本語")
+
 用 `texel --version` 查看版本，用 `texel 命令名 --help` 核对选项。除 `create` 和 `add` 外，下表命令均支持 `--json`。构建错误返回非零退出码。
 
 ## 子命令一览 {#sec-cli-commands}

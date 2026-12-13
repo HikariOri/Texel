@@ -1,5 +1,7 @@
 # 01 快速开始
 
+**简体中文** · [English](en/01-quickstart.md) · [日本語](ja/01-quickstart.md)
+
 ## 安装
 
 **发行包**：从 Releases 下载 `texel-<版本>-<平台>.zip|tar.gz`，解压后把 `bin/` 加入 `PATH`。包内含：

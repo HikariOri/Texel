@@ -1,5 +1,7 @@
 # 示例
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 四个示例都使用 v2 清单，正文为中文数学笔记，默认用 KaTeX 渲染公式。命令从仓库根目录运行，需先将 `texel` 加入 PATH，或用 `cargo build --bin texel` 后改用 `target/debug/texel`。构建结果写入各示例的 `dist/`，可直接打开其中的 `index.html`。
 
 | 示例 | 用途 | 从这里开始 |

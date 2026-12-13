@@ -1,5 +1,7 @@
 # 03 编写笔记
 
+**简体中文** · [English](en/03-writing.md) · [日本語](ja/03-writing.md)
+
 Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、脚注）加上下面的扩展。扩展不会在代码块、行内代码、数学公式中生效。
 
 ## 环境（自定义 fenced block）

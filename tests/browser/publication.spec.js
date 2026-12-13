@@ -7,6 +7,27 @@ import { installMathCdnRoute } from './cdn_mock.mjs';
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/site/dist/';
 
+test('language links keep the reader in the same guide chapter', async ({ page }) => {
+  const external = [];
+  await installMathCdnRoute(page, external);
+  execFileSync(bin, ['build', '--project', 'site']);
+  const root = 'http://127.0.0.1:18765/site/dist/html/books/';
+  const chapter = '/chapters/ch-config.html';
+  await page.goto(root + 'guide' + chapter);
+  for (const [id, label, title] of [
+    ['guide-en', 'English', 'Configuration and publishing'],
+    ['guide-ja', '日本語', '設定、書籍と記事の公開'],
+    ['guide', '简体中文', '项目配置与目录结构'],
+  ]) {
+    const link = page.locator(`article a[data-target="${id}::ch-config"]`).first();
+    await expect(link).toHaveText(label);
+    await link.click();
+    await expect(page).toHaveURL(root + id + chapter);
+    await expect(page.locator('h1').first()).toContainText(title);
+  }
+  expect(external).toEqual([]);
+});
+
 for (const renderer of ['mathjax', 'katex']) {
   for (const mode of ['dynamic', 'static']) {
     test(`equation reference: ${renderer} ${mode} assets and numbers`, async ({ page }) => {

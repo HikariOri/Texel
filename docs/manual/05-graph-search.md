@@ -1,5 +1,7 @@
 # 05 图谱与搜索
 
+**简体中文** · [English](en/05-graph-search.md) · [日本語](ja/05-graph-search.md)
+
 ## 图谱数据
 
 构建时 Texel 为所有带显式 ID 的对象、结构（part/chapter/section）和被引用的文献生成知识图谱，写入 `graph.json`。边的方向是「引用者 → 被引用者」：

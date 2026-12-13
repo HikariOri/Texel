@@ -1,5 +1,7 @@
 # 文档导航
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 | 目录 | 内容 |
 |---|---|
 | [manual/](manual/README.md) | **使用手册**（用户入口） · [配置与编号](manual/02-project.md) · [命令参考](manual/06-cli.md) · [公式渲染依赖](manual/07-output-themes.md#数学渲染) |

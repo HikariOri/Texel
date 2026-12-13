@@ -1,5 +1,7 @@
 # 项目、书籍与博客
 
+**简体中文** · [English](en/09-publication.md) · [日本語](ja/09-publication.md)
+
 ## 建站
 
 以下命令使用 v2，创建后在站点根目录操作。也可给 add、check、build、watch、serve 传 `--project PATH`。

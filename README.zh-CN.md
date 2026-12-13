@@ -24,7 +24,7 @@
 
 ## 多作品出版
 
-创建网站、独立书或博客。用 @ref(algebra::thm-spectral) 跨作品引用。未收录目标保留预览并禁用跳转。 [Manual](docs/manual/09-publication.md)
+创建网站、独立书或博客。用 @ref(algebra::thm-spectral) 跨作品引用。未收录目标保留预览并禁用跳转。 [出版手册](docs/manual/09-publication.md)
 
 ```sh
 texel create library --project

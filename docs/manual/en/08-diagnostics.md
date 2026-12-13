@@ -1,0 +1,36 @@
+# 08 Diagnostic codes
+
+[简体中文](../08-diagnostics.md) · **English** · [日本語](../ja/08-diagnostics.md) · [Contents](README.md)
+
+## Read the first error
+
+Run `texel check --project examples/textbook --json`. An E code blocks publication. W codes report warnings. Look for `primary` and `position` first. Follow `related` to a second definition and use `hint` when available. A notebook location can include a cell ID. After a failed build the previous successful output remains available.
+
+| Code | What to check |
+|---|---|
+| `E0001` | Choose a supported feature or built-in theme. |
+| `E0002` | Check arguments, manifest version, required fields, relative paths and output overlap. Verify BibTeX, CSL and notebook formats. |
+| `E0003` | Check permissions, missing files, UTF-8, symlinks, staging paths and preview ports. |
+| `E0101` | Close the block, math delimiter, attribute list or reference expression. |
+| `E0102` | Remove repeated attributes or reference parameters. |
+| `E0103` | Check block contents, attribute names, types and required values. |
+| `E0104` | Move custom blocks out of lists and quotes. |
+| `E0105` | Match headings and IDs to the manifest. In v2 use H1 for chapters and H2 for sections. Avoid skipped levels. |
+| `E0106` | Check include paths, duplicate or circular includes and nesting. Reduce nesting beyond 128 levels. |
+| `E0201` | Check missing targets, work qualifiers and graph IDs. |
+| `E0202` | Rename duplicate IDs and update references using the related location. |
+| `E0204` | Point a proof at a provable statement. |
+| `E0205` | A number-only reference needs a numbered target. Use custom text otherwise. |
+| `E0206` | Use a valid lowercase ID without the reserved auto- prefix. |
+| `W0203` | Align the ID prefix with its object type. |
+| `W0601` | Inspect the cycle in explicit dependency edges. |
+| `E0301` | Check counter membership, scope placeholders and duplicate labels. |
+| `E0401` | Locate the missing citation key in a registered bibliography. |
+| `E0402` | Remove duplicate BibTeX keys across files. |
+| `E0501` | Review the notebook and authorize its current code and path before executing. |
+| `E0502` | Inspect the Python worker, kernel, exception, timeouts and process permissions. |
+| `E0505` | Limit a single output to 32 MiB and total notebook output to 128 MiB. |
+| `W0501` | Raw cells are displayed as text and never executed. |
+| `W0502` | Replace unsupported interactive widgets with saved static output. |
+| `E0701` | Check image width (1–100%), alignment, gap (0–64px) and grid areas. Specify either columns or layout. |
+| `E0702` | Check asset location, attachment name and extension. Remove prohibited SVG declarations such as DOCTYPE and ENTITY. |

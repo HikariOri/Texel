@@ -1,5 +1,7 @@
 # Jupyter Notebook 与安全执行
 
+简体中文 · @ref(guide-en::ch-notebooks, text="English") · @ref(guide-ja::ch-notebooks, text="日本語")
+
 在 v2 `book.toml` 中将任意节表的 `source` 指向 `.ipynb`（nbformat v4）文件，即可把 Jupyter Notebook 作为一等文档源编译进站点，节名取自清单，Markdown 单元格的标题从 H3 开始。博客文章的 `source` 同样可以是 `.ipynb`。Markdown 单元格支持与 `.md` 完全一致的数学环境、公式、交叉引用与文献语法；代码单元格则自动进行语法高亮并渲染对应输出（完整运行效果见 @ref(notes::sec-ftc)）。
 
 ## 安全优先：默认绝不自动执行 {#sec-nb-safe-default}

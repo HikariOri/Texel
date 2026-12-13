@@ -1,5 +1,7 @@
 # 项目配置与目录结构
 
+简体中文 · @ref(guide-en::ch-config, text="English") · @ref(guide-ja::ch-config, text="日本語")
+
 Texel 用 `texel create` 创建 v2 项目，入口是根目录 `texel.toml` 中的 `project.kind`：`book` 是一本独立的书，`blog` 是单篇或多篇文章，`project` 把多本书和至多一个博客合成一个站点。本站就是 `kind = "project"`。所有清单使用 UTF-8 TOML。配置路径相对所属清单，正文图片和引入文件相对当前源文件。路径禁止 `..`、越界和符号链接，`notebook.python` 可指定绝对路径。
 
 ## 本站的目录结构 {#sec-site-layout}

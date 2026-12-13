@@ -53,4 +53,8 @@
 
 - [x] 24a、24b　书籍增加首版与更新日期，首页与作品页统一展示带标注的元数据，首页分组名本地化。根配置新增站长信息与页脚。见 [ADR 0031](../adr/0031-work-metadata-profile.md)、[任务清单](../milestones/m16/TASKS.md)与[验收记录](../milestones/m16/REPORT.md)。
 
-下一阶段建议处理待办 03b，补齐 README、手册与官网的英文、日文版本。
+## M17　三语文档
+
+- [x] 03b　补齐三语文档入口、使用手册与示例目录，官网三本指南共用一份示例教材。见 [ADR 0032](../adr/0032-localized-guides.md)、[任务清单](../milestones/m17/TASKS.md)与[验收记录](../milestones/m17/REPORT.md)。
+
+下一阶段建议处理待办 08，评估 crates.io 分发的依赖、资源和许可条件。

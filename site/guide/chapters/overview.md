@@ -1,5 +1,7 @@
 # 项目简介
 
+简体中文 · @ref(guide-en::ch-overview, text="English") · @ref(guide-ja::ch-overview, text="日本語")
+
 你正在阅读的这份文档站点，本身就是由 **Texel** 编译生成的静态 HTML 站点。
 
 **Texel** 是一个用 Rust 编写的纯命令行数学笔记编译器：它将结构化的 Markdown（CommonMark + GFM + 数学扩展）与 Jupyter Notebook（`.ipynb`）编译为多页静态 HTML 站点，内置自动编号、交叉引用、BibTeX / CSL 参考文献、交互式知识图谱、反向链接、离线搜索、代码语法高亮、图片灯箱与多套内置主题。

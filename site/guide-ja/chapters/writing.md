@@ -1,0 +1,63 @@
+# Markdown と数式の書き方
+
+@ref(guide::ch-writing, text="简体中文") · @ref(guide-en::ch-writing, text="English") · 日本語
+
+## 見出しと環境
+
+CommonMark に加え、GFM の表、タスクリスト、取り消し線、脚注を使えます。コードや数式内の例は Texel の拡張構文として解釈されません。v2 の書籍では H1 が章名、H2 が節名、H3～H6 がその下の見出しです。v1 の任意の H1 は節名と一致させます。階層を飛ばさず、固定 ID は末尾に `{#sec-detail}` と書きます。番号は自動で付きます。
+
+```markdown
+::: definition {#def-even}
+整数の 2 倍で表せる整数を偶数と呼ぶ。
+:::
+
+:::: theorem {#thm-even depends-on="def-even"}
+二つの偶数の和は偶数である。
+
+::: proof {of="thm-even"}
+$2a+2b=2(a+b)$.
+:::
+::::
+```
+
+外側の区切りには内側より多くのコロンを使います。リストや引用の中に独自ブロックは置けません。共通属性は `#id`、`title`、`numbered` です。証明は `of` で命題に結び付けます。`depends-on`、`related-to`、`derives-from`、`generalizes`、`specializes`、`illustrates`、`contradicts` の対象が複数なら ID をコンマで区切ります。
+
+| 既定の採番 | 環境 |
+|---|---|
+| あり | `definition theorem lemma corollary proposition axiom conjecture property identity example counterexample exercise algorithm` |
+| なし | `proof solution remark assumption notation` |
+
+## 数式と相互参照
+
+行内数式は `$x^2$` のように区切りの内側に空白を置かず、1 行で書きます。ドル記号そのものは `\$` です。別行立ての式は `$$` の行で囲みます。複数行に一つの番号を付けるには `aligned` を使い、`RR` などのマクロは `[math.macros]` で定義します。`\label` や `\tag` による採番は避けます。任意のタイトルは検索結果やプレビューに表示されます。
+
+```markdown
+$$
+(a+b)^2=a^2+2ab+b^2
+$$ {#eq-square title="Expansion"}
+
+@thm-even · @ref(eq-square, format="number") · @refs(def-even, thm-even)
+```
+
+前方参照とページをまたぐ参照が可能です。表示文を変えるには `@ref(thm-even, text="証明の考え方")`、別の作品には `@ref(notes::thm-ftc)`、記号そのものには `\@` を使います。参照先がなければビルドは停止します。番号だけの参照には採番済みの対象が必要です。
+
+## 表、図、参考文献
+
+```markdown
+::: table {#tbl-d caption="Derivatives"}
+| Function | Derivative |
+|---|---|
+| $x^2$ | $2x$ |
+:::
+
+![Circle](circle.svg){#fig-circle width="40%" align="center"}
+
+::: figure-group {#fig-g columns="1fr 1fr" gap="16px" caption="Transforms"}
+![Rotation](rotate.svg){#fig-rotate}
+![Scaling](scale.svg){#fig-scale}
+:::
+```
+
+画像は原稿と同じ階層に置くか、パスを調整します。単独の画像と GFM 表は自動採番されます。表内の数式では `\vert` を使います。PNG、JPEG、WebP、GIF、安全処理した SVG に対応します。`columns` は 1～6 または比率です。任意の `areas` は長方形、`gap` は 0～64px とします。狭い画面では縦に並びます。子図は 2.3(a) のように図群の番号を引き継ぎます。
+
+`bibliography.sources` に BibTeX ファイルを登録し、`[@rudin1976, pp. 8-10; @lang2002]` と引用します。文献キーは本文の ID と別に管理されます。引用された項目だけが掲載されます。空の `::: bibliography` ブロックで掲載位置を指定するか、`references.html` を開きます。DOI の取得は行いません。

@@ -3,9 +3,9 @@
 Usage: python scripts/package.py [--target NAME] [--skip-build]
 
 Produces dist/texel-<version>-<target>.(zip|tar.gz) plus a .sha256 file. The
-archive contains the `texel` binary (HTML/CSS/JS, KaTeX, MathJax and Cytoscape
-assets are embedded), the optional Python notebook worker, the examples,
-the manual, and licenses.
+archive contains the `texel` binary, worker scripts, examples, the manual in
+three languages and licenses. Users supply Python or Node dependencies when
+executing notebooks or precompiling math.
 """
 from __future__ import annotations
 

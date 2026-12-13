@@ -1,5 +1,7 @@
 # 07 输出、主题与离线
 
+**简体中文** · [English](en/07-output-themes.md) · [日本語](ja/07-output-themes.md)
+
 ## 输出结构
 
 ```

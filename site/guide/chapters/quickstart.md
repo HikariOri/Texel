@@ -1,5 +1,7 @@
 # 安装与快速上手
 
+简体中文 · @ref(guide-en::ch-quickstart, text="English") · @ref(guide-ja::ch-quickstart, text="日本語")
+
 本章介绍如何获取 `texel` 可执行文件、在 3 分钟内创建并构建第一本数学笔记，以及如何接入 GitHub Pages 实现推送即自动发布。
 
 ## 安装 Texel {#sec-install}

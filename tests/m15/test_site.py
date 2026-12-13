@@ -1,4 +1,4 @@
-"""Acceptance for M15: the official site is a v2 project with a guide book and the textbook demo."""
+"""Official v2 site with localized guides and a shared textbook demo."""
 import os
 from pathlib import Path
 import re
@@ -48,7 +48,8 @@ def test_site_is_v2_project_without_v1_leftovers():
     assert config["project"]["kind"] == "project"
     assert config["project"].get("output", "dist/html") == "dist/html"
     assert [(b["id"], b["path"]) for b in config["books"]] == [
-        ("guide", "guide/book.toml"), ("notes", "textbook/book.toml")]
+        ("guide", "guide/book.toml"), ("guide-en", "guide-en/book.toml"),
+        ("guide-ja", "guide-ja/book.toml"), ("notes", "textbook/book.toml")]
     assert config["math"]["renderer"] == "katex"
     for key in ("favicon", "logo"):
         assert (SITE / config["appearance"][key]).is_file()
@@ -126,8 +127,17 @@ def test_site_builds_with_cross_book_links(tmp_path):
     index = (out / "index.html").read_text(encoding="utf-8")
     assert "books/guide/index.html" in index and "books/notes/index.html" in index
     assert 'class="tx-logo"' in index
-    for chapter in GUIDE_CHAPTERS:
-        assert (out / f"books/guide/chapters/{chapter}.html").is_file(), chapter
+    guides = ("guide", "guide-en", "guide-ja")
+    for guide in guides:
+        assert f"books/{guide}/index.html" in index
+        for chapter in GUIDE_CHAPTERS:
+            page = out / f"books/{guide}/chapters/{chapter}.html"
+            html = page.read_text(encoding="utf-8")
+            for other in guides:
+                if other != guide:
+                    assert f'data-target="{other}::{chapter}" href="../../../books/{other}/chapters/{chapter}.html"' in html, page.name
+            if chapter in ("ch-overview", "ch-notebooks"):
+                assert "books/notes/chapters/ch-integral.html#sec-ftc" in html
     for chapter in ("ch-limits", "ch-derivative", "ch-integral", "ch-groups", "ch-linear", "ch-markdown"):
         assert (out / f"books/notes/chapters/{chapter}.html").is_file(), chapter
     overview = (out / "books/guide/chapters/ch-overview.html").read_text(encoding="utf-8")
