@@ -94,3 +94,9 @@ cargo test --workspace --doc --locked --offline
 ```
 
 从 `target/doc/texel_compiler/index.html` 进入 `Compiler::run`，查看从检查到发布的示例。配置与数据模型、解析和渲染各自位于同级目录 `texel_core`、`texel_parser` 和 `texel_render_html`。修改公开接口时同步更新说明，尤其要说明可选结果何时缺失、失败如何报告、调用会写入哪些文件。示例应断言可观察的结果。
+
+## M20　配置键与标题冲突
+
+运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 检查章、节和 Part 的标题冲突，以及拼写提示。用 `cargo build --bin texel --locked --offline` 构建后运行 `python -m pytest tests/m20 -q`，对同一批临时文件比较 `check` 的纯文本和 `build --json`。检查 CRLF、中文列号、带引号的键、嵌套清单、同名标题、并列候选、原文件与旧产物保护。
+
+添加配置键时同时检查 [ManifestKind 的候选表](../../crates/compiler/src/diagnostics.rs)和对应的拼写错误用例。清单加载器仍决定是否接受配置。改动诊断文档后同步三语指南，命令见 M17。

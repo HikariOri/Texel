@@ -54,6 +54,13 @@ texel build --project library --book algebra
 
 诊断在可定位时附带源文件、行列或单元格信息，部分诊断另有相关位置（`related`）与修复建议（`hint`）。以 `E` 开头表示阻断构建的错误，以 `W` 开头表示不阻断构建的警告。
 
+运行 `texel check --json` 时，先看 `primary` 和 `position`，再按 `hint` 修正。行、列从 1 开始，字节范围从 0 开始且不含终点。
+
+- `E0002` 的 `unknown_field` 表示未知配置键。例如把 `[math]` 的 `rendrer` 改为 `renderer`。若该键已经存在，请核对原值，避免重复填写。
+- `E0105` 的 `title_mismatch` 表示标题文字冲突。主位置指向 Markdown，`related` 和 `related_positions` 指向清单中的 `title`。确认要保留的标题，修改另一处，保留标题层级和 ID。
+
+这两类原因通过 `reason` 区分。其他诊断可能省略该字段。
+
 ### 配置、边界与语法（`E0001`–`E0106`） {#sec-diag-syntax}
 
 ::: table {#tbl-diag-syntax caption="配置、文件系统与语法诊断码"}

@@ -129,6 +129,9 @@ fn conflicts_point_to_both_files_and_preserve_output() {
         assert_eq!(r["diagnostics"].as_array().unwrap().len(), 1, "{r}");
         let d = &r["diagnostics"][0];
         assert_eq!(d["code"], "E0105", "{r}");
+        assert_eq!(d["reason"], "title_mismatch");
+        let hint = d["hint"].as_str().unwrap();
+        assert!(hint.contains(title) && hint.contains("错误") && hint.contains("title"));
         assert_eq!(d["primary"]["source"], source);
         assert_eq!(d["position"]["line"], 1);
         let rel = &d["related"][0];
@@ -136,8 +139,38 @@ fn conflicts_point_to_both_files_and_preserve_output() {
         let raw = format!("{BOOK}{manifest}");
         let span = rel["start"].as_u64().unwrap() as usize..rel["end"].as_u64().unwrap() as usize;
         assert_eq!(&raw[span], format!("\"{title}\""));
+        assert_eq!(d["related_positions"][0]["column"], 9);
+        assert_eq!(
+            d["related_positions"][0]["line"],
+            if source == "one.md" { 10 } else { 17 }
+        );
         assert_eq!(b.out("manifest.json"), before);
     }
+}
+#[test]
+fn misspelled_keys_use_original_spans_and_only_suggest_unused_fields() {
+    let b = Book::new("typo", SINGLE);
+    let root = "schema_version=2\r\n[project]\r\nkind='book'\r\ntitle='分析'\r\n[math]\r\n";
+    let bad = format!("{root}  rendrer = 'katex'\r\n");
+    b.write("texel.toml", &bad);
+    let report = b.run("check", false);
+    let d = &report["diagnostics"][0];
+    assert_eq!(d["code"], "E0002");
+    assert_eq!(d["reason"], "unknown_field");
+    assert_eq!(d["primary"]["start"], root.len() + 2);
+    assert_eq!(d["position"], serde_json::json!({"line":6, "column":3}));
+    assert!(d["hint"].as_str().unwrap().contains("`renderer`"));
+    assert_eq!(fs::read_to_string(b.0.join("texel.toml")).unwrap(), bad);
+    b.write("texel.toml", &format!("{bad}renderer='mathjax'\r\n"));
+    let report = b.run("check", false);
+    assert!(
+        !report["diagnostics"][0]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("renderer")
+    );
+    b.write("texel.toml", &bad.replace("rendrer", "renderer"));
+    b.run("check", true);
 }
 #[test]
 fn invalid_structure_is_rejected() {
@@ -403,5 +436,10 @@ fn invalid_includes_fail_at_the_directive() {
     let r = b.run("check", false);
     assert_eq!(r["diagnostics"][0]["code"], "E0105");
     assert_eq!(r["diagnostics"][0]["related"][0]["source"], "book.toml");
+    assert_eq!(r["diagnostics"][0]["reason"], "title_mismatch");
+    assert_eq!(
+        r["diagnostics"][0]["related_positions"][0],
+        serde_json::json!({"line":7, "column":7})
+    );
     assert_eq!(before, b.out("manifest.json"));
 }

@@ -764,11 +764,18 @@ fn print_diagnostic(diag: &Diagnostic) {
     } else {
         eprintln!("{level}[{}]: {}", diag.code, diag.message);
     }
-    for rel in &diag.related {
-        eprintln!(
-            "  note: 关联位置 {} ({}..{})",
-            rel.source, rel.start, rel.end
-        );
+    for (i, rel) in diag.related.iter().enumerate() {
+        if let Some(pos) = diag.related_positions.get(i) {
+            eprintln!(
+                "  note: 关联位置 {}:{}:{}",
+                rel.source, pos.line, pos.column
+            );
+        } else {
+            eprintln!(
+                "  note: 关联位置 {} ({}..{})",
+                rel.source, rel.start, rel.end
+            );
+        }
     }
     if let Some(hint) = &diag.hint {
         eprintln!("  hint: {hint}");

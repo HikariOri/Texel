@@ -46,3 +46,9 @@ create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --bl
 源码安装的 `texel` 可独立编译 Markdown 和 Notebook 已保存的输出。平台发行包保持同级 `bin/` 与 `workers/`，附带 `package.json`、`pnpm-lock.yaml`、`workers/python/requirements.lock`、示例和三语手册。用户单独准备外部运行环境。可用 `TEXEL_MATH_WORKER` 指向可信脚本，用 `TEXEL_WORKER_DIR` 指向含 `texel_worker/` 的可信目录。
 
 发行包根目录保留第一方 LICENSE。THIRD-PARTY-LICENSES.md 列出离线锁定的 Rust 第三方包及声明许可，licenses/ 保存随附许可和通知。生成教材时继续输出 Cytoscape 许可与 Hayagriva 通知。详见 [ADR 0033](../adr/0033-distribution.md)。
+
+## M20　诊断明细
+
+编译器诊断保留原有 `code`。未知配置键为 E0002（退出 2），增加 `reason = "unknown_field"`。清单与 Markdown 的标题文字不一致为 E0105（退出 1），增加 `reason = "title_mismatch"`。层级、ID 和类型错误不标为上述原因。JSON 的 `primary` 与 `related` 仍用原始 UTF-8 半开字节范围。`position`、可选的 `related_positions` 分别给出主位置、与关联范围同序的行列，从 1 开始按 Unicode 标量计数。未提供的新增字段省略。
+
+纯文本显示已知的文件、行、列及 `hint`，缺少行列时保留字节范围。标题冲突提示明确 H1 或 H2 应使用的标题及对应的 TOML `title` 可选值，不改写输入。见 [ADR 0035](../adr/0035-actionable-diagnostics.md)。

@@ -4,6 +4,15 @@
 
 诊断以 `E`（错误，构建失败）或 `W`（警告，不阻断构建）开头，能定位的错误附带源文件位置。支持 `--json` 的命令可输出机器可读的诊断。遇到未规定或有歧义的输入时，Texel 明确报错而不静默降级。
 
+## 根据提示修复
+
+运行 `texel check --project examples/textbook --json` 可查看结构化诊断。先看 `primary` 和 `position`，再读 `hint`。行列从 1 开始，中文字符按一个 Unicode 标量计。字节范围从 0 开始，包含起点，不含终点。
+
+- **配置拼写错误**。例如在 `[math]` 写了 `rendrer = "katex"`，会得到 `E0002` 和 `reason = "unknown_field"`。按提示改为 `renderer = "katex"`。若同表已填写 `renderer`，请核对两项并只保留需要的一项。没有唯一的近似候选时，检查该键是否写错了表。
+- **标题文字冲突**。例如章文件写了 `# 导数`，清单却写了 `title = "极限"`，会得到 `E0105` 和 `reason = "title_mismatch"`。主位置指向 Markdown，`related` 与 `related_positions` 指向清单的标题值。确认要保留哪一个标题，再修改另一处。保留原有的标题层级和 ID。
+
+修复后重新运行 `texel check`。Texel 不会改写原稿。其他诊断可能省略 `reason` 和 `related_positions`。
+
 ## 配置、命令行与文件系统（`E0001`–`E0003`）
 
 | 代码 | 级别 | 触发条件 |

@@ -65,4 +65,8 @@
 
 - [x] 19　补齐公开接口说明，加入 15 个可执行示例和严格的 Rustdoc 检查。见 [ADR 0034](../adr/0034-public-rustdoc.md)、[任务清单](../milestones/m19/TASKS.md)与[验收记录](../milestones/m19/REPORT.md)。
 
-下一阶段建议处理待办 16a，为标题冲突和配置拼写错误提供具体修复建议。
+## M20　可操作的诊断
+
+- [x] 16a　定位未知配置键，按表提示近似键名。标题冲突显示 Markdown 和清单两处行列与可选改法。见 [ADR 0035](../adr/0035-actionable-diagnostics.md)、[任务清单](../milestones/m20/TASKS.md)与[验收记录](../milestones/m20/REPORT.md)。
+
+下一阶段建议处理待办 16b，支持中、英、日三语诊断并明确回退规则。

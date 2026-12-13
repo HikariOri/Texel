@@ -126,6 +126,17 @@ After reviewing the code, `texel trust analysis/ftc.ipynb --project examples/tex
 
 Run `texel check --project examples/textbook --json`. An E code blocks publication. W codes report warnings. Look for `primary` and `position` first. Follow `related` to a second definition and use `hint` when available. A notebook location can include a cell ID. After a failed build the previous successful output remains available.
 
+## Fix a typo or a title conflict
+
+Line and column numbers start at one. Columns count Unicode scalar values. Byte ranges start at zero and exclude the end offset.
+
+- **Unknown field**. Writing `rendrer = "katex"` in `[math]` produces `E0002` with `reason = "unknown_field"`. Change the key to `renderer`. If that field already exists, reconcile the two entries. When there is no unique close match, check the table containing the key.
+- **Title mismatch**. A chapter heading of `# Derivatives` paired with `title = "Limits"` produces `E0105` with `reason = "title_mismatch"`. The primary location points to Markdown. Use `related` and `related_positions` to locate the corresponding manifest value. Edit one title to match the other, keeping the heading level and ID.
+
+Run `texel check` again after editing. Texel leaves the sources unchanged. Other diagnostics can omit `reason` and `related_positions`.
+
+## Code reference
+
 | Code | What to check |
 |---|---|
 | `E0001` | Choose a supported feature or built-in theme. |

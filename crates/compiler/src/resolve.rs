@@ -782,7 +782,7 @@ fn missing_target_diag(
     diag
 }
 
-fn levenshtein(a: &str, b: &str) -> usize {
+pub(super) fn levenshtein(a: &str, b: &str) -> usize {
     let a_bytes = a.as_bytes();
     let b_bytes = b.as_bytes();
     let mut prev: Vec<usize> = (0..=b_bytes.len()).collect();

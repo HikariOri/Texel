@@ -238,14 +238,11 @@ impl<'a> LowerCtx<'a> {
                             Some(node.span.clone()),
                         ));
                     } else if heading_text.trim() != self.section_title.trim() {
-                        self.diagnostics.push(Diagnostic::error(
-                            "E0105",
-                            format!(
-                                "H1 标题 \"{}\" 与 book.toml section.title \"{}\" 不一致",
-                                heading_text.trim(),
-                                self.section_title.trim()
-                            ),
-                            Some(node.span.clone()),
+                        self.diagnostics.push(crate::diagnostics::title_mismatch(
+                            &node.span,
+                            1,
+                            heading_text.trim(),
+                            self.section_title.trim(),
                         ));
                     }
                     self.seen_h1 = true;

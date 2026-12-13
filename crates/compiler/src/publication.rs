@@ -219,6 +219,7 @@ pub(super) fn join(manifest: &str, name: &str) -> String {
 }
 struct Work {
     outlines: Outlines,
+    manifest: Arc<SourceFile>,
     meta: Publication,
     config: Config,
     tree: BookConfig,
@@ -226,11 +227,12 @@ struct Work {
 fn work(
     mut meta: Publication,
     mut parts: Vec<Part>,
-    manifest: &str,
+    source: &Arc<SourceFile>,
     root: &Table,
     r: &BuildRequest,
     overrides: [Option<Table>; 4],
 ) -> DiagResult<Work> {
+    let manifest = source.id.as_str();
     let mut t = root.clone();
     for (k, opt) in ["bibliography", "math", "theme", "numbering"]
         .into_iter()
@@ -259,7 +261,14 @@ fn work(
                 .extend(fields);
         }
     }
-    let mut cfg = config(&t, r)?;
+    let mut cfg = config(&t, r).map_err(|d| {
+        let kind = if meta.article {
+            ManifestKind::Blog
+        } else {
+            ManifestKind::BookV2
+        };
+        kind.explain(manifest, &source.text, d)
+    })?;
     cfg.project.title = meta.title.clone();
     meta.cover = meta.cover.map(|s| join(manifest, &s));
     for part in &mut parts {
@@ -277,6 +286,7 @@ fn work(
         validate_book(&tree)?;
     }
     Ok(Work {
+        manifest: Arc::clone(source),
         outlines: Outlines::default(),
         meta,
         config: cfg,
@@ -297,6 +307,9 @@ pub(super) fn trust_config(root: &Path, canon: &Path, raw: &str) -> DiagResult<C
     Ok(load(&request, canon, raw)?.config)
 }
 fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
+    load_site(r, canon, raw).map_err(|d| ManifestKind::ProjectV2.explain("texel.toml", raw, d))
+}
+fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     let sel = &r.selection;
     if sel.articles.iter().collect::<BTreeSet<_>>().len() != sel.articles.len() {
         return Err(bad("文章重复选择"));
@@ -381,7 +394,9 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         read_safe_utf8(&r.project_root, canon, name)
     };
     for reg in books {
-        let b: Volume = parse(&read(&reg.path)?)?;
+        let source = Arc::new(SourceFile::new(&reg.path, read(&reg.path)?));
+        let b: Volume = parse(&source.text)
+            .map_err(|d| ManifestKind::BookV2.explain(&reg.path, &source.text, d))?;
         let i = b.book;
         check_date(i.date.as_ref())?;
         check_date(i.updated.as_ref())?;
@@ -409,7 +424,12 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             });
         }
         let (mut parts, outlines) =
-            crate::chapters::normalize(inputs, &b.appendices, &reg.path, r, canon, &cfg)?;
+            crate::chapters::normalize(inputs, &b.appendices, &reg.path, r, canon, &cfg).map_err(
+                |mut d| {
+                    diagnostics::locate_titles(&source, std::slice::from_mut(d.as_mut()));
+                    d
+                },
+            )?;
         if !b.appendices.is_empty() {
             parts.push(Part {
                 id: BACK_PART.into(),
@@ -438,7 +458,7 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 ..Default::default()
             },
             parts,
-            &reg.path,
+            &source,
             &t,
             r,
             [b.bibliography, b.math, b.theme, b.numbering],
@@ -448,7 +468,9 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     }
     let mut collection = false;
     if let Some(reg) = blog {
-        let mut b: Posts = parse(&read(&reg.path)?)?;
+        let source = Arc::new(SourceFile::new(&reg.path, read(&reg.path)?));
+        let mut b: Posts = parse(&source.text)
+            .map_err(|d| ManifestKind::Blog.explain(&reg.path, &source.text, d))?;
         if b.schema_version != 2 {
             return Err(bad("blog.toml 需要 v2"));
         }
@@ -488,7 +510,7 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                     ..Default::default()
                 },
                 parts,
-                &reg.path,
+                &source,
                 &t,
                 r,
                 [a.bibliography, a.math, a.theme, None],
@@ -658,6 +680,7 @@ pub(super) fn run(
             canon,
             &w.config,
             &w.tree,
+            &w.manifest,
             std::mem::take(&mut w.outlines),
         ) {
             Ok(p) => p,

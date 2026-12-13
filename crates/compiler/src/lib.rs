@@ -10,6 +10,7 @@
 mod assets;
 mod bib;
 mod chapters;
+mod diagnostics;
 pub mod fs_safe;
 mod graph;
 mod incremental;
@@ -32,6 +33,7 @@ pub use serve::PreviewServer;
 pub use watch::{WatchOptions, run_watch};
 
 use crate::assets::AssetStore;
+use crate::diagnostics::ManifestKind;
 use crate::fs_safe::{
     check_root_dir, is_symlink_or_reparse, paths_overlap, read_safe_utf8, sha256_hex,
 };
@@ -305,14 +307,15 @@ impl Compiler {
         if request.selection != BuildSelection::default() {
             return config_failure(Diagnostic::error("E0002", "作品选择需要 v2 项目", None));
         }
-        let book_raw = match read_safe_utf8(&request.project_root, &canon_root, "book.toml") {
-            Ok(s) => s,
-            Err(d) => return config_failure(*d),
-        };
-
         let mut config = match parse_config(&config_raw) {
             Ok(c) => c,
-            Err(d) => return config_failure(*d),
+            Err(d) => {
+                return config_failure(*ManifestKind::ProjectV1.explain(
+                    "texel.toml",
+                    &config_raw,
+                    d,
+                ));
+            }
         };
         if let Some(renderer) = &request.renderer_override {
             config.math.renderer = renderer.clone();
@@ -323,9 +326,17 @@ impl Compiler {
         if let Some(theme) = &request.theme_override {
             config.theme.name = theme.clone();
         }
-        let book_cfg = match parse_book(&book_raw) {
-            Ok(b) => b,
+        let manifest_source = match read_safe_utf8(&request.project_root, &canon_root, "book.toml")
+        {
+            Ok(s) => SourceFile::new("book.toml", s),
             Err(d) => return config_failure(*d),
+        };
+        let book_raw = &manifest_source.text;
+        let book_cfg = match parse_book(book_raw) {
+            Ok(b) => b,
+            Err(d) => {
+                return config_failure(*ManifestKind::BookV1.explain("book.toml", book_raw, d));
+            }
         };
 
         let Prepared {
@@ -342,6 +353,7 @@ impl Compiler {
             &canon_root,
             &config,
             &book_cfg,
+            &manifest_source,
             chapters::Outlines::default(),
         ) {
             Ok(p) => p,
@@ -809,6 +821,7 @@ fn prepare(
     canon_root: &Path,
     config: &Config,
     book_cfg: &BookConfig,
+    manifest_source: &SourceFile,
     mut outlines: chapters::Outlines,
 ) -> Result<Prepared, BuildReport> {
     let style_overlaps = config
@@ -959,6 +972,7 @@ fn prepare(
     if request.is_cancelled() {
         return Err(cancelled_report());
     }
+    diagnostics::locate_titles(manifest_source, &mut diagnostics);
     // An invalid outline omits sections. Resolving that partial tree would
     // misreport references to them as missing and obscure the heading error.
     if !outlines.by_source.is_empty()

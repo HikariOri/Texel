@@ -45,11 +45,24 @@ pub struct Position {
     pub column: usize,
 }
 
+/// More specific cause within an existing diagnostic code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosticReason {
+    /// A manifest key is not recognized in its containing table (E0002).
+    UnknownField,
+    /// A Markdown heading disagrees with its declared title (E0105).
+    TitleMismatch,
+}
+
 /// A compiler finding with machine-readable identity and optional source context.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
     /// Stable error or warning code, such as `E0201`.
     pub code: String,
+    /// Optional detail for consumers that need to distinguish causes within a code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<DiagnosticReason>,
     /// Whether the finding blocks publication.
     pub severity: Severity,
     /// Human-readable description.
@@ -58,6 +71,9 @@ pub struct Diagnostic {
     pub primary: Option<SourceSpan>,
     /// Additional locations, such as an earlier definition.
     pub related: Vec<SourceSpan>,
+    /// Display positions in the same order as `related`, empty when unavailable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub related_positions: Vec<Position>,
     /// Suggested correction when available.
     pub hint: Option<String>,
     /// Display coordinates computed for the primary span, when available.
@@ -69,10 +85,12 @@ impl Diagnostic {
     pub fn error(code: &str, message: impl Into<String>, span: Option<SourceSpan>) -> Self {
         Self {
             code: code.into(),
+            reason: None,
             severity: Severity::Error,
             message: message.into(),
             primary: span,
             related: vec![],
+            related_positions: vec![],
             hint: None,
             position: None,
         }

@@ -427,17 +427,14 @@ fn require_heading(
     {
         let title = plain_inline_text(children);
         if title.trim() != input.title.trim() {
-            let mut d = invalid(
+            let mut d = crate::diagnostics::title_mismatch(
                 &first.span,
-                format!(
-                    "H{level} 标题「{}」与清单标题「{}」不一致",
-                    title.trim(),
-                    input.title
-                ),
+                level,
+                title.trim(),
+                input.title.trim(),
             );
             d.related.push(declared.clone());
-            d.hint = Some(format!("请统一 Markdown 和 {} 中的标题", declared.source));
-            return Err(d);
+            return Err(Box::new(d));
         }
         if let Some((explicit, attr)) = extract_id(attrs)
             && explicit != id
