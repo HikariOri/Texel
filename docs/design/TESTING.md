@@ -49,7 +49,7 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 
 ## M14　示例重建
 
-`python -m pytest tests/m14 -q` 读取[示例目录](../../examples/README.md)，确认四个示例均已登记，在临时副本中逐条运行 `sh` 代码块里的 `texel` 命令，并检查编号、Part 引入顺序、Notebook 输出、文献、附录、跨作品链接与外观资源。执行 Notebook 的命令使用测试本地内核，同时覆盖相对 `--project` 路径。测试还扫描 README、手册、站点说明、脚本、测试与 Rust 源码，禁止引用不存在的 `examples/名称`。`pnpm test` 中的出版与 M5 浏览器用例改用 `examples/site` 和 `examples/textbook`。
+`python -m pytest tests/m14 -q` 读取[示例目录](../../examples/README.md)，确认四个示例均已登记，在临时副本中逐条运行 `sh` 代码块里的 `texel` 命令，并检查编号、Part 引入顺序、Notebook 输出、文献、附录、跨作品链接与外观资源。执行 Notebook 的命令使用测试本地内核，同时覆盖相对 `--project` 路径。静态数学命令仅在 Node.js 能从 `workers/math` 解析锁定的 `mathjax` 与 `katex` 包时运行，否则跳过；CI 的 Rust 与 CLI 作业未安装 Node 依赖，静态渲染由浏览器作业覆盖。测试还扫描 README、手册、站点说明、脚本、测试与 Rust 源码，禁止引用不存在的 `examples/名称`。`pnpm test` 中的出版与 M5 浏览器用例改用 `examples/site` 和 `examples/textbook`。
 
 ## M15　官网
 

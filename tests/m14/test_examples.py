@@ -56,6 +56,16 @@ def copy_example(name: str, base: Path) -> Path:
     return target
 
 
+def static_math_available() -> bool:
+    """Static math needs Node.js plus the locked mathjax/katex packages next to the worker."""
+    node = shutil.which("node")
+    if node is None:
+        return False
+    probe = subprocess.run([node, "-e", "require.resolve('mathjax'); require.resolve('katex')"],
+                           cwd=ROOT / "workers/math", capture_output=True, timeout=30)
+    return probe.returncode == 0
+
+
 def run(cwd: Path, args: list[str], env=None) -> str:
     result = subprocess.run([BIN, *args], cwd=cwd, env=env, capture_output=True, encoding="utf-8", timeout=180)
     assert result.returncode == 0, (args, result.stdout, result.stderr)
@@ -102,7 +112,7 @@ def test_listed_commands_reproduce(tmp_path, name):
         command = args[1]
         if command == "serve" or (command == "watch" and "--once" not in args):
             continue
-        if "static" in args and shutil.which("node") is None:
+        if "static" in args and not static_math_available():
             continue
         if "--execute" in args and env is None:
             env = local_kernel(tmp_path)
