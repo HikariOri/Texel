@@ -1,0 +1,8 @@
+schema_version = 2
+[book]
+id = "sample"
+title = "复制示例"
+[[chapters]]
+id = "ch-copy"
+title = "代码"
+source = "copy.md"

@@ -106,3 +106,7 @@ cargo test --workspace --doc --locked --offline
 运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 验证不同语言下的标题冲突与回退。构建 CLI 后运行 `python -m pytest tests/m21 -q`，对同一临时项目连续使用三种语言。对照纯文本和 JSON，比较错误码、退出码、位置、顺序和构建产物。用 `python -m pytest tests/m4 -q` 在已有的本地内核环境下检查真实异常的日文提示和原始异常内容。
 
 仅检查特定译文的子进程用例应显式设置语言。其他测试核对结构化字段、文件名、候选键或建议 ID。新增诊断同时填写中文、英文和日文模板。
+
+## M22　复制代码
+
+运行 `cargo build --bin texel --locked --offline`，再运行 `pnpm test -g "copy code"`。浏览器打开由 [M22 示例](../../tests/m22/fixture)生成的章页，捕获剪贴板接口收到的文本，核对高亮、缩进、空行、转义和末尾换行。覆盖键盘与点击、拒绝授权、缺少接口、状态复位和打印。完整 `pnpm test` 还检查 Notebook 输出没有复制控件。

@@ -64,5 +64,7 @@ Texel 支持 `katex` 与 `mathjax` 两种数学引擎，以及 `dynamic`（动�
 
 ## 代码高亮与安全边界 {#sec-security}
 
+点击正文代码块右上角的“复制”，或聚焦按钮后按 Enter，即可保留缩进和换行复制代码。按钮会显示“已复制”或“复制失败”。浏览器禁止写入剪贴板时，可手动选中代码复制。行内代码和 Notebook 输出没有复制按钮。
+
 - **零 JS 构建期代码高亮**：内置纯 Rust 词法高亮器支持 Python、Rust、JS / TS、C / C++、Go、Java、Julia、Shell / Bash / PowerShell、JSON、TOML、YAML、Markdown、TeX / LaTeX、HTML / XML / SVG、CSS、SQL 等常见语言，悬停预览卡片内同样保持完整语法着色。
 - **严格 CSP 与内容净化**：页面输出严格的 `Content-Security-Policy` 标头，限制脚本、样式、字体来源。需要在线排版资源的页面允许 `cdn.jsdelivr.net`；正文中的原始 HTML 标签按纯文本转义，`javascript:` 等危险链接被直接拒绝；所有用户 SVG 与 Notebook HTML 均经过严格白名单净化。

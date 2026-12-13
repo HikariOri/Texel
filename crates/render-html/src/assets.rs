@@ -897,6 +897,38 @@ pre[data-lang]::before {
   pointer-events: none;
   user-select: none;
 }
+.tx-code-block {
+  position: relative;
+  margin: 1rem 0;
+  min-width: 0;
+}
+.tx-code-block > pre { margin: 0; padding-top: 2.6rem; }
+.tx-code-block > pre[data-lang]::before {
+  left: 1rem;
+  right: 7rem;
+  top: 0.65rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tx-code-copy {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--tx-border);
+  border-radius: 5px;
+  background: var(--tx-surface);
+  color: var(--tx-fg);
+  font: 0.8rem/1.5 system-ui, sans-serif;
+  cursor: pointer;
+}
+.tx-code-copy:hover, .tx-code-copy:focus-visible {
+  border-color: var(--tx-accent);
+  color: var(--tx-accent);
+}
+@media print {
+  .tx-code-copy { display: none; }
+}
 .tx-hl-kw { color: var(--tx-hl-kw); font-weight: 500; }
 .tx-hl-fn { color: var(--tx-hl-fn); }
 .tx-hl-str { color: var(--tx-hl-str); }
@@ -1706,6 +1738,41 @@ const TEXEL_JS: &str = r#"(function () {
     });
   }
 
+  function initCodeCopy() {
+    var lang = document.documentElement.lang.toLowerCase().split(/[-_]/)[0];
+    var labels = lang === 'zh' ? ['复制', '已复制', '复制失败']
+      : lang === 'ja' ? ['コピー', 'コピー済み', 'コピー失敗']
+      : ['Copy', 'Copied', 'Copy failed'];
+    document.querySelectorAll('article pre:not(.tx-output) > code').forEach(function (code) {
+      var pre = code.parentNode;
+      var block = document.createElement('div');
+      block.className = 'tx-code-block';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tx-code-copy';
+      button.textContent = labels[0];
+      button.setAttribute('aria-live', 'polite');
+      var timer;
+      var pending = false;
+      button.addEventListener('click', async function () {
+        if (pending) return;
+        pending = true;
+        clearTimeout(timer);
+        button.textContent = labels[0];
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          button.textContent = labels[1];
+        } catch (_) {
+          button.textContent = labels[2];
+        }
+        pending = false;
+        timer = setTimeout(function () { button.textContent = labels[0]; }, 2000);
+      });
+      pre.replaceWith(block);
+      block.append(pre, button);
+    });
+  }
+
   function initLightbox() {
     var zh = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
     var backdrop = document.createElement('div');
@@ -1908,6 +1975,7 @@ const TEXEL_JS: &str = r#"(function () {
     initHoverPreviews(searchById, previewsById, renderMathInContainer);
     initOfflineSearch(searchData, previewsById, renderMathInContainer);
     initAnchorHighlight();
+    initCodeCopy();
     initLightbox();
 
     var initialHashId = decodeHashId(window.location.hash);

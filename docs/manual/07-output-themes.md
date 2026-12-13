@@ -56,6 +56,8 @@ texel build --project examples/textbook --renderer mathjax --math-mode static
 
 ## 代码语法高亮
 
+正文代码块右上角有“复制”按钮。点击或聚焦后按 Enter 可复制代码，保留缩进和换行。按钮会短暂显示“已复制”或“复制失败”。若浏览器禁止写入剪贴板，可手动选中代码复制。行内代码和 Notebook 输出没有此按钮。
+
 - 带语言标记的围栏代码块与 Notebook 代码单元均在构建期由内置 Rust 高亮器静态着色（零额外 JS、零外网请求、悬停预览卡片内同样生效），并自动适配所有内置主题的 light / dark 配色；无语言标记或缩进代码块保持纯文本输出。
 
 ## 安全与离线

@@ -82,6 +82,7 @@ test('M4: offline examples/ book renders Markdown + Notebook outputs, forward re
     const bodyText = await page.locator('article').innerText();
     expect(bodyText).not.toContain('print(2 + 1)');
     await expect(page.locator('pre.tx-output')).toContainText('3');
+    await expect(page.locator('.tx-code-block pre.tx-output')).toHaveCount(0);
 
     // Click citation to references page.
     await page.locator('a.tx-cite').first().click();

@@ -10,6 +10,10 @@ Copy the entire output directory. `index.html` is the entry point. The reader us
 
 Set `theme.name` or override with `--theme`. The academic serif default also accepts `academic`. Choose `github` for sans serif, `newsprint` for warm paper, `night` for a dark start, `pixyll` for contrasting heading and body faces, or `whitey` for generous margins. Light and dark controls follow the system until changed, then remember the choice locally. Code highlighting runs at build time. Tables, diagrams and math follow the palette.
 
+## Copy code
+
+Click **Copy** at the top right of a code block or focus it and press Enter. Indentation and line breaks are preserved. The button briefly shows **Copied** or **Copy failed**. If the browser blocks clipboard access, select and copy the code manually. Inline code and notebook outputs have no copy button.
+
 ## Math rendering and network access
 
 | Renderer | Mode | Build | Reader |

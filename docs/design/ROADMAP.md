@@ -73,4 +73,8 @@
 
 - [x] 16b　按系统语言显示中文、英文或日文诊断，保留原始参数、位置和错误码。见 [ADR 0036](../adr/0036-diagnostic-language.md)、[任务清单](../milestones/m21/TASKS.md)与[验收记录](../milestones/m21/REPORT.md)。
 
-下一阶段建议处理待办 11，支持复制代码块原文，并验证缩进、换行与复制失败提示。
+## M22　代码块复制
+
+- [x] 11　正文代码块可复制纯文本，成功和失败均提供提示。见 [ADR 0037](../adr/0037-code-copy.md)、[任务清单](../milestones/m22/TASKS.md)与[验收记录](../milestones/m22/REPORT.md)。
+
+下一阶段建议处理待办 05，优化图片灯箱的窄屏与键盘操作。

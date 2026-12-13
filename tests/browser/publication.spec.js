@@ -7,6 +7,44 @@ import { installMathCdnRoute } from './cdn_mock.mjs';
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/site/dist/';
 
+test('copy code preserves highlighted and plain text and reports denied access', async ({ page }) => {
+  await installMathCdnRoute(page, []);
+  const project = 'tests/m22/fixture';
+  execFileSync(bin, ['build', '--project', project]);
+  await page.setViewportSize({ width: 360, height: 720 });
+  // Capture the exact API input without replacing the user's clipboard.
+  await page.addInitScript(() => {
+    window.copies = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async writeText(text) {
+        if (window.denyCopy) throw new DOMException('Denied', 'NotAllowedError');
+        window.copies.push(text);
+      },
+    } });
+  });
+  await page.goto('http://127.0.0.1:18765/' + project + '/dist/html/chapters/ch-copy.html');
+  await expect(page.locator('pre .tx-hl-kw').first()).toBeVisible();
+  const buttons = page.locator('.tx-code-copy');
+  await expect(buttons).toHaveCount(2, { timeout: 2000 });
+  await buttons.first().press('Enter');
+  await expect(buttons.first()).toHaveText('已复制');
+  await buttons.last().click();
+  await expect(buttons.last()).toHaveText('已复制');
+  expect(await page.evaluate(() => window.copies)).toEqual([
+    "def example():\n\n    return \"<中文> & 'text'\"\n", "\tplain text\n",
+  ]);
+  await page.evaluate(() => { window.denyCopy = true; });
+  await buttons.first().click();
+  await expect(buttons.first()).toHaveText('复制失败');
+  await expect(buttons.first()).toHaveText('复制');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await buttons.last().click();
+  await expect(buttons.last()).toHaveText('复制失败');
+  await page.emulateMedia({ media: 'print' });
+  await expect(buttons.first()).toBeHidden();
+  await expect(page.locator('pre code').first()).toBeVisible();
+});
+
 test('language links keep the reader in the same guide chapter', async ({ page }) => {
   const external = [];
   await installMathCdnRoute(page, external);
