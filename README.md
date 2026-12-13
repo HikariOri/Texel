@@ -38,6 +38,8 @@ texel build --project examples/site --blog svd
 
 ## Quick Start
 
+[Installation guide](docs/manual/en/01-quickstart.md) · From the full checkout with cached dependencies, `cargo install --path crates/cli --locked --offline` installs just the CLI.
+
 ```bash
 # Build from source (or download a release archive from Releases)
 cargo build --release --locked --bin texel

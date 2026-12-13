@@ -23,7 +23,13 @@ cargo build --release --locked --offline --bin texel
 python scripts/package.py          # 生成 dist/texel-<版本>-<平台>.(zip|tar.gz)
 ```
 
-常规编译不会自动下载依赖。默认公式在阅读时从 CDN 加载。离线分发前请查看[数学渲染依赖](07-output-themes.md#数学渲染)。
+**只安装 CLI**。在完整源码仓库根目录备齐上述依赖后，可运行 `cargo install --path crates/cli --locked --offline`。将 Cargo 安装目录下的 `bin/` 加入 `PATH`。本项目暂不提供 crates.io 安装。源码安装只复制可执行文件，示例和 worker 仍在源码目录。
+
+- 编译 Markdown 或读取 Notebook 已保存的输出只需 CLI。默认公式在阅读时从 CDN 加载。
+- 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。见[数学渲染依赖](07-output-themes.md#数学渲染)。
+- 执行 Notebook 需要 Python、`workers/python/requirements.lock` 中的依赖和 Jupyter 内核。独立安装时可将 `TEXEL_WORKER_DIR` 指向可信的 `workers/python` 目录。先[审阅代码并授权](04-notebooks.md)，再用 `--execute`。
+
+Texel 不自动下载依赖。发行包中的 `THIRD-PARTY-LICENSES.md` 和 `licenses/` 列出第三方声明与随附许可。
 
 ## 创建 v1 笔记
 

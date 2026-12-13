@@ -19,7 +19,7 @@ Set `theme.name` or override with `--theme`. The academic serif default also acc
 | mathjax | static | Node.js and packages | Inline SVG, no math CDN or math script |
 | katex | static | Node.js and packages | HTML and MathML still need CDN CSS, fonts and copy-tex |
 
-For offline equations, use static MathJax. The release includes `workers/math/render_math.mjs`. Supply Node.js and the locked packages separately. With a complete local pnpm cache, run `pnpm install --offline --frozen-lockfile` in the source checkout. Set `TEXEL_MATH_WORKER` to that script if using a separate binary. A missing dependency causes a build error when precompilation is needed. Cached formulas live in `.texel/cache/math/`.
+For offline equations, use static MathJax. The release includes `workers/math/render_math.mjs`. Supply Node.js and the locked packages separately. With a complete local pnpm cache, run `pnpm install --offline --frozen-lockfile --ignore-scripts` at the root of the extracted archive or source checkout. Set `TEXEL_MATH_WORKER` to that script if using a separate binary. A missing dependency causes a build error when precompilation is needed. Cached formulas live in `.texel/cache/math/`.
 
 ```sh
 texel build --project examples/textbook --renderer mathjax --math-mode static

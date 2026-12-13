@@ -14,6 +14,14 @@ cargo build --release --locked --offline --bin texel
 python scripts/package.py
 ```
 
+CLI だけをインストールするには、依存関係を用意した後、リポジトリのルートで `cargo install --path crates/cli --locked --offline` を実行します。Cargo のインストール先の `bin/` を `PATH` に追加してください。現在、このプロジェクトは crates.io 経由で配布していません。ワーカーとサンプルはソースツリーに残ります。
+
+- Markdown のビルドと Notebook の保存済み出力の読み込みには CLI だけで十分です。動的な数式は閲覧時に CDN を使います。
+- 数式の静的な組版には Node.js と配布物のルートにある `package.json`、`pnpm-lock.yaml` で指定したパッケージが必要です。CLI を単独で使う場合は、信頼できる `workers/math/render_math.mjs` を `TEXEL_MATH_WORKER` に指定します。
+- Notebook の実行には Python、`workers/python/requirements.lock` の依存パッケージと Jupyter カーネルが必要です。`TEXEL_WORKER_DIR` に信頼できる `workers/python` ディレクトリを指定します。コードを確認して実行を許可した後に `--execute` を使ってください。
+
+Texel は依存パッケージを自動でインストールしません。ライセンスの一覧と本文は配布物の `THIRD-PARTY-LICENSES.md` と `licenses/` にあります。
+
 ## 最初の章を公開する
 
 ```sh

@@ -38,6 +38,8 @@ texel build --project examples/site --blog svd
 
 ## クイックスタート
 
+[インストール手順](docs/manual/ja/01-quickstart.md) · 依存関係をキャッシュした後、リポジトリのルートで `cargo install --path crates/cli --locked --offline` を実行すると CLI だけをインストールできます。
+
 ```bash
 # ソースからビルド（または Releases から配布アーカイブを取得）
 cargo build --release --locked --bin texel

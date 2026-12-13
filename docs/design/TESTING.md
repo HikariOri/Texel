@@ -64,3 +64,9 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 维护中文、英文和日文的同名手册页，保留标题与语言导航之间的空行。更新译文后运行 `python scripts/sync_site_guides.py`，将正文同步到网站。英文和日文的 overview 单独维护。同步脚本按固定章 ID 组合正文，不修改手册、中文指南或示例书。运行 `python scripts/sync_site_guides.py --check` 可只检查差异。
 
 `python -m pytest tests/m15 tests/m17 -q` 核对所有官网指南的章 ID、各章互链、网址锚点和资源、教材引用、手册导航、CLI 用法、诊断码与示例命令，实际构建两种译文中的最小书籍和编号配置。`pnpm test` 在浏览器中从中文配置章切换到英语、日语再回到中文。
+
+## M18　分发与安装
+
+先备齐 Cargo 锁定源码并构建 CLI，运行 `python -m pytest tests/m18 -q`。Windows 走 ZIP，Linux 走 tar.gz。同一可执行文件打包两次，比较字节，校验 SHA-256、worker、锁文件、Cargo 依赖和许可链接。将解压出的 CLI 与教材复制到 worker 目录外，清空 PATH，构建含已保存输出和文献的教材。现有两平台 CI 的 pytest 步骤自动收集此用例。
+
+发行包用 `python scripts/package.py` 生成。即使指定 `--skip-build`，也需要 Cargo 和已缓存的全部锁定源码来收集许可材料。变更清单和补丁时，按 [M18 报告](../milestones/m18/REPORT.md) 重新检查每个 crate 的包装、依赖树与安装结果。

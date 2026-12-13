@@ -38,6 +38,8 @@ texel build --project examples/site --blog svd
 
 ## 快速开始
 
+[安装指南](docs/manual/01-quickstart.md) · 备齐依赖后，在完整源码仓库根目录运行 `cargo install --path crates/cli --locked --offline` 可只安装 CLI。
+
 ```bash
 # 构建（或从 Releases 下载发行包）
 cargo build --release --locked --bin texel

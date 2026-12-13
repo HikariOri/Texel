@@ -14,6 +14,14 @@ cargo build --release --locked --offline --bin texel
 python scripts/package.py
 ```
 
+To install just the CLI, run `cargo install --path crates/cli --locked --offline` from the complete checkout after fetching the locked sources. Add Cargo’s installation `bin/` to `PATH`. This project does not currently offer installation from crates.io. The workers and examples stay in the checkout.
+
+- Markdown and saved notebook outputs need only the CLI. Dynamic math uses a CDN at reading time.
+- Static math needs Node.js and the packages locked by `package.json` and `pnpm-lock.yaml` at the archive root. For a separate binary, point `TEXEL_MATH_WORKER` at the trusted `workers/math/render_math.mjs` script.
+- Notebook execution needs Python, the dependencies in `workers/python/requirements.lock` and a Jupyter kernel. Point `TEXEL_WORKER_DIR` at a trusted `workers/python` directory. Review the code and grant trust before using `--execute`.
+
+Texel does not install dependencies. See `THIRD-PARTY-LICENSES.md` and `licenses/` in the archive for declarations and license files.
+
 ## Publish your first chapter
 
 ```sh

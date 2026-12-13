@@ -33,7 +33,12 @@ cargo fetch --locked --config net.offline=false
 cargo build --release --locked --offline --bin texel
 ```
 
-编译完成后，可将 `target/release/texel` 加入 `PATH`，或运行 `python scripts/package.py` 生成完整发行包。Texel 在正常 `check` / `build` 过程中不会自动联网，也不会自行下载外部依赖。
+编译完成后，可将 `target/release/` 加入 `PATH`，或运行 `python scripts/package.py` 生成完整发行包。从完整源码仓库根目录运行 `cargo install --path crates/cli --locked --offline` 也可只安装 CLI。本项目暂不提供 crates.io 安装。
+
+编译 Markdown 和读取 Notebook 已保存的输出只需 CLI。默认公式在阅读时使用 CDN。Texel 不自动安装外部依赖。
+
+- 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。备齐缓存后可运行 `pnpm install --offline --frozen-lockfile --ignore-scripts`。单独安装 CLI 时可将 `TEXEL_MATH_WORKER` 指向可信的 `workers/math/render_math.mjs`。
+- 执行 Notebook 需要 Python、`workers/python/requirements.lock` 中的依赖和 Jupyter 内核。可将 `TEXEL_WORKER_DIR` 指向可信的 `workers/python` 目录。请先审阅代码并授权，再使用 `--execute`。
 
 ## 创建并构建第一个项目 {#sec-first-project}
 
@@ -83,7 +88,7 @@ texel serve --project my-notes --watch
 
 ## 编译仓库内置示例与本站文档 {#sec-build-examples}
 
-仓库中同时提供了独立示例项目 `examples/textbook` 与当前在线文档项目 `site`。`site` 是 `kind = "project"` 站点，登记了 `guide` 与 `notes` 两本书。其他示例见仓库的 `examples/README.md`：
+仓库中同时提供了独立示例项目 `examples/textbook` 与当前在线文档项目 `site`。`site` 是 `kind = "project"` 站点，登记了三语指南 `guide`、`guide-en`、`guide-ja` 和教材 `notes`。其他示例见仓库的 `examples/README.md`：
 
 ```bash
 # 编译独立示例项目

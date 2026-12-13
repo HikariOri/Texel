@@ -57,4 +57,8 @@
 
 - [x] 03b　补齐三语文档入口、使用手册与示例目录，官网三本指南共用一份示例教材。见 [ADR 0032](../adr/0032-localized-guides.md)、[任务清单](../milestones/m17/TASKS.md)与[验收记录](../milestones/m17/REPORT.md)。
 
-下一阶段建议处理待办 08，评估 crates.io 分发的依赖、资源和许可条件。
+## M18　分发评估
+
+- [x] 08　暂缓 crates.io 发布，验证从源码安装 CLI。平台发行包补齐 worker 依赖锁文件、第三方清单和许可材料。见 [ADR 0033](../adr/0033-distribution.md)、[任务清单](../milestones/m18/TASKS.md)与[验收记录](../milestones/m18/REPORT.md)。
+
+下一阶段建议处理待办 19，补齐公开 API 的 Rustdoc 和可运行示例。
