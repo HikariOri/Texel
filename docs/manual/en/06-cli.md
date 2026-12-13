@@ -46,6 +46,16 @@ Use `book` or `blog` to register works. For `part`, `chapter`, `section` or `app
 texel add appendix glossary --project library --book algebra --dry-run
 ```
 
+### format
+
+```text
+texel format <FILE> [--project PATH] [--check | --write]
+```
+
+Run `texel format notes.md` to print the formatted Markdown without changing the file. Use one project-relative `.md` path with forward slashes. The formatter adds spaces in Chinese prose around Latin words, numbers, selected units and inline elements. It preserves headings, block quotes, code contents, math bodies and links. Review names before using `--write` to replace the file. Never redirect the preview to the input file.
+
+`--check` returns 0 for clean input or 1 for pending changes or syntax errors. It conflicts with `--write`. Invalid paths and I/O errors return 2. Custom environments come from the optional root `texel.toml`. Notebooks are excluded. Run `texel check` separately to resolve references.
+
 ### init
 
 ```text

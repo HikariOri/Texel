@@ -2,7 +2,7 @@
 
 简体中文 · @ref(guide-en::ch-cli-diagnostics, text="English") · @ref(guide-ja::ch-cli-diagnostics, text="日本語")
 
-用 `texel --version` 查看版本，用 `texel 命令名 --help` 核对选项。除 `create` 和 `add` 外，下表命令均支持 `--json`。构建错误返回非零退出码。
+用 `texel --version` 查看版本，用 `texel 命令名 --help` 核对选项。除 `create`、`add` 和 `format` 外，下表命令均支持 `--json`。构建错误返回非零退出码。
 
 ## 子命令一览 {#sec-cli-commands}
 
@@ -20,6 +20,7 @@ texel --version
 | `texel create PATH` | 创建 v2 项目，三种根类型必须选一项 | `--project`、`--book` 或 `--blog`，仅博客可用 `--collection`。另有 `--id`、`--title`、`--language`、`--dry-run` |
 | `texel add KIND ID` | 添加书、文章、部、章、节或附录 | `--book`、`--part`、`--chapter`、`--title`、`--notebook`、`--dry-run` |
 | `texel init [PATH]` | 在空目录或新目录创建 v1 笔记 | `--json` |
+| `texel format FILE` | 预览单个 Markdown 文件的中文间距调整 | `--project PATH`、`--check` 或 `--write` |
 | `texel check` | 完整解析、编号、引用与安全检查，不写入产物 | `--project` `--renderer` `--math-mode` `--theme` `--execute` `--no-cache` `--json` |
 | `texel build` | 编译生成静态 HTML 站点与 JSON 产物 | 同 `check` |
 | `texel graph` | 在终端查询知识图谱子图或对象反向链接 | `--focus` `--depth` `--max-nodes` `--kind` `--relation` `--include-contains` `--backlinks` `--json` |
@@ -49,6 +50,12 @@ texel build --project library --book algebra
 | `TEXEL_MATH_WORKER` | 指定静态数学预编译脚本路径（默认查找 `workers/math/render_math.mjs`） |
 | `TEXEL_NODE_BIN` | 指定 `--math-mode static` 使用的 Node.js 可执行文件（默认 `node`） |
 :::
+
+## 自动排版 {#sec-cli-format}
+
+用 `texel format notes.md` 预览排版后的全文。文件路径相对于项目根，目录用 `/` 分隔。命令补充中文与英文、数字、行内公式等之间的空格，保留标题、块引用、公式内部、代码内容与链接。请核对专名后再用 `texel format notes.md --write` 写回。不要将预览重定向到输入文件。
+
+`--check` 与 `--write` 互斥。检查通过返回 0，需要排版或文件有语法错误返回 1，路径和读写错误返回 2。Notebook 不参与排版。跨文件引用需另用 `texel check` 验证。
 
 ## 诊断码速查 {#sec-diagnostics}
 

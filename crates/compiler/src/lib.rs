@@ -31,6 +31,8 @@ pub use graph::{all_backlinks_by_target, query_backlinks, query_local_graph};
 pub use notebook::trust_notebook;
 pub use serve::PreviewServer;
 pub use watch::{WatchOptions, run_watch};
+mod format;
+pub use format::format_markdown;
 
 use crate::assets::AssetStore;
 use crate::diagnostics::ManifestKind;

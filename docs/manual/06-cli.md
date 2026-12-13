@@ -61,6 +61,23 @@ texel add <KIND> <ID> [--project PATH] [--title TITLE] [--book ID]
 texel add appendix glossary --project library --book algebra --dry-run
 ```
 
+## format
+
+```text
+texel format <FILE> [--project PATH] [--check | --write]
+```
+
+默认把排版后的完整 Markdown 打印到标准输出，保留原文件。每次指定一个相对于项目根的 `.md` 文件，子目录用 `/` 分隔。先预览并确认专名，再选择是否写回。
+
+```sh
+texel format algebra/linear/matrices.md --project examples/textbook
+texel format algebra/linear/matrices.md --project examples/textbook --check
+```
+
+`--check` 只检查，符合规则时返回 0，有改动或解析失败时返回 1。确认预览后可运行 `texel format notes.md --write` 替换自己的文件。两种选项互斥。路径越界、符号链接、文件类型错误或读写失败返回 2。请勿用重定向把预览写到同一个输入文件。
+
+命令按中文写作规则为汉字与英文、数字、部分常见单位及行内公式、代码、引用的边界补空格。保留标题、块引用、代码内容、公式内部和链接。已有空格、标点和其他专名仍需人工核对。只解析所选文件，使用项目根的 `texel.toml` 中的自定义环境（如有）。不处理 Notebook。完整引用检查请运行 `texel check`。
+
 ## init
 
 ```text

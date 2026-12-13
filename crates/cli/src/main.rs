@@ -1,6 +1,7 @@
 //! Texel CLI for authoring, checking, publishing and previewing projects.
 
 mod author;
+mod format;
 use clap::error::ErrorKind;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
@@ -57,6 +58,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Preview Chinese prose spacing in a Markdown file, or check or write it
+    Format(format::FormatArgs),
     /// Create a project, book or blog
     Create(author::Create),
     /// Register a work or add book content
@@ -319,6 +322,7 @@ fn run_cli(args: &[String]) -> ExitCode {
 
     match cli.command {
         Commands::Create(a) => author::finish(a.run()),
+        Commands::Format(a) => format::run(a),
         Commands::Add(a) => author::finish(a.run()),
         Commands::Init(a) => handle_init(a),
         Commands::Trust(a) => handle_trust(a),

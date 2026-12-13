@@ -114,3 +114,11 @@ cargo test --workspace --doc --locked --offline
 ## M23　图片灯箱
 
 运行 `cargo build --bin texel --locked --offline` 和 `pnpm test -g lightbox`。浏览器从教材的线性代数章加载真实 SVG，在 320 像素视口检查按钮尺寸、拖动、切图、复位与焦点返回。官网概览页用于单图触摸操作和横竖屏切换。测试服务器应以 `image/svg+xml` 提供 SVG，先验证图片解码再测缩放。
+
+## M24　排版示例
+
+运行 `cargo build --bin texel --locked --offline` 后执行 `python -m pytest tests/m24 -q -rs`。测试直接从[排版规范](../spec/TYPOGRAPHY.md)的“修改前”和“修改后”提取两个四反引号 Markdown 代码块。在同一临时项目依次编译，检查编号、引用、链接、代码和源文件字节。动态模式检查输出的 TeX 节点，静态模式调用本地 KaTeX 与 MathJax。缺少本地运行时或相应依赖时，记录对应跳过项。另以非法的行内定界符验证语法错误。
+
+## M25　自动排版
+
+运行 `cargo build --bin texel --locked --offline` 和 `python -m pytest tests/m25 tests/m13 -q`。使用临时文件和真实教材副本，核对预览不写入、检查退出码、显式写回、CRLF、无末尾换行、重复执行、越界拒绝、错误输入和自定义环境。排版前后编译同一章，比较公式编号和引用目标。用 `cargo test --workspace --locked --offline` 运行公开接口的示例。

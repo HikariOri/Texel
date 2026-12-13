@@ -81,4 +81,12 @@
 
 - [x] 05　改善窄屏控件、拖动和键盘操作。见 [ADR 0038](../adr/0038-lightbox.md)、[任务清单](../milestones/m23/TASKS.md)与[验收记录](../milestones/m23/REPORT.md)。
 
-下一阶段建议处理待办 02a，制定排版规范并整理修改前后对照。
+## M24　中文与数学写作排版
+
+- [x] 02a　区分写作建议与语法要求，提供可编译的[章节对照](../spec/TYPOGRAPHY.md)。见 [ADR 0039](../adr/0039-typography.md)、[任务清单](../milestones/m24/TASKS.md)与[验收记录](../milestones/m24/REPORT.md)。
+
+## M25　Markdown 自动排版
+
+- [x] 02b　实现单文件预览、检查和显式写回。见 [ADR 0040](../adr/0040-markdown-format.md)、[任务清单](../milestones/m25/TASKS.md)与[验收记录](../milestones/m25/REPORT.md)。
+
+下一阶段建议处理待办 06，明确自定义样式的覆盖范围、加载顺序、明暗模式与安全边界。

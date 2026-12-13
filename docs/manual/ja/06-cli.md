@@ -46,6 +46,16 @@ texel add <KIND> <ID> [--project PATH] [--title TITLE] [--book ID]
 texel add appendix glossary --project library --book algebra --dry-run
 ```
 
+### format
+
+```text
+texel format <FILE> [--project PATH] [--check | --write]
+```
+
+`texel format notes.md` は整形した全文を標準出力に表示し、元のファイルを保持します。プロジェクト内の `.md` を一つ、区切りに `/` を使った相対パスで指定します。中国語の文章で漢字と英数字の間、一部の単位や行内要素の前後に空白を補います。見出し、引用ブロック、コードや数式の中身、リンクは保持します。固有名詞を確認してから `--write` で書き戻してください。入力ファイル自身に出力をリダイレクトしないでください。
+
+`--check` は変更不要なら 0、変更が必要な場合や構文エラーなら 1 を返します。`--write` と併用できません。パスや入出力のエラーは 2 です。ルートに `texel.toml` があればカスタム環境を読み込みます。Notebook は対象外です。参照の確認には別途 `texel check` を使います。
+
 ### init
 
 ```text

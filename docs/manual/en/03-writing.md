@@ -2,6 +2,12 @@
 
 [简体中文](../03-writing.md) · **English** · [日本語](../ja/03-writing.md) · [Contents](README.md)
 
+## Typography in mixed-language notes
+
+In Chinese prose, leave a space around Latin words, numbers and inline math where they meet Chinese characters. Keep Chinese punctuation adjacent, as in “用 Python 取 3 个样本，设 $f(x) = x$。” Use the punctuation conventions of the surrounding language. Preserve code, URLs, reference targets and established notation.
+
+Write `$x$` without spaces inside the delimiters. For a derivation with one number, use `aligned` inside one display and keep its ID on the closing `$$` line.
+
 ## Headings and environments
 
 Use CommonMark with GFM tables, task lists, strikethrough and footnotes. Code and math protect literal examples from Texel extensions. In v2 books, H1 names a chapter, H2 starts a section, and H3–H6 subdivide it. In v1, an optional H1 matches the section title. Never skip a level. Append `{#sec-detail}` to provide a stable ID. Let Texel supply numbers.
