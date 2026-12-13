@@ -24,3 +24,7 @@ Span 是 half-open byte range，Notebook span 为原始 cell.source 解码后的
 SourceId 为项目相对路径；CellId 采用 Notebook cell id，缺失时以顺序生成仅构建内稳定 ID，重复 id 报错。不会回写文件。
 Parser 返回 ParseResult {ast, diagnostics}，即使局部错误也构造 Invalid，后续禁止对 Invalid 注册符号。
 AST 测试：中文一字符占 3 bytes；引用源范围只覆盖 @id；代码块内 ::: 保持 Code；属性引号中的 } 不关闭属性块；nested fence 正确结束。禁止把库的 arena/borrowed AST 暴露给 compiler。
+
+## M27　嵌入容器
+
+`embed` 沿用 `Block::Container`，保留属性和子节点的位置。编译器在语义检查阶段拒绝非空正文，区分 src 和 poster 对应的诊断范围。资源内容不进入语法树。

@@ -671,6 +671,7 @@ fn push_cell_figure(
             custom_attrs: BTreeMap::new(),
         },
         value: BlockKind::Figure {
+            embed: None,
             asset,
             alt,
             caption,

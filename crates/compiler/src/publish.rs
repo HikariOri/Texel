@@ -59,7 +59,7 @@ pub fn verify_artifacts(artifacts: &[Artifact]) -> DiagResult<()> {
                     art.path
                 ))
             })?;
-            for attr in ["href=\"", "src=\""] {
+            for attr in ["href=\"", "src=\"", "poster=\""] {
                 let mut rest = html;
                 while let Some(idx) = rest.find(attr) {
                     rest = &rest[idx + attr.len()..];

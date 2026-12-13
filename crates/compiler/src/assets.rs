@@ -1,4 +1,4 @@
-//! Source-relative image asset loading, SHA-256 content hashing, and structured SVG sanitization.
+//! Source-relative media loading, SHA-256 content hashing, and structured SVG sanitization.
 
 use crate::fs_safe::{is_symlink_or_reparse, resolve_no_symlink, sha256_hex};
 use quick_xml::events::{BytesStart, Event};
@@ -41,6 +41,54 @@ pub struct AssetStore {
 }
 
 impl AssetStore {
+    pub fn load_video(
+        &mut self,
+        root: &Path,
+        canon: &Path,
+        dest: &str,
+        span: &SourceSpan,
+    ) -> DiagResult<String> {
+        let invalid = || {
+            Box::new(Diagnostic::error(
+                "E0702",
+                tr!(
+                    format,
+                    "视频格式或文件头无效，请使用本地 MP4 或 WebM：{dest}",
+                    "Invalid video format or header. Use a local MP4 or WebM file ({dest})",
+                    "動画の形式またはヘッダーが無効です。ローカルの MP4 または WebM を指定してください（{dest}）"
+                ),
+                Some(span.clone()),
+            ))
+        };
+        let ext = dest
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !matches!(ext.as_str(), "mp4" | "webm") {
+            return Err(invalid());
+        }
+        let bytes = crate::fs_safe::read_safe_bytes(root, canon, dest).map_err(|mut d| {
+            d.code = "E0702".into();
+            d.primary = Some(span.clone());
+            d
+        })?;
+        let valid = match ext.as_str() {
+            "mp4" => bytes.len() >= 16 && bytes.get(4..8) == Some(b"ftyp"),
+            "webm" => {
+                bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3])
+                    && bytes[..bytes.len().min(4096)]
+                        .windows(4)
+                        .any(|w| w == b"webm")
+            }
+            _ => false,
+        };
+        if !valid {
+            return Err(invalid());
+        }
+        Ok(self.store_bytes(&ext, bytes))
+    }
+
     pub fn load_image(
         &mut self,
         project_root: &Path,

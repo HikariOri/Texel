@@ -12,7 +12,7 @@ enum BlockIr {
  Paragraph(Vec<InlineIr>), Heading { meta: Meta, level: u8 },
  Environment { meta: Meta, env: String, body: Vec<BlockIr> },
  Equation { meta: Meta, tex: String },
- Figure { meta: Meta, asset: AssetId, alt: String, caption: Vec<InlineIr>, layout: FigureLayout },
+ Figure { meta: Meta, asset: AssetId, alt: String, caption: Vec<InlineIr>, layout: FigureLayout, embed: Option<Embed> },
  FigureGroup { meta: Meta, caption: Vec<InlineIr>, layout: GridLayout, figures: Vec<FigureIr> },
  Table { meta: Meta, caption: Vec<InlineIr>, header: Vec<Cell>, rows: Vec<Vec<Cell>> },
  Code(CodeIr), Output(OutputIr), Bibliography, List(ListIr), Quote(Vec<BlockIr>),
@@ -41,3 +41,7 @@ v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 par
 ## M11　按章布局
 
 整章 AST 按顶层 H2 划分为多个 SectionIr，允许它们共享同一个 source。H1、H2 提升为章和节的结构标题，不重复存入 blocks。SectionIr 增加可选 `heading_span`，源位置沿用整份 Markdown 的 UTF-8 字节偏移。没有对应 Markdown 标题时省略此字段。引入指令在建立章节树时消费，不进入正文 IR。引入的节保留自己的 source 和 heading_span。章导言如有内容，使用 `auto-intro-<章 ID>` 内部节承载，位置取 H1。导言不占正式节号，不单独进入目录、图谱节点和搜索结果，导言文本归属章。
+
+## M27　视频描述
+
+独立图的 `embed` 缺省时仍为图片，序列化普通图时省略该字段。视频的 `embed` 为 `{"type":"video","poster":null}` 或带封面资源 ID 的同型对象。`asset` 指向视频，`alt` 保存播放器标题。沿用 figure 符号、编号和链接。使用 Rust 构造 `BlockKind::Figure` 的调用方需补充 `embed` 字段。

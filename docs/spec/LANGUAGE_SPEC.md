@@ -80,3 +80,14 @@ columns 可整数 1–6 或 1–6 个正数 fr 权重；areas 可选，各行用
 - Part 文件可先写与清单一致的 H1，随后至少一条指令，每条引入一章。各章取其 H1 的纯文本和显式 ID，省略 ID 时生成 `ch-<Part ID>-<章序号>`。
 - 章文件的 H1 和可选导言之后，可以连续引入独立节文件，不能再混写顶层 H2 或在指令间、末尾添加正文。节名和 ID 取自 H2，缺省 ID 规则同单文件章。序号在父项下从 1 开始。
 - 节文件不允许继续引入。指令不会执行 Notebook。语法错误、使用位置不合法、目标缺失、重复或循环引入、非法路径报 E0106。标题不合规报 E0105，指向实际文件。
+
+## 本地视频嵌入
+
+```markdown
+::: embed {#fig-wave type="video" src="../wave.webm" poster="../cover.png" title="正弦行波" caption="沿水平方向传播的波" width="80%"}
+:::
+```
+
+`embed` 是保留容器。首版要求 `type="video"`、非空 `src` 且块内无正文。可选 `poster`、`title`、`caption`、ID、`numbered`、`width`、`align` 和图的关系属性。未知类型、非法属性或非空正文报 E0103。宽度接受 1% 至 100% 的整数百分比，对齐接受 left、center、right，非法布局报 E0701。播放器名称优先使用 title，图注优先使用 caption，缺省时取 title。共享图编号与引用规则，支持 `numbered=false`。
+
+路径相对于声明所在源文件，归一化后必须在项目内且与输出目录分离。拒绝远程 URL、绝对路径、符号链接及重解析点。视频仅允许 .mp4 与 .webm，封面遵守图片规则。路径、资源或文件头错误报 E0702。示例见[行波](../../tests/m27/fixture/notes/wave.md)。

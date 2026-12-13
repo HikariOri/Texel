@@ -72,6 +72,19 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 - 独占一行的图片成为带编号的 Figure；路径相对当前源文件，必须在项目内。允许 png/jpg/jpeg/webp/svg/gif，SVG 会被净化。
 - `figure-group` 支持 `columns`（1–6 或 fr 权重）、`areas`、`gap`（0–64px），窄屏自动单列；子图编号如 `2.3(a)`。
 
+## 本地视频
+
+```markdown
+::: embed {#fig-wave type="video" src="../wave.webm" poster="../cover.png" title="Sine wave" width="80%"}
+:::
+
+@ref(fig-wave)
+```
+
+把视频与封面放在当前 Markdown 文件的上一级目录，确保都在项目根内。也可使用同目录文件名。视频支持 MP4 和 WebM，能否播放取决于浏览器和编码。封面可省略，沿用图片规则。播放器显示原生控件，不自动播放。
+
+`title` 提供播放器名称，默认也用作图注。用 `caption` 单独设置图注，`width` 接受 1% 到 100% 的整数百分比，`align` 可选 `left`、`center` 或 `right`。视频参与图编号，附加 `numbered=false` 可关闭。保持块内为空。远程 URL、iframe 和自定义脚本均不支持。
+
 ## 文献
 
 在 `texel.toml` 配置 `bibliography.sources` 后引用即可，全书默认生成 `references.html`。也可在某处放置一个空的 `::: bibliography` 块指定位置。未被引用的条目不输出。Texel 不联网获取 DOI。

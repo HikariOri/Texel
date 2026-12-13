@@ -501,6 +501,17 @@ pub enum OutputKind {
     Raw,
 }
 
+/// Local media presented with figure numbering and captions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Embed {
+    /// Browser-native video backed by the figure's content-addressed asset.
+    Video {
+        /// Optional content-addressed image displayed before playback.
+        poster: Option<String>,
+    },
+}
+
 /// Semantic block variants consumed by output backends.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -529,9 +540,12 @@ pub enum BlockKind {
         /// TeX source without delimiters.
         tex: String,
     },
-    /// Standalone image.
+    /// Standalone image or embedded media.
     Figure {
-        /// Published image asset path.
+        /// Media descriptor, omitted for ordinary images.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        embed: Option<Embed>,
+        /// Published asset path.
         asset: String,
         /// Text alternative.
         alt: String,
@@ -1135,7 +1149,7 @@ pub const ENVIRONMENTS: &[&str] = &[
     "solution",
 ];
 /// Structural containers recognized alongside mathematical environments.
-pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography"];
+pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography", "embed"];
 /// Names reserved for structural or built-in syntax.
 pub const RESERVED_ENV_NAMES: &[&str] = &[
     "part",

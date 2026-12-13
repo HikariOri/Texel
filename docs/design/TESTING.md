@@ -122,3 +122,7 @@ cargo test --workspace --doc --locked --offline
 ## M25　自动排版
 
 运行 `cargo build --bin texel --locked --offline` 和 `python -m pytest tests/m25 tests/m13 -q`。使用临时文件和真实教材副本，核对预览不写入、检查退出码、显式写回、CRLF、无末尾换行、重复执行、越界拒绝、错误输入和自定义环境。排版前后编译同一章，比较公式编号和引用目标。用 `cargo test --workspace --locked --offline` 运行公开接口的示例。
+
+## M27　本地视频
+
+运行 `cargo build --bin texel --locked --offline` 和 `python -m pytest tests/m27 -q` 验证视频、封面、哈希、去重、失败时保留旧产物及预览服务器的字节范围。运行 `pnpm test -g "local video"` 在浏览器中通过实际 CLI 播放并跳转。测试使用[本地行波样例](../../tests/m27/fixture)，无需下载媒体或安装转码器。

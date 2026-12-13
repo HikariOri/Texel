@@ -1727,6 +1727,7 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             w.raw("</div>\n");
         }
         BlockKind::Figure {
+            embed,
             asset,
             alt,
             caption,
@@ -1752,21 +1753,56 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             if let Some(width) = layout.width {
                 w.raw(&format!(" style=\"max-width:{width}%\""));
             }
-            w.raw(">\n<img ");
-            if ctx.preview_mode {
-                w.raw("data-tx-asset=\"assets/");
-                w.attr_val(asset);
-                w.raw("\" ");
-            }
-            w.raw(if ctx.page_path == "index.html" {
-                "src=\"assets/"
+            w.raw(">\n");
+            if let Some(Embed::Video { poster }) = embed {
+                let label = if alt.is_empty() {
+                    block
+                        .meta
+                        .title
+                        .as_deref()
+                        .unwrap_or(if ctx.zh { "视频" } else { "Video" })
+                } else {
+                    alt
+                };
+                if ctx.preview_mode {
+                    w.text(label);
+                } else {
+                    let prefix = if ctx.page_path == "index.html" {
+                        "assets/"
+                    } else {
+                        "../assets/"
+                    };
+                    w.raw("<video controls playsinline preload=\"metadata\" aria-label=\"");
+                    w.attr_val(label);
+                    w.raw("\" src=\"");
+                    w.raw(prefix);
+                    w.attr_val(asset);
+                    if let Some(cover) = poster {
+                        w.raw("\" poster=\"");
+                        w.raw(prefix);
+                        w.attr_val(cover);
+                    }
+                    w.raw("\">");
+                    w.text(label);
+                    w.raw("</video>\n");
+                }
             } else {
-                "src=\"../assets/"
-            });
-            w.attr_val(asset);
-            w.raw("\" alt=\"");
-            w.attr_val(alt);
-            w.raw("\">\n");
+                w.raw("<img ");
+                if ctx.preview_mode {
+                    w.raw("data-tx-asset=\"assets/");
+                    w.attr_val(asset);
+                    w.raw("\" ");
+                }
+                w.raw(if ctx.page_path == "index.html" {
+                    "src=\"assets/"
+                } else {
+                    "src=\"../assets/"
+                });
+                w.attr_val(asset);
+                w.raw("\" alt=\"");
+                w.attr_val(alt);
+                w.raw("\">\n");
+            }
             if number.is_some() || !caption.is_empty() {
                 w.raw("<figcaption>");
                 if let Some(n) = &number {

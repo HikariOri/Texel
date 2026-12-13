@@ -299,13 +299,17 @@ impl<'a> LowerCtx<'a> {
                 alt,
                 attrs,
                 ..
-            } => self.lower_standalone_figure(&node.span, destination, alt, attrs, false),
+            } => {
+                let asset = self.image_asset(&node.span, destination)?;
+                self.lower_standalone_figure(&node.span, asset, alt, attrs, None)
+            }
             Block::Container {
                 env,
                 attrs,
                 children,
             } => match env.as_str() {
                 "table" => self.lower_named_table(&node.span, attrs, children),
+                "embed" => self.lower_embed(&node.span, attrs, children),
                 "figure-group" => self.lower_figure_group(&node.span, attrs, children),
                 "bibliography" => self.lower_bibliography(&node.span, children),
                 _ => {
@@ -518,18 +522,92 @@ impl<'a> LowerCtx<'a> {
         })
     }
 
+    fn lower_embed(
+        &mut self,
+        span: &SourceSpan,
+        attrs: &[Attr],
+        children: &[AstNode],
+    ) -> Option<BlockIr> {
+        let kind = extract_string_attr(attrs, "type");
+        let src = extract_string_attr(attrs, "src");
+        let (Some("video"), Some((path, location))) = (kind.as_ref().map(|(s, _)| s.as_str()), src)
+        else {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                tr!(
+                    "embed 需要 type=\"video\" 和 src 属性",
+                    "embed requires type=\"video\" and src",
+                    "embed には type=\"video\" と src が必要です"
+                ),
+                Some(span.clone()),
+            ));
+            return None;
+        };
+        if !children.is_empty() || path.trim().is_empty() {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                tr!(
+                    "embed 的 src 不能为空，块内不能有正文",
+                    "Provide a nonempty src and leave the embed body empty",
+                    "src にパスを指定し、embed の本文は空にしてください"
+                ),
+                Some(span.clone()),
+            ));
+            return None;
+        }
+        let resolve = |dest: &str, pos: &SourceSpan| {
+            crate::assets::resolve_source_relative_posix(self.section_source, dest)
+                .ok()
+                .filter(|p| !crate::fs_safe::paths_overlap(p, &self.config.project.output))
+                .ok_or_else(|| {
+                    Box::new(Diagnostic::error(
+                        "E0702",
+                        tr!(
+                            format,
+                            "嵌入资源路径非法或与输出目录重叠：{dest}",
+                            "Invalid embed path or output overlap ({dest})",
+                            "埋め込みパスが無効か出力先と重複しています（{dest}）"
+                        ),
+                        Some(pos.clone()),
+                    ))
+                })
+        };
+        let rel = resolve(&path, &location)
+            .map_err(|d| self.diagnostics.push(*d))
+            .ok()?;
+        let asset = self
+            .assets
+            .load_video(self.project_root, self.canon_root, &rel, &location)
+            .map_err(|d| self.diagnostics.push(*d))
+            .ok()?;
+        let poster = match extract_string_attr(attrs, "poster") {
+            Some((dest, pos)) => {
+                resolve(&dest, &pos)
+                    .map_err(|d| self.diagnostics.push(*d))
+                    .ok()?;
+                Some(self.image_asset(&pos, &dest)?)
+            }
+            None => None,
+        };
+        let title = extract_string_attr(attrs, "title")
+            .map(|(s, _)| s)
+            .unwrap_or_default();
+        self.lower_standalone_figure(span, asset, &title, attrs, Some(Embed::Video { poster }))
+    }
+
     fn lower_standalone_figure(
         &mut self,
         span: &SourceSpan,
-        destination: &str,
+        asset: String,
         alt: &str,
         attrs: &[Attr],
-        in_group: bool,
+        embed: Option<Embed>,
     ) -> Option<BlockIr> {
-        let fig = self.lower_figure_ir(span, destination, alt, attrs, in_group, true)?;
+        let fig = self.lower_figure_ir(span, asset, alt, attrs, false, true)?;
         Some(BlockIr {
             meta: fig.meta,
             value: BlockKind::Figure {
+                embed,
                 asset: fig.asset,
                 alt: fig.alt,
                 caption: fig.caption,
@@ -538,10 +616,23 @@ impl<'a> LowerCtx<'a> {
         })
     }
 
+    fn image_asset(&mut self, span: &SourceSpan, destination: &str) -> Option<String> {
+        self.assets
+            .load_image(
+                self.project_root,
+                self.canon_root,
+                self.section_source,
+                destination,
+                span,
+            )
+            .map_err(|d| self.diagnostics.push(*d))
+            .ok()
+    }
+
     fn lower_figure_ir(
         &mut self,
         span: &SourceSpan,
-        destination: &str,
+        asset: String,
         alt: &str,
         attrs: &[Attr],
         in_group: bool,
@@ -613,20 +704,6 @@ impl<'a> LowerCtx<'a> {
                 }
             }
             None => None,
-        };
-
-        let asset = match self.assets.load_image(
-            self.project_root,
-            self.canon_root,
-            self.section_source,
-            destination,
-            span,
-        ) {
-            Ok(id) => id,
-            Err(d) => {
-                self.diagnostics.push(*d);
-                return None;
-            }
         };
 
         let (caption, title) = match extract_string_attr(attrs, "caption") {
@@ -729,8 +806,9 @@ impl<'a> LowerCtx<'a> {
                     attrs: f_attrs,
                     ..
                 } => {
-                    if let Some(fig) =
-                        self.lower_figure_ir(&child.span, destination, alt, f_attrs, true, numbered)
+                    if let Some(asset) = self.image_asset(&child.span, destination)
+                        && let Some(fig) =
+                            self.lower_figure_ir(&child.span, asset, alt, f_attrs, true, numbered)
                     {
                         figures.push(fig);
                     }

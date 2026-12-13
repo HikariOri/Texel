@@ -87,6 +87,24 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 
 引用任何不存在的目标 ID 或文献键都会在编译阶段直接报错（`E0201` / `E0401`），并给出相近候选拼写建议。
 
+## 嵌入本地视频 {#sec-embed-video}
+
+```markdown
+::: embed {#fig-wave type="video" src="../wave.webm" poster="../cover.png" title="Sine wave" width="80%"}
+:::
+
+@ref(fig-wave)
+```
+
+路径相对于当前 Markdown 文件，必须位于项目根内。使用浏览器支持的 MP4 或 WebM，封面可省略。块内留空，播放器默认不自动播放。暂不支持远程网址、iframe 或脚本。
+
+`title` 是播放器名称，也是默认图注。可用 `caption` 单独设置图注，`width` 为 1% 到 100% 的整数百分比，`align` 支持 `left`、`center`、`right`。视频与图片共用编号，`numbered=false` 可关闭编号。
+
+播放 @ref(fig-wave)，观察波峰的位置随时间如何变化。
+
+::: embed {#fig-wave type="video" src="../../assets/wave.webm" poster="../../assets/cover.png" title="正弦行波" width="80%"}
+:::
+
 ## 三线表、单图与多图布局 {#sec-tables-figures}
 
 Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：

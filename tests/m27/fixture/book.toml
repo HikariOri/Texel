@@ -1,0 +1,8 @@
+schema_version = 2
+[book]
+id = "waves"
+title = "波形"
+[[chapters]]
+id = "ch-wave"
+title = "行波"
+source = "notes/wave.md"

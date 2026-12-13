@@ -242,6 +242,13 @@ pub fn parse_with_custom(
             "equation" => ["id", "title", "numbered"].contains(&key.as_str()),
             "heading" => key == "id",
             "bibliography" => false,
+            "embed" => {
+                [
+                    "id", "type", "src", "poster", "title", "width", "align", "caption", "numbered",
+                ]
+                .contains(&key.as_str())
+                    || rel_keys.contains(&key.as_str())
+            }
             "table" => {
                 ["id", "caption", "numbered"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())

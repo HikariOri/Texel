@@ -993,6 +993,7 @@ table.tx-table thead th {
 .tx-figure-align-left { margin-left: 0; margin-right: auto; text-align: left; }
 .tx-figure-align-center { margin-left: auto; margin-right: auto; text-align: center; }
 .tx-figure-align-right { margin-left: auto; margin-right: 0; text-align: right; }
+.tx-figure video { display: block; width: 100%; height: auto; }
 .tx-figure img, .tx-subfig img {
   max-width: 100%;
   height: auto;

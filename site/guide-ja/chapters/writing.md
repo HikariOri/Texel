@@ -47,6 +47,19 @@ $$ {#eq-square title="Expansion"}
 
 前方参照とページをまたぐ参照が可能です。表示文を変えるには `@ref(thm-even, text="証明の考え方")`、別の作品には `@ref(notes::thm-ftc)`、記号そのものには `\@` を使います。参照先がなければビルドは停止します。番号だけの参照には採番済みの対象が必要です。
 
+## ローカル動画
+
+```markdown
+::: embed {#fig-wave type="video" src="../wave.webm" poster="../cover.png" title="Sine wave" width="80%"}
+:::
+
+@ref(fig-wave)
+```
+
+Markdown ファイルからの相対パスで、プロジェクト内の MP4 または WebM を指定します。再生にはブラウザーが対応するコーデックが必要です。省略可能なポスター画像には図と同じ規則が適用されます。ブロック内は空にします。ブラウザーの再生操作を使い、自動再生はしません。外部 URL、iframe、スクリプトには対応しません。
+
+`title` はプレーヤーの名前と既定の図説明に使われます。図説明を分ける場合は `caption` を指定します。`width` は 1%～100% の整数、`align` は `left`、`center`、`right` のいずれかです。動画は図として採番されます。`numbered=false` で採番を省略できます。
+
 ## 表、図、参考文献
 
 ```markdown
@@ -67,3 +80,6 @@ $$ {#eq-square title="Expansion"}
 画像は原稿と同じ階層に置くか、パスを調整します。単独の画像と GFM 表は自動採番されます。表内の数式では `\vert` を使います。PNG、JPEG、WebP、GIF、安全処理した SVG に対応します。`columns` は 1～6 または比率です。任意の `areas` は長方形、`gap` は 0～64px とします。狭い画面では縦に並びます。子図は 2.3(a) のように図群の番号を引き継ぎます。
 
 `bibliography.sources` に BibTeX ファイルを登録し、`[@rudin1976, pp. 8-10; @lang2002]` と引用します。文献キーは本文の ID と別に管理されます。引用された項目だけが掲載されます。空の `::: bibliography` ブロックで掲載位置を指定するか、`references.html` を開きます。DOI の取得は行いません。
+
+::: embed {#fig-wave type="video" src="../../assets/wave.webm" poster="../../assets/cover.png" title="正弦波の伝播" width="80%"}
+:::

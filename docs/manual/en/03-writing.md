@@ -47,6 +47,19 @@ $$ {#eq-square title="Expansion"}
 
 Plain references support forward and cross-page targets. Use `@ref(thm-even, text="proof idea")` for custom wording, `@ref(notes::thm-ftc)` for another work and `\@` for a literal sign. Missing targets stop the build. A number-only link needs a numbered target.
 
+## Local video
+
+```markdown
+::: embed {#fig-wave type="video" src="../wave.webm" poster="../cover.png" title="Sine wave" width="80%"}
+:::
+
+@ref(fig-wave)
+```
+
+Paths are relative to the Markdown file and must stay inside the project. Use a local MP4 or WebM file with a browser-compatible codec. The optional poster follows the image rules. Leave the block empty. The native player does not autoplay. Remote URLs, iframes and scripts are unsupported.
+
+`title` labels the player and supplies the default caption. Set `caption` separately if needed. Use an integer percentage from 1% to 100% for `width` and `left`, `center` or `right` for `align`. Videos share figure numbering unless you specify `numbered=false`.
+
 ## Tables, figures and bibliography
 
 ```markdown

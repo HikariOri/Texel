@@ -1,11 +1,40 @@
 import { expect, test } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import path from 'node:path';
 import fs from 'node:fs';
 import { installMathCdnRoute } from './cdn_mock.mjs';
 
 const bin = process.env.TEXEL_BIN || path.resolve('target/debug/texel' + (process.platform === 'win32' ? '.exe' : ''));
 const url = 'http://127.0.0.1:18765/examples/site/dist/';
+
+test('local video plays and seeks through texel serve', async ({ page }) => {
+  const external = [];
+  await installMathCdnRoute(page, external);
+  const server = spawn(bin, ['serve', '--project', 'tests/m27/fixture', '--port', '0', '--json']);
+  try {
+    const lines = createInterface({ input: server.stdout });
+    const ready = await lines[Symbol.asyncIterator]().next();
+    const { url: base } = JSON.parse(ready.value);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(base + 'chapters/ch-wave.html');
+    const video = page.locator('#fig-wave video');
+    await expect(video).toBeVisible();
+    await expect(video).toHaveJSProperty('paused', true);
+    await expect(video).toHaveJSProperty('controls', true);
+    expect((await video.boundingBox()).width).toBeLessThan(360);
+    await video.evaluate(v => v.play());
+    await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0);
+    await video.evaluate(v => { v.pause(); v.currentTime = 1.25; });
+    await expect.poll(() => video.evaluate(v => !v.seeking && v.currentTime > 1)).toBe(true);
+    await expect(video).toHaveJSProperty('videoWidth', 320);
+    await page.locator('article a[data-target="fig-wave"]').first().click();
+    await expect(page).toHaveURL(/#fig-wave$/);
+    expect(external).toEqual([]);
+  } finally {
+    server.kill();
+  }
+});
 
 test('lightbox keeps controls reachable and supports keyboard, drag and reset', async ({ page }) => {
   await installMathCdnRoute(page, []);

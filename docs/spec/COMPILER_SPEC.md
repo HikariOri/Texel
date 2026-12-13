@@ -80,3 +80,9 @@ HTML 阅读器为正文中的代码块提供原生复制按钮，排除行内代
 首版只插入 ASCII 空格，处理段落、列表、正文容器、脚注和表格文本。汉字与 ASCII 字母或数字之间、百分号或度数符号与后续汉字之间、汉字与行内代码、数学、引用和文献节点相接处补空格。紧随数字的单位限于 `KB MB GB TB KiB MiB GiB ms Hz kHz MHz GHz kg km cm mm`。保留“豆瓣FM”的连写。其他专名由作者核对。
 
 跳过标题、块引用、链接、图片、引入指令、公式及代码内容和属性。原始文本与解码值不一致时跳过该文本节点，疑似 HTML、路径和转义内容保守跳过。完整[排版规范](TYPOGRAPHY.md)还包含人工编辑建议。见 [ADR 0040](../adr/0040-markdown-format.md)。
+
+## M27　本地视频资源
+
+编译器读取源文件相对路径下的视频，MP4 检查起始 ftyp 标记，WebM 检查 EBML 头与开头 4096 字节内的 webm 标记。检查不保证文件完整或编解码器兼容。构建将原始视频写入 `assets/<sha256>.<ext>`，复用同一内容与后缀的产物，发布前检查 src 和 poster。页面输出带 controls、playsinline 和 preload="metadata" 的 video。悬停预览仅保留文字。
+
+`texel serve` 按扩展名返回 video/mp4 或 video/webm，支持单段 Range，包括开放结束和后缀区间。有效范围返回 206 和 Content-Range，越界返回 416；多段请求回退到完整响应。详见 [ADR 0041](../adr/0041-local-video.md)。

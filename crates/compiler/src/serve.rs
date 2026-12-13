@@ -2,7 +2,7 @@
 
 use crate::fs_safe::is_symlink_or_reparse;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -144,9 +144,31 @@ fn handle_connection(stream: &mut TcpStream, dist_dir: &Path) {
         return;
     };
 
+    let mime = mime_for_path(&file_path);
+    if mime.starts_with("video/") {
+        let range = req
+            .lines()
+            .skip(1)
+            .take_while(|s| !s.is_empty())
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("range").then_some(value.trim())
+            });
+        let Ok(file) = fs::File::open(&file_path) else {
+            write_response(
+                stream,
+                "404 Not Found",
+                "text/plain",
+                b"Not Found",
+                method == "HEAD",
+            );
+            return;
+        };
+        let _ = serve_video(stream, file, mime, range, method == "HEAD");
+        return;
+    }
     match fs::read(&file_path) {
         Ok(bytes) => {
-            let mime = mime_for_path(&file_path);
             write_response(stream, "200 OK", mime, &bytes, method == "HEAD");
         }
         Err(_) => {
@@ -159,6 +181,59 @@ fn handle_connection(stream: &mut TcpStream, dist_dir: &Path) {
             );
         }
     }
+}
+
+// Return a half-open interval, including open-ended and suffix ranges.
+fn video_range(spec: &str, len: u64) -> Option<(u64, u64)> {
+    let (left, right) = spec.split_once('-')?;
+    let (start, end) = if left.is_empty() {
+        (len.saturating_sub(right.parse().ok()?), len)
+    } else {
+        let last = if right.is_empty() {
+            len
+        } else {
+            right.parse::<u64>().ok()?.saturating_add(1).min(len)
+        };
+        (left.parse().ok()?, last)
+    };
+    (start < end).then_some((start, end))
+}
+
+fn serve_video(
+    stream: &mut TcpStream,
+    mut file: fs::File,
+    mime: &str,
+    range: Option<&str>,
+    head: bool,
+) -> std::io::Result<()> {
+    let len = file.metadata()?.len();
+    let spec = range
+        .and_then(|s| s.strip_prefix("bytes="))
+        .filter(|s| !head && !s.contains(','));
+    let (status, size, extra) = if let Some(spec) = spec {
+        let Some((start, end)) = video_range(spec, len) else {
+            return write!(
+                stream,
+                "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{len}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+        };
+        file.seek(SeekFrom::Start(start))?;
+        (
+            "206 Partial Content",
+            end - start,
+            format!("Content-Range: bytes {start}-{}/{len}\r\n", end - 1),
+        )
+    } else {
+        ("200 OK", len, String::new())
+    };
+    write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nAccept-Ranges: bytes\r\n{extra}Content-Length: {size}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+    )?;
+    if !head {
+        std::io::copy(&mut file.take(size), stream)?;
+    }
+    Ok(())
 }
 
 fn safe_dist_file(dist_dir: &Path, rel: &str) -> Option<PathBuf> {
@@ -220,6 +295,8 @@ fn mime_for_path(path: &Path) -> &'static str {
         "json" => "application/json; charset=utf-8",
         "svg" => "image/svg+xml",
         "png" => "image/png",
+        "webm" => "video/webm",
+        "mp4" => "video/mp4",
         "jpg" | "jpeg" => "image/jpeg",
         "webp" => "image/webp",
         "gif" => "image/gif",

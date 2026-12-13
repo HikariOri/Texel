@@ -104,5 +104,5 @@ texel build --project library --book algebra
 | `E0401` / `E0402` | Error | 文献引用键不存在（区分大小写）或 BibTeX 中存在重复文献键 |
 | `E0501` / `E0502` / `E0505` | Error | `--execute` 遇到未信任或已修改的 `.ipynb`、内核执行超时/异常、或输出体积超限 |
 | `W0501` / `W0502` | Warning | Notebook 包含未执行的 raw cell 或已跳过的交互式 widget 输出 |
-| `E0701` / `E0702` | Error | 图片或 `figure-group` 属性/网格区域非法，或图片缺失、越界、格式不在白名单、SVG 含禁止的 `DOCTYPE`/`ENTITY` |
+| `E0701` / `E0702` | Error | 检查图组布局、图片和视频尺寸、视频与封面路径、MP4 或 WebM 文件头。SVG 禁止 `DOCTYPE` 和 `ENTITY` 声明 |
 :::

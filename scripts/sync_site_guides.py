@@ -42,6 +42,12 @@ def chapters(lang):
                 label = "Open the notebook example" if lang == "en" else "Notebook の実例を開く"
                 paragraphs.append(f'@ref(notes::sec-ftc, text="{label}")')
             paragraphs.extend(manual_body(manual / f"{name}.md") for name in SECTIONS[key])
+            if key == "ch-writing":
+                title = "Traveling sine wave" if lang == "en" else "正弦波の伝播"
+                paragraphs.append(
+                    '::: embed {#fig-wave type="video" src="../../assets/wave.webm" '
+                    f'poster="../../assets/cover.png" title="{title}" width="80%"}}\n:::'
+                )
             target = folder / "chapters" / (key.removeprefix("ch-") + ".md")
             if target.resolve() != target or target.relative_to(folder).as_posix() != entry["source"]:
                 raise ValueError(f"Unexpected guide path for {book}/{key}")
