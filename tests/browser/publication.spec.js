@@ -205,7 +205,9 @@ test('Academic and default render the same derivative chapter from TOML and Mark
   await page.emulateMedia({ colorScheme: 'dark' });
   const root = info.outputPath('comparison');
   fs.mkdirSync(root, { recursive: true });
-  fs.copyFileSync('site/notes/demo-derivative.md', path.join(root, 'derivative.md'));
+  const section = name => fs.readFileSync('examples/textbook/analysis/' + name, 'utf8').replace(/\r\n/g, '\n');
+  const product = section('product-rule.md').replace('## 乘积法则与数值微分\n', '## 乘积法则与数值微分 {#sec-product-rule}\n');
+  fs.writeFileSync(path.join(root, 'derivative.md'), '# 导数、算法与习题\n\n' + section('derivative.md') + '\n' + product);
   fs.writeFileSync(path.join(root, 'intro.md'), '# 连续性\n\n::: definition {#def-continuity}\n连续性\n:::\n');
   fs.writeFileSync(path.join(root, 'part.md'), '\\include{intro.md}\n\\include{derivative.md}\n');
   const book = 'schema_version=2\n[book]\nid="math"\ntitle="分析"\n[[parts]]\nid="p"\ntitle="微积分"\n';

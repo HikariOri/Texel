@@ -75,14 +75,14 @@ pub fn safe_div(a: f64, b: f64) -> Result<f64, &'static str> {
 Shell / Bash 命令代码块：
 
 ```bash
-texel check --project examples/demo
-texel build --project examples/demo --renderer mathjax --math-mode static --theme github
+texel check --project examples/textbook
+texel build --project examples/textbook --renderer mathjax --math-mode static --theme github
 ```
 
 TOML / JSON 配置代码块：
 
 ```toml
-schema_version = 1
+schema_version = 2
 
 [math]
 renderer = "mathjax"
@@ -102,14 +102,16 @@ mode = "static"
 无语言标记的围栏代码块（目录结构示意）：
 
 ```
-examples/demo/
+examples/textbook/
 ├── texel.toml
 ├── book.toml
 ├── references.bib
-└── notes/
-    ├── limit.md
-    ├── derivative.md
-    └── markdown-showcase.md
+├── analysis/
+│   ├── limits.md
+│   ├── derivative.md
+│   └── ftc.ipynb
+└── showcase/
+    └── markdown.md
 ```
 
 四空格缩进代码块（CommonMark Indented Code Block）：

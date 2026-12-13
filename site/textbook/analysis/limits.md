@@ -1,9 +1,13 @@
-# 极限、连续与级数技巧
+# 极限与连续
 
-本节演示全部常见编号与非编号数学环境（`notation`、`assumption`、`definition`、`property`、`example`、`remark`、`theorem`、`proof`、`identity` 与自定义 `technique`）、嵌套围栏块（`::::` 嵌套 `:::`）、行内与行间公式、分段函数 `cases`、显式方程标题（`title`）、跨页前向引用与文献引用。
+本章用一个 Markdown 文件写完，每个 H2 开启一节。
+
+## 函数极限与连续 {#sec-limit}
+
+本节演示：全部常见编号与非编号环境（`notation`、`assumption`、`definition`、`property`、`example`、`remark`、`theorem`、`proof`、`identity` 与自定义 `technique`）、嵌套围栏块（`::::` 嵌套 `:::`）、行内与行间公式、分段函数 `cases`、显式标题 ID、引用块、列表与转义保护。
 
 ::: notation
-本文统一记 $\RR$ 为实数集，$\NN$ 为正整数集，$\ZZ$ 为整数集，并用 $\left\lvert x \right\rvert$ 表示实数 $x$ 的绝对值。
+本文统一记 $\RR$ 为实数集，$\NN$ 为正整数集，并用 $\left\lvert x \right\rvert$ 表示实数 $x$ 的绝对值。
 :::
 
 ::: assumption
@@ -42,13 +46,13 @@ $$
     x, & x \geq 0, \\
     -x, & x < 0.
 \end{cases}
-$$ {#eq-abs title="绝对值分段定义"}
+$$ {#eq-abs}
 
 多项式与绝对值函数在 $\RR$ 上处处连续。
 :::
 
 ::: remark
-未编号的注记：所有编号均由编译器统一生成，作者只需编写稳定 ID。将鼠标悬停在任意交叉引用上即可预览完整渲染内容。
+未编号的注记：所有编号均由编译器统一生成，作者只需编写稳定 ID。
 :::
 
 ## 夹逼与保号 {#sec-squeeze}
@@ -98,6 +102,6 @@ $$ {#eq-geom title="几何级数求和公式"}
 1. 先掌握 @def-limit 与 @def-continuity：
    - 理解 $\eps$-$\delta$ 语言；
    - 熟练使用 @thm-squeeze 与式 @ref(eq-geom, format="number")。
-2. 接着阅读后续章节中的 @thm-product、@alg-diff、@tbl-derivatives、@fig-circle、@thm-ftc 与 Notebook 图表 @fig-nb-riemann。
+2. 接着阅读后续章节中的 @thm-product、@alg-diff、@tbl-derivatives、@fig-circle 与 @thm-ftc。
 
 更多内容参考 [@rudin1976, pp. 83-90]。自定义显示文本：@ref(def-limit, text="极限的定义")。批量引用：@refs(def-limit, def-continuity)。

@@ -1,31 +1,6 @@
-# 导数、算法与习题
+## 乘积法则与数值微分
 
-本节演示块级定义公式、具名三线表（`::: table`）、普通 GFM 自动编号表格、对齐推导（`aligned`）、算法环境（`algorithm`）与代码语法高亮、习题与解答（`exercise` / `solution`）、无编号公式、GFM 任务列表与带公式脚注。
-
-::: definition {#def-derivative title="导数" depends-on="def-continuity"}
-若下列极限存在，则称函数 $f$ 在 $a$ 处可导，其导数定义为
-
-$$
-f'\left(a\right) = \lim_{h \to 0} \frac{f\left(a + h\right) - f\left(a\right)}{h}
-$$ {#eq-derivative title="导数定义式"}
-:::
-
-::: table {#tbl-derivatives caption="常见初等函数的导数"}
-| 函数 | 导数 | 条件 |
-|:---|:---:|---:|
-| $x^n$ | $nx^{n - 1}$ | $n \in \NN$ |
-| $\sin x$ | $\cos x$ | $x \in \RR$ |
-| $\mathrm{e}^x$ | $\mathrm{e}^x$ | $x \in \RR$ |
-:::
-
-如 @tbl-derivatives 所示；下方是一个未包裹 `::: table` 的普通 GFM 表格，编译器同样会自动按学术三线表排版与编号：
-
-| 阶数 | 记号 | 偏导形式 |
-|:---|:---:|---:|
-| 一阶 | $f'\left(x\right)$ | $\dfrac{\partial f}{\partial x}$ |
-| 二阶 | $f''\left(x\right)$ | $\dfrac{\partial^2 f}{\partial x^2}$ |
-
-## 乘积法则与数值微分 {#sec-product-rule}
+本节演示：对齐推导（`aligned`）、算法环境（`algorithm`）与代码悬浮预览、习题与解答（`exercise` / `solution`）、任务列表与脚注。
 
 ::: theorem {#thm-product title="乘积法则" depends-on="def-derivative"}
 
@@ -43,7 +18,7 @@ $$ {#eq-product}
 :::
 
 ::: algorithm {#alg-diff title="中心差分近似" illustrates="def-derivative"}
-取步长 $h > 0$，利用对称差商近似 $f'\left(x\right)$（悬浮引用本算法可完整预览语法高亮代码与公式）：
+取步长 $h > 0$，利用对称差商近似 $f'\left(x\right)$（悬浮引用本算法可预览代码块与公式）：
 
 ```python
 def derivative(f, x, h=1e-6):

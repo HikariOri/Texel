@@ -34,7 +34,7 @@ def test_cli_reference_matches_help(tmp_path):
         options = run(tmp_path, command, "--help").split("Options:")[1]
         flags = set(re.findall(r"^ +(--[\w-]+)", options, re.M))
         assert usage[command] == flags, command
-        assert "texel " + command in (ROOT / "site/notes/cli-diagnostics.md").read_text(encoding="utf-8")
+        assert "texel " + command in (ROOT / "site/guide/chapters/cli-diagnostics.md").read_text(encoding="utf-8")
 
 
 def test_documented_authoring(tmp_path):

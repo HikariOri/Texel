@@ -33,7 +33,7 @@ texel build --project examples/minimal-blog
 
 ## `textbook`
 
-前提：执行 Notebook 需要 Python、Jupyter 内核和 `workers/python` 的依赖，见 [Notebook 手册](../docs/manual/04-notebooks.md)。不执行时只读取已保存的输出。静态公式另需 Node.js。
+前提：执行 Notebook 需要 Python、Jupyter 内核和 `workers/python` 的依赖，见 [Notebook 手册](../docs/manual/04-notebooks.md)。不执行时只读取已保存的输出。静态公式另需 Node.js。官网的《数学笔记》是本示例的副本（[site/textbook](../site/textbook/book.toml)），修改本示例后运行 `python scripts/sync_site_demo.py` 同步，测试会逐文件比对。
 
 ```sh
 texel check --project examples/textbook

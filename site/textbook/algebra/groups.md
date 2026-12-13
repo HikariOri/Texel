@@ -1,6 +1,10 @@
-# 群与子群
+# 群论 {#ch-groups}
 
-本节演示公理（`axiom`）、定义（`definition`）、引理（`lemma`）、定理（`theorem`）、推论（`corollary`）、命题（`proposition`）、猜想（`conjecture`）、反例（`counterexample`）、习题（`exercise`）以及全部显式关系属性（`depends-on`、`derives-from`、`generalizes`、`specializes`、`contradicts`、`related-to`），点击右上角「**图谱**」可直观查看它们构成的彩色语义关系网络。
+本章由代数部分的目录文件引入，节直接写在本文件中。
+
+## 群与子群 {#sec-groups}
+
+本节演示：公理（`axiom`）、定义、引理、定理、推论、命题、猜想（`conjecture`）、反例（`counterexample`）、习题与全部显式关系属性（`depends-on`、`derives-from`、`generalizes`、`specializes`、`contradicts`、`related-to`）。
 
 ::: axiom {#ax-group-assoc title="群运算结合律"}
 群中二元运算 $\cdot$ 对任意 $a, b, c \in G$ 满足 $\left(a \cdot b\right) \cdot c = a \cdot \left(b \cdot c\right)$。
@@ -15,7 +19,7 @@
 :::
 
 ::: lemma {#lem-subgroup-test title="子群判别法" depends-on="def-subgroup"}
-非空子集 $H \subseteq G$ 为子群当且仅当对任意 $a, b \in H$ 有 $ab^{-1} \in H$。
+非空子集 $H \subseteq G$ 为子群当且仅当 $a, b \in H \Rightarrow ab^{-1} \in H$。
 :::
 
 ::: theorem {#thm-lagrange title="拉格朗日定理" depends-on="lem-subgroup-test"}
@@ -42,4 +46,4 @@
 交换群的任意子群仍为交换群。
 :::
 
-更多代数内容参考 [@lang2002; @rudin1976]。
+参考 [@lang2002; @rudin1976]。

@@ -1,9 +1,24 @@
-schema_version = 1
+schema_version = 2
 
+# 官网：使用说明与完整示例两本书。示例书 textbook/ 与 examples/textbook 逐字节相同。
 [project]
-title = "Texel 文档与完整示例"
+kind = "project"
+title = "Texel"
+description = "把 Markdown 与 Jupyter Notebook 编译成可交叉引用的数学笔记站点"
 language = "zh-CN"
 output = "dist/html"
+
+[appearance]
+favicon = "assets/favicon.svg"
+logo = "assets/logo.svg"
+
+[[books]]
+id = "guide"
+path = "guide/book.toml"
+
+[[books]]
+id = "notes"
+path = "textbook/book.toml"
 
 [math]
 renderer = "katex"
@@ -18,7 +33,6 @@ eps = "\\varepsilon"
 
 [bibliography]
 sources = ["references.bib"]
-scope = "book"
 
 [theme]
 name = "default"

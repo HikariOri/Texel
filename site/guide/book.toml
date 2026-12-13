@@ -1,0 +1,60 @@
+schema_version = 2
+
+[book]
+id = "guide"
+title = "Texel 使用说明"
+subtitle = "安装、配置、写作与发布"
+authors = ["Texel"]
+description = "从安装到发布的完整说明，配合「数学笔记」示例书阅读。"
+
+[[parts]]
+id = "part-getting-started"
+title = "认识 Texel 与快速开始"
+
+[[parts.chapters]]
+id = "ch-overview"
+title = "项目简介"
+source = "chapters/overview.md"
+
+[[parts.chapters]]
+id = "ch-quickstart"
+title = "安装与快速上手"
+source = "chapters/quickstart.md"
+
+[[parts]]
+id = "part-authoring"
+title = "项目配置与写作规范"
+
+[[parts.chapters]]
+id = "ch-config"
+title = "项目配置与目录结构"
+source = "chapters/config.md"
+
+[[parts.chapters]]
+id = "ch-writing"
+title = "Markdown 与数学写作语法"
+source = "chapters/writing.md"
+
+[[parts.chapters]]
+id = "ch-notebooks"
+title = "Jupyter Notebook 与安全执行"
+source = "chapters/notebooks.md"
+
+[[parts]]
+id = "part-reader-cli"
+title = "阅读体验、CLI 与排错"
+
+[[parts.chapters]]
+id = "ch-graph-search"
+title = "知识图谱、反向链接与离线搜索"
+source = "chapters/graph-search.md"
+
+[[parts.chapters]]
+id = "ch-themes-math"
+title = "输出产物、内置主题与数学渲染"
+source = "chapters/themes-math.md"
+
+[[parts.chapters]]
+id = "ch-cli-diagnostics"
+title = "命令行参考与诊断码速查"
+source = "chapters/cli-diagnostics.md"

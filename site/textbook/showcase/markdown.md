@@ -1,6 +1,6 @@
 # Markdown 与 GFM 全特性展示
 
-本节集中展示 Texel 支持的全部 CommonMark、GFM 与 Texel 扩展排版特性，便于一次性检验不同主题与数学模式下的渲染效果：标题层级（H1–H6）、行内样式与链接、多语言围栏代码块与缩进代码块、多级有序 / 无序 / 混合 / 宽松 / 任务列表、嵌套引用块、分割线、普通与具名三线表、行内图片与单图 / 多图布局、脚注以及数学公式与富文本悬浮预览。
+本节集中展示 Texel 支持的全部 CommonMark、GFM 与 Texel 扩展排版特性，便于一次性检查不同主题与数学模式下的渲染效果：标题层级（H1–H6）、行内样式与链接、多语言围栏代码块与缩进代码块、多级有序/无序/混合/宽松/任务列表、嵌套引用块、分割线、普通与具名三线表、行内图片与单图/多图布局、脚注以及数学公式与富文本悬浮预览。
 
 ## 标题层级演示 {#sec-md-headings}
 
@@ -34,7 +34,7 @@ Texel 自动为各级标题生成层级编号，并禁止跳级（从 H1 依次�
 链接与行内图片演示：
 
 - 行内链接：[CommonMark 规范](https://commonmark.org/ "CommonMark 官方规范")
-- 引用式链接：[GFM 规范][gfm-spec] 与 [CommonMark 规范][commonmark-ref]
+- 引用式链接：[GFM 规范][gfm-spec] 与 [Texel 规范说明][commonmark-ref]
 - 自动链接：<https://commonmark.org/>
 - 行内图片（嵌入段落正文，不参与图编号）：行内图标 ![单位圆图标](../figures/circle.svg) 可直接与文字混排。
 - 转义与安全保护：金额 \$100、字面量 \@author、转义符号 \*非斜体\* 与 \`非代码\`、邮箱 texel@example.org，以及原始 HTML 标签 <span>安全转义文本</span> 与 <script>window.__demo_xss = 1</script> 都会按纯文本安全转义。
@@ -75,18 +75,18 @@ pub fn safe_div(a: f64, b: f64) -> Result<f64, &'static str> {
 Shell / Bash 命令代码块：
 
 ```bash
-texel check --project site
-texel build --project site --renderer katex --theme github
+texel check --project examples/textbook
+texel build --project examples/textbook --renderer mathjax --math-mode static --theme github
 ```
 
 TOML / JSON 配置代码块：
 
 ```toml
-schema_version = 1
+schema_version = 2
 
 [math]
-renderer = "katex"
-mode = "dynamic"
+renderer = "mathjax"
+mode = "static"
 ```
 
 ```json
@@ -102,15 +102,16 @@ mode = "dynamic"
 无语言标记的围栏代码块（目录结构示意）：
 
 ```
-site/
+examples/textbook/
 ├── texel.toml
 ├── book.toml
 ├── references.bib
-├── figures/
-└── notes/
-    ├── overview.md
-    ├── demo-ftc.ipynb
-    └── markdown-showcase.md
+├── analysis/
+│   ├── limits.md
+│   ├── derivative.md
+│   └── ftc.ipynb
+└── showcase/
+    └── markdown.md
 ```
 
 四空格缩进代码块（CommonMark Indented Code Block）：
@@ -153,7 +154,7 @@ $$E = mc^2$$
 
 从指定序号（`5.`）开始的有序列表：
 
-5. 第五步：切换到 `--math-mode static` 生成构建期预编译公式。
+5. 第五步：切换到 `--math-mode static` 生成零 JS 依赖的静态公式。
 6. 第六步：通过 `--theme night` 或 `--theme newsprint` 切换主题。
 
 ### 混合嵌套与宽松列表 {#sec-md-loose-lists}
@@ -275,7 +276,7 @@ $$
     \sin \theta & \cos \theta
 \end{vmatrix}
 = \cos^2 \theta + \sin^2 \theta = 1
-$$ {#eq-rot-det title="二维旋转矩阵行列式"}
+$$ {#eq-rot-det}
 
 以及不参与编号的行间公式：
 
@@ -285,12 +286,11 @@ $$ {numbered=false}
 
 将鼠标悬停在下列任意链接上，即可测试完整渲染的富文本预览（含公式、代码块、图片、三线表与文献）：
 
-- 使用手册章节：@sec-overview、@sec-quickstart、@sec-writing、@sec-themes-math
 - 环境与公式：@def-limit、@thm-squeeze、@thm-product、@tech-geom、@thm-lagrange、@thm-ftc、@eq-rot-det
 - 代码块与算法：@alg-diff
 - 三线表：@tbl-derivatives、@tbl-md-summary
-- 图片、图组与 Notebook 输出：@fig-texel-pipeline、@fig-circle、@fig-transforms、@fig-md-pair、@fig-nb-riemann
-- 文献引用：[@rudin1976, pp. 83-90]、[@axler2015]、[@lang2002]、[@knuth1984]
+- 图片与图组：@fig-circle、@fig-transforms、@fig-md-pair
+- 文献引用：[@rudin1976, pp. 83-90]、[@axler2015]、[@lang2002]
 
 [gfm-spec]: https://github.github.com/gfm/ "GitHub Flavored Markdown Spec"
 [commonmark-ref]: https://commonmark.org/

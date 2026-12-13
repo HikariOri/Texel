@@ -45,4 +45,8 @@
 
 - [x] 21、22　旧示例替换为 `minimal-book`、`minimal-blog`、`textbook`、`site` 四个 v2 示例。[示例目录](../../examples/README.md)中的命令由测试逐条运行，浏览器断言迁移到新示例。见 [ADR 0028](../adr/0028-example-catalogue.md)、[任务清单](../milestones/m14/TASKS.md)与[验收记录](../milestones/m14/REPORT.md)。
 
-下一阶段建议处理待办 22、21，重整示例目录并对照示例入口持续验证构建、导航与展示。
+## M15　官网迁至 project
+
+- [x] 23　官网改为 `kind = "project"`，登记《Texel 使用说明》与《数学笔记》两本书。示例书是 `examples/textbook` 的副本，说明书用跨作品引用指向示例，站内链接、锚点与资源纳入自动验收。见 [ADR 0030](../adr/0030-site-project.md)、[任务清单](../milestones/m15/TASKS.md)与[验收记录](../milestones/m15/REPORT.md)。
+
+下一阶段建议处理待办 24a、24b：首页展示书籍副标题与文章标签，中文站点的导航分组名本地化，并盘点个人站点所需的元数据。

@@ -1,6 +1,6 @@
 # 安装与快速上手
 
-本节介绍如何获取 `texel` 可执行文件、在 3 分钟内创建并构建第一份数学笔记项目，以及如何接入 GitHub Pages 实现推送即自动发布。
+本章介绍如何获取 `texel` 可执行文件、在 3 分钟内创建并构建第一本数学笔记，以及如何接入 GitHub Pages 实现推送即自动发布。
 
 ## 安装 Texel {#sec-install}
 
@@ -35,20 +35,22 @@ cargo build --release --locked --offline --bin texel
 
 ## 创建并构建第一个项目 {#sec-first-project}
 
-使用 `texel init` 初始化 v1 项目（目标目录必须不存在或为空，绝不覆盖已有内容）：
+使用 `texel create` 创建一本 v2 书（目标目录必须不存在或为空，绝不覆盖已有内容），再用 `texel add` 添加第一章和第一节：
 
 ```bash
-texel init my-notes
+texel create my-notes --book --title "数学笔记"
+texel add chapter limits --project my-notes --title "极限"
+texel add section sequence --project my-notes --chapter limits --title "数列极限"
 ```
 
-生成的初始项目结构如下：
+生成的项目结构如下：
 
 ```
 my-notes/
-├── texel.toml       # 项目配置：标题、语言、数学渲染器、宏、主题与自定义环境
-├── book.toml        # 书籍结构：Part / Chapter / Section 与源文件映射
-└── notes/
-    └── intro.md     # 初始笔记页面
+├── texel.toml       # 项目配置：kind = "book"、标题、语言、数学渲染器与主题
+├── book.toml        # 书籍结构：章、节与源文件映射
+└── chapters/
+    └── sequence.md  # 节文件，以 H2“## 数列极限”开头
 ```
 
 接着执行静态检查与站点构建：
@@ -61,7 +63,7 @@ texel check --project my-notes
 texel build --project my-notes
 ```
 
-构建完成后，直接用浏览器打开 `my-notes/dist/html/index.html` 即可阅读。默认动态模式通过 CDN 加载公式资源。
+构建完成后，直接用浏览器打开 `my-notes/dist/html/index.html`，从目录进入 `chapters/limits.html`。默认动态模式通过 CDN 加载公式资源。要把多本书和博客合成一个站点，改用 `texel create library --project`，详见 @ch-config。
 
 ## 本地监听与实时预览 {#sec-local-preview}
 
@@ -79,17 +81,19 @@ texel serve --project my-notes --watch
 
 ## 编译仓库内置示例与本站文档 {#sec-build-examples}
 
-仓库中同时提供了独立示例项目 `examples/textbook` 与当前在线文档项目 `site`。其他示例见仓库的 `examples/README.md`：
+仓库中同时提供了独立示例项目 `examples/textbook` 与当前在线文档项目 `site`。`site` 是 `kind = "project"` 站点，登记了 `guide` 与 `notes` 两本书。其他示例见仓库的 `examples/README.md`：
 
 ```bash
 # 编译独立示例项目
 texel build --project examples/textbook
 
-# 编译本站文档与综合 Demo（切换不同主题或数学渲染模式）
+# 编译本站文档与示例书（切换不同主题或数学渲染模式）
 texel build --project site
 texel build --project site --theme github
-texel build --project site --renderer katex
 texel build --project site --renderer mathjax --math-mode static
+
+# 只导出使用说明，输出到 site/dist/books/guide
+texel build --project site --book guide
 ```
 
 ## 自动部署到 GitHub Pages {#sec-deploy-pages}

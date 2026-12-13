@@ -1,22 +1,28 @@
 # 输出产物、内置主题与数学渲染
 
-本节说明 Texel 生成的静态站点目录结构、6 套内置排版主题、MathJax / KaTeX 双渲染器与 `dynamic` / `static` 双模式的区别，以及构建期安全机制。
+本章说明 Texel 生成的静态站点目录结构、6 套内置排版主题、MathJax / KaTeX 双渲染器与 `dynamic` / `static` 双模式的区别，以及构建期安全机制。
 
 ## 输出目录与确定性产物 {#sec-output-layout}
 
-本站采用 v1，每节一页。v2 书籍的正文在 `chapters/<章 ID>.html`，各节使用页内锚点。本站的 `texel build` 生成以下结构。
+v2 书籍一章一页，正文在 `chapters/<章 ID>.html`，各节使用页内锚点，附录在 `pages/<附录 ID>.html`。站点把每部作品放在各自的目录下，本站的 `texel build` 生成以下结构。
 
 ```
 dist/html/
-├── index.html          # 全书目录首页
-├── graph.html          # 交互式知识图谱页
-├── references.html     # 全书参考文献页（存在引用时生成）
-├── parts/              # 各 Part 索引页
-├── chapters/           # 各 Chapter 索引页
-├── pages/              # 各 Section 正文页
-├── assets/             # CSS、JS、Cytoscape、SVG/图片资源与离线搜索数据
-└── *.json              # graph.json / search.json / symbols.json / resolved.json / ir.json / manifest.json
+├── index.html              # 站点首页：列出全部书籍与文章
+├── graph.html              # 汇总全部作品的交互式知识图谱
+├── books/
+│   ├── guide/              # 《Texel 使用说明》
+│   │   ├── index.html      # 全书目录
+│   │   ├── parts/          # 各 Part 目录页
+│   │   ├── chapters/       # 各章正文页
+│   │   ├── references.html # 本书参考文献（存在引用时生成）
+│   │   └── graph.html      # 本书知识图谱
+│   └── notes/              # 《数学笔记》，另有 pages/ 存放附录
+├── assets/                 # CSS、JS、Cytoscape、SVG/图片资源与离线搜索数据
+└── *.json                  # graph.json / search.json / ir.json / manifest.json
 ```
+
+每部作品的目录下另有自己的 `assets/` 与 `symbols.json`、`resolved.json` 等 JSON 产物。用 `--book guide` 单独导出时，结果写入 `dist/books/guide`，可独立部署。
 
 - **字节级确定性**：在相同输入与配置下，每次构建产出的 HTML 与 JSON 文件字节级完全一致，极适合 Git 审查与自动化 CI 校验。
 - **原子发布与增量缓存**：构建先写入临时 staging 目录并在替换前保留旧备份，任何编译错误都不会破坏已有可用站点；未变更页面按内容哈希在 `.texel/cache/` 中增量复用。

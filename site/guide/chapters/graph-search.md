@@ -1,6 +1,6 @@
 # 知识图谱、反向链接与离线搜索
 
-Texel 在编译期自动为所有带显式 ID 的数学对象、章节结构与被引用的参考文献构建语义知识图谱（`graph.json`）和全站搜索索引（`search.json`），无需后端数据库即可在静态站点中提供类 Obsidian 的知识探索体验。
+Texel 在编译期自动为所有带显式 ID 的数学对象、章节结构与被引用的参考文献构建语义知识图谱（`graph.json`）和搜索索引（`search.json`），无需后端数据库即可在静态站点中提供类 Obsidian 的知识探索体验。每部作品有自己的图谱与索引；站点根另有汇总全部作品的版本，其中的 ID 写成 `作品ID::对象ID`。
 
 ## 知识图谱结构与语义边色 {#sec-graph-model}
 
@@ -14,14 +14,14 @@ Texel 在编译期自动为所有带显式 ID 的数学对象、章节结构与�
 
 点击任意页面右上角的「**图谱**」按钮，即可进入由内置 Cytoscape 驱动的交互式力导向图谱：
 
-1. **全局图与局部聚焦**：支持查看全书聚类图谱，或以任意节点为中心展开深度 1–3 的局部子图（从具体小节页点击「图谱」时会自动携带 `?focus=<当前节ID>`）。
+1. **全局图与局部聚焦**：支持查看全书聚类图谱，或以任意节点为中心展开深度 1–3 的局部子图（从章页点击「图谱」时会自动携带 `?focus=<当前章ID>`）。
 2. **多维交互与过滤**：支持拖拽节点、滚轮 / 按钮缩放、自适应画布；悬停节点时自动高亮直接邻居并淡化无关区域；单击在侧栏渲染完整富文本预览，双击直接跳转到目标原文。
 3. **无障碍键盘浏览**：右侧提供与画布等价的筛选列表，可直接通过键盘检索与定位节点。
 4. **主题实时联动**：切换浅色 / 深色主题或不同内置主题时，画布节点、边色与文字会自动同步更新。
 
 ## 反向链接、悬浮预览与跳转高亮 {#sec-backlinks-ux}
 
-- **分组跨页反向链接**：每个小节页面底部按「本页被引用对象」自动分组展示来自其他页面的引用卡片，自动过滤同页正文自引用，并将同页内部对象之间的关联折叠在可展开区域中，避免信息噪音。
+- **章末反向链接**：每个章页在正文之后汇总一个反向链接区块，按「本页被引用对象」分组展示来自其他页面乃至其他作品的引用卡片，并自动过滤本章正文的自引用。例如本书 @sec-refs-cites 的速查表引用了 @ref(notes::def-limit)，该定义所在章页末尾就会出现指回本书的卡片。
 - **富文本预览一致体验**：无论是反向链接卡片、鼠标悬停任意交叉引用，还是搜索结果列表与图谱侧栏，均统一复用编译器生成的富文本片段——完整呈现渲染后的数学公式、语法高亮代码、三线表与插图。
 - **锚点跳转高亮**：点击页内或跨页锚点链接时，目标对象会平滑滚动至视野中央并触发柔和的高亮脉冲提示；即使禁用 JavaScript，浏览器原生 `:target` 边框高亮依然有效。
 - **内置图片灯箱**：点击任意单图、图组子图或 Notebook 图像输出，即可打开离线灯箱，支持鼠标滚轮 / 按钮缩放、左右方向键切换同页插图以及 `Esc` 键关闭。
@@ -35,15 +35,18 @@ Texel 在编译期自动为所有带显式 ID 的数学对象、章节结构与�
 
 ## 命令行图谱查询 {#sec-graph-cli}
 
-除浏览器界面外，也可以直接通过 CLI 查询子图与反向链接，方便脚本化检查或知识依赖分析：
+除浏览器界面外，也可以直接通过 CLI 查询子图与反向链接，方便脚本化检查或知识依赖分析。在站点根查询时使用限定 ID：
 
 ```bash
-# 查询以 thm-ftc 为中心、深度为 2 的局部子图并输出 JSON
-texel graph --project site --focus thm-ftc --depth 2 --json
+# 查询以 notes::thm-ftc 为中心、深度为 2 的局部子图并输出 JSON
+texel graph --project site --focus notes::thm-ftc --depth 2 --json
 
-# 列出所有指向 def-continuity 的反向链接
-texel graph --project site --backlinks def-continuity
+# 列出所有指向 notes::def-continuity 的反向链接，包括来自本书的引用
+texel graph --project site --backlinks notes::def-continuity
 
 # 按对象类型与关系类型过滤
-texel graph --project site --focus thm-ftc --kind theorem --relation depends_on --max-nodes 50
+texel graph --project site --focus notes::thm-ftc --kind theorem --relation depends_on --max-nodes 50
+
+# 独立书中直接使用本地 ID
+texel graph --project examples/textbook --focus thm-ftc --depth 2
 ```

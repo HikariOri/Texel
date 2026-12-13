@@ -20,7 +20,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 :::
 ```
 
-- **嵌套规则**：嵌套自定义块时，外层冒号数量必须严格多于内层（例如外层用 `::::`，内层用 `:::`），见 @thm-squeeze 的实际效果。
+- **嵌套规则**：嵌套自定义块时，外层冒号数量必须严格多于内层（例如外层用 `::::`，内层用 `:::`），见 @ref(notes::thm-squeeze) 的实际效果。
 - **结构限制**：不能在 Markdown 列表或引用块（`>`）内部嵌套自定义块（`E0104`），以保持块级语义清晰。
 - **公共属性**：`#id`（`id="..."` 的简写）、`title`、`numbered=true/false`、`of`（仅限 `proof` 环境）以及关系属性。
 
@@ -59,7 +59,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 - **行内公式**：使用 `$...$`，开符后与闭符前不能有空白且不跨行；字面美元符号写作 `\$`。
 - **行间公式**：使用独占一行的 `$$` 包裹；闭合行可附加属性 `{#eq-id title="可选名称" numbered=false}`。
   - 每个行间公式默认自动编号；不需要编号时附加 `{numbered=false}`。
-  - 可选 `title="..."` 会展示在离线搜索结果、悬浮预览与知识图谱中，而不干扰正文右侧公式编号排版（例如 @eq-geom）。
+  - 可选 `title="..."` 会展示在离线搜索结果、悬浮预览与知识图谱中，而不干扰正文右侧公式编号排版（例如 @ref(notes::eq-geom)）。
 - **多行对齐与矩阵**：使用 `\begin{aligned}...\end{aligned}`、`cases`、`pmatrix`、`bmatrix`、`vmatrix` 等标准环境；禁止在公式内手动书写 `\label`、`\tag` 或 `\ref`（编号一律交由 Texel 编译器管理）。
 - **自定义宏**：在 `texel.toml` 的 `[math.macros]` 中声明后，即可在所有页面直接使用（例如本站已声明 `\RR`、`\NN`、`\ZZ`、`\eps`）。
 
@@ -68,10 +68,11 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 ::: table {#tbl-ref-syntax caption="交叉引用与文献引用语法速查"}
 | 写法 | 渲染效果与用途 |
 |:---|:---|
-| `@thm-ftc` | 自动解析为带编号的链接（如 @thm-ftc），支持前向与跨页引用 |
-| `@ref(def-limit, text="极限定义")` | 自定义显示文本（如 @ref(def-limit, text="极限定义")） |
-| `@ref(eq-geom, format="number")` | 仅输出纯编号（如式 @ref(eq-geom, format="number")） |
-| `@refs(def-limit, def-continuity)` | 批量合并引用（如 @refs(def-limit, def-continuity)） |
+| `@sec-math-syntax` | 自动解析为带编号的链接（如 @sec-math-syntax），支持前向与跨页引用 |
+| `@ref(notes::thm-ftc)` | 引用站点内另一部作品的对象，冒号前是作品 ID（如 @ref(notes::thm-ftc)） |
+| `@ref(notes::def-limit, text="极限定义")` | 自定义显示文本（如 @ref(notes::def-limit, text="极限定义")） |
+| `@ref(notes::eq-geom, format="number")` | 仅输出纯编号（如式 @ref(notes::eq-geom, format="number")） |
+| `@refs(notes::def-limit, notes::def-continuity)` | 批量合并引用（如 @refs(notes::def-limit, notes::def-continuity)） |
 | `[@rudin1976, pp. 83-90; @knuth1984]` | BibTeX 文献引用与定位符（独立命名空间） |
 | `\@` | 输出字面 `@` 字符 |
 :::
@@ -80,7 +81,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 
 ## 三线表、单图与多图布局 {#sec-tables-figures}
 
-Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @fig-transforms 与 @fig-md-pair）：
+Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
 
 ```markdown
 ::: figure-group {#fig-transforms columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="网格区域布局"}
@@ -91,4 +92,4 @@ Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线�
 ```
 
 - 图片路径必须位于项目目录内，允许 `png`、`jpg`、`jpeg`、`webp`、`svg`、`gif`；所有 SVG 均会经过严格净化，剔除脚本与非法实体声明。
-- 标题（H2–H6）禁止跳级，且可在行尾附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。
+- 标题禁止跳级。v2 书籍的章文件以与清单章名一致的 H1 开头，H2 开启各节；独立的节文件以 H2 开头。标题行尾可附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = Path(os.environ.get("TEXEL_BIN", ROOT / "target/debug" / ("texel.exe" if os.name == "nt" else "texel"))).resolve()
 EXAMPLES = ROOT / "examples"
 EXPECTED = ["minimal-book", "minimal-blog", "textbook", "site"]
-SCANNED = ["README.md", "README.zh-CN.md", "README.ja.md", "docs/manual", "site/notes", "scripts", "tests", "crates"]
+SCANNED = ["README.md", "README.zh-CN.md", "README.ja.md", "docs/manual", "examples", "site", "scripts", "tests", "crates"]
 
 
 def catalogue() -> dict[str, list[list[str]]]:
@@ -83,7 +83,7 @@ def test_repository_links_only_existing_examples():
         path = ROOT / item
         files = [path] if path.is_file() else [p for p in path.rglob("*") if p.suffix in {".md", ".py", ".js", ".rs"}]
         for file in files:
-            if "node_modules" in file.parts or "target" in file.parts:
+            if {"node_modules", "target", "dist", ".texel"} & set(file.parts):
                 continue
             for name in re.findall(r"examples/([a-z0-9][a-z0-9-]*)", read(file)):
                 if not (EXAMPLES / name / "texel.toml").is_file():
