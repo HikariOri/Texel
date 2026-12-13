@@ -1,6 +1,7 @@
 //! Structured parser for Texel cross-reference expressions:
 //! `@id`, `@ref(id, format="number" | text="...")`, and `@refs(id1, id2, ...)`.
 
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic, RefFormat, SourceSpan, valid_id};
 
 /// A cross-reference before symbol lookup.
@@ -41,7 +42,12 @@ pub fn parse_reference(raw: &str, span: &SourceSpan) -> DiagResult<ParsedReferen
         if !valid_id(id) {
             return Err(Box::new(Diagnostic::error(
                 "E0206",
-                format!("无效引用目标 ID：{id}"),
+                tr!(
+                    format,
+                    "无效引用目标 ID：{id}",
+                    "Invalid reference target ID {id}",
+                    "参照先 ID {id} が無効です"
+                ),
                 Some(span.clone()),
             )));
         }
@@ -54,7 +60,12 @@ pub fn parse_reference(raw: &str, span: &SourceSpan) -> DiagResult<ParsedReferen
     } else {
         Err(Box::new(Diagnostic::error(
             "E0103",
-            format!("无效引用语法：{raw}"),
+            tr!(
+                format,
+                "无效引用语法：{raw}",
+                "Invalid reference syntax ({raw})",
+                "参照の構文が無効です（{raw}）"
+            ),
             Some(span.clone()),
         )))
     }
@@ -65,7 +76,11 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
     if args.is_empty() {
         return Err(Box::new(Diagnostic::error(
             "E0103",
-            "@ref(...) 缺少目标 ID",
+            tr!(
+                "@ref(...) 缺少目标 ID",
+                "Missing target ID in @ref(...)",
+                "@ref(...) に参照先 ID がありません"
+            ),
             Some(span.clone()),
         )));
     }
@@ -73,7 +88,12 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
     if !texel_core::valid_target(target) {
         return Err(Box::new(Diagnostic::error(
             "E0206",
-            format!("@ref 目标 ID 非法：{target}"),
+            tr!(
+                format,
+                "@ref 目标 ID 非法：{target}",
+                "Invalid @ref target ID {target}",
+                "@ref の参照先 ID {target} が無効です"
+            ),
             Some(span.clone()),
         )));
     }
@@ -86,7 +106,12 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
         let Some((key, val)) = arg.split_once('=') else {
             return Err(Box::new(Diagnostic::error(
                 "E0103",
-                format!("@ref 参数必须为 key=value 形式：{arg}"),
+                tr!(
+                    format,
+                    "@ref 参数必须为 key=value 形式：{arg}",
+                    "Use key=value for @ref arguments ({arg})",
+                    "@ref の引数は key=value 形式で指定してください（{arg}）"
+                ),
                 Some(span.clone()),
             )));
         };
@@ -97,7 +122,11 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
                 if format.is_some() {
                     return Err(Box::new(Diagnostic::error(
                         "E0102",
-                        "@ref 重复指定 format 参数",
+                        tr!(
+                            "@ref 重复指定 format 参数",
+                            "Duplicate @ref format argument",
+                            "@ref の format 引数が重複しています"
+                        ),
                         Some(span.clone()),
                     )));
                 }
@@ -108,7 +137,12 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
                     other => {
                         return Err(Box::new(Diagnostic::error(
                             "E0103",
-                            format!("未知 @ref format 参数：{other}（仅支持 default 或 number）"),
+                            tr!(
+                                format,
+                                "未知 @ref format 参数：{other}（仅支持 default 或 number）",
+                                "Unknown @ref format {other}. Use default or number.",
+                                "未知の @ref format 値 {other} です。default または number を指定してください"
+                            ),
                             Some(span.clone()),
                         )));
                     }
@@ -119,28 +153,44 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
                 if text.is_some() {
                     return Err(Box::new(Diagnostic::error(
                         "E0102",
-                        "@ref 重复指定 text 参数",
+                        tr!(
+                            "@ref 重复指定 text 参数",
+                            "Duplicate @ref text argument",
+                            "@ref の text 引数が重複しています"
+                        ),
                         Some(span.clone()),
                     )));
                 }
                 if !val.starts_with('"') {
                     return Err(Box::new(Diagnostic::error(
                         "E0103",
-                        "@ref text 参数必须使用双引号字符串",
+                        tr!(
+                            "@ref text 参数必须使用双引号字符串",
+                            "Enclose @ref text in double quotes",
+                            "@ref の text を二重引用符で囲んでください"
+                        ),
                         Some(span.clone()),
                     )));
                 }
                 let decoded: String = serde_json::from_str(val).map_err(|_| {
                     Box::new(Diagnostic::error(
                         "E0103",
-                        "@ref text 字符串必须使用合法 JSON 转义",
+                        tr!(
+                            "@ref text 字符串必须使用合法 JSON 转义",
+                            "Use valid JSON escapes in @ref text",
+                            "@ref の text に有効な JSON エスケープを使用してください"
+                        ),
                         Some(span.clone()),
                     ))
                 })?;
                 if decoded.trim().is_empty() {
                     return Err(Box::new(Diagnostic::error(
                         "E0103",
-                        "@ref text 参数不能为空",
+                        tr!(
+                            "@ref text 参数不能为空",
+                            "@ref text cannot be empty",
+                            "@ref の text は空にできません"
+                        ),
                         Some(span.clone()),
                     )));
                 }
@@ -149,7 +199,12 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
             other => {
                 return Err(Box::new(Diagnostic::error(
                     "E0103",
-                    format!("未知 @ref 参数：{other}"),
+                    tr!(
+                        format,
+                        "未知 @ref 参数：{other}",
+                        "Unknown @ref argument {other}",
+                        "未知の @ref 引数 {other} です"
+                    ),
                     Some(span.clone()),
                 )));
             }
@@ -159,7 +214,11 @@ fn parse_single_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReferenc
     if format.is_some() && text.is_some() {
         return Err(Box::new(Diagnostic::error(
             "E0103",
-            "@ref 中 format 与 text 参数互斥，不能同时指定",
+            tr!(
+                "@ref 中 format 与 text 参数互斥，不能同时指定",
+                "Specify either format or text in @ref, never both",
+                "@ref の format と text は同時に指定できません"
+            ),
             Some(span.clone()),
         )));
     }
@@ -177,7 +236,11 @@ fn parse_multi_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReference
     if args.is_empty() {
         return Err(Box::new(Diagnostic::error(
             "E0103",
-            "@refs(...) 至少需要一个目标 ID",
+            tr!(
+                "@refs(...) 至少需要一个目标 ID",
+                "@refs(...) requires at least one target ID",
+                "@refs(...) には少なくとも 1 つの参照先 ID が必要です"
+            ),
             Some(span.clone()),
         )));
     }
@@ -187,14 +250,23 @@ fn parse_multi_ref(inner: &str, span: &SourceSpan) -> DiagResult<ParsedReference
         if item.contains('=') {
             return Err(Box::new(Diagnostic::error(
                 "E0103",
-                "@refs(...) 仅接受逗号分隔的目标 ID",
+                tr!(
+                    "@refs(...) 仅接受逗号分隔的目标 ID",
+                    "@refs(...) accepts only comma-separated target IDs",
+                    "@refs(...) には参照先 ID のみをカンマ区切りで指定してください"
+                ),
                 Some(span.clone()),
             )));
         }
         if !texel_core::valid_target(item) {
             return Err(Box::new(Diagnostic::error(
                 "E0206",
-                format!("@refs 目标 ID 非法：{item}"),
+                tr!(
+                    format,
+                    "@refs 目标 ID 非法：{item}",
+                    "Invalid @refs target ID {item}",
+                    "@refs の参照先 ID {item} が無効です"
+                ),
                 Some(span.clone()),
             )));
         }
@@ -213,7 +285,11 @@ fn decode_string_or_bare(val: &str, span: &SourceSpan) -> DiagResult<String> {
         serde_json::from_str::<String>(val).map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0103",
-                "引用参数字符串必须使用合法 JSON 转义",
+                tr!(
+                    "引用参数字符串必须使用合法 JSON 转义",
+                    "Use valid JSON escapes in reference argument strings",
+                    "参照の引数文字列に有効な JSON エスケープを使用してください"
+                ),
                 Some(span.clone()),
             ))
         })
@@ -222,7 +298,12 @@ fn decode_string_or_bare(val: &str, span: &SourceSpan) -> DiagResult<String> {
     } else {
         Err(Box::new(Diagnostic::error(
             "E0103",
-            format!("无效引用参数值：{val}"),
+            tr!(
+                format,
+                "无效引用参数值：{val}",
+                "Invalid reference argument value {val}",
+                "参照の引数値 {val} が無効です"
+            ),
             Some(span.clone()),
         )))
     }
@@ -257,7 +338,11 @@ fn split_args<'a>(inner: &'a str, span: &SourceSpan) -> DiagResult<Vec<&'a str>>
     if quoted {
         return Err(Box::new(Diagnostic::error(
             "E0101",
-            "引用参数字符串未闭合",
+            tr!(
+                "引用参数字符串未闭合",
+                "Unclosed string in reference arguments",
+                "参照の引数文字列が閉じていません"
+            ),
             Some(span.clone()),
         )));
     }

@@ -69,4 +69,8 @@
 
 - [x] 16a　定位未知配置键，按表提示近似键名。标题冲突显示 Markdown 和清单两处行列与可选改法。见 [ADR 0035](../adr/0035-actionable-diagnostics.md)、[任务清单](../milestones/m20/TASKS.md)与[验收记录](../milestones/m20/REPORT.md)。
 
-下一阶段建议处理待办 16b，支持中、英、日三语诊断并明确回退规则。
+## M21　三语诊断
+
+- [x] 16b　按系统语言显示中文、英文或日文诊断，保留原始参数、位置和错误码。见 [ADR 0036](../adr/0036-diagnostic-language.md)、[任务清单](../milestones/m21/TASKS.md)与[验收记录](../milestones/m21/REPORT.md)。
+
+下一阶段建议处理待办 11，支持复制代码块原文，并验证缩进、换行与复制失败提示。

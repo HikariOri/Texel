@@ -3,6 +3,7 @@
 use crate::assets::AssetStore;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use texel_core::tr;
 use texel_core::*;
 use texel_parser::citations::parse_citation;
 use texel_parser::parse_inline_fragment;
@@ -203,7 +204,11 @@ impl<'a> LowerCtx<'a> {
             Block::Include { .. } => {
                 self.diagnostics.push(Diagnostic::error(
                     "E0106",
-                    "只有书籍的 Part 或章文件可以引入子文件",
+                    tr!(
+                        "只有书籍的 Part 或章文件可以引入子文件",
+                        "Only book part and chapter files can include other files",
+                        "他のファイルを読み込めるのは書籍の部と章のファイルだけです"
+                    ),
                     Some(node.span.clone()),
                 ));
                 None
@@ -224,7 +229,11 @@ impl<'a> LowerCtx<'a> {
                 if self.chapter_layout && *level <= 2 {
                     self.diagnostics.push(Diagnostic::error(
                         "E0105",
-                        "章、节标题已由书籍结构提供，节内标题请从 H3 开始",
+                        tr!(
+                            "章、节标题已由书籍结构提供，节内标题请从 H3 开始",
+                            "The book structure supplies chapter and section headings. Start at H3 inside a section.",
+                            "章と節の見出しは書籍の構成から生成されます。節内の見出しは H3 から始めてください"
+                        ),
                         Some(node.span.clone()),
                     ));
                     return None;
@@ -234,7 +243,11 @@ impl<'a> LowerCtx<'a> {
                     if self.seen_h1 {
                         self.diagnostics.push(Diagnostic::error(
                             "E0105",
-                            "单页文档不允许多个 H1 标题",
+                            tr!(
+                                "单页文档不允许多个 H1 标题",
+                                "A single-page document can have only one H1 heading",
+                                "単一ページの文書で使用できる H1 見出しは 1 つだけです"
+                            ),
                             Some(node.span.clone()),
                         ));
                     } else if heading_text.trim() != self.section_title.trim() {
@@ -251,9 +264,13 @@ impl<'a> LowerCtx<'a> {
                     if *level > self.last_heading_level + 1 {
                         self.diagnostics.push(Diagnostic::error(
                             "E0105",
-                            format!(
+                            tr!(
+                                format,
                                 "标题层级不允许跳级（从 H{} 跳至 H{}）",
-                                self.last_heading_level, level
+                                "Skipped heading level from H{} to H{}",
+                                "H{} から H{} に見出し階層が飛んでいます",
+                                self.last_heading_level,
+                                level
                             ),
                             Some(node.span.clone()),
                         ));
@@ -440,7 +457,11 @@ impl<'a> LowerCtx<'a> {
         if children.len() != 1 {
             self.diagnostics.push(Diagnostic::error(
                 "E0103",
-                "::: table 容器必须且仅能包含一个 GFM 表格，不允许额外正文",
+                tr!(
+                    "::: table 容器必须且仅能包含一个 GFM 表格，不允许额外正文",
+                    "A ::: table container must contain exactly one GFM table and no other text",
+                    "::: table コンテナには GFM 表を 1 つだけ置き、他の本文は入れないでください"
+                ),
                 Some(span.clone()),
             ));
             return None;
@@ -453,7 +474,11 @@ impl<'a> LowerCtx<'a> {
         else {
             self.diagnostics.push(Diagnostic::error(
                 "E0103",
-                "::: table 容器内部必须是一个 GFM 表格",
+                tr!(
+                    "::: table 容器内部必须是一个 GFM 表格",
+                    "A ::: table container requires a GFM table",
+                    "::: table コンテナには GFM 表が必要です"
+                ),
                 Some(children[0].span.clone()),
             ));
             return None;
@@ -545,7 +570,12 @@ impl<'a> LowerCtx<'a> {
                 _ => {
                     self.diagnostics.push(Diagnostic::error(
                         "E0701",
-                        format!("图片 align 仅支持 left/center/right：{a}"),
+                        tr!(
+                            format,
+                            "图片 align 仅支持 left/center/right：{a}",
+                            "Image align must be left, center or right ({a})",
+                            "画像の align は left、center、right のいずれかにしてください（{a}）"
+                        ),
                         Some(aspan),
                     ));
                     None
@@ -558,14 +588,23 @@ impl<'a> LowerCtx<'a> {
                 if !in_group {
                     self.diagnostics.push(Diagnostic::error(
                         "E0701",
-                        "area 属性仅允许用于 figure-group 内的子图",
+                        tr!(
+                            "area 属性仅允许用于 figure-group 内的子图",
+                            "Only images inside figure-group can use area",
+                            "area は figure-group 内の子図にのみ指定できます"
+                        ),
                         Some(aspan),
                     ));
                     None
                 } else if !valid_area_name(&area_name) {
                     self.diagnostics.push(Diagnostic::error(
                         "E0701",
-                        format!("非法区域名称：{area_name}"),
+                        tr!(
+                            format,
+                            "非法区域名称：{area_name}",
+                            "Invalid area name {area_name}",
+                            "領域名 {area_name} が無効です"
+                        ),
                         Some(aspan),
                     ));
                     None
@@ -636,7 +675,11 @@ impl<'a> LowerCtx<'a> {
         if cols_attr.is_some() && layout_attr.is_some() {
             self.diagnostics.push(Diagnostic::error(
                 "E0701",
-                "figure-group 不能同时指定 columns 与 layout",
+                tr!(
+                    "figure-group 不能同时指定 columns 与 layout",
+                    "A figure-group cannot specify both columns and layout",
+                    "figure-group に columns と layout は同時に指定できません"
+                ),
                 Some(span.clone()),
             ));
         }
@@ -696,7 +739,11 @@ impl<'a> LowerCtx<'a> {
                 _ => {
                     self.diagnostics.push(Diagnostic::error(
                         "E0701",
-                        "figure-group 内仅允许包含独立图片行",
+                        tr!(
+                            "figure-group 内仅允许包含独立图片行",
+                            "A figure-group accepts only standalone image lines",
+                            "figure-group 内には画像のみを 1 行に 1 つずつ配置してください"
+                        ),
                         Some(child.span.clone()),
                     ));
                 }
@@ -706,7 +753,11 @@ impl<'a> LowerCtx<'a> {
         if figures.is_empty() {
             self.diagnostics.push(Diagnostic::error(
                 "E0701",
-                "figure-group 至少需要一张图片",
+                tr!(
+                    "figure-group 至少需要一张图片",
+                    "A figure-group needs at least one image",
+                    "figure-group には少なくとも 1 つの画像が必要です"
+                ),
                 Some(span.clone()),
             ));
         }
@@ -725,13 +776,23 @@ impl<'a> LowerCtx<'a> {
                         if !declared.contains(area_name.as_str()) {
                             self.diagnostics.push(Diagnostic::error(
                                 "E0701",
-                                format!("子图引用的区域 \"{area_name}\" 未在 areas 中声明"),
+                                tr!(
+                                    format,
+                                    "子图引用的区域 \"{area_name}\" 未在 areas 中声明",
+                                    "Image area \"{area_name}\" is missing from areas",
+                                    "子図の領域 \"{area_name}\" が areas に宣言されていません"
+                                ),
                                 Some(fig.meta.span.clone()),
                             ));
                         } else if !used.insert(area_name.as_str()) {
                             self.diagnostics.push(Diagnostic::error(
                                 "E0701",
-                                format!("figure-group 区域 \"{area_name}\" 被多个子图重复占用"),
+                                tr!(
+                                    format,
+                                    "figure-group 区域 \"{area_name}\" 被多个子图重复占用",
+                                    "Multiple images use area \"{area_name}\" in this figure-group",
+                                    "figure-group 内の複数の子図が領域 \"{area_name}\" を使用しています"
+                                ),
                                 Some(fig.meta.span.clone()),
                             ));
                         }
@@ -739,7 +800,11 @@ impl<'a> LowerCtx<'a> {
                     None => {
                         self.diagnostics.push(Diagnostic::error(
                             "E0701",
-                            "指定 areas 时，figure-group 内每张子图必须声明 area 属性",
+                            tr!(
+                                "指定 areas 时，figure-group 内每张子图必须声明 area 属性",
+                                "When areas is set, every image in figure-group needs an area",
+                                "areas を指定した場合、figure-group の各子図に area が必要です"
+                            ),
                             Some(fig.meta.span.clone()),
                         ));
                     }
@@ -748,7 +813,12 @@ impl<'a> LowerCtx<'a> {
             for unused in declared.difference(&used) {
                 self.diagnostics.push(Diagnostic::error(
                     "E0701",
-                    format!("figure-group 存在未使用的 areas 区域：{unused}"),
+                    tr!(
+                        format,
+                        "figure-group 存在未使用的 areas 区域：{unused}",
+                        "Unused figure-group areas ({unused})",
+                        "figure-group に未使用の領域があります（{unused}）"
+                    ),
                     Some(span.clone()),
                 ));
             }
@@ -757,7 +827,11 @@ impl<'a> LowerCtx<'a> {
                 if fig.layout.area.is_some() {
                     self.diagnostics.push(Diagnostic::error(
                         "E0701",
-                        "未声明 areas 时，子图不能指定 area 属性",
+                        tr!(
+                            "未声明 areas 时，子图不能指定 area 属性",
+                            "Declare areas before assigning an area to an image",
+                            "子図に area を指定するには areas の宣言が必要です"
+                        ),
                         Some(fig.meta.span.clone()),
                     ));
                 }
@@ -807,7 +881,11 @@ impl<'a> LowerCtx<'a> {
         if !children.is_empty() {
             self.diagnostics.push(Diagnostic::error(
                 "E0103",
-                "::: bibliography 块必须为空，不能包含正文内容",
+                tr!(
+                    "::: bibliography 块必须为空，不能包含正文内容",
+                    "A ::: bibliography block must be empty",
+                    "::: bibliography ブロックは空にしてください"
+                ),
                 Some(span.clone()),
             ));
             return None;
@@ -848,29 +926,57 @@ fn extract_custom_attrs(
 }
 
 fn parse_width_percent(raw: &str) -> Result<u8, String> {
-    let num_str = raw
-        .trim()
-        .strip_suffix('%')
-        .ok_or_else(|| format!("图片 width 必须为 1%–100% 百分比：{raw}"))?;
-    let val: u8 = num_str
-        .parse()
-        .map_err(|_| format!("图片 width 必须为 1%–100% 整数百分比：{raw}"))?;
+    let num_str = raw.trim().strip_suffix('%').ok_or_else(|| {
+        tr!(
+            format,
+            "图片 width 必须为 1%–100% 百分比：{raw}",
+            "Image width must be a percentage from 1% to 100% ({raw})",
+            "画像の width は 1%～100% で指定してください（{raw}）"
+        )
+    })?;
+    let val: u8 = num_str.parse().map_err(|_| {
+        tr!(
+            format,
+            "图片 width 必须为 1%–100% 整数百分比：{raw}",
+            "Image width must be an integer percentage from 1% to 100% ({raw})",
+            "画像の width は 1%～100% の整数で指定してください（{raw}）"
+        )
+    })?;
     if !(1..=100).contains(&val) {
-        return Err(format!("图片 width 超出 1%–100% 范围：{raw}"));
+        return Err(tr!(
+            format,
+            "图片 width 超出 1%–100% 范围：{raw}",
+            "Image width is outside 1%–100% ({raw})",
+            "画像の width が 1%～100% の範囲外です（{raw}）"
+        ));
     }
     Ok(val)
 }
 
 fn parse_gap_px(raw: &str) -> Result<u8, String> {
-    let num_str = raw
-        .trim()
-        .strip_suffix("px")
-        .ok_or_else(|| format!("figure-group gap 必须为 0px–64px：{raw}"))?;
-    let val: u8 = num_str
-        .parse()
-        .map_err(|_| format!("figure-group gap 必须为 0–64 整数像素：{raw}"))?;
+    let num_str = raw.trim().strip_suffix("px").ok_or_else(|| {
+        tr!(
+            format,
+            "figure-group gap 必须为 0px–64px：{raw}",
+            "figure-group gap must be 0px–64px ({raw})",
+            "figure-group の gap は 0px～64px にしてください（{raw}）"
+        )
+    })?;
+    let val: u8 = num_str.parse().map_err(|_| {
+        tr!(
+            format,
+            "figure-group gap 必须为 0–64 整数像素：{raw}",
+            "figure-group gap must be an integer from 0 to 64 pixels ({raw})",
+            "figure-group の gap は 0～64 ピクセルの整数で指定してください（{raw}）"
+        )
+    })?;
     if val > 64 {
-        return Err(format!("figure-group gap 超出 0–64px 范围：{raw}"));
+        return Err(tr!(
+            format,
+            "figure-group gap 超出 0–64px 范围：{raw}",
+            "figure-group gap is outside 0px–64px ({raw})",
+            "figure-group の gap が 0px～64px の範囲外です（{raw}）"
+        ));
     }
     Ok(val)
 }
@@ -879,7 +985,12 @@ fn parse_columns_attr(val: &AttrValue) -> Result<Vec<String>, String> {
     match val {
         AttrValue::Int(n) => {
             if !(1..=6).contains(n) {
-                return Err(format!("columns 整数必须在 1–6 之间：{n}"));
+                return Err(tr!(
+                    format,
+                    "columns 整数必须在 1–6 之间：{n}",
+                    "Integer columns must be between 1 and 6 ({n})",
+                    "columns の整数値は 1～6 にしてください（{n}）"
+                ));
             }
             Ok(vec!["1fr".to_owned(); *n as usize])
         }
@@ -887,30 +998,60 @@ fn parse_columns_attr(val: &AttrValue) -> Result<Vec<String>, String> {
             let trimmed = s.trim();
             if let Ok(n) = trimmed.parse::<usize>() {
                 if !(1..=6).contains(&n) {
-                    return Err(format!("columns 整数必须在 1–6 之间：{n}"));
+                    return Err(tr!(
+                        format,
+                        "columns 整数必须在 1–6 之间：{n}",
+                        "Integer columns must be between 1 and 6 ({n})",
+                        "columns の整数値は 1～6 にしてください（{n}）"
+                    ));
                 }
                 return Ok(vec!["1fr".to_owned(); n]);
             }
             let tokens: Vec<&str> = trimmed.split_whitespace().collect();
             if tokens.is_empty() || tokens.len() > 6 {
-                return Err(format!("columns 权重数量必须在 1–6 之间：{s}"));
+                return Err(tr!(
+                    format,
+                    "columns 权重数量必须在 1–6 之间：{s}",
+                    "Specify 1 to 6 column weights ({s})",
+                    "columns の重みは 1～6 個指定してください（{s}）"
+                ));
             }
             let mut cols = Vec::with_capacity(tokens.len());
             for tok in tokens {
                 let Some(num_part) = tok.strip_suffix("fr") else {
-                    return Err(format!("columns 仅支持整数或正数 fr 权重：{s}"));
+                    return Err(tr!(
+                        format,
+                        "columns 仅支持整数或正数 fr 权重：{s}",
+                        "Use an integer or positive fr weights for columns ({s})",
+                        "columns は整数または正の fr 値で指定してください（{s}）"
+                    ));
                 };
-                let parsed: f64 = num_part
-                    .parse()
-                    .map_err(|_| format!("无效 fr 权重：{tok}"))?;
+                let parsed: f64 = num_part.parse().map_err(|_| {
+                    tr!(
+                        format,
+                        "无效 fr 权重：{tok}",
+                        "Invalid fr weight {tok}",
+                        "fr の重み {tok} が無効です"
+                    )
+                })?;
                 if !parsed.is_finite() || parsed <= 0.0 {
-                    return Err(format!("fr 权重必须为正数：{tok}"));
+                    return Err(tr!(
+                        format,
+                        "fr 权重必须为正数：{tok}",
+                        "fr weights must be positive ({tok})",
+                        "fr の重みは正の値にしてください（{tok}）"
+                    ));
                 }
                 cols.push(tok.to_owned());
             }
             Ok(cols)
         }
-        AttrValue::Bool(_) => Err("columns 类型必须为整数或字符串".into()),
+        AttrValue::Bool(_) => Err(tr!(
+            "columns 类型必须为整数或字符串",
+            "columns must be an integer or string",
+            "columns には整数または文字列を指定してください"
+        )
+        .into()),
     }
 }
 
@@ -929,31 +1070,59 @@ fn parse_and_validate_areas(
     for row_raw in raw.split(';') {
         let trimmed = row_raw.trim();
         if trimmed.is_empty() {
-            return Err("areas 不能包含空行".into());
+            return Err(tr!(
+                "areas 不能包含空行",
+                "areas cannot contain empty rows",
+                "areas に空行は使用できません"
+            )
+            .into());
         }
         let cells: Vec<String> = trimmed.split_whitespace().map(String::from).collect();
         if cells.is_empty() || cells.len() > 6 {
-            return Err("areas 每行列数必须在 1–6 之间".into());
+            return Err(tr!(
+                "areas 每行列数必须在 1–6 之间",
+                "Each row in areas must have 1 to 6 columns",
+                "areas の各行は 1～6 列にしてください"
+            )
+            .into());
         }
         for cell in &cells {
             if !valid_area_name(cell) {
-                return Err(format!("areas 包含非法区域名：{cell}"));
+                return Err(tr!(
+                    format,
+                    "areas 包含非法区域名：{cell}",
+                    "Invalid area name {cell} in areas",
+                    "areas の領域名 {cell} が無効です"
+                ));
             }
         }
         grid.push(cells);
     }
     if grid.is_empty() {
-        return Err("areas 不能为空".into());
+        return Err(tr!(
+            "areas 不能为空",
+            "areas cannot be empty",
+            "areas は空にできません"
+        )
+        .into());
     }
     let width = grid[0].len();
     if grid.iter().any(|r| r.len() != width) {
-        return Err("areas 每行列数必须一致".into());
+        return Err(tr!(
+            "areas 每行列数必须一致",
+            "All rows in areas must have the same number of columns",
+            "areas の各行の列数を揃えてください"
+        )
+        .into());
     }
     if let Some(cols) = explicit_columns
         && cols.len() != width
     {
-        return Err(format!(
+        return Err(tr!(
+            format,
             "areas 列数（{width}）与 columns 列数（{}）不一致",
+            "The width of areas ({width}) differs from columns ({})",
+            "areas の列数（{width}）が columns の列数（{}）と一致しません",
             cols.len()
         ));
     }
@@ -976,7 +1145,12 @@ fn parse_and_validate_areas(
         for row in &grid[r0..=r1] {
             for cell in &row[c0..=c1] {
                 if cell != name {
-                    return Err(format!("areas 区域 \"{name}\" 不是连续矩形"));
+                    return Err(tr!(
+                        format,
+                        "areas 区域 \"{name}\" 不是连续矩形",
+                        "Area \"{name}\" must form a contiguous rectangle",
+                        "領域 \"{name}\" は連続した長方形にしてください"
+                    ));
                 }
             }
         }

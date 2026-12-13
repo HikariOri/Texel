@@ -8,10 +8,23 @@ use std::{
 use texel_compiler::fs_safe::{
     check_root_dir, is_symlink_or_reparse, read_safe_utf8, resolve_no_symlink,
 };
+use texel_core::tr;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 type Result<T> = std::result::Result<T, &'static str>;
-const IO: &str = "无法安全写入，请检查目录、权限和文件冲突";
-const BAD: &str = "无效的 v2 清单或父节点";
+fn io_error() -> &'static str {
+    tr!(
+        "无法安全写入，请检查目录、权限和文件冲突",
+        "Cannot write safely. Check the directory, permissions and file conflicts.",
+        "安全に書き込めません。ディレクトリ、権限、ファイルの競合を確認してください"
+    )
+}
+fn bad_manifest() -> &'static str {
+    tr!(
+        "无效的 v2 清单或父节点",
+        "Invalid v2 manifest or parent node",
+        "v2 マニフェストまたは親ノードが無効です"
+    )
+}
 pub fn finish(r: Result<()>) -> ExitCode {
     match r {
         Ok(()) => ExitCode::SUCCESS,
@@ -90,7 +103,7 @@ pub struct Add {
 }
 fn validate(id: &str) -> Result<()> {
     if !texel_core::valid_id(id) || texel_core::validate_rel_posix_path(id).is_err() {
-        return Err("无效 ID");
+        return Err(tr!("无效 ID", "Invalid ID", "ID が無効です"));
     }
     Ok(())
 }
@@ -99,13 +112,13 @@ fn load(root: &Path, name: &str) -> Result<DocumentMut> {
         .split('/')
         .any(|s| s.eq_ignore_ascii_case(".git") || s.eq_ignore_ascii_case(".texel"))
     {
-        return Err(IO);
+        return Err(io_error());
     }
-    let canon = check_root_dir(root).map_err(|_| IO)?;
-    let raw = read_safe_utf8(root, &canon, name).map_err(|_| IO)?;
-    let d = raw.parse::<DocumentMut>().map_err(|_| BAD)?;
+    let canon = check_root_dir(root).map_err(|_| io_error())?;
+    let raw = read_safe_utf8(root, &canon, name).map_err(|_| io_error())?;
+    let d = raw.parse::<DocumentMut>().map_err(|_| bad_manifest())?;
     if d.get("schema_version").and_then(Item::as_integer) != Some(2) {
-        return Err(BAD);
+        return Err(bad_manifest());
     }
     Ok(d)
 }
@@ -129,7 +142,7 @@ fn rows<'a>(t: &'a mut Table, k: &str) -> Result<&'a mut ArrayOfTables> {
     t.entry(k)
         .or_insert(Item::ArrayOfTables(ArrayOfTables::new()))
         .as_array_of_tables_mut()
-        .ok_or(BAD)
+        .ok_or_else(bad_manifest)
 }
 fn has(t: &Table, id: &str) -> bool {
     t.get("id").and_then(Item::as_str) == Some(id)
@@ -147,16 +160,16 @@ fn apply(root: &Path, files: Files, update: Option<(&str, DocumentMut)>, dry: bo
         if let Ok(m) = fs::symlink_metadata(p)
             && (!m.is_dir() || is_symlink_or_reparse(&m))
         {
-            return Err(IO);
+            return Err(io_error());
         }
     }
     for (name, _) in &files {
         if resolve_no_symlink(root, name)
-            .map_err(|_| IO)?
+            .map_err(|_| io_error())?
             .try_exists()
-            .map_err(|_| IO)?
+            .map_err(|_| io_error())?
         {
-            return Err(IO);
+            return Err(io_error());
         }
     }
     if dry {
@@ -178,23 +191,23 @@ fn apply(root: &Path, files: Files, update: Option<(&str, DocumentMut)>, dry: bo
                 .take_while(|x| !x.as_os_str().is_empty() && !x.exists())
                 .collect::<Vec<_>>();
             for dir in parents.into_iter().rev() {
-                fs::create_dir(dir).map_err(|_| IO)?;
+                fs::create_dir(dir).map_err(|_| io_error())?;
                 dirs.push(dir.to_owned());
             }
-            let mut f = fs::File::create_new(&p).map_err(|_| IO)?;
+            let mut f = fs::File::create_new(&p).map_err(|_| io_error())?;
             created.push(p);
             f.write_all(s.as_bytes())
                 .and_then(|_| f.sync_all())
-                .map_err(|_| IO)
+                .map_err(|_| io_error())
         };
         for (p, s) in files {
-            write(resolve_no_symlink(root, &p).map_err(|_| IO)?, s)?;
+            write(resolve_no_symlink(root, &p).map_err(|_| io_error())?, s)?;
         }
         if let Some((name, d)) = update {
-            let dest = resolve_no_symlink(root, name).map_err(|_| IO)?;
+            let dest = resolve_no_symlink(root, name).map_err(|_| io_error())?;
             let tmp = dest.with_extension("toml.texel-new");
             write(tmp.clone(), d.to_string())?;
-            fs::rename(tmp, dest).map_err(|_| IO)?;
+            fs::rename(tmp, dest).map_err(|_| io_error())?;
         }
         Ok(())
     })();
@@ -226,7 +239,7 @@ impl Create {
         validate(&id)?;
         let title = self.title.as_deref().unwrap_or(name);
         if title.trim().is_empty() || self.language.trim().is_empty() {
-            return Err(BAD);
+            return Err(bad_manifest());
         }
         let mut d = doc();
         let mut p = row(&id, title);
@@ -272,7 +285,7 @@ fn find<'a>(t: &'a mut Table, key: &str, id: &str) -> Result<&'a mut Table> {
     rows(t, key)?
         .iter_mut()
         .find(|r| r.get("id").and_then(Item::as_str) == Some(id))
-        .ok_or(BAD)
+        .ok_or_else(bad_manifest)
 }
 impl Add {
     pub fn run(self) -> Result<()> {
@@ -284,7 +297,11 @@ impl Add {
             || (self.chapter.is_some() && self.kind != Section)
             || (self.book.is_some() && matches!(self.kind, Book | Blog))
         {
-            return Err("参数与内容类型不匹配");
+            return Err(tr!(
+                "参数与内容类型不匹配",
+                "Arguments do not match the content type",
+                "引数がコンテンツの種類と一致しません"
+            ));
         }
         let root = &self.project;
         let mut d = load(root, "texel.toml")?;
@@ -292,18 +309,18 @@ impl Add {
             .get("project")
             .and_then(|v| v.get("kind"))
             .and_then(Item::as_str)
-            .ok_or(BAD)?
+            .ok_or_else(bad_manifest)?
             .to_owned();
         let title = self.title.as_deref().unwrap_or(id);
         if title.trim().is_empty() {
-            return Err(BAD);
+            return Err(bad_manifest());
         }
         let mut t = row(id, title);
         let mut files = vec![];
         let mut manifest = "texel.toml".to_string();
         if matches!(self.kind, Book | Blog) {
             if kind != "project" && !(kind == "blog" && self.kind == Blog) {
-                return Err(BAD);
+                return Err(bad_manifest());
             }
             let path = d
                 .get("blog")
@@ -315,7 +332,7 @@ impl Add {
                 .as_ref()
                 .is_some_and(|p| !p.ends_with(".toml") || p == "texel.toml")
             {
-                return Err(BAD);
+                return Err(bad_manifest());
             }
             let mut blog = match &path {
                 Some(p) => load(root, p)?,
@@ -326,10 +343,14 @@ impl Add {
                 }
             };
             if blog.get("blog").is_none() {
-                return Err(BAD);
+                return Err(bad_manifest());
             }
             if has(d.as_table(), id) || has(blog.as_table(), id) {
-                return Err("作品 ID 重复");
+                return Err(tr!(
+                    "作品 ID 重复",
+                    "Duplicate work ID",
+                    "作品 ID が重複しています"
+                ));
             }
             if self.kind == Book {
                 let p = format!("books/{id}/book.toml");
@@ -358,26 +379,38 @@ impl Add {
                 "project" => find(
                     d.as_table_mut(),
                     "books",
-                    self.book.as_deref().ok_or("请指定 --book")?,
+                    self.book.as_deref().ok_or(tr!(
+                        "请指定 --book",
+                        "Specify --book",
+                        "--book を指定してください"
+                    ))?,
                 )?
                 .get("path")
                 .and_then(Item::as_str)
-                .ok_or(BAD)?
+                .ok_or_else(bad_manifest)?
                 .into(),
-                _ => return Err(BAD),
+                _ => return Err(bad_manifest()),
             };
             if !manifest.ends_with(".toml") || manifest == "texel.toml" {
-                return Err(BAD);
+                return Err(bad_manifest());
             }
             d = load(root, &manifest)?;
             if d.get("book").and_then(Item::as_table).is_none() {
-                return Err(BAD);
+                return Err(bad_manifest());
             }
             if has(d.as_table(), id) {
-                return Err("结构 ID 重复");
+                return Err(tr!(
+                    "结构 ID 重复",
+                    "Duplicate structural ID",
+                    "構造 ID が重複しています"
+                ));
             }
             if d.get("book").and_then(|b| b.get("layout")).is_some() {
-                return Err("v2 书籍按章输出，请先移除 book.layout");
+                return Err(tr!(
+                    "v2 书籍按章输出，请先移除 book.layout",
+                    "v2 books use chapter pages. Remove book.layout first.",
+                    "v2 の書籍は章ごとに出力します。先に book.layout を削除してください"
+                ));
             }
             let r = d.as_table_mut();
             match self.kind {
@@ -388,10 +421,14 @@ impl Add {
                     } else if !r.contains_key("parts") {
                         r
                     } else {
-                        return Err(BAD);
+                        return Err(bad_manifest());
                     };
                     if parent.contains_key("source") {
-                        return Err("该 Part 由 Markdown 编排，请在 Part 文件中引入章");
+                        return Err(tr!(
+                            "该 Part 由 Markdown 编排，请在 Part 文件中引入章",
+                            "This part uses Markdown. Include chapters in the part file.",
+                            "この部は Markdown で構成されています。部のファイルで章を読み込んでください"
+                        ));
                     }
                     rows(parent, "chapters")?.push(t);
                 }
@@ -413,22 +450,30 @@ impl Add {
                     if self.kind == Appendix {
                         rows(r, "appendices")?.push(t)
                     } else {
-                        let ch = self.chapter.as_deref().ok_or("请指定 --chapter")?;
+                        let ch = self.chapter.as_deref().ok_or(tr!(
+                            "请指定 --chapter",
+                            "Specify --chapter",
+                            "--chapter を指定してください"
+                        ))?;
                         let parent = if r.contains_key("parts") {
                             rows(r, "parts")?
                                 .iter_mut()
                                 .find_map(|p| find(p, "chapters", ch).ok())
-                                .ok_or(BAD)?
+                                .ok_or_else(bad_manifest)?
                         } else {
                             find(r, "chapters", ch)?
                         };
                         if parent.contains_key("source") {
-                            return Err("该章由 Markdown 编排，请在章文件中写 H2 或引入节");
+                            return Err(tr!(
+                                "该章由 Markdown 编排，请在章文件中写 H2 或引入节",
+                                "This chapter uses Markdown. Add H2 headings or include sections in the chapter file.",
+                                "この章は Markdown で構成されています。章のファイルに H2 を書くか節を読み込んでください"
+                            ));
                         }
                         rows(parent, "sections")?.push(t)
                     }
                 }
-                _ => return Err(BAD),
+                _ => return Err(bad_manifest()),
             }
         }
         apply(root, files, Some((&manifest, d)), self.dry_run)

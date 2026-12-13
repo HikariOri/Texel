@@ -2,6 +2,7 @@
 
 use crate::lower::inline_text_with_labels;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use texel_core::tr;
 use texel_core::*;
 
 type EdgeKey = (String, String, String);
@@ -767,7 +768,13 @@ fn detect_depends_on_cycles(
         });
         let mut diag = Diagnostic::warning(
             "W0601",
-            format!("检测到显式 depends_on 依赖环：{}", members.join(" <-> ")),
+            tr!(
+                format,
+                "检测到显式 depends_on 依赖环：{}",
+                "Explicit depends_on cycle detected ({})",
+                "明示的な depends_on に循環があります（{}）",
+                members.join(" <-> ")
+            ),
             primary,
         );
         for extra in spans.into_iter().skip(1).take(16) {
@@ -823,14 +830,23 @@ pub fn query_local_graph(
     if !(1..=3).contains(&depth) {
         return Err(Box::new(Diagnostic::error(
             "E0002",
-            format!("局部图谱深度 depth 必须位于 1..=3（收到 {depth}）"),
+            tr!(
+                format,
+                "局部图谱深度 depth 必须位于 1..=3（收到 {depth}）",
+                "Local graph depth must be 1 to 3 (received {depth})",
+                "局所グラフの depth は 1～3 にしてください（指定値 {depth}）"
+            ),
             None,
         )));
     }
     if max_nodes == 0 {
         return Err(Box::new(Diagnostic::error(
             "E0002",
-            "局部图谱 max_nodes 必须大于 0",
+            tr!(
+                "局部图谱 max_nodes 必须大于 0",
+                "Local graph max_nodes must be positive",
+                "局所グラフの max_nodes は 0 より大きくしてください"
+            ),
             None,
         )));
     }
@@ -839,7 +855,12 @@ pub fn query_local_graph(
     if !nodes_by_id.contains_key(focus) {
         return Err(Box::new(Diagnostic::error(
             "E0201",
-            format!("图谱中不存在节点 ID：{focus}"),
+            tr!(
+                format,
+                "图谱中不存在节点 ID：{focus}",
+                "Graph node ID not found ({focus})",
+                "グラフにノード ID {focus} がありません"
+            ),
             None,
         )));
     }
@@ -940,7 +961,12 @@ pub fn query_backlinks(
     if !graph.nodes.iter().any(|n| n.id == target) {
         return Err(Box::new(Diagnostic::error(
             "E0201",
-            format!("图谱中不存在节点 ID：{target}"),
+            tr!(
+                format,
+                "图谱中不存在节点 ID：{target}",
+                "Graph node ID not found ({target})",
+                "グラフにノード ID {target} がありません"
+            ),
             None,
         )));
     }

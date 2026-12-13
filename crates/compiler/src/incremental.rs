@@ -46,13 +46,20 @@ pub fn load_parse_cache(project_root: &Path, key: &str) -> Option<ParseResult> {
     }
     let bytes = fs::read(&path).ok()?;
     let entry: ParseCacheEntry = serde_json::from_slice(&bytes).ok()?;
-    if entry.schema_version != PARSE_CACHE_SCHEMA || entry.key != key {
+    // Older entries may embed messages rendered under a different locale.
+    if entry.schema_version != PARSE_CACHE_SCHEMA
+        || entry.key != key
+        || !entry.result.diagnostics.is_empty()
+    {
         return None;
     }
     Some(entry.result)
 }
 
 pub fn save_parse_cache(project_root: &Path, key: &str, result: &ParseResult) {
+    if !result.diagnostics.is_empty() {
+        return;
+    }
     let rel = format!(".texel/cache/parse-{key}.json");
     let Ok(_) = ensure_safe_parent_dirs(project_root, &rel) else {
         return;

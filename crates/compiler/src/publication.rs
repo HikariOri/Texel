@@ -109,18 +109,30 @@ fn bad(msg: &str) -> Box<Diagnostic> {
 /// Accepts only quoted calendar dates (`YYYY-MM-DD`).
 fn check_date(date: Option<&String>) -> DiagResult<()> {
     if let Some(date) = date {
-        let d = date
-            .parse::<toml::value::Datetime>()
-            .map_err(|_| bad("日期格式应为 YYYY-MM-DD"))?;
+        let d = date.parse::<toml::value::Datetime>().map_err(|_| {
+            bad(tr!(
+                "日期格式应为 YYYY-MM-DD",
+                "Use YYYY-MM-DD for dates",
+                "日付は YYYY-MM-DD 形式にしてください"
+            ))
+        })?;
         if d.time.is_some() || d.offset.is_some() || d.date.is_none() || date.len() != 10 {
-            return Err(bad("日期格式应为 YYYY-MM-DD"));
+            return Err(bad(tr!(
+                "日期格式应为 YYYY-MM-DD",
+                "Use YYYY-MM-DD for dates",
+                "日付は YYYY-MM-DD 形式にしてください"
+            )));
         }
     }
     Ok(())
 }
 fn check_profile(p: &Profile) -> DiagResult<()> {
     if p.name.trim().is_empty() {
-        return Err(bad("profile.name 不能为空"));
+        return Err(bad(tr!(
+            "profile.name 不能为空",
+            "profile.name cannot be empty",
+            "profile.name は空にできません"
+        )));
     }
     for link in &p.links {
         let url = link.url.trim();
@@ -132,18 +144,32 @@ fn check_profile(p: &Profile) -> DiagResult<()> {
             || url != link.url
             || url.chars().any(char::is_control)
         {
-            return Err(bad(
+            return Err(bad(tr!(
                 "profile.links 需要非空 label，url 仅支持 https、http 或 mailto",
-            ));
+                "Each profile.links entry needs a nonempty label and an https, http or mailto URL",
+                "profile.links には空でない label と https、http、mailto のいずれかの URL が必要です"
+            )));
         }
     }
     Ok(())
 }
 fn decode<T: serde::de::DeserializeOwned>(v: Value) -> DiagResult<T> {
-    v.try_into().map_err(|_| bad("v2 清单字段不正确"))
+    v.try_into().map_err(|_| {
+        bad(tr!(
+            "v2 清单字段不正确",
+            "Invalid v2 manifest fields",
+            "v2 マニフェストのフィールドが無効です"
+        ))
+    })
 }
 fn parse<T: serde::de::DeserializeOwned>(raw: &str) -> DiagResult<T> {
-    toml::from_str(raw).map_err(|_| bad("无效的 v2 清单，请检查字段名和必填项"))
+    toml::from_str(raw).map_err(|_| {
+        bad(tr!(
+            "无效的 v2 清单，请检查字段名和必填项",
+            "Invalid v2 manifest. Check field names and required entries.",
+            "v2 マニフェストが無効です。フィールド名と必須項目を確認してください"
+        ))
+    })
 }
 pub fn is_v2(raw: &str) -> bool {
     toml::from_str::<Table>(raw)
@@ -172,7 +198,11 @@ pub fn output_path(raw: &str, s: &BuildSelection) -> DiagResult<String> {
     if (s.book.is_some() && (s.all_blogs || !s.articles.is_empty()))
         || (s.all_blogs && !s.articles.is_empty())
     {
-        return Err(bad("编译目标冲突"));
+        return Err(bad(tr!(
+            "编译目标冲突",
+            "Conflicting build targets",
+            "ビルド対象が競合しています"
+        )));
     }
     let t: Table = parse(raw)?;
     let path = if let Some(out) = &s.output {
@@ -195,12 +225,19 @@ pub fn output_path(raw: &str, s: &BuildSelection) -> DiagResult<String> {
         || paths_overlap(&path, ".texel")
         || paths_overlap(&path, ".git")
     {
-        return Err(bad("非法输出目录"));
+        return Err(bad(tr!(
+            "非法输出目录",
+            "Invalid output directory",
+            "出力ディレクトリが無効です"
+        )));
     }
     Ok(path)
 }
 fn config(t: &Table, r: &BuildRequest) -> DiagResult<Config> {
-    let mut c = parse_config(&toml::to_string(t).map_err(|_| bad("配置错误"))?)?;
+    let mut c = parse_config(
+        &toml::to_string(t)
+            .map_err(|_| bad(tr!("配置错误", "Invalid configuration", "設定が無効です")))?,
+    )?;
     if let Some(x) = &r.renderer_override {
         c.math.renderer = x.clone()
     }
@@ -257,7 +294,7 @@ fn work(
             t.entry(k)
                 .or_insert(Value::Table(Table::new()))
                 .as_table_mut()
-                .ok_or_else(|| bad("配置错误"))?
+                .ok_or_else(|| bad(tr!("配置错误", "Invalid configuration", "設定が無効です")))?
                 .extend(fields);
         }
     }
@@ -312,22 +349,49 @@ fn load(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
 fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     let sel = &r.selection;
     if sel.articles.iter().collect::<BTreeSet<_>>().len() != sel.articles.len() {
-        return Err(bad("文章重复选择"));
+        return Err(bad(tr!(
+            "文章重复选择",
+            "Article selected more than once",
+            "記事が重複して選択されています"
+        )));
     }
     let mut t: Table = parse(raw)?;
     if let Some(out) = t.get("project").and_then(|p| p.get("output")) {
-        validate_rel_posix_path(out.as_str().ok_or_else(|| bad("非法输出目录"))?).map_err(bad)?;
+        validate_rel_posix_path(out.as_str().ok_or_else(|| {
+            bad(tr!(
+                "非法输出目录",
+                "Invalid output directory",
+                "出力ディレクトリが無効です"
+            ))
+        })?)
+        .map_err(bad)?;
     }
     t.insert("schema_version".into(), Value::Integer(1));
     let p = t
         .get_mut("project")
         .and_then(Value::as_table_mut)
-        .ok_or_else(|| bad("缺少 project"))?;
-    let kind: String = decode(p.remove("kind").ok_or_else(|| bad("缺少 project.kind"))?)?;
+        .ok_or_else(|| {
+            bad(tr!(
+                "缺少 project",
+                "Missing project table",
+                "project テーブルがありません"
+            ))
+        })?;
+    let kind: String = decode(p.remove("kind").ok_or_else(|| {
+        bad(tr!(
+            "缺少 project.kind",
+            "Missing project.kind",
+            "project.kind がありません"
+        ))
+    })?)?;
     if let Some(v) = p.remove("id")
         && !v.as_str().is_some_and(valid_id)
     {
-        return Err(bad("project.id 无效"));
+        return Err(bad(tr!(
+            "project.id 无效",
+            "Invalid project.id",
+            "project.id が無効です"
+        )));
     }
     let desc = p
         .remove("description")
@@ -345,12 +409,20 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     let footer: Option<Footer> = t.remove("footer").map(decode).transpose()?;
     if let Some(p) = &profile {
         if kind == "book" {
-            return Err(bad("profile 只用于站点或博客首页，独立书不支持"));
+            return Err(bad(tr!(
+                "profile 只用于站点或博客首页，独立书不支持",
+                "profile applies only to site and blog homepages. Remove it from standalone books.",
+                "profile はサイトとブログのホームページ専用です。単独の書籍では使用できません"
+            )));
         }
         check_profile(p)?;
     }
     if footer.as_ref().is_some_and(|f| f.text.trim().is_empty()) {
-        return Err(bad("footer.text 不能为空"));
+        return Err(bad(tr!(
+            "footer.text 不能为空",
+            "footer.text cannot be empty",
+            "footer.text は空にできません"
+        )));
     }
     let mut books: Vec<Registration> = t
         .remove("books")
@@ -369,12 +441,24 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             });
         }
         "project" => (),
-        _ => return Err(bad("项目类型与清单不匹配")),
+        _ => {
+            return Err(bad(tr!(
+                "项目类型与清单不匹配",
+                "Project type does not match the manifest",
+                "プロジェクトの種類がマニフェストと一致しません"
+            )));
+        }
     }
     t.entry("math")
         .or_insert(Value::Table(Table::new()))
         .as_table_mut()
-        .ok_or_else(|| bad("无效数学配置"))?
+        .ok_or_else(|| {
+            bad(tr!(
+                "无效数学配置",
+                "Invalid math configuration",
+                "数式設定が無効です"
+            ))
+        })?
         .entry("font")
         .or_insert(Value::String("newcm".into()));
     let mut cfg = config(&t, r)?;
@@ -389,7 +473,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
     let mut works = Vec::new();
     let read = |name: &str| {
         if paths_overlap(&output, name) {
-            return Err(bad("输出与清单重叠"));
+            return Err(bad(tr!(
+                "输出与清单重叠",
+                "Output overlaps a manifest",
+                "出力先がマニフェストと重複しています"
+            )));
         }
         read_safe_utf8(&r.project_root, canon, name)
     };
@@ -403,7 +491,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         if let (Some(d), Some(u)) = (&i.date, &i.updated)
             && u < d
         {
-            return Err(bad("book.updated 不得早于 book.date"));
+            return Err(bad(tr!(
+                "book.updated 不得早于 book.date",
+                "book.updated cannot precede book.date",
+                "book.updated に book.date より前の日付は指定できません"
+            )));
         }
         if b.schema_version != 2
             || (kind == "project" && reg.id != i.id)
@@ -412,7 +504,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 .iter()
                 .any(|p| matches!(p.id.as_str(), BODY_PART | POST_PART | BACK_PART))
         {
-            return Err(bad("书籍 ID 或章节层级冲突"));
+            return Err(bad(tr!(
+                "书籍 ID 或章节层级冲突",
+                "Conflicting book ID or chapter hierarchy",
+                "書籍 ID または章の階層が競合しています"
+            )));
         }
         let mut inputs = b.parts;
         if !b.chapters.is_empty() {
@@ -472,7 +568,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         let mut b: Posts = parse(&source.text)
             .map_err(|d| ManifestKind::Blog.explain(&reg.path, &source.text, d))?;
         if b.schema_version != 2 {
-            return Err(bad("blog.toml 需要 v2"));
+            return Err(bad(tr!(
+                "blog.toml 需要 v2",
+                "blog.toml requires v2",
+                "blog.toml には v2 が必要です"
+            )));
         }
         collection = b.blog.collection;
         home.blog_title = b.blog.title.clone();
@@ -526,11 +626,19 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             || !ids.insert(&m.id)
             || m.title.trim().is_empty()
         {
-            return Err(bad("作品 ID 无效、重复或标题为空"));
+            return Err(bad(tr!(
+                "作品 ID 无效、重复或标题为空",
+                "Invalid or duplicate work ID, or empty title",
+                "作品 ID が無効か重複しているか、タイトルが空です"
+            )));
         }
         for path in &w.outlines.part_paths {
             if !sources.insert(path.to_lowercase()) {
-                return Err(bad("Part 源文件重复"));
+                return Err(bad(tr!(
+                    "Part 源文件重复",
+                    "Duplicate part source file",
+                    "部のソースファイルが重複しています"
+                )));
             }
         }
         for sec in w
@@ -541,7 +649,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             .flat_map(|c| &c.sections)
         {
             if !sources.insert(sec.source.to_lowercase()) {
-                return Err(bad("作品源文件重复"));
+                return Err(bad(tr!(
+                    "作品源文件重复",
+                    "Duplicate work source file",
+                    "作品のソースファイルが重複しています"
+                )));
             }
         }
     }
@@ -554,7 +666,11 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             .iter()
             .any(|id| !works.iter().any(|w| w.meta.article && w.meta.id == *id))
     {
-        return Err(bad("找不到所选作品"));
+        return Err(bad(tr!(
+            "找不到所选作品",
+            "Selected work not found",
+            "選択した作品が見つかりません"
+        )));
     }
     let landing = if sel.full() {
         kind == "project" || (kind == "blog" && (collection || works.len() != 1))
@@ -590,7 +706,11 @@ fn image(
     if let Some(p) = path {
         validate_rel_posix_path(p).map_err(bad)?;
         if paths_overlap(output, p) {
-            return Err(bad("输出与图片重叠"));
+            return Err(bad(tr!(
+                "输出与图片重叠",
+                "Output overlaps an image",
+                "出力先が画像と重複しています"
+            )));
         }
         *p = store.load_image(
             &r.project_root,
@@ -605,7 +725,13 @@ fn image(
 fn json<T: Serialize>(path: &str, v: &T) -> DiagResult<Artifact> {
     Ok(Artifact {
         path: path.into(),
-        bytes: to_pretty_json_bytes(v).map_err(|_| bad("序列化失败"))?,
+        bytes: to_pretty_json_bytes(v).map_err(|_| {
+            bad(tr!(
+                "序列化失败",
+                "Serialization failed",
+                "シリアライズに失敗しました"
+            ))
+        })?,
     })
 }
 fn scoped<T: Clone>(map: &BTreeMap<String, T>, prefix: &str) -> BTreeMap<String, T> {

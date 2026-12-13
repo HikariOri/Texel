@@ -1,3 +1,4 @@
+use crate::tr;
 use crate::{
     BUILTIN_ENV_ATTRS, CONTAINERS, DiagResult, Diagnostic, ENVIRONMENTS, PROVABLE_ENVIRONMENTS,
     RESERVED_ENV_NAMES, SourceSpan, default_numbered, env_label, valid_attr_name, valid_env_name,
@@ -534,12 +535,18 @@ impl NumberingConfig {
         envs: &BTreeMap<String, EnvironmentConfig>,
     ) -> DiagResult<BTreeMap<String, CounterConfig>> {
         if self.part != "roman" && self.part != "arabic" {
-            return Err(numbering_error(
+            return Err(numbering_error(tr!(
                 "numbering.part 必须为 \"roman\" 或 \"arabic\"",
-            ));
+                "numbering.part must be \"roman\" or \"arabic\"",
+                "numbering.part は \"roman\" または \"arabic\" にしてください"
+            )));
         }
         if self.chapter != "global" {
-            return Err(numbering_error("v1 仅支持 numbering.chapter = \"global\""));
+            return Err(numbering_error(tr!(
+                "v1 仅支持 numbering.chapter = \"global\"",
+                "v1 only supports numbering.chapter = \"global\"",
+                "v1 で使用できるのは numbering.chapter = \"global\" のみです"
+            )));
         }
         let mut merged = Self::default_counters();
         for (name, cfg) in &self.counters {
@@ -548,15 +555,21 @@ impl NumberingConfig {
         let mut seen_members: BTreeMap<String, String> = BTreeMap::new();
         for (name, cfg) in &merged {
             if cfg.members.is_empty() {
-                return Err(numbering_error(&format!(
-                    "counter {name} 的 members 不能为空"
+                return Err(numbering_error(&tr!(
+                    format,
+                    "counter {name} 的 members 不能为空",
+                    "Counter {name} requires at least one member",
+                    "カウンター {name} の members は空にできません"
                 )));
             }
             validate_counter_format(name, cfg.scope, &cfg.format)?;
             for member in &cfg.members {
                 if let Some(prev) = seen_members.insert(member.clone(), name.clone()) {
-                    return Err(numbering_error(&format!(
-                        "成员 {member} 在 counter {prev} 与 {name} 中重复注册"
+                    return Err(numbering_error(&tr!(
+                        format,
+                        "成员 {member} 在 counter {prev} 与 {name} 中重复注册",
+                        "Member {member} is registered in both {prev} and {name}",
+                        "メンバー {member} が {prev} と {name} の両方に登録されています"
                     )));
                 }
             }
@@ -565,14 +578,20 @@ impl NumberingConfig {
             let existing_counter = seen_members.get(env_name).cloned();
             if let Some(target_counter) = &env_cfg.counter {
                 if !merged.contains_key(target_counter) {
-                    return Err(numbering_error(&format!(
-                        "自定义环境 {env_name} 引用了不存在的 counter：{target_counter}"
+                    return Err(numbering_error(&tr!(
+                        format,
+                        "自定义环境 {env_name} 引用了不存在的 counter：{target_counter}",
+                        "Custom environment {env_name} refers to an undefined counter {target_counter}",
+                        "カスタム環境 {env_name} が未定義のカウンター {target_counter} を参照しています"
                     )));
                 }
                 if let Some(prev) = &existing_counter {
                     if prev != target_counter {
-                        return Err(numbering_error(&format!(
-                            "自定义环境 {env_name} 在 counter {prev} 的 members 与自身 counter=\"{target_counter}\" 声明不一致"
+                        return Err(numbering_error(&tr!(
+                            format,
+                            "自定义环境 {env_name} 在 counter {prev} 的 members 与自身 counter=\"{target_counter}\" 声明不一致",
+                            "Custom environment {env_name} belongs to {prev} but declares counter=\"{target_counter}\"",
+                            "カスタム環境 {env_name} は {prev} に属していますが、counter=\"{target_counter}\" と宣言されています"
                         )));
                     }
                 } else {
@@ -582,8 +601,11 @@ impl NumberingConfig {
                     seen_members.insert(env_name.clone(), target_counter.clone());
                 }
             } else if env_cfg.numbered == Some(true) && existing_counter.is_none() {
-                return Err(numbering_error(&format!(
-                    "自定义环境 {env_name} 启用了 numbered=true，但未指定有效 counter 或加入任何 counter.members"
+                return Err(numbering_error(&tr!(
+                    format,
+                    "自定义环境 {env_name} 启用了 numbered=true，但未指定有效 counter 或加入任何 counter.members",
+                    "Custom environment {env_name} has numbered=true. Specify a valid counter or add it to counter.members.",
+                    "カスタム環境 {env_name} に numbered=true が設定されています。有効な counter を指定するか counter.members に追加してください"
                 )));
             }
         }
@@ -603,8 +625,11 @@ fn validate_counter_format(name: &str, scope: CounterScope, format: &str) -> Dia
             b'{' => {
                 let start = i + 1;
                 let Some(close) = format[start..].find('}') else {
-                    return Err(numbering_error(&format!(
-                        "counter {name} 的 format 花括号未闭合"
+                    return Err(numbering_error(&tr!(
+                        format,
+                        "counter {name} 的 format 花括号未闭合",
+                        "Unclosed brace in the format for counter {name}",
+                        "カウンター {name} の format に閉じていない波括弧があります"
                     )));
                 };
                 let token = &format[start..start + close];
@@ -614,24 +639,33 @@ fn validate_counter_format(name: &str, scope: CounterScope, format: &str) -> Dia
                     "chapter" => has_chapter = true,
                     "section" => has_section = true,
                     _ => {
-                        return Err(numbering_error(&format!(
-                            "counter {name} 的 format 包含非法占位符 {{{token}}}"
+                        return Err(numbering_error(&tr!(
+                            format,
+                            "counter {name} 的 format 包含非法占位符 {{{token}}}",
+                            "Invalid placeholder {{{token}}} in the format for counter {name}",
+                            "カウンター {name} の format に無効なプレースホルダー {{{token}}} があります"
                         )));
                     }
                 }
                 i = start + close + 1;
             }
             b'}' => {
-                return Err(numbering_error(&format!(
-                    "counter {name} 的 format 包含多余的右花括号"
+                return Err(numbering_error(&tr!(
+                    format,
+                    "counter {name} 的 format 包含多余的右花括号",
+                    "Extra closing brace in the format for counter {name}",
+                    "カウンター {name} の format に余分な閉じ波括弧があります"
                 )));
             }
             _ => i += 1,
         }
     }
     if !has_n {
-        return Err(numbering_error(&format!(
-            "counter {name} 的 format 必须包含 {{n}}"
+        return Err(numbering_error(&tr!(
+            format,
+            "counter {name} 的 format 必须包含 {{n}}",
+            "The format for counter {name} must contain {{n}}",
+            "カウンター {name} の format には {{n}} が必要です"
         )));
     }
     let scope_ok = match scope {
@@ -641,8 +675,11 @@ fn validate_counter_format(name: &str, scope: CounterScope, format: &str) -> Dia
         CounterScope::Section => has_chapter && has_section,
     };
     if !scope_ok {
-        return Err(numbering_error(&format!(
-            "counter {name} 的 format \"{format}\" 缺少对应 scope 所需的层级占位符"
+        return Err(numbering_error(&tr!(
+            format,
+            "counter {name} 的 format \"{format}\" 缺少对应 scope 所需的层级占位符",
+            "Counter {name} format \"{format}\" lacks a hierarchy placeholder required by its scope",
+            "カウンター {name} の format \"{format}\" に scope が要求する階層のプレースホルダーがありません"
         )));
     }
     Ok(())
@@ -735,37 +772,68 @@ fn numbering_error(message: &str) -> Box<Diagnostic> {
 /// assert_eq!(parse_config("unknown = true").unwrap_err().code, "E0002");
 /// ```
 pub fn parse_config(text: &str) -> DiagResult<Config> {
-    let value: toml::Value =
-        toml::from_str(text).map_err(|_| config_error("texel.toml", "无效 TOML 配置"))?;
-    let config: Config = value
-        .try_into()
-        .map_err(|_| config_error("texel.toml", "未知键、类型错误或缺少必填配置"))?;
+    let value: toml::Value = toml::from_str(text).map_err(|_| {
+        config_error(
+            "texel.toml",
+            tr!(
+                "无效 TOML 配置",
+                "Invalid TOML configuration",
+                "無効な TOML 設定です"
+            ),
+        )
+    })?;
+    let config: Config = value.try_into().map_err(|_| {
+        config_error(
+            "texel.toml",
+            tr!(
+                "未知键、类型错误或缺少必填配置",
+                "Unknown key, wrong type or missing required setting",
+                "未知のキー、型の誤り、または必須設定の不足があります"
+            ),
+        )
+    })?;
     if config.schema_version != 1
         || config.project.title.trim().is_empty()
         || config.project.language.trim().is_empty()
     {
         return Err(config_error(
             "texel.toml",
-            "schema_version 必须为 1，标题和语言不能为空",
+            tr!(
+                "schema_version 必须为 1，标题和语言不能为空",
+                "schema_version must be 1 and title and language must be nonempty",
+                "schema_version は 1 にし、title と language に空でない値を指定してください"
+            ),
         ));
     }
     if let Err(reason) = validate_rel_posix_path(&config.project.output) {
         return Err(config_error(
             "texel.toml",
-            &format!("project.output 非法：{reason}"),
+            &tr!(
+                format,
+                "project.output 非法：{reason}",
+                "Invalid project.output ({reason})",
+                "project.output が無効です（{reason}）"
+            ),
         ));
     }
     if config.math.renderer != "katex" && config.math.renderer != "mathjax" {
         return Err(config_error(
             "texel.toml",
-            "未知 math.renderer（仅支持 katex 或 mathjax）",
+            tr!(
+                "未知 math.renderer（仅支持 katex 或 mathjax）",
+                "Unknown math.renderer. Use katex or mathjax.",
+                "未知の math.renderer です。katex または mathjax を指定してください"
+            ),
         ));
     }
     if !is_supported_theme(&config.theme.name) {
         return Err(Box::new(Diagnostic::error(
             "E0001",
-            format!(
+            tr!(
+                format,
                 "不支持的主题：{}（内置主题：{}）",
+                "Unsupported theme {} (built-in themes include {})",
+                "未対応のテーマ {} です（組み込みテーマは {}）",
                 config.theme.name,
                 BUILTIN_THEMES.join(" / ")
             ),
@@ -776,13 +844,23 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
         if let Err(reason) = validate_rel_posix_path(bib) {
             return Err(config_error(
                 "texel.toml",
-                &format!("bibliography.sources 路径非法（{bib}）：{reason}"),
+                &tr!(
+                    format,
+                    "bibliography.sources 路径非法（{bib}）：{reason}",
+                    "Invalid bibliography.sources path {bib} ({reason})",
+                    "bibliography.sources のパス {bib} が無効です（{reason}）"
+                ),
             ));
         }
         if !bib.ends_with(".bib") {
             return Err(config_error(
                 "texel.toml",
-                &format!("bibliography.sources 目前仅支持 .bib 文件：{bib}"),
+                &tr!(
+                    format,
+                    "bibliography.sources 目前仅支持 .bib 文件：{bib}",
+                    "bibliography.sources only supports .bib files ({bib})",
+                    "bibliography.sources では .bib ファイルのみ使用できます（{bib}）"
+                ),
             ));
         }
     }
@@ -792,13 +870,22 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
         if let Err(reason) = validate_rel_posix_path(style) {
             return Err(config_error(
                 "texel.toml",
-                &format!("bibliography.style 非法：{reason}"),
+                &tr!(
+                    format,
+                    "bibliography.style 非法：{reason}",
+                    "Invalid bibliography.style ({reason})",
+                    "bibliography.style が無効です（{reason}）"
+                ),
             ));
         }
         if !style.ends_with(".csl") {
             return Err(config_error(
                 "texel.toml",
-                "bibliography.style 必须为内置样式名（gb-t-7714-2015-numeric/apa/ieee）或相对 .csl 文件路径",
+                tr!(
+                    "bibliography.style 必须为内置样式名（gb-t-7714-2015-numeric/apa/ieee）或相对 .csl 文件路径",
+                    "Use a built-in bibliography.style (gb-t-7714-2015-numeric/apa/ieee) or a relative .csl path",
+                    "bibliography.style には組み込みスタイル（gb-t-7714-2015-numeric/apa/ieee）または .csl の相対パスを指定してください"
+                ),
             ));
         }
     }
@@ -810,11 +897,22 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
     {
         return Err(config_error(
             "texel.toml",
-            "宏名称必须为无反斜杠 ASCII 字母",
+            tr!(
+                "宏名称必须为无反斜杠 ASCII 字母",
+                "Macro names must contain only ASCII letters without a backslash",
+                "マクロ名にはバックスラッシュを付けず、ASCII 英字のみを使用してください"
+            ),
         ));
     }
     if config.notebook.python.trim().is_empty() {
-        return Err(config_error("texel.toml", "notebook.python 不能为空"));
+        return Err(config_error(
+            "texel.toml",
+            tr!(
+                "notebook.python 不能为空",
+                "notebook.python cannot be empty",
+                "notebook.python は空にできません"
+            ),
+        ));
     }
     if config.notebook.kernel_name.is_empty()
         || !config
@@ -823,33 +921,58 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
     {
-        return Err(config_error("texel.toml", "notebook.kernel_name 非法"));
+        return Err(config_error(
+            "texel.toml",
+            tr!(
+                "notebook.kernel_name 非法",
+                "Invalid notebook.kernel_name",
+                "notebook.kernel_name が無効です"
+            ),
+        ));
     }
     if config.notebook.timeout_sec == 0 || config.notebook.total_timeout_sec == 0 {
         return Err(config_error(
             "texel.toml",
-            "notebook.timeout_sec 与 total_timeout_sec 必须大于 0",
+            tr!(
+                "notebook.timeout_sec 与 total_timeout_sec 必须大于 0",
+                "notebook.timeout_sec and total_timeout_sec must be positive",
+                "notebook.timeout_sec と total_timeout_sec は 0 より大きくしてください"
+            ),
         ));
     }
     for inp in &config.notebook.inputs {
         if let Err(reason) = validate_rel_posix_path(inp) {
             return Err(config_error(
                 "texel.toml",
-                &format!("notebook.inputs 路径非法（{inp}）：{reason}"),
+                &tr!(
+                    format,
+                    "notebook.inputs 路径非法（{inp}）：{reason}",
+                    "Invalid notebook.inputs path {inp} ({reason})",
+                    "notebook.inputs のパス {inp} が無効です（{reason}）"
+                ),
             ));
         }
     }
     if config.graph.max_local_nodes == 0 {
         return Err(config_error(
             "texel.toml",
-            "graph.max_local_nodes 必须大于 0",
+            tr!(
+                "graph.max_local_nodes 必须大于 0",
+                "graph.max_local_nodes must be positive",
+                "graph.max_local_nodes は 0 より大きくしてください"
+            ),
         ));
     }
     for (env_name, env_cfg) in &config.environments {
         if !valid_env_name(env_name) {
             return Err(config_error(
                 "texel.toml",
-                &format!("自定义环境名称非法（须为小写 ASCII 字母/数字/连字符）：{env_name}"),
+                &tr!(
+                    format,
+                    "自定义环境名称非法（须为小写 ASCII 字母/数字/连字符）：{env_name}",
+                    "Invalid custom environment name {env_name}. Use lowercase ASCII letters, digits and hyphens.",
+                    "カスタム環境名 {env_name} が無効です。ASCII 小文字、数字、ハイフンを使用してください"
+                ),
             ));
         }
         if ENVIRONMENTS.contains(&env_name.as_str())
@@ -858,13 +981,23 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
         {
             return Err(config_error(
                 "texel.toml",
-                &format!("自定义环境名称与内置环境、容器或保留类型冲突：{env_name}"),
+                &tr!(
+                    format,
+                    "自定义环境名称与内置环境、容器或保留类型冲突：{env_name}",
+                    "Custom environment {env_name} conflicts with a built-in environment, container or reserved type",
+                    "カスタム環境 {env_name} は組み込み環境、コンテナ、予約型のいずれかと競合しています"
+                ),
             ));
         }
         if env_cfg.title.trim().is_empty() {
             return Err(config_error(
                 "texel.toml",
-                &format!("自定义环境 {env_name} 的 title 不能为空"),
+                &tr!(
+                    format,
+                    "自定义环境 {env_name} 的 title 不能为空",
+                    "Custom environment {env_name} requires a nonempty title",
+                    "カスタム環境 {env_name} の title は空にできません"
+                ),
             ));
         }
         if let Some(style) = &env_cfg.style
@@ -872,20 +1005,35 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
         {
             return Err(config_error(
                 "texel.toml",
-                &format!("自定义环境 {env_name} 的 style 必须为安全 CSS class token：{style}"),
+                &tr!(
+                    format,
+                    "自定义环境 {env_name} 的 style 必须为安全 CSS class token：{style}",
+                    "Custom environment {env_name} requires a safe CSS class name for style ({style})",
+                    "カスタム環境 {env_name} の style には安全な CSS クラス名が必要です（{style}）"
+                ),
             ));
         }
         for attr_name in env_cfg.attributes.keys() {
             if !valid_attr_name(attr_name) {
                 return Err(config_error(
                     "texel.toml",
-                    &format!("自定义环境 {env_name} 的属性名非法：{attr_name}"),
+                    &tr!(
+                        format,
+                        "自定义环境 {env_name} 的属性名非法：{attr_name}",
+                        "Invalid attribute name {attr_name} in custom environment {env_name}",
+                        "カスタム環境 {env_name} の属性名 {attr_name} が無効です"
+                    ),
                 ));
             }
             if BUILTIN_ENV_ATTRS.contains(&attr_name.as_str()) {
                 return Err(config_error(
                     "texel.toml",
-                    &format!("自定义环境 {env_name} 的属性名与内置属性冲突：{attr_name}"),
+                    &tr!(
+                        format,
+                        "自定义环境 {env_name} 的属性名与内置属性冲突：{attr_name}",
+                        "Attribute {attr_name} in custom environment {env_name} conflicts with a built-in attribute",
+                        "カスタム環境 {env_name} の属性 {attr_name} が組み込み属性と競合しています"
+                    ),
                 ));
             }
         }
@@ -899,8 +1047,16 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
 /// # Errors
 /// Returns `E0002` on malformed TOML, unexpected fields or an invalid outline.
 pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
-    let book: BookConfig = toml::from_str(text)
-        .map_err(|_| config_error("book.toml", "未知键、无效 TOML 或缺少必填书籍配置"))?;
+    let book: BookConfig = toml::from_str(text).map_err(|_| {
+        config_error(
+            "book.toml",
+            tr!(
+                "未知键、无效 TOML 或缺少必填书籍配置",
+                "Unknown key, invalid TOML or missing required book setting",
+                "未知のキー、無効な TOML、または書籍の必須設定の不足があります"
+            ),
+        )
+    })?;
     validate_book(&book)?;
     Ok(book)
 }
@@ -910,7 +1066,14 @@ pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
 /// Returns `E0002` for invalid structure, IDs, titles or conflicting source paths.
 pub fn validate_book(book: &BookConfig) -> DiagResult<()> {
     if book.schema_version != 1 {
-        return Err(config_error("book.toml", "schema_version 必须为 1"));
+        return Err(config_error(
+            "book.toml",
+            tr!(
+                "schema_version 必须为 1",
+                "schema_version must be 1",
+                "schema_version は 1 にしてください"
+            ),
+        ));
     }
     if book.parts.is_empty()
         || book
@@ -918,46 +1081,83 @@ pub fn validate_book(book: &BookConfig) -> DiagResult<()> {
             .iter()
             .any(|p| p.chapters.is_empty() || p.chapters.iter().any(|c| c.sections.is_empty()))
     {
-        return Err(config_error("book.toml", "Part、Chapter、Section 不能为空"));
+        return Err(config_error(
+            "book.toml",
+            tr!(
+                "Part、Chapter、Section 不能为空",
+                "Part, Chapter and Section lists cannot be empty",
+                "Part、Chapter、Section のリストは空にできません"
+            ),
+        ));
     }
 
     let mut ids = BTreeSet::new();
     let mut sources_lower: BTreeMap<String, String> = BTreeMap::new();
     for p in &book.parts {
         if !valid_id(&p.id) || !ids.insert(p.id.clone()) || p.title.trim().is_empty() {
-            return Err(config_error("book.toml", "Part ID 无效或重复，或标题为空"));
+            return Err(config_error(
+                "book.toml",
+                tr!(
+                    "Part ID 无效或重复，或标题为空",
+                    "Invalid or duplicate part ID, or empty title",
+                    "部の ID が無効か重複しているか、タイトルが空です"
+                ),
+            ));
         }
         for c in &p.chapters {
             if !valid_id(&c.id) || !ids.insert(c.id.clone()) || c.title.trim().is_empty() {
                 return Err(config_error(
                     "book.toml",
-                    "Chapter ID 无效或重复，或标题为空",
+                    tr!(
+                        "Chapter ID 无效或重复，或标题为空",
+                        "Invalid or duplicate chapter ID, or empty title",
+                        "章の ID が無効か重複しているか、タイトルが空です"
+                    ),
                 ));
             }
             for s in &c.sections {
                 if !valid_id(&s.id) || !ids.insert(s.id.clone()) || s.title.trim().is_empty() {
                     return Err(config_error(
                         "book.toml",
-                        "Section ID 无效或重复，或标题为空",
+                        tr!(
+                            "Section ID 无效或重复，或标题为空",
+                            "Invalid or duplicate section ID, or empty title",
+                            "節の ID が無効か重複しているか、タイトルが空です"
+                        ),
                     ));
                 }
                 if let Err(reason) = validate_rel_posix_path(&s.source) {
                     return Err(config_error(
                         "book.toml",
-                        &format!("section.source 路径非法：{reason}"),
+                        &tr!(
+                            format,
+                            "section.source 路径非法：{reason}",
+                            "Invalid section.source path ({reason})",
+                            "section.source のパスが無効です（{reason}）"
+                        ),
                     ));
                 }
                 if !s.source.ends_with(".md") && !s.source.ends_with(".ipynb") {
                     return Err(config_error(
                         "book.toml",
-                        "section.source 必须为 .md 或 .ipynb 文件",
+                        tr!(
+                            "section.source 必须为 .md 或 .ipynb 文件",
+                            "section.source must point to a .md or .ipynb file",
+                            "section.source には .md または .ipynb ファイルを指定してください"
+                        ),
                     ));
                 }
                 let lowered = s.source.to_lowercase();
                 if let Some(prev) = sources_lower.insert(lowered, s.source.clone()) {
                     return Err(config_error(
                         "book.toml",
-                        &format!("源文件路径重复或存在大小写碰撞：{prev} 与 {}", s.source),
+                        &tr!(
+                            format,
+                            "源文件路径重复或存在大小写碰撞：{prev} 与 {}",
+                            "Duplicate or case-conflicting source paths {prev} and {}",
+                            "ソースパス {prev} と {} は同一か、大文字と小文字のみが異なります",
+                            s.source
+                        ),
                     ));
                 }
             }

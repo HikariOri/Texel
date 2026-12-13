@@ -11,6 +11,7 @@ use hayagriva::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use texel_core::tr;
 use texel_core::*;
 use texel_parser::citations::{ParsedCitationItem, ParsedLocatorKind, parse_citation};
 
@@ -166,7 +167,13 @@ pub fn resolve_bibliography(
                 let Some(entry) = library.get(&item.key) else {
                     diagnostics.push(Diagnostic::error(
                         "E0401",
-                        format!("找不到参考文献条目：{}", item.key),
+                        tr!(
+                            format,
+                            "找不到参考文献条目：{}",
+                            "Bibliography entry not found ({})",
+                            "参考文献の項目が見つかりません（{}）",
+                            item.key
+                        ),
                         Some(occ.span.clone()),
                     ));
                     occ_ok = false;
@@ -271,7 +278,12 @@ fn load_bib_library(
             if !seen_keys.insert(key.clone()) {
                 diags.push(Diagnostic::error(
                     "E0402",
-                    format!("BibTeX 文献 key 重复：{key}"),
+                    tr!(
+                        format,
+                        "BibTeX 文献 key 重复：{key}",
+                        "Duplicate BibTeX key {key}",
+                        "BibTeX キー {key} が重複しています"
+                    ),
                     Some(SourceSpan::new(src, 0, 0)),
                 ));
             }
@@ -289,7 +301,13 @@ fn load_bib_library(
     from_biblatex_str(&combined).map_err(|errs| {
         vec![Diagnostic::error(
             "E0002",
-            format!("BibTeX 解析失败（{} 处语法错误）", errs.len()),
+            tr!(
+                format,
+                "BibTeX 解析失败（{} 处语法错误）",
+                "Cannot parse BibTeX (syntax error at {})",
+                "BibTeX を解析できません（{} で構文エラー）",
+                errs.len()
+            ),
             sources.first().map(|s| SourceSpan::new(s, 0, 0)),
         )]
     })
@@ -350,7 +368,12 @@ fn load_csl_style(
             Style::from_xml(&xml).map_err(|_| {
                 Box::new(Diagnostic::error(
                     "E0002",
-                    format!("CSL 样式文件解析失败：{rel_path}"),
+                    tr!(
+                        format,
+                        "CSL 样式文件解析失败：{rel_path}",
+                        "Cannot parse CSL style file {rel_path}",
+                        "CSL スタイルファイル {rel_path} を解析できません"
+                    ),
                     Some(SourceSpan::new(rel_path, 0, 0)),
                 ))
             })?
@@ -360,7 +383,11 @@ fn load_csl_style(
         Style::Independent(ind) => Ok(ind),
         Style::Dependent(_) => Err(Box::new(Diagnostic::error(
             "E0002",
-            "暂不支持依赖型（dependent）CSL 样式，请提供独立 CSL 文件",
+            tr!(
+                "暂不支持依赖型（dependent）CSL 样式，请提供独立 CSL 文件",
+                "Dependent CSL styles are unsupported. Provide an independent CSL file.",
+                "依存型の CSL スタイルには対応していません。独立した CSL ファイルを指定してください"
+            ),
             Some(SourceSpan::new("texel.toml", 0, 0)),
         ))),
     }
@@ -381,7 +408,11 @@ fn collect_section_cites(
                 if explicit_bibs.contains_key(scope_key) {
                     diagnostics.push(Diagnostic::error(
                         "E0103",
-                        "同一 bibliography 作用域内最多允许一处显式 ::: bibliography 块",
+                        tr!(
+                            "同一 bibliography 作用域内最多允许一处显式 ::: bibliography 块",
+                            "Only one explicit ::: bibliography block is allowed per bibliography scope",
+                            "同じ参考文献の範囲に明示できる ::: bibliography ブロックは 1 つだけです"
+                        ),
                         Some(block.meta.span.clone()),
                     ));
                 } else {

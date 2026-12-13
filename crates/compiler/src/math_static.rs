@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
+use texel_core::tr;
 use texel_core::*;
 
 const MATH_CACHE_SCHEMA: u32 = 2;
@@ -107,7 +108,11 @@ pub fn precompile_book_math(
     let Some(worker_path) = locate_math_worker(project_root) else {
         return Err(vec![Diagnostic::error(
             "E0002",
-            "静态数学模式（math.mode = \"static\"）缺少本地公式 worker（workers/math/render_math.mjs）；请确认其存在或设置 TEXEL_MATH_WORKER，或改用 --math-mode dynamic",
+            tr!(
+                "静态数学模式（math.mode = \"static\"）缺少本地公式 worker（workers/math/render_math.mjs）；请确认其存在或设置 TEXEL_MATH_WORKER，或改用 --math-mode dynamic",
+                "Static math requires workers/math/render_math.mjs. Check the file, set TEXEL_MATH_WORKER or use --math-mode dynamic.",
+                "静的数式には workers/math/render_math.mjs が必要です。ファイルを確認するか、TEXEL_MATH_WORKER を設定するか、--math-mode dynamic を使用してください"
+            ),
             None,
         )]);
     };
@@ -132,7 +137,11 @@ pub fn precompile_book_math(
     if resp.schema_version != 1 {
         return Err(vec![Diagnostic::error(
             "E0501",
-            "静态数学 worker 返回不支持的 schema_version",
+            tr!(
+                "静态数学 worker 返回不支持的 schema_version",
+                "Static math worker returned an unsupported schema_version",
+                "静的数式ワーカーが未対応の schema_version を返しました"
+            ),
             None,
         )]);
     }
@@ -142,8 +151,11 @@ pub fn precompile_book_math(
         let Some(item_res) = resp.results.get(key) else {
             diags.push(Diagnostic::error(
                 "E0501",
-                format!(
+                tr!(
+                    format,
                     "静态数学 worker 缺少公式渲染结果（{}）",
+                    "Missing result from static math worker ({})",
+                    "静的数式ワーカーの結果がありません（{}）",
                     config.math.renderer
                 ),
                 Some(occ.span.clone()),
@@ -151,10 +163,20 @@ pub fn precompile_book_math(
             continue;
         };
         if !item_res.ok {
-            let reason = item_res.error.as_deref().unwrap_or("未知 TeX 渲染错误");
+            let reason = item_res.error.as_deref().unwrap_or(tr!(
+                "未知 TeX 渲染错误",
+                "Unknown TeX rendering error",
+                "不明な TeX 描画エラーです"
+            ));
             diags.push(Diagnostic::error(
                 "E0501",
-                format!("静态数学渲染失败（{}）：{reason}", config.math.renderer),
+                tr!(
+                    format,
+                    "静态数学渲染失败（{}）：{reason}",
+                    "Static math rendering failed for {} ({reason})",
+                    "静的数式 {} の描画に失敗しました（{reason}）",
+                    config.math.renderer
+                ),
                 Some(occ.span.clone()),
             ));
             continue;
@@ -162,7 +184,13 @@ pub fn precompile_book_math(
         let Some(raw_html) = item_res.html.as_deref() else {
             diags.push(Diagnostic::error(
                 "E0501",
-                format!("静态数学 worker 返回空内容（{}）", config.math.renderer),
+                tr!(
+                    format,
+                    "静态数学 worker 返回空内容（{}）",
+                    "Static math worker returned empty output ({})",
+                    "静的数式ワーカーの出力が空です（{}）",
+                    config.math.renderer
+                ),
                 Some(occ.span.clone()),
             ));
             continue;
@@ -194,7 +222,11 @@ fn validate_fragment(renderer: &str, raw: &str, span: &SourceSpan) -> DiagResult
         if !trimmed.starts_with("<svg") || !trimmed.ends_with("</svg>") {
             return Err(Box::new(Diagnostic::error(
                 "E0501",
-                "MathJax 静态输出不是有效的独立 <svg> 片段",
+                tr!(
+                    "MathJax 静态输出不是有效的独立 <svg> 片段",
+                    "Static MathJax output is not a valid standalone <svg> fragment",
+                    "MathJax の静的出力が有効な独立した <svg> 断片ではありません"
+                ),
                 Some(span.clone()),
             )));
         }
@@ -209,7 +241,11 @@ fn validate_fragment(renderer: &str, raw: &str, span: &SourceSpan) -> DiagResult
         {
             return Err(Box::new(Diagnostic::error(
                 "E0501",
-                "KaTeX 静态输出未通过安全检查",
+                tr!(
+                    "KaTeX 静态输出未通过安全检查",
+                    "Static KaTeX output failed the safety check",
+                    "KaTeX の静的出力が安全性チェックに失敗しました"
+                ),
                 Some(span.clone()),
             )));
         }
@@ -248,7 +284,11 @@ fn invoke_node_worker(
     let payload = serde_json::to_vec(req).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0003",
-            "序列化静态数学 worker 请求失败",
+            tr!(
+                "序列化静态数学 worker 请求失败",
+                "Cannot serialize the static math worker request",
+                "静的数式ワーカーへの要求をシリアライズできません"
+            ),
             None,
         ))
     })?;
@@ -262,7 +302,11 @@ fn invoke_node_worker(
         .map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0002",
-                "静态数学模式（math.mode = \"static\"）需要可用的 Node.js 运行时；请安装 Node.js 或改用 --math-mode dynamic",
+                tr!(
+                    "静态数学模式（math.mode = \"static\"）需要可用的 Node.js 运行时；请安装 Node.js 或改用 --math-mode dynamic",
+                    "Static math requires Node.js. Install Node.js or use --math-mode dynamic.",
+                    "静的数式には Node.js が必要です。Node.js をインストールするか --math-mode dynamic を使用してください"
+                ),
                 None,
             ))
         })?;
@@ -295,7 +339,11 @@ fn invoke_node_worker(
             let _ = child.wait();
             return Err(Box::new(Diagnostic::error(
                 "E0501",
-                "静态数学预编译已取消",
+                tr!(
+                    "静态数学预编译已取消",
+                    "Static math precompilation cancelled",
+                    "静的数式の事前コンパイルを中止しました"
+                ),
                 None,
             )));
         }
@@ -307,7 +355,11 @@ fn invoke_node_worker(
                     let _ = child.wait();
                     return Err(Box::new(Diagnostic::error(
                         "E0501",
-                        "静态数学 worker 执行超时（>60s）",
+                        tr!(
+                            "静态数学 worker 执行超时（>60s）",
+                            "Static math worker timed out after 60 seconds",
+                            "静的数式ワーカーが 60 秒でタイムアウトしました"
+                        ),
                         None,
                     )));
                 }
@@ -317,7 +369,11 @@ fn invoke_node_worker(
                 let _ = child.kill();
                 return Err(Box::new(Diagnostic::error(
                     "E0501",
-                    "等待静态数学 worker 进程失败",
+                    tr!(
+                        "等待静态数学 worker 进程失败",
+                        "Cannot wait for the static math worker process",
+                        "静的数式ワーカープロセスの終了を待機できません"
+                    ),
                     None,
                 )));
             }
@@ -334,7 +390,12 @@ fn invoke_node_worker(
             .to_owned();
         return Err(Box::new(Diagnostic::error(
             "E0501",
-            format!("静态数学 worker 执行失败（请确认已安装本地 mathjax/katex 依赖）：{err_line}"),
+            tr!(
+                format,
+                "静态数学 worker 执行失败（请确认已安装本地 mathjax/katex 依赖）：{err_line}",
+                "Static math worker failed. Check the local mathjax/katex installation ({err_line})",
+                "静的数式ワーカーが失敗しました。ローカルの mathjax/katex のインストールを確認してください（{err_line}）"
+            ),
             None,
         )));
     }
@@ -342,7 +403,11 @@ fn invoke_node_worker(
     serde_json::from_slice::<WorkerResponse>(&stdout_bytes).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0501",
-            "解析静态数学 worker 输出 JSON 失败",
+            tr!(
+                "解析静态数学 worker 输出 JSON 失败",
+                "Cannot parse JSON from the static math worker",
+                "静的数式ワーカーの JSON 出力を解析できません"
+            ),
             None,
         ))
     })

@@ -272,9 +272,10 @@ def test_t15_timeout_and_cell_error_kill_process_tree_and_preserve_dist(tmp_path
         make_ipynb([md_cell("m1", "# 计算\n"), code_cell("c1", "raise ValueError('boom')\n")]),
     )
     assert run(env, "trust", "notes/calc.ipynb", "--project", tmp_path).returncode == 0
-    crashed = run(env, "build", "--project", tmp_path, "--execute", "--json")
+    crashed = run({**env, "LC_ALL": "ja_JP.UTF-8"}, "build", "--project", tmp_path, "--execute", "--json")
     assert crashed.returncode == 1
-    assert "E0502" in [d["code"] for d in json.loads(crashed.stdout)["diagnostics"]]
+    error = next(d for d in json.loads(crashed.stdout)["diagnostics"] if d["code"] == "E0502")
+    assert "実行に失敗" in error["message"] and "ValueError: boom" in error["message"]
     assert snapshot_tree(tmp_path / "dist/html") == before
 
 

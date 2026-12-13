@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
+use texel_core::tr;
 use texel_core::{Artifact, DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
 
 const ALLOWED_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "svg", "gif"];
@@ -54,14 +55,24 @@ impl AssetStore {
             }
             return Err(Box::new(Diagnostic::error(
                 "E0702",
-                format!("找不到内置附件资源：{raw_dest}"),
+                tr!(
+                    format,
+                    "找不到内置附件资源：{raw_dest}",
+                    "Embedded attachment not found ({raw_dest})",
+                    "埋め込み添付ファイルが見つかりません（{raw_dest}）"
+                ),
                 Some(span.clone()),
             )));
         }
         let rel_posix = resolve_source_relative_posix(source_rel, raw_dest).map_err(|msg| {
             Box::new(Diagnostic::error(
                 "E0702",
-                format!("图片路径非法（{raw_dest}）：{msg}"),
+                tr!(
+                    format,
+                    "图片路径非法（{raw_dest}）：{msg}",
+                    "Invalid image path {raw_dest} ({msg})",
+                    "画像パス {raw_dest} が無効です（{msg}）"
+                ),
                 Some(span.clone()),
             ))
         })?;
@@ -72,49 +83,85 @@ impl AssetStore {
         if !ALLOWED_EXTS.contains(&ext.as_str()) {
             return Err(Box::new(Diagnostic::error(
                 "E0702",
-                format!("不支持的图片格式：{raw_dest}（仅允许 png/jpg/jpeg/webp/svg/gif）"),
+                tr!(
+                    format,
+                    "不支持的图片格式：{raw_dest}（仅允许 png/jpg/jpeg/webp/svg/gif）",
+                    "Unsupported image {raw_dest}. Use png/jpg/jpeg/webp/svg/gif.",
+                    "未対応の画像 {raw_dest} です。png/jpg/jpeg/webp/svg/gif を使用してください"
+                ),
                 Some(span.clone()),
             )));
         }
         let path = resolve_no_symlink(project_root, &rel_posix).map_err(|d| {
             Box::new(Diagnostic::error(
                 "E0702",
-                format!("图片路径拒绝访问（{raw_dest}）：{}", d.message),
+                tr!(
+                    format,
+                    "图片路径拒绝访问（{raw_dest}）：{}",
+                    "Access denied to image path {raw_dest} ({})",
+                    "画像パス {raw_dest} へのアクセスが拒否されました（{}）",
+                    d.message
+                ),
                 Some(span.clone()),
             ))
         })?;
         let meta = fs::symlink_metadata(&path).map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0702",
-                format!("找不到图片文件：{raw_dest}"),
+                tr!(
+                    format,
+                    "找不到图片文件：{raw_dest}",
+                    "Image file not found ({raw_dest})",
+                    "画像ファイルが見つかりません（{raw_dest}）"
+                ),
                 Some(span.clone()),
             ))
         })?;
         if is_symlink_or_reparse(&meta) || !meta.is_file() {
             return Err(Box::new(Diagnostic::error(
                 "E0702",
-                format!("图片目标不是普通文件或包含符号链接：{raw_dest}"),
+                tr!(
+                    format,
+                    "图片目标不是普通文件或包含符号链接：{raw_dest}",
+                    "Image is not a regular file or uses a symbolic link ({raw_dest})",
+                    "画像が通常のファイルでないか、シンボリックリンクを含みます（{raw_dest}）"
+                ),
                 Some(span.clone()),
             )));
         }
         let canon = fs::canonicalize(&path).map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0702",
-                format!("无法规范化图片路径：{raw_dest}"),
+                tr!(
+                    format,
+                    "无法规范化图片路径：{raw_dest}",
+                    "Cannot resolve image path {raw_dest}",
+                    "画像パス {raw_dest} を正規化できません"
+                ),
                 Some(span.clone()),
             ))
         })?;
         if !canon.starts_with(canon_root) {
             return Err(Box::new(Diagnostic::error(
                 "E0702",
-                format!("图片路径越出项目根：{raw_dest}"),
+                tr!(
+                    format,
+                    "图片路径越出项目根：{raw_dest}",
+                    "Image path escapes the project root ({raw_dest})",
+                    "画像パスがプロジェクトの範囲外です（{raw_dest}）"
+                ),
                 Some(span.clone()),
             )));
         }
         let raw_bytes = fs::read(&path).map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0702",
-                format!("读取图片文件失败：{raw_dest}"),
+                tr!(
+                    format,
+                    "读取图片文件失败：{raw_dest}",
+                    "Cannot read image file {raw_dest}",
+                    "画像ファイル {raw_dest} を読み込めません"
+                ),
                 Some(span.clone()),
             ))
         })?;
@@ -122,7 +169,12 @@ impl AssetStore {
             let text = String::from_utf8(raw_bytes).map_err(|_| {
                 Box::new(Diagnostic::error(
                     "E0702",
-                    format!("SVG 文件不是合法 UTF-8：{raw_dest}"),
+                    tr!(
+                        format,
+                        "SVG 文件不是合法 UTF-8：{raw_dest}",
+                        "SVG file is not valid UTF-8 ({raw_dest})",
+                        "SVG ファイルが有効な UTF-8 ではありません（{raw_dest}）"
+                    ),
                     Some(span.clone()),
                 ))
             })?;
@@ -157,24 +209,42 @@ pub fn resolve_source_relative_posix(
     rel_target: &str,
 ) -> Result<String, &'static str> {
     if rel_target.is_empty() {
-        return Err("图片路径不能为空");
+        return Err(tr!(
+            "图片路径不能为空",
+            "Image path cannot be empty",
+            "画像パスは空にできません"
+        ));
     }
     if rel_target.starts_with('/')
         || rel_target.contains('\\')
         || rel_target.contains(':')
         || rel_target.bytes().any(|b| b < 0x20 || b == 0x7f)
     {
-        return Err("图片必须使用项目根内相对 POSIX 路径");
+        return Err(tr!(
+            "图片必须使用项目根内相对 POSIX 路径",
+            "Use a relative POSIX image path within the project root",
+            "画像にはプロジェクト内の POSIX 相対パスを使用してください"
+        ));
     }
     let mut parts: Vec<&str> = source_posix.split('/').collect();
     parts.pop(); // remove source filename
     for seg in rel_target.split('/') {
         match seg {
-            "" => return Err("路径包含空段"),
+            "" => {
+                return Err(tr!(
+                    "路径包含空段",
+                    "Empty path component",
+                    "パスに空の要素があります"
+                ));
+            }
             "." => {}
             ".." => {
                 if parts.pop().is_none() {
-                    return Err("相对路径越出项目根目录");
+                    return Err(tr!(
+                        "相对路径越出项目根目录",
+                        "Relative path escapes the project root",
+                        "相対パスがプロジェクトの範囲外です"
+                    ));
                 }
             }
             other => parts.push(other),
@@ -197,7 +267,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
             Ok(Event::DocType(_)) => {
                 return Err(Box::new(Diagnostic::error(
                     "E0702",
-                    "SVG 不允许包含 DOCTYPE/ENTITY 声明",
+                    tr!(
+                        "SVG 不允许包含 DOCTYPE/ENTITY 声明",
+                        "DOCTYPE and ENTITY declarations are forbidden in SVG",
+                        "SVG で DOCTYPE と ENTITY の宣言は使用できません"
+                    ),
                     Some(span.clone()),
                 )));
             }
@@ -211,7 +285,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
                 writer.write_event(Event::Start(clean)).map_err(|_| {
                     Box::new(Diagnostic::error(
                         "E0702",
-                        "SVG 净化输出失败",
+                        tr!(
+                            "SVG 净化输出失败",
+                            "Cannot write sanitized SVG",
+                            "無害化した SVG を出力できません"
+                        ),
                         Some(span.clone()),
                     ))
                 })?;
@@ -225,7 +303,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
                 writer.write_event(Event::Empty(clean)).map_err(|_| {
                     Box::new(Diagnostic::error(
                         "E0702",
-                        "SVG 净化输出失败",
+                        tr!(
+                            "SVG 净化输出失败",
+                            "Cannot write sanitized SVG",
+                            "無害化した SVG を出力できません"
+                        ),
                         Some(span.clone()),
                     ))
                 })?;
@@ -238,7 +320,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
                 writer.write_event(Event::End(e)).map_err(|_| {
                     Box::new(Diagnostic::error(
                         "E0702",
-                        "SVG 净化输出失败",
+                        tr!(
+                            "SVG 净化输出失败",
+                            "Cannot write sanitized SVG",
+                            "無害化した SVG を出力できません"
+                        ),
                         Some(span.clone()),
                     ))
                 })?;
@@ -248,7 +334,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
                     writer.write_event(Event::Text(t)).map_err(|_| {
                         Box::new(Diagnostic::error(
                             "E0702",
-                            "SVG 净化输出失败",
+                            tr!(
+                                "SVG 净化输出失败",
+                                "Cannot write sanitized SVG",
+                                "無害化した SVG を出力できません"
+                            ),
                             Some(span.clone()),
                         ))
                     })?;
@@ -259,14 +349,22 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
             Ok(Event::GeneralRef(_)) => {
                 return Err(Box::new(Diagnostic::error(
                     "E0702",
-                    "SVG 包含不允许的实体引用",
+                    tr!(
+                        "SVG 包含不允许的实体引用",
+                        "Forbidden entity reference in SVG",
+                        "SVG に禁止された実体参照があります"
+                    ),
                     Some(span.clone()),
                 )));
             }
             Err(_) => {
                 return Err(Box::new(Diagnostic::error(
                     "E0702",
-                    "SVG XML 格式非法",
+                    tr!(
+                        "SVG XML 格式非法",
+                        "Invalid SVG XML",
+                        "SVG の XML が無効です"
+                    ),
                     Some(span.clone()),
                 )));
             }
@@ -277,7 +375,11 @@ pub fn sanitize_svg(input: &str, span: &SourceSpan) -> DiagResult<String> {
     String::from_utf8(bytes).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0702",
-            "SVG 净化后非合法 UTF-8",
+            tr!(
+                "SVG 净化后非合法 UTF-8",
+                "Sanitized SVG is not valid UTF-8",
+                "無害化後の SVG が有効な UTF-8 ではありません"
+            ),
             Some(span.clone()),
         ))
     })
@@ -295,7 +397,11 @@ fn filter_svg_attrs<'a>(e: &BytesStart<'a>, span: &SourceSpan) -> DiagResult<Byt
         let attr = attr_res.map_err(|_| {
             Box::new(Diagnostic::error(
                 "E0702",
-                "SVG 属性格式非法",
+                tr!(
+                    "SVG 属性格式非法",
+                    "Invalid SVG attribute",
+                    "SVG 属性が無効です"
+                ),
                 Some(span.clone()),
             ))
         })?;
@@ -309,7 +415,11 @@ fn filter_svg_attrs<'a>(e: &BytesStart<'a>, span: &SourceSpan) -> DiagResult<Byt
             .map_err(|_| {
                 Box::new(Diagnostic::error(
                     "E0702",
-                    "SVG 属性转义非法",
+                    tr!(
+                        "SVG 属性转义非法",
+                        "Invalid escape in SVG attribute",
+                        "SVG 属性のエスケープが無効です"
+                    ),
                     Some(span.clone()),
                 ))
             })?;

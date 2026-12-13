@@ -52,3 +52,9 @@ create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --bl
 编译器诊断保留原有 `code`。未知配置键为 E0002（退出 2），增加 `reason = "unknown_field"`。清单与 Markdown 的标题文字不一致为 E0105（退出 1），增加 `reason = "title_mismatch"`。层级、ID 和类型错误不标为上述原因。JSON 的 `primary` 与 `related` 仍用原始 UTF-8 半开字节范围。`position`、可选的 `related_positions` 分别给出主位置、与关联范围同序的行列，从 1 开始按 Unicode 标量计数。未提供的新增字段省略。
 
 纯文本显示已知的文件、行、列及 `hint`，缺少行列时保留字节范围。标题冲突提示明确 H1 或 H2 应使用的标题及对应的 TOML `title` 可选值，不改写输入。见 [ADR 0035](../adr/0035-actionable-diagnostics.md)。
+
+## M21　诊断语言
+
+首次使用时按 `LC_ALL`、`LC_MESSAGES`、`LANG` 顺序取第一个去除首尾空白后非空的值。取 `-`、`_`、`.` 或 `@` 之前的完整主语言标记，忽略 ASCII 大小写。`zh` 使用简体中文，`ja` 使用日文，`en` 使用英文。未知语言、`C` 和 `POSIX` 均回退到英文，不再尝试更低优先级的变量。无有效变量时，Windows 使用当前用户的界面语言，其他平台默认英文。运行中的 `watch` 和 `serve` 沿用同一选择。
+
+语言只影响作者诊断的 `message`、`hint` 和关联位置说明。纯文本前缀、JSON 字段、`code`、`reason`、严重性、主位置与关联位置、退出码保持一致。编译器聚合诊断按源文件、起始字节和错误码稳定排序，同键保留产生顺序。解析缓存只读写无诊断结果。诊断语言不参与读者内容、编号、图谱或发布路径的生成。命令帮助、成功消息和外部错误详情可以保留原文。见 [ADR 0036](../adr/0036-diagnostic-language.md)。

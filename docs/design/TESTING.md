@@ -100,3 +100,9 @@ cargo test --workspace --doc --locked --offline
 运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 检查章、节和 Part 的标题冲突，以及拼写提示。用 `cargo build --bin texel --locked --offline` 构建后运行 `python -m pytest tests/m20 -q`，对同一批临时文件比较 `check` 的纯文本和 `build --json`。检查 CRLF、中文列号、带引号的键、嵌套清单、同名标题、并列候选、原文件与旧产物保护。
 
 添加配置键时同时检查 [ManifestKind 的候选表](../../crates/compiler/src/diagnostics.rs)和对应的拼写错误用例。清单加载器仍决定是否接受配置。改动诊断文档后同步三语指南，命令见 M17。
+
+## M21　三语诊断
+
+运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 验证不同语言下的标题冲突与回退。构建 CLI 后运行 `python -m pytest tests/m21 -q`，对同一临时项目连续使用三种语言。对照纯文本和 JSON，比较错误码、退出码、位置、顺序和构建产物。用 `python -m pytest tests/m4 -q` 在已有的本地内核环境下检查真实异常的日文提示和原始异常内容。
+
+仅检查特定译文的子进程用例应显式设置语言。其他测试核对结构化字段、文件名、候选键或建议 ID。新增诊断同时填写中文、英文和日文模板。

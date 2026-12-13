@@ -55,7 +55,8 @@ def write(root, path, content):
 
 
 def run(root, *args, code=0):
-    result = subprocess.run([BIN, *args], cwd=root, capture_output=True, encoding="utf-8", timeout=20)
+    result = subprocess.run([BIN, *args], cwd=root, env={**os.environ, "LC_ALL": "zh_CN.UTF-8"},
+                            capture_output=True, encoding="utf-8", timeout=20)
     assert result.returncode == code, (result.stdout, result.stderr)
     return result
 

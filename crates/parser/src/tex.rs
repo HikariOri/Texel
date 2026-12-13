@@ -1,5 +1,6 @@
 //! Checks for TeX commands that conflict with Texel's numbering and references.
 //! The configured renderer typesets formulas during the build or in the browser.
+use texel_core::tr;
 
 const FORBIDDEN_COMMANDS: &[&str] = &[
     "label", "tag", "ref", "eqref", "pageref", "autoref", "cref", "Cref", "vref",
@@ -29,7 +30,12 @@ const FORBIDDEN_ENVS: &[&str] = &[
 /// ```
 pub fn validate_tex(tex: &str) -> Result<(), String> {
     if tex.trim().is_empty() {
-        return Err("数学公式不能为空".into());
+        return Err(tr!(
+            "数学公式不能为空",
+            "Math expressions cannot be empty",
+            "数式は空にできません"
+        )
+        .into());
     }
     let bytes = tex.as_bytes();
     let mut i = 0;
@@ -56,8 +62,11 @@ pub fn validate_tex(tex: &str) -> Result<(), String> {
                 }
                 let cmd = &tex[start..i];
                 if FORBIDDEN_COMMANDS.contains(&cmd) {
-                    return Err(format!(
-                        "禁止在数学公式中使用 TeX 命令 \\{cmd}，请使用 Texel 属性与引用语法"
+                    return Err(tr!(
+                        format,
+                        "禁止在数学公式中使用 TeX 命令 \\{cmd}，请使用 Texel 属性与引用语法",
+                        "TeX command \\{cmd} is forbidden in math. Use Texel attributes and references.",
+                        "数式に TeX コマンド \\{cmd} は使えません。Texel の属性と参照を使用してください"
                     ));
                 }
                 if cmd == "begin" {
@@ -74,8 +83,11 @@ pub fn validate_tex(tex: &str) -> Result<(), String> {
                         if j < bytes.len() {
                             let env_name = tex[env_start..j].trim();
                             if FORBIDDEN_ENVS.contains(&env_name) {
-                                return Err(format!(
-                                    "禁止在数学公式中使用自动编号环境 \\begin{{{env_name}}}，请改用 aligned/cases/matrix 等"
+                                return Err(tr!(
+                                    format,
+                                    "禁止在数学公式中使用自动编号环境 \\begin{{{env_name}}}，请改用 aligned/cases/matrix 等",
+                                    "Auto-numbered environment \\begin{{{env_name}}} is forbidden in math. Use aligned, cases or matrix.",
+                                    "数式に自動採番環境 \\begin{{{env_name}}} は使えません。aligned、cases、matrix などを使用してください"
                                 ));
                             }
                         }

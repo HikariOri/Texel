@@ -60,6 +60,7 @@ fn shift_inline_spans(inlines: &mut [Inline], offset: usize) {
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use std::collections::BTreeMap;
 use std::ops::Range;
+use texel_core::tr;
 use texel_core::*;
 
 pub(crate) fn options() -> Options {
@@ -204,7 +205,15 @@ impl Scanner<'_> {
                 let w = after.bytes().take_while(|&b| b == b':').count();
                 if after[w..].starts_with(' ') {
                     self.flush(&mut result, plain..range.start);
-                    result.push(self.invalid("E0104", "列表或引用内不支持自定义块", range.clone()));
+                    result.push(self.invalid(
+                        "E0104",
+                        tr!(
+                            "列表或引用内不支持自定义块",
+                            "Custom blocks are unsupported inside lists and block quotes",
+                            "リストや引用内ではカスタムブロックを使用できません"
+                        ),
+                        range.clone(),
+                    ));
                     *i += 1;
                     plain = range.end;
                     continue;
@@ -232,7 +241,11 @@ impl Scanner<'_> {
                     },
                     _ => self.invalid(
                         "E0106",
-                        "请在顶层独占一行写 \\include{相对路径.md}",
+                        tr!(
+                            "请在顶层独占一行写 \\include{相对路径.md}",
+                            "Write \\include{relative/path.md} on its own line at the top level",
+                            "トップレベルの独立した行に \\include{相対パス.md} と書いてください"
+                        ),
                         range.clone(),
                     ),
                 };
@@ -291,7 +304,11 @@ impl Scanner<'_> {
                 }
                 result.push(self.invalid(
                     "E0101",
-                    "行间数学未闭合",
+                    tr!(
+                        "行间数学未闭合",
+                        "Unclosed display math",
+                        "別行立て数式が閉じていません"
+                    ),
                     range.start..self.source.text.len(),
                 ));
                 plain = self.source.text.len();
@@ -311,7 +328,11 @@ impl Scanner<'_> {
                 }
                 result.push(self.invalid(
                     "E0101",
-                    "关闭 fence 长度不匹配或没有对应开块",
+                    tr!(
+                        "关闭 fence 长度不匹配或没有对应开块",
+                        "Closing fence has the wrong length or no matching opener",
+                        "終了フェンスの長さが違うか、対応する開始フェンスがありません"
+                    ),
                     range.clone(),
                 ));
                 *i += 1;
@@ -326,7 +347,11 @@ impl Scanner<'_> {
             if depth >= 128 {
                 result.push(self.invalid(
                     "E0106",
-                    "扩展块嵌套超过 128 层",
+                    tr!(
+                        "扩展块嵌套超过 128 层",
+                        "Extension blocks exceed 128 levels of nesting",
+                        "拡張ブロックの入れ子が 128 階層を超えています"
+                    ),
                     range.start..self.source.text.len(),
                 ));
                 *i = self.lines.len();
@@ -384,14 +409,22 @@ impl Scanner<'_> {
             {
                 errors.push(Diagnostic::error(
                     "E0103",
-                    "未知环境或容器类型",
+                    tr!(
+                        "未知环境或容器类型",
+                        "Unknown environment or container type",
+                        "未知の環境またはコンテナの種類です"
+                    ),
                     Some(self.span(range.clone())),
                 ));
             }
             if expected.is_some_and(|outer| width >= outer) {
                 errors.push(Diagnostic::error(
                     "E0101",
-                    "嵌套 fence 必须短于外层",
+                    tr!(
+                        "嵌套 fence 必须短于外层",
+                        "A nested fence must be shorter than its parent",
+                        "内側のフェンスを外側より短くしてください"
+                    ),
                     Some(self.span(range.clone())),
                 ));
             }
@@ -404,7 +437,11 @@ impl Scanner<'_> {
             if !closed {
                 errors.push(Diagnostic::error(
                     "E0101",
-                    "自定义块未闭合",
+                    tr!(
+                        "自定义块未闭合",
+                        "Unclosed custom block",
+                        "カスタムブロックが閉じていません"
+                    ),
                     Some(self.span(range.start..end)),
                 ));
             }

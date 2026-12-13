@@ -122,6 +122,14 @@ texel trust <NOTEBOOK_REL_PATH> [--project PATH] [--json]
 | `TEXEL_MATH_WORKER` | 静的組版スクリプト。通常は `workers/math/render_math.mjs` |
 | `TEXEL_NODE_BIN` | Node.js の実行ファイル。既定は `node` |
 
+## 診断の言語を選ぶ
+
+Texel は `LC_ALL`、`LC_MESSAGES`、`LANG` の順に調べ、最初の空でない値を使います。すべて空の場合、Windows では現在のユーザーの表示言語を使います。中国語（`zh`）と日本語（`ja`）にはそれぞれの訳文を使います。その他の言語、`C`、`POSIX`、判別できない設定では英語を使います。
+
+Bash では `LC_ALL=ja_JP.UTF-8 texel check` で今回だけ診断を日本語で表示できます。PowerShell では新しい端末で `$env:LC_ALL = "ja-JP"` を実行してから `texel check` を実行します。言語を変更したら、実行中の `watch` や `serve` を再起動してください。
+
+診断の言語は `project.language` とは独立しています。スクリプトでは JSON の `code`、`reason`、位置情報を使ってください。`message` と `hint` の文面は言語によって変わります。コマンドのヘルプや外部ライブラリのエラー詳細は英語で表示される場合があります。
+
 ## 最初のエラーを読む
 
 `texel check --project examples/textbook --json` で結果を確認します。E は公開を止めるエラー、W は警告です。まず `primary` と `position` を確認し、`related` が示す別の定義や `hint` の提案を参照します。Notebook の場合はセル ID も確認してください。ビルドが失敗しても前回成功した出力は残ります。

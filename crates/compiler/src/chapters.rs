@@ -5,6 +5,7 @@ use crate::{BuildRequest, fs_safe::paths_overlap, read_markdown};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use texel_core::tr;
 use texel_core::*;
 use toml::Spanned;
 
@@ -147,7 +148,11 @@ impl Reader<'_> {
                     return Err(at(
                         &file,
                         &SourceSpan::new(&file.id, 0, 0),
-                        "Part 文件必须引入至少一章",
+                        tr!(
+                            "Part 文件必须引入至少一章",
+                            "A part file must include at least one chapter",
+                            "部のファイルに少なくとも 1 章を読み込んでください"
+                        ),
                     ));
                 }
                 for node in nodes {
@@ -180,7 +185,11 @@ impl Reader<'_> {
             _ => {
                 return Err(conflict(
                     declared,
-                    "每个 Part 只能选择 source 或 chapters，且必须提供其中一项",
+                    tr!(
+                        "每个 Part 只能选择 source 或 chapters，且必须提供其中一项",
+                        "Specify exactly one of source or chapters for each part",
+                        "各部には source または chapters のいずれか一方を指定してください"
+                    ),
                 ));
             }
         }
@@ -219,7 +228,11 @@ impl Reader<'_> {
             _ => {
                 return Err(conflict(
                     declared,
-                    "每章只能选择 source 或 sections，且必须提供其中一项",
+                    tr!(
+                        "每章只能选择 source 或 sections，且必须提供其中一项",
+                        "Specify exactly one of source or sections for each chapter",
+                        "各章には source または sections のいずれか一方を指定してください"
+                    ),
                 ));
             }
         }
@@ -244,10 +257,18 @@ impl Reader<'_> {
                 &path.to_lowercase(),
             )
         {
-            return Err(fail("编排文件必须为输出目录之外的 Markdown 文件"));
+            return Err(fail(tr!(
+                "编排文件必须为输出目录之外的 Markdown 文件",
+                "Use a Markdown file outside the output directory for the outline",
+                "構成ファイルには出力先の外にある Markdown ファイルを使用してください"
+            )));
         }
         if !self.seen.insert(path.to_lowercase()) {
-            return Err(fail("同一源文件不能重复引入"));
+            return Err(fail(tr!(
+                "同一源文件不能重复引入",
+                "A source file cannot be included twice",
+                "同じソースファイルを複数回読み込むことはできません"
+            )));
         }
         let (sf, parsed) = read_markdown(
             self.request,
@@ -301,7 +322,11 @@ impl Reader<'_> {
                 return Err(at(
                     &file,
                     &nodes[start].span,
-                    "章内请统一使用 H2 或引入节文件",
+                    tr!(
+                        "章内请统一使用 H2 或引入节文件",
+                        "Use either H2 headings or included section files throughout a chapter",
+                        "章内では H2 見出しか節ファイルの読み込みのどちらかに統一してください"
+                    ),
                 ));
             }
             let mut ancestors = vec![src.as_str()];
@@ -323,7 +348,15 @@ impl Reader<'_> {
                 {
                     ancestors.push(&child);
                     target(&child, &sf, extra, &ancestors)?;
-                    return Err(at(&sf, &extra.span, "节文件不能继续引入文件"));
+                    return Err(at(
+                        &sf,
+                        &extra.span,
+                        tr!(
+                            "节文件不能继续引入文件",
+                            "Section files cannot include other files",
+                            "節ファイルから別のファイルは読み込めません"
+                        ),
+                    ));
                 }
                 self.plan
                     .by_source
@@ -350,7 +383,15 @@ fn target(
     ancestors: &[&str],
 ) -> DiagResult<String> {
     let Block::Include { path } = &node.value else {
-        return Err(at(file, &node.span, "编排列表中只能写独占一行的引入指令"));
+        return Err(at(
+            file,
+            &node.span,
+            tr!(
+                "编排列表中只能写独占一行的引入指令",
+                "The outline list allows only one include directive per line and no other text",
+                "構成リストには読み込み指令だけを 1 行に 1 つずつ書いてください"
+            ),
+        ));
     };
     validate_rel_posix_path(path).map_err(|reason| at(file, &node.span, reason))?;
     let child = join(parent, path);
@@ -361,7 +402,11 @@ fn target(
         return Err(at(
             file,
             &node.span,
-            "检测到循环引入，请移除指向当前文件或上级的指令",
+            tr!(
+                "检测到循环引入，请移除指向当前文件或上级的指令",
+                "Include cycle detected. Remove the directive pointing to this file or an ancestor.",
+                "循環参照を検出しました。自身または上位のファイルを読み込む指令を削除してください"
+            ),
         ));
     }
     Ok(child)
@@ -396,7 +441,12 @@ fn heading(
         .unwrap_or_else(|| SourceSpan::new(&file.id, 0, 0));
     let mut d = invalid(
         &span,
-        format!("引入的文件必须以非空 H{level} 标题开头，请检查标题和 ID"),
+        tr!(
+            format,
+            "引入的文件必须以非空 H{level} 标题开头，请检查标题和 ID",
+            "Included files must start with a nonempty H{level} heading. Check the title and ID.",
+            "読み込むファイルは空でない H{level} 見出しで始めてください。タイトルと ID を確認してください"
+        ),
     );
     d.position = file.position(span.start);
     Err(d)
@@ -415,7 +465,12 @@ fn require_heading(
     let Some(first) = nodes.first() else {
         return Err(invalid(
             &SourceSpan::new(&input.source, 0, 0),
-            format!("空文件，需以 H{level} 标题开头"),
+            tr!(
+                format,
+                "空文件，需以 H{level} 标题开头",
+                "Empty file. Start with an H{level} heading.",
+                "ファイルが空です。H{level} 見出しで始めてください"
+            ),
         ));
     };
     if let Block::Heading {
@@ -441,14 +496,25 @@ fn require_heading(
         {
             return Err(invalid(
                 &attr,
-                format!("H{level} ID 应与清单中的 {id} 一致"),
+                tr!(
+                    format,
+                    "H{level} ID 应与清单中的 {id} 一致",
+                    "The H{level} ID must match {id} in the manifest",
+                    "H{level} の ID をマニフェストの {id} に合わせてください"
+                ),
             ));
         }
         return Ok(());
     }
     Err(invalid(
         &first.span,
-        format!("文件首块应为 H{level} 标题「{}」", input.title),
+        tr!(
+            format,
+            "文件首块应为 H{level} 标题「{}」",
+            "Start the file with the H{level} heading “{}”",
+            "ファイルの先頭に H{level} 見出し「{}」を置いてください",
+            input.title
+        ),
     ))
 }
 
@@ -503,11 +569,24 @@ pub(super) fn split<'a>(
             continue;
         };
         match level {
-            1 => return Err(invalid(&node.span, "章内不允许再出现 H1，节标题应使用 H2")),
+            1 => {
+                return Err(invalid(
+                    &node.span,
+                    tr!(
+                        "章内不允许再出现 H1，节标题应使用 H2",
+                        "Extra H1 in chapter. Use H2 for section headings.",
+                        "章内に追加の H1 があります。節見出しには H2 を使用してください"
+                    ),
+                ));
+            }
             2 if !whole => {
                 return Err(invalid(
                     &node.span,
-                    "每个节文件只允许一个 H2，节内标题请使用 H3",
+                    tr!(
+                        "每个节文件只允许一个 H2，节内标题请使用 H3",
+                        "Only one H2 is allowed per section file. Use H3 inside the section.",
+                        "節ファイルに書ける H2 は 1 つだけです。節内では H3 を使用してください"
+                    ),
                 ));
             }
             2 => {
@@ -521,13 +600,23 @@ pub(super) fn split<'a>(
                 index += 1;
                 let title = plain_inline_text(children).trim().to_owned();
                 if title.is_empty() {
-                    return Err(invalid(&node.span, "节标题不能为空"));
+                    return Err(invalid(
+                        &node.span,
+                        tr!(
+                            "节标题不能为空",
+                            "Section heading cannot be empty",
+                            "節見出しは空にできません"
+                        ),
+                    ));
                 }
                 let id = extract_id(attrs)
                     .map(|a| a.0)
                     .unwrap_or_else(|| format!("sec-{}-{index}", chapter.id));
                 if !valid_id(&id) {
-                    return Err(invalid(&node.span, "节 ID 无效"));
+                    return Err(invalid(
+                        &node.span,
+                        tr!("节 ID 无效", "Invalid section ID", "節 ID が無効です"),
+                    ));
                 }
                 current = Section {
                     id,
@@ -537,7 +626,14 @@ pub(super) fn split<'a>(
                 begin = offset + 1;
             }
             _ if whole && index == 0 => {
-                return Err(invalid(&node.span, "H1 之后的下一层标题必须为 H2"));
+                return Err(invalid(
+                    &node.span,
+                    tr!(
+                        "H1 之后的下一层标题必须为 H2",
+                        "The next heading level after H1 must be H2",
+                        "H1 の次の見出し階層は H2 にしてください"
+                    ),
+                ));
             }
             _ => {}
         }

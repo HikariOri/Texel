@@ -1,6 +1,7 @@
 //! Enrich failed loads using the original TOML, before work overrides or sorting.
 use crate::{publication::join, resolve::levenshtein};
 use std::collections::BTreeMap;
+use texel_core::tr;
 use texel_core::{Diagnostic, DiagnosticReason, SourceFile, SourceSpan};
 use toml::de::{DeTable, DeValue};
 
@@ -92,8 +93,11 @@ impl ManifestKind {
         let span = SourceSpan::new(name, unknown.range.start, unknown.range.end);
         let mut diag = Diagnostic::error(
             "E0002",
-            format!(
+            tr!(
+                format,
                 "{}不支持配置键「{}」",
+                "{} does not support the key “{}”",
+                "{}では設定キー「{}」を使用できません",
                 unknown.scope,
                 unknown.key.escape_debug()
             ),
@@ -102,8 +106,18 @@ impl ManifestKind {
         diag.reason = Some(DiagnosticReason::UnknownField);
         diag.position = file.position(unknown.range.start);
         diag.hint = Some(match suggest(unknown.table, unknown.fields, unknown.key) {
-            Some(field) => format!("相近的配置键是 `{field}`，请核对键名。"),
-            None => "请检查该键所属的表，或删除不支持的配置键。".into(),
+            Some(field) => tr!(
+                format,
+                "相近的配置键是 `{field}`，请核对键名。",
+                "Check the spelling. Did you mean `{field}`?",
+                "キー名を確認してください。候補は `{field}` です。"
+            ),
+            None => tr!(
+                "请检查该键所属的表，或删除不支持的配置键。",
+                "Check the enclosing table or remove the unsupported key.",
+                "キーが属するテーブルを確認するか、未対応のキーを削除してください。"
+            )
+            .into(),
         });
         Box::new(diag)
     }
@@ -132,9 +146,15 @@ impl ManifestKind {
                         table,
                         fields: names,
                         scope: if path.is_empty() {
-                            "清单根表".into()
+                            tr!("清单根表", "The root table", "ルートテーブル").into()
                         } else {
-                            format!("表 [{}] ", path.join(".").escape_debug())
+                            tr!(
+                                format,
+                                "表 [{}] ",
+                                "Table [{}]",
+                                "テーブル [{}]",
+                                path.join(".").escape_debug()
+                            )
                         },
                     });
                 }
@@ -193,12 +213,20 @@ pub(super) fn title_mismatch(
 ) -> Diagnostic {
     let mut d = Diagnostic::error(
         "E0105",
-        format!("H{level} 标题「{actual}」与清单标题「{expected}」不一致"),
+        tr!(
+            format,
+            "H{level} 标题「{actual}」与清单标题「{expected}」不一致",
+            "H{level} heading “{actual}” does not match the manifest title “{expected}”",
+            "H{level} 見出し「{actual}」がマニフェストのタイトル「{expected}」と一致しません"
+        ),
         Some(span.clone()),
     );
     d.reason = Some(DiagnosticReason::TitleMismatch);
-    d.hint = Some(format!(
-        "请将 Markdown 的 H{level} 标题文字改为「{expected}」，或将清单中的 `title` 改为「{actual}」。"
+    d.hint = Some(tr!(
+        format,
+        "请将 Markdown 的 H{level} 标题文字改为「{expected}」，或将清单中的 `title` 改为「{actual}」。",
+        "Change the Markdown H{level} heading to “{expected}” or set `title` in the manifest to “{actual}”.",
+        "Markdown の H{level} 見出しを「{expected}」に変更するか、マニフェストの `title` を「{actual}」に変更してください。"
     ));
     d
 }

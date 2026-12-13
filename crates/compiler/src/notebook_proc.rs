@@ -7,6 +7,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic, NotebookConfig, SourceSpan};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -60,7 +61,11 @@ pub fn query_fingerprint(project_root: &Path, cfg: &NotebookConfig) -> DiagResul
     let resp: FingerprintResp = serde_json::from_str(&line).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0502",
-            "Python worker 返回了无效的 fingerprint JSON 协议响应",
+            tr!(
+                "Python worker 返回了无效的 fingerprint JSON 协议响应",
+                "Invalid fingerprint JSON response from Python worker",
+                "Python ワーカーの fingerprint JSON 応答が無効です"
+            ),
             None,
         ))
     })?;
@@ -69,13 +74,24 @@ pub fn query_fingerprint(project_root: &Path, cfg: &NotebookConfig) -> DiagResul
             .diagnostics
             .first()
             .map(|d| d.message.clone())
-            .unwrap_or_else(|| "获取 Python 环境指纹失败".into());
+            .unwrap_or_else(|| {
+                tr!(
+                    "获取 Python 环境指纹失败",
+                    "Cannot obtain the Python environment fingerprint",
+                    "Python 環境のフィンガープリントを取得できません"
+                )
+                .into()
+            });
         return Err(Box::new(Diagnostic::error("E0502", msg, None)));
     }
     resp.fingerprint.ok_or_else(|| {
         Box::new(Diagnostic::error(
             "E0502",
-            "Python worker 响应缺少 fingerprint 字段",
+            tr!(
+                "Python worker 响应缺少 fingerprint 字段",
+                "Python worker response is missing fingerprint",
+                "Python ワーカーの応答に fingerprint がありません"
+            ),
             None,
         ))
     })
@@ -117,7 +133,11 @@ pub fn execute_notebook(
     let resp: ExecuteResp = serde_json::from_str(&line).map_err(|_| {
         vec![Diagnostic::error(
             "E0502",
-            "Python worker 返回了无效的 execute JSON 协议响应",
+            tr!(
+                "Python worker 返回了无效的 execute JSON 协议响应",
+                "Invalid execute JSON response from Python worker",
+                "Python ワーカーの execute JSON 応答が無効です"
+            ),
             Some(SourceSpan::new(notebook_rel, 0, 0)),
         )]
     })?;
@@ -134,7 +154,11 @@ pub fn execute_notebook(
         if diags.is_empty() {
             diags.push(Diagnostic::error(
                 "E0502",
-                "Notebook 执行失败",
+                tr!(
+                    "Notebook 执行失败",
+                    "Notebook execution failed",
+                    "Notebook の実行に失敗しました"
+                ),
                 Some(SourceSpan::new(notebook_rel, 0, 0)),
             ));
         }
@@ -173,6 +197,7 @@ fn run_worker_line(
 ) -> DiagResult<String> {
     let mut cmd = Command::new(python);
     cmd.args(["-m", "texel_worker"])
+        .env("TEXEL_WORKER_LANG", tr!("zh", "en", "ja"))
         .current_dir(project_root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -206,7 +231,12 @@ fn run_worker_line(
     let mut child = cmd.spawn().map_err(|_| {
         Box::new(Diagnostic::error(
             "E0502",
-            format!("无法启动 Python worker（解释器：{python}）"),
+            tr!(
+                format,
+                "无法启动 Python worker（解释器：{python}）",
+                "Cannot start Python worker with interpreter {python}",
+                "インタープリター {python} で Python ワーカーを起動できません"
+            ),
             Some(SourceSpan::new(source_for_diag, 0, 0)),
         ))
     })?;
@@ -220,7 +250,11 @@ fn run_worker_line(
             let _ = child.wait();
             return Err(Box::new(Diagnostic::error(
                 "E0502",
-                "无法将 Python worker 归入 Windows Job Object，已拒绝执行",
+                tr!(
+                    "无法将 Python worker 归入 Windows Job Object，已拒绝执行",
+                    "Cannot assign Python worker to a Windows Job Object. Execution refused.",
+                    "Python ワーカーを Windows Job Object に登録できないため、実行を拒否しました"
+                ),
                 Some(SourceSpan::new(source_for_diag, 0, 0)),
             )));
         }
@@ -280,8 +314,11 @@ fn run_worker_line(
         let _ = stderr_handle.join();
         return Err(Box::new(Diagnostic::error(
             "E0502",
-            format!(
-                "Notebook 执行超过总超时限制（{total_timeout_sec}s），已终止进程树并保留旧产物"
+            tr!(
+                format,
+                "Notebook 执行超过总超时限制（{total_timeout_sec}s），已终止进程树并保留旧产物",
+                "Notebook exceeded the total timeout of {total_timeout_sec}s. Stopped the process tree and kept previous output.",
+                "Notebook が合計制限時間（{total_timeout_sec} 秒）を超えました。プロセスツリーを終了し、前回の出力を保持しました"
             ),
             Some(SourceSpan::new(source_for_diag, 0, 0)),
         )));
@@ -305,7 +342,12 @@ fn run_worker_line(
             .collect();
         return Err(Box::new(Diagnostic::error(
             "E0502",
-            format!("Python worker 异常退出且无协议响应：{snippet}"),
+            tr!(
+                format,
+                "Python worker 异常退出且无协议响应：{snippet}",
+                "Python worker exited without a protocol response ({snippet})",
+                "Python ワーカーがプロトコル応答なしで異常終了しました（{snippet}）"
+            ),
             Some(SourceSpan::new(source_for_diag, 0, 0)),
         )));
     }

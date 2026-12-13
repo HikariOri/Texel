@@ -122,10 +122,13 @@ pub(super) fn landing(
 ) -> DiagResult<Vec<Artifact>> {
     let zh = c.project.language.starts_with("zh");
     let mut w = HtmlWriter::new();
-    let home = c
-        .publication
-        .as_ref()
-        .ok_or_else(|| Box::new(Diagnostic::error("E0002", "Missing site", None)))?;
+    let home = c.publication.as_ref().ok_or_else(|| {
+        Box::new(Diagnostic::error(
+            "E0002",
+            tr!("缺少站点信息", "Missing site", "サイト情報がありません"),
+            None,
+        ))
+    })?;
     let mut arts = assets::static_assets(&c.theme.name, false);
     let math = MathPageMeta {
         font: c.math.font,

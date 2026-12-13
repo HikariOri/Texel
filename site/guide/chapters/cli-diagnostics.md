@@ -52,6 +52,10 @@ texel build --project library --book algebra
 
 ## 诊断码速查 {#sec-diagnostics}
 
+诊断语言依次取 `LC_ALL`、`LC_MESSAGES`、`LANG` 中第一个非空值。三者均为空时，Windows 读取当前用户的界面语言。中文（`zh`）和日文（`ja`）使用对应译文，其他情况使用英文。Bash 中运行 `LC_ALL=ja_JP.UTF-8 texel check` 可临时查看日文诊断。切换语言后重启 `watch` 或 `serve`。无需修改 `project.language`。
+
+脚本请读取 JSON 的 `code`、`reason` 和位置字段。`message` 与 `hint` 会随语言变化，命令帮助和第三方错误详情可能仍是英文。
+
 诊断在可定位时附带源文件、行列或单元格信息，部分诊断另有相关位置（`related`）与修复建议（`hint`）。以 `E` 开头表示阻断构建的错误，以 `W` 开头表示不阻断构建的警告。
 
 运行 `texel check --json` 时，先看 `primary` 和 `position`，再按 `hint` 修正。行、列从 1 开始，字节范围从 0 开始且不含终点。

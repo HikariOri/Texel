@@ -15,6 +15,7 @@ use texel_compiler::{
     BuildMode, BuildReport, BuildRequest, BuildStatus, Compiler, PreviewServer, WatchOptions,
     init_project, query_backlinks, query_local_graph, run_watch, trust_notebook,
 };
+use texel_core::tr;
 use texel_core::{Diagnostic, MathMode, Severity};
 use texel_render_html::HtmlBackend;
 
@@ -270,14 +271,24 @@ struct ServeArgs {
 fn parse_depth(raw: &str) -> Result<usize, String> {
     match raw.parse::<usize>() {
         Ok(d) if (1..=3).contains(&d) => Ok(d),
-        _ => Err("--depth 必须为 1、2 或 3".to_owned()),
+        _ => Err(tr!(
+            "--depth 必须为 1、2 或 3",
+            "--depth must be 1, 2 or 3",
+            "--depth には 1、2、3 のいずれかを指定してください"
+        )
+        .to_owned()),
     }
 }
 
 fn parse_positive_usize(raw: &str) -> Result<usize, String> {
     match raw.parse::<usize>() {
         Ok(n) if n >= 1 => Ok(n),
-        _ => Err("必须为正整数（>= 1）".to_owned()),
+        _ => Err(tr!(
+            "必须为正整数（>= 1）",
+            "Expected a positive integer (>= 1)",
+            "正の整数（1 以上）を指定してください"
+        )
+        .to_owned()),
     }
 }
 
@@ -285,7 +296,12 @@ fn parse_loopback_host(raw: &str) -> Result<String, String> {
     if raw == "127.0.0.1" || raw == "localhost" || raw == "::1" {
         Ok(raw.to_owned())
     } else {
-        Err("serve 仅允许绑定本地回环地址（127.0.0.1 / localhost / ::1）".to_owned())
+        Err(tr!(
+            "serve 仅允许绑定本地回环地址（127.0.0.1 / localhost / ::1）",
+            "serve can only bind to a loopback address (127.0.0.1 / localhost / ::1)",
+            "serve に指定できるのはループバックアドレス（127.0.0.1 / localhost / ::1）のみです"
+        )
+        .to_owned())
     }
 }
 
@@ -320,20 +336,39 @@ fn handle_clap_error(args: &[String], err: clap::Error) -> ExitCode {
             let _ = err.print();
             ExitCode::SUCCESS
         }
-        _ => {
+        kind => {
             let as_json = args.iter().any(|a| a == "--json");
-            if as_json {
-                let cmd = args
-                    .first()
-                    .filter(|a| !a.starts_with('-'))
-                    .map(String::as_str)
-                    .unwrap_or("texel");
-                let msg = err.render().to_string();
-                let diag = Diagnostic::error("E0002", msg.trim(), None);
-                emit_simple_error(cmd, &diag, true);
-            } else {
-                let _ = err.print();
-            }
+            let cmd = args
+                .first()
+                .filter(|a| !a.starts_with('-'))
+                .map(String::as_str)
+                .unwrap_or("texel");
+            let summary = match kind {
+                ErrorKind::UnknownArgument => {
+                    tr!("未知命令行参数", "Unknown argument", "未知の引数です")
+                }
+                ErrorKind::InvalidSubcommand => {
+                    tr!("未知子命令", "Unknown subcommand", "未知のサブコマンドです")
+                }
+                ErrorKind::MissingRequiredArgument => tr!(
+                    "缺少必填参数",
+                    "Missing required argument",
+                    "必須の引数がありません"
+                ),
+                ErrorKind::ArgumentConflict => tr!(
+                    "命令行参数冲突",
+                    "Conflicting arguments",
+                    "引数が競合しています"
+                ),
+                _ => tr!(
+                    "命令行参数有误",
+                    "Invalid command line",
+                    "コマンドライン引数が無効です"
+                ),
+            };
+            // Keep clap's exact argument spellings, suggestions and usage.
+            let msg = format!("{summary}\n{}", err.render().to_string().trim());
+            emit_simple_error(cmd, &Diagnostic::error("E0002", msg, None), as_json);
             ExitCode::from(2)
         }
     }
@@ -619,7 +654,15 @@ fn handle_graph(args: GraphArgs) -> ExitCode {
         .map(|p| &p.graph)
         .or_else(|| report.resolved.as_ref().map(|b| &b.graph))
     else {
-        let diag = Diagnostic::error("E0003", "内部错误：缺少 ResolvedBook", None);
+        let diag = Diagnostic::error(
+            "E0003",
+            tr!(
+                "内部错误：缺少 ResolvedBook",
+                "Internal error, missing ResolvedBook",
+                "内部エラーです。ResolvedBook がありません"
+            ),
+            None,
+        );
         emit_simple_error("graph", &diag, as_json);
         return ExitCode::from(1);
     };
@@ -765,14 +808,12 @@ fn print_diagnostic(diag: &Diagnostic) {
         eprintln!("{level}[{}]: {}", diag.code, diag.message);
     }
     for (i, rel) in diag.related.iter().enumerate() {
+        let label = tr!("关联位置", "Related location", "関連箇所");
         if let Some(pos) = diag.related_positions.get(i) {
-            eprintln!(
-                "  note: 关联位置 {}:{}:{}",
-                rel.source, pos.line, pos.column
-            );
+            eprintln!("  note: {label} {}:{}:{}", rel.source, pos.line, pos.column);
         } else {
             eprintln!(
-                "  note: 关联位置 {} ({}..{})",
+                "  note: {label} {} ({}..{})",
                 rel.source, rel.start, rel.end
             );
         }

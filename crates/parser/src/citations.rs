@@ -1,5 +1,6 @@
 //! Structured parser for BibTeX/CSL citation groups: `[@key, pp. 8-10; @other]`.
 
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic, SourceSpan};
 
 /// Unit of a citation locator passed to the bibliography processor.
@@ -41,7 +42,12 @@ pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCita
         .ok_or_else(|| {
             Box::new(Diagnostic::error(
                 "E0103",
-                format!("文献引用格式非法：{raw}"),
+                tr!(
+                    format,
+                    "文献引用格式非法：{raw}",
+                    "Invalid citation syntax ({raw})",
+                    "文献引用の構文が無効です（{raw}）"
+                ),
                 Some(span.clone()),
             ))
         })?;
@@ -51,7 +57,12 @@ pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCita
         let Some(rest) = trimmed.strip_prefix('@') else {
             return Err(Box::new(Diagnostic::error(
                 "E0103",
-                format!("文献引用条目必须以 @key 开头：{trimmed}"),
+                tr!(
+                    format,
+                    "文献引用条目必须以 @key 开头：{trimmed}",
+                    "Start each citation entry with @key ({trimmed})",
+                    "文献引用の各項目を @key で始めてください（{trimmed}）"
+                ),
                 Some(span.clone()),
             )));
         };
@@ -66,7 +77,12 @@ pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCita
         {
             return Err(Box::new(Diagnostic::error(
                 "E0103",
-                format!("无效文献 key：{key_part}"),
+                tr!(
+                    format,
+                    "无效文献 key：{key_part}",
+                    "Invalid citation key {key_part}",
+                    "引用キー {key_part} が無効です"
+                ),
                 Some(span.clone()),
             )));
         }
@@ -86,7 +102,12 @@ pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCita
                     _ => {
                         return Err(Box::new(Diagnostic::error(
                             "E0103",
-                            format!("无效文献 locator（仅支持 p.、pp.、ch.）：{loc}"),
+                            tr!(
+                                format,
+                                "无效文献 locator（仅支持 p.、pp.、ch.）：{loc}",
+                                "Invalid locator {loc}. Use p., pp. or ch.",
+                                "引用位置 {loc} が無効です。p.、pp.、ch. を使用してください"
+                            ),
                             Some(span.clone()),
                         )));
                     }
@@ -101,7 +122,11 @@ pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCita
     if items.is_empty() {
         return Err(Box::new(Diagnostic::error(
             "E0103",
-            "文献引用不能为空",
+            tr!(
+                "文献引用不能为空",
+                "Citations cannot be empty",
+                "文献引用は空にできません"
+            ),
             Some(span.clone()),
         )));
     }

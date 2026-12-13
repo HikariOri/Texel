@@ -54,7 +54,11 @@ impl Book {
         fs::read_to_string(self.0.join("dist/html").join(path)).unwrap()
     }
     fn run(&self, args: &str, ok: bool) -> Value {
+        self.run_in(args, ok, "zh_CN.UTF-8")
+    }
+    fn run_in(&self, args: &str, ok: bool, locale: &str) -> Value {
         let out = Command::new(env!("CARGO_BIN_EXE_texel"))
+            .env("LC_ALL", locale)
             .current_dir(&self.0)
             .args(args.split_whitespace())
             .arg("--json")
@@ -63,6 +67,31 @@ impl Book {
         let json: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(out.status.success(), ok, "{json}");
         json
+    }
+}
+
+#[test]
+fn diagnostic_language_preserves_both_title_locations() {
+    let b = Book::new("locale", SINGLE);
+    b.write("one.md", "\r\n# 導関数\r\n");
+    let mut baseline = None;
+    for (locale, fragment) in [
+        ("zh_CN.UTF-8", "清单标题"),
+        ("ja-JP", "マニフェスト"),
+        ("en_US", "manifest title"),
+        ("de_DE", "manifest title"),
+    ] {
+        let mut result = b.run_in("check", false, locale);
+        let diag = &mut result["diagnostics"][0];
+        assert_eq!(diag["code"], "E0105");
+        assert_eq!(diag["position"]["line"], 2);
+        assert_eq!(diag["related_positions"].as_array().unwrap().len(), 1);
+        assert!(diag["message"].take().as_str().unwrap().contains(fragment));
+        let hint = diag["hint"].take();
+        for word in ["极限", "導関数", "title", "H1"] {
+            assert!(hint.as_str().unwrap().contains(word));
+        }
+        assert_eq!(diag, baseline.get_or_insert_with(|| diag.clone()));
     }
 }
 #[test]

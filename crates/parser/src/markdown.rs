@@ -3,6 +3,7 @@
 use crate::{attributes, options, tex};
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Parser, Tag, TagEnd};
 use std::ops::Range;
+use texel_core::tr;
 use texel_core::*;
 
 const MAX_DEPTH: usize = 128;
@@ -265,7 +266,11 @@ impl Builder<'_> {
                 if self.current_depth() >= MAX_DEPTH {
                     self.diagnostics.push(Diagnostic::error(
                         "E0106",
-                        "Markdown 嵌套超过 128 层",
+                        tr!(
+                            "Markdown 嵌套超过 128 层",
+                            "Markdown nesting exceeds 128 levels",
+                            "Markdown の入れ子が 128 階層を超えています"
+                        ),
                         Some(self.span(abs)),
                     ));
                     self.depth_exceeded = true;
@@ -527,7 +532,11 @@ impl Builder<'_> {
                 if inner.contains('\n') || inner.contains('\r') {
                     self.diagnostics.push(Diagnostic::error(
                         "E0103",
-                        "行内数学不得跨行",
+                        tr!(
+                            "行内数学不得跨行",
+                            "Inline math cannot span multiple lines",
+                            "インライン数式に改行は使用できません"
+                        ),
                         Some(self.span(abs.clone())),
                     ));
                 } else if inner.is_empty()
@@ -536,7 +545,11 @@ impl Builder<'_> {
                 {
                     self.diagnostics.push(Diagnostic::error(
                         "E0103",
-                        "行内数学 $ 定界符内侧不能有空白或为空",
+                        tr!(
+                            "行内数学 $ 定界符内侧不能有空白或为空",
+                            "Inline math cannot be empty or have whitespace just inside the $ delimiters",
+                            "インライン数式を空にしたり、$ のすぐ内側に空白を入れたりすることはできません"
+                        ),
                         Some(self.span(abs.clone())),
                     ));
                 } else if let Err(msg) = tex::validate_tex(inner) {
@@ -556,7 +569,11 @@ impl Builder<'_> {
             Event::DisplayMath(_) => {
                 self.diagnostics.push(Diagnostic::error(
                     "E0103",
-                    "行间数学必须独占行以 $$ 开始和结束",
+                    tr!(
+                        "行间数学必须独占行以 $$ 开始和结束",
+                        "Delimit display math with $$ on separate lines",
+                        "別行立て数式の前後にそれぞれ $$ だけの行を置いてください"
+                    ),
                     Some(self.span(abs.clone())),
                 ));
                 self.push_inline(Inline {
@@ -1034,7 +1051,11 @@ fn scan_text_run(
         if !u.escaped && u.ch == '$' {
             diags.push(Diagnostic::error(
                 "E0101",
-                "行内数学 $ 未闭合或定界符非法（字面美元符号请写 \\$）",
+                tr!(
+                    "行内数学 $ 未闭合或定界符非法（字面美元符号请写 \\$）",
+                    "Unclosed or invalid $ delimiter for inline math. Write \\$ for a literal dollar sign.",
+                    "インライン数式の $ が閉じていないか無効です。ドル記号は \\$ と書いてください"
+                ),
                 Some(SourceSpan::new(&source.id, u.start, u.end)),
             ));
             if text_start.is_none() {
@@ -1092,7 +1113,11 @@ fn scan_text_run(
                     }
                     diags.push(Diagnostic::error(
                         "E0101",
-                        "显式引用 @ref(...) 或 @refs(...) 未闭合",
+                        tr!(
+                            "显式引用 @ref(...) 或 @refs(...) 未闭合",
+                            "Unclosed @ref(...) or @refs(...) reference",
+                            "@ref(...) または @refs(...) が閉じていません"
+                        ),
                         Some(SourceSpan::new(
                             &source.id,
                             units[i].start,

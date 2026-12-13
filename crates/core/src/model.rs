@@ -1,3 +1,4 @@
+use crate::tr;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -1076,7 +1077,11 @@ pub trait OutputBackend {
     ) -> DiagResult<Vec<Artifact>> {
         Err(Box::new(Diagnostic::error(
             "E0002",
-            "Backend does not support collections",
+            tr!(
+                "后端不支持作品集",
+                "Backend does not support collections",
+                "バックエンドが作品集に対応していません"
+            ),
             None,
         )))
     }
@@ -1266,20 +1271,40 @@ pub fn valid_attr_name(name: &str) -> bool {
 /// ```
 pub fn validate_rel_posix_path(path: &str) -> Result<(), &'static str> {
     if path.is_empty() {
-        return Err("路径不能为空");
+        return Err(tr!(
+            "路径不能为空",
+            "The path cannot be empty",
+            "パスは空にできません"
+        ));
     }
     if path.starts_with('/') || path.ends_with('/') {
-        return Err("路径必须为相对 POSIX 路径且不能以 / 开头或结尾");
+        return Err(tr!(
+            "路径必须为相对 POSIX 路径且不能以 / 开头或结尾",
+            "Use a relative POSIX path without a leading or trailing slash",
+            "先頭と末尾に / がない POSIX 相対パスを指定してください"
+        ));
     }
     if path.contains('\\') || path.contains(':') || path.bytes().any(|b| b < 0x20 || b == 0x7f) {
-        return Err("路径包含非法字符（反斜杠、冒号或控制字符）");
+        return Err(tr!(
+            "路径包含非法字符（反斜杠、冒号或控制字符）",
+            "Paths cannot contain backslashes, colons or control characters",
+            "パスにバックスラッシュ、コロン、制御文字は使用できません"
+        ));
     }
     for segment in path.split('/') {
         if segment.is_empty() || segment == "." || segment == ".." {
-            return Err("路径不能包含空段、. 或 ..");
+            return Err(tr!(
+                "路径不能包含空段、. 或 ..",
+                "Paths cannot contain empty components, . or ..",
+                "パスに空の要素、. または .. は使用できません"
+            ));
         }
         if segment.ends_with(' ') || segment.ends_with('.') {
-            return Err("路径段不能以空格或点号结尾");
+            return Err(tr!(
+                "路径段不能以空格或点号结尾",
+                "Path components cannot end in a space or period",
+                "パスの各要素の末尾に空白やピリオドは使用できません"
+            ));
         }
         let stem = segment.split('.').next().unwrap_or("");
         let upper = stem.to_ascii_uppercase();
@@ -1308,7 +1333,11 @@ pub fn validate_rel_posix_path(path: &str) -> Result<(), &'static str> {
                 | "LPT8"
                 | "LPT9"
         ) {
-            return Err("路径包含 Windows 保留设备名");
+            return Err(tr!(
+                "路径包含 Windows 保留设备名",
+                "The path contains a reserved Windows device name",
+                "パスに Windows の予約デバイス名が含まれています"
+            ));
         }
     }
     Ok(())

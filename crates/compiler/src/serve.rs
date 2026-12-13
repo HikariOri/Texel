@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic};
 
 /// Background HTTP server for previewing a local output tree. Dropping it calls [`Self::stop`].
@@ -29,14 +30,24 @@ impl PreviewServer {
         let listener = TcpListener::bind(&bind_addr).map_err(|e| {
             Box::new(Diagnostic::error(
                 "E0003",
-                format!("无法绑定预览服务器地址 {bind_addr}：{e}"),
+                tr!(
+                    format,
+                    "无法绑定预览服务器地址 {bind_addr}：{e}",
+                    "Cannot bind preview server to {bind_addr} ({e})",
+                    "プレビューサーバーを {bind_addr} にバインドできません（{e}）"
+                ),
                 None,
             ))
         })?;
         let addr = listener.local_addr().map_err(|e| {
             Box::new(Diagnostic::error(
                 "E0003",
-                format!("无法读取预览服务器本地地址：{e}"),
+                tr!(
+                    format,
+                    "无法读取预览服务器本地地址：{e}",
+                    "Cannot read the preview server address ({e})",
+                    "プレビューサーバーのアドレスを取得できません（{e}）"
+                ),
                 None,
             ))
         })?;

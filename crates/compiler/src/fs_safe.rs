@@ -3,6 +3,7 @@
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
 
 /// Compute a lowercase hexadecimal SHA-256 digest of `bytes`.
@@ -54,16 +55,39 @@ fn io_err(code: &str, msg: impl Into<String>, span: Option<SourceSpan>) -> Box<D
 /// # Errors
 /// Returns `E0003` for an inaccessible root, file, symlink or reparse point.
 pub fn check_root_dir(root: &Path) -> DiagResult<PathBuf> {
-    let meta = fs::symlink_metadata(root)
-        .map_err(|_| io_err("E0003", "项目根目录不存在或无法访问", None))?;
+    let meta = fs::symlink_metadata(root).map_err(|_| {
+        io_err(
+            "E0003",
+            tr!(
+                "项目根目录不存在或无法访问",
+                "Project root is missing or inaccessible",
+                "プロジェクトルートが存在しないか、アクセスできません"
+            ),
+            None,
+        )
+    })?;
     if is_symlink_or_reparse(&meta) || !meta.is_dir() {
         return Err(io_err(
             "E0003",
-            "项目根目录不能是符号链接、重解析点或普通文件",
+            tr!(
+                "项目根目录不能是符号链接、重解析点或普通文件",
+                "Project root cannot be a symbolic link, reparse point or regular file",
+                "プロジェクトルートにシンボリックリンク、再解析ポイント、通常のファイルは使用できません"
+            ),
             None,
         ));
     }
-    fs::canonicalize(root).map_err(|_| io_err("E0003", "无法规范化项目根目录路径", None))
+    fs::canonicalize(root).map_err(|_| {
+        io_err(
+            "E0003",
+            tr!(
+                "无法规范化项目根目录路径",
+                "Cannot resolve the project root",
+                "プロジェクトルートを正規化できません"
+            ),
+            None,
+        )
+    })
 }
 
 /// Join `rel_posix` to a previously checked `root`, inspecting existing path
@@ -76,7 +100,12 @@ pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
     if let Err(reason) = validate_rel_posix_path(rel_posix) {
         return Err(io_err(
             "E0002",
-            format!("路径非法：{reason}"),
+            tr!(
+                format,
+                "路径非法：{reason}",
+                "Invalid path ({reason})",
+                "パスが無効です（{reason}）"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         ));
     }
@@ -100,7 +129,12 @@ pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
             if !exact && let Some(actual) = case_mismatch {
                 return Err(io_err(
                     "E0002",
-                    format!("路径大小写与磁盘实际文件不一致：配置为 {seg}，磁盘为 {actual}"),
+                    tr!(
+                        format,
+                        "路径大小写与磁盘实际文件不一致：配置为 {seg}，磁盘为 {actual}",
+                        "Path case mismatch. Configured {seg}, found {actual} on disk.",
+                        "パスの大文字と小文字が一致しません。設定は {seg}、ディスク上は {actual} です"
+                    ),
                     Some(SourceSpan::new(rel_posix, 0, 0)),
                 ));
             }
@@ -111,7 +145,12 @@ pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
                 if is_symlink_or_reparse(&meta) {
                     return Err(io_err(
                         "E0003",
-                        format!("拒绝访问符号链接或重解析点：{rel_posix}"),
+                        tr!(
+                            format,
+                            "拒绝访问符号链接或重解析点：{rel_posix}",
+                            "Access to symbolic link or reparse point denied ({rel_posix})",
+                            "シンボリックリンクまたは再解析ポイントへのアクセスを拒否しました（{rel_posix}）"
+                        ),
                         Some(SourceSpan::new(rel_posix, 0, 0)),
                     ));
                 }
@@ -120,7 +159,12 @@ pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
             Err(_) => {
                 return Err(io_err(
                     "E0003",
-                    format!("无法检查路径元数据：{rel_posix}"),
+                    tr!(
+                        format,
+                        "无法检查路径元数据：{rel_posix}",
+                        "Cannot inspect path metadata ({rel_posix})",
+                        "パスのメタデータを確認できません（{rel_posix}）"
+                    ),
                     Some(SourceSpan::new(rel_posix, 0, 0)),
                 ));
             }
@@ -140,35 +184,60 @@ pub fn read_safe_bytes(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagR
     let meta = fs::symlink_metadata(&path).map_err(|_| {
         io_err(
             "E0003",
-            format!("无法读取文件：{rel_posix}"),
+            tr!(
+                format,
+                "无法读取文件：{rel_posix}",
+                "Cannot open file {rel_posix}",
+                "ファイル {rel_posix} を開けません"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         )
     })?;
     if is_symlink_or_reparse(&meta) || !meta.is_file() {
         return Err(io_err(
             "E0003",
-            format!("目标不是普通文件或包含符号链接：{rel_posix}"),
+            tr!(
+                format,
+                "目标不是普通文件或包含符号链接：{rel_posix}",
+                "Target is not a regular file or uses a symbolic link ({rel_posix})",
+                "対象が通常のファイルでないか、シンボリックリンクを含みます（{rel_posix}）"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         ));
     }
     let canon = fs::canonicalize(&path).map_err(|_| {
         io_err(
             "E0003",
-            format!("无法规范化文件路径：{rel_posix}"),
+            tr!(
+                format,
+                "无法规范化文件路径：{rel_posix}",
+                "Cannot resolve file path {rel_posix}",
+                "ファイルパス {rel_posix} を正規化できません"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         )
     })?;
     if !canon.starts_with(canon_root) {
         return Err(io_err(
             "E0003",
-            format!("路径越出项目根：{rel_posix}"),
+            tr!(
+                format,
+                "路径越出项目根：{rel_posix}",
+                "Path escapes the project root ({rel_posix})",
+                "パスがプロジェクトの範囲外です（{rel_posix}）"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         ));
     }
     fs::read(&path).map_err(|_| {
         io_err(
             "E0003",
-            format!("读取文件失败：{rel_posix}"),
+            tr!(
+                format,
+                "读取文件失败：{rel_posix}",
+                "Cannot read file {rel_posix}",
+                "ファイル {rel_posix} を読み込めません"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         )
     })
@@ -183,7 +252,12 @@ pub fn read_safe_utf8(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagRe
     String::from_utf8(bytes).map_err(|_| {
         io_err(
             "E0003",
-            format!("文件不是合法 UTF-8：{rel_posix}"),
+            tr!(
+                format,
+                "文件不是合法 UTF-8：{rel_posix}",
+                "File is not valid UTF-8 ({rel_posix})",
+                "ファイルが有効な UTF-8 ではありません（{rel_posix}）"
+            ),
             Some(SourceSpan::new(rel_posix, 0, 0)),
         )
     })
@@ -206,20 +280,39 @@ pub fn ensure_safe_parent_dirs(root: &Path, rel_posix: &str) -> DiagResult<PathB
                 if is_symlink_or_reparse(&meta) || !meta.is_dir() {
                     return Err(io_err(
                         "E0003",
-                        format!("输出父路径不是普通目录或包含符号链接：{rel_posix}"),
+                        tr!(
+                            format,
+                            "输出父路径不是普通目录或包含符号链接：{rel_posix}",
+                            "Output parent is not a regular directory or uses a symbolic link ({rel_posix})",
+                            "出力先の親が通常のディレクトリでないか、シンボリックリンクを含みます（{rel_posix}）"
+                        ),
                         None,
                     ));
                 }
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 fs::create_dir(&cur).map_err(|_| {
-                    io_err("E0003", format!("创建输出父目录失败：{rel_posix}"), None)
+                    io_err(
+                        "E0003",
+                        tr!(
+                            format,
+                            "创建输出父目录失败：{rel_posix}",
+                            "Cannot create output parent directory {rel_posix}",
+                            "出力先の親ディレクトリ {rel_posix} を作成できません"
+                        ),
+                        None,
+                    )
                 })?;
             }
             Err(_) => {
                 return Err(io_err(
                     "E0003",
-                    format!("检查输出父目录失败：{rel_posix}"),
+                    tr!(
+                        format,
+                        "检查输出父目录失败：{rel_posix}",
+                        "Cannot inspect output parent directory {rel_posix}",
+                        "出力先の親ディレクトリ {rel_posix} を確認できません"
+                    ),
                     None,
                 ));
             }

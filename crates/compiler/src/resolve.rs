@@ -6,6 +6,7 @@ use crate::lower::plain_inline_text;
 use crate::number::assign_numbers;
 use std::collections::BTreeMap;
 use std::path::Path;
+use texel_core::tr;
 use texel_core::*;
 use texel_parser::refs::parse_reference;
 
@@ -234,7 +235,17 @@ fn insert_symbol(
     sym: Symbol,
 ) {
     if let Some(prev) = symbols.get(&sym.id) {
-        let mut diag = Diagnostic::error("E0202", format!("重复 ID：{}", sym.id), sym.span.clone());
+        let mut diag = Diagnostic::error(
+            "E0202",
+            tr!(
+                format,
+                "重复 ID：{}",
+                "Duplicate ID {}",
+                "ID {} が重複しています",
+                sym.id
+            ),
+            sym.span.clone(),
+        );
         if let Some(prev_span) = &prev.span {
             diag.related.push(prev_span.clone());
         }
@@ -245,8 +256,11 @@ fn insert_symbol(
             .or(prev.section.as_deref())
             .unwrap_or("book.toml");
         let suggestion = suggest_scoped_id(&sym.id, sym.section.as_deref());
-        diag.hint = Some(format!(
-            "全局 ID 须在全书唯一（首次定义位于 {first_loc}）；建议按所属主题重命名，例如 `{suggestion}`，若无需被引用可移除该 ID"
+        diag.hint = Some(tr!(
+            format,
+            "全局 ID 须在全书唯一（首次定义位于 {first_loc}）；建议按所属主题重命名，例如 `{suggestion}`，若无需被引用可移除该 ID",
+            "IDs must be unique throughout the book (first defined at {first_loc}). Rename the ID by topic, for example `{suggestion}`, or remove it if unused.",
+            "ID は書籍全体で一意にしてください（最初の定義は {first_loc}）。主題に合わせて `{suggestion}` などに変更するか、参照しない場合は削除してください"
         ));
         diagnostics.push(diag);
         return;
@@ -254,8 +268,10 @@ fn insert_symbol(
     if let Some(expected_desc) = prefix_mismatch(&sym.id, &sym.kind, config) {
         diagnostics.push(Diagnostic::warning(
             "W0203",
-            format!(
+            tr!(format,
                 "ID \"{}\" 前缀与对象类型 \"{}\" 不匹配（该前缀通常用于 {expected_desc}）",
+                "The prefix of ID \"{}\" does not match type \"{}\" (normally used for {expected_desc})",
+                "ID \"{}\" の接頭辞が型 \"{}\" と一致しません（通常は {expected_desc} に使用します）",
                 sym.id, sym.kind
             ),
             sym.span.clone(),
@@ -287,7 +303,11 @@ fn prefix_mismatch(id: &str, kind: &str, config: &Config) -> Option<&'static str
                     "property",
                     "identity",
                 ],
-                "theorem 类环境",
+                tr!(
+                    "theorem 类环境",
+                    "theorem-like environments",
+                    "定理系の環境"
+                ),
             )
         }
     } else if id.starts_with("def-") {
@@ -440,8 +460,10 @@ fn resolve_blocks(
                     if rel.kind == "of" && !config.is_provable_env(&sym.kind) {
                         diagnostics.push(Diagnostic::error(
                             "E0204",
-                            format!(
+                            tr!(format,
                                 "proof 的 of 属性目标 \"{}\" 的类型为 \"{}\"，必须指向定理类对象",
+                                "The proof target \"{}\" specified by of has type \"{}\". Use a theorem-like object.",
+                                "proof の of が指す \"{}\" の型は \"{}\" です。定理系の対象を指定してください",
                                 rel.target, sym.kind
                             ),
                             Some(block.meta.span.clone()),
@@ -630,7 +652,12 @@ fn resolve_inlines(
                     if parsed.format == RefFormat::Number && sym.number.is_none() {
                         diagnostics.push(Diagnostic::error(
                             "E0205",
-                            format!("目标 \"{target}\" 无编号，不能使用 format=\"number\""),
+                            tr!(
+                                format,
+                                "目标 \"{target}\" 无编号，不能使用 format=\"number\"",
+                                "Target \"{target}\" has no number and cannot use format=\"number\"",
+                                "参照先 \"{target}\" には番号がないため format=\"number\" を使用できません"
+                            ),
                             Some(inline.span.clone()),
                         ));
                         continue;
@@ -766,7 +793,12 @@ fn missing_target_diag(
 ) -> Diagnostic {
     let mut diag = Diagnostic::error(
         "E0201",
-        format!("找不到引用目标 ID：{target}"),
+        tr!(
+            format,
+            "找不到引用目标 ID：{target}",
+            "Reference target ID not found ({target})",
+            "参照先 ID {target} が見つかりません"
+        ),
         Some(span.clone()),
     );
     let mut candidates: Vec<(usize, &str)> = symbols
@@ -777,7 +809,13 @@ fn missing_target_diag(
     candidates.sort();
     let top: Vec<&str> = candidates.into_iter().take(3).map(|(_, id)| id).collect();
     if !top.is_empty() {
-        diag.hint = Some(format!("相近候选 ID：{}", top.join(", ")));
+        diag.hint = Some(tr!(
+            format,
+            "相近候选 ID：{}",
+            "Similar IDs include {}",
+            "類似の ID 候補は {} です",
+            top.join(", ")
+        ));
     }
     diag
 }

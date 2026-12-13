@@ -1,6 +1,7 @@
 //! Deterministic book-order numbering pass (NUMBERING_SPEC).
 
 use std::collections::{BTreeMap, BTreeSet};
+use texel_core::tr;
 use texel_core::*;
 
 pub fn assign_numbers(
@@ -195,7 +196,12 @@ impl NumberState {
         let Some(counter_name) = self.member_to_counter.get(member).cloned() else {
             self.diagnostics.push(Diagnostic::error(
                 "E0301",
-                format!("对象类型 {member} 启用了 numbered=true，但未在 [numbering.counters] 注册 counter"),
+                tr!(
+                    format,
+                    "对象类型 {member} 启用了 numbered=true，但未在 [numbering.counters] 注册 counter",
+                    "Object type {member} has numbered=true but no counter in [numbering.counters]",
+                    "オブジェクト型 {member} に numbered=true が設定されていますが、[numbering.counters] にカウンターがありません"
+                ),
                 Some(meta.span.clone()),
             ));
             return None;
@@ -236,7 +242,12 @@ impl NumberState {
         {
             self.diagnostics.push(Diagnostic::error(
                 "E0301",
-                format!("编号标签碰撞：{member} {formatted}"),
+                tr!(
+                    format,
+                    "编号标签碰撞：{member} {formatted}",
+                    "Numbering label collision ({member} {formatted})",
+                    "番号ラベルが重複しています（{member} {formatted}）"
+                ),
                 Some(meta.span.clone()),
             ));
         }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -56,7 +57,11 @@ fn safe_texel_dir(project_root: &Path, create: bool) -> DiagResult<PathBuf> {
             if is_symlink_or_reparse(&meta) || !meta.is_dir() {
                 return Err(Box::new(Diagnostic::error(
                     "E0003",
-                    ".texel 目录为符号链接或非目录，拒绝访问",
+                    tr!(
+                        ".texel 目录为符号链接或非目录，拒绝访问",
+                        "Cannot access .texel because it is a symbolic link or not a directory",
+                        ".texel がシンボリックリンクまたはディレクトリ以外のため、アクセスできません"
+                    ),
                     None,
                 )));
             }
@@ -64,14 +69,26 @@ fn safe_texel_dir(project_root: &Path, create: bool) -> DiagResult<PathBuf> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if create {
                 fs::create_dir(&dir).map_err(|_| {
-                    Box::new(Diagnostic::error("E0003", "无法创建 .texel 目录", None))
+                    Box::new(Diagnostic::error(
+                        "E0003",
+                        tr!(
+                            "无法创建 .texel 目录",
+                            "Cannot create the .texel directory",
+                            ".texel ディレクトリを作成できません"
+                        ),
+                        None,
+                    ))
                 })?;
             }
         }
         Err(_) => {
             return Err(Box::new(Diagnostic::error(
                 "E0003",
-                "无法检查 .texel 目录",
+                tr!(
+                    "无法检查 .texel 目录",
+                    "Cannot inspect the .texel directory",
+                    ".texel ディレクトリを確認できません"
+                ),
                 None,
             )));
         }
@@ -124,7 +141,11 @@ pub fn record_trust(
             if is_symlink_or_reparse(&meta) || !meta.is_file() {
                 return Err(Box::new(Diagnostic::error(
                     "E0003",
-                    ".texel/trust.json 为符号链接或非普通文件",
+                    tr!(
+                        ".texel/trust.json 为符号链接或非普通文件",
+                        ".texel/trust.json is a symbolic link or not a regular file",
+                        ".texel/trust.json がシンボリックリンクまたは通常のファイル以外です"
+                    ),
                     None,
                 )));
             }
@@ -150,7 +171,11 @@ pub fn record_trust(
     let mut json = serde_json::to_string_pretty(&store).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0003",
-            "序列化 .texel/trust.json 失败",
+            tr!(
+                "序列化 .texel/trust.json 失败",
+                "Cannot serialize .texel/trust.json",
+                ".texel/trust.json をシリアライズできません"
+            ),
             None,
         ))
     })?;
@@ -158,7 +183,11 @@ pub fn record_trust(
     fs::write(&path, json.as_bytes()).map_err(|_| {
         Box::new(Diagnostic::error(
             "E0003",
-            "写入 .texel/trust.json 失败",
+            tr!(
+                "写入 .texel/trust.json 失败",
+                "Cannot write .texel/trust.json",
+                ".texel/trust.json に書き込めません"
+            ),
             None,
         ))
     })?;

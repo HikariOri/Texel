@@ -6,7 +6,9 @@
 
 /// Configuration loading, validation and per-work settings.
 pub mod config;
+mod locale;
 /// Source syntax, diagnostics, semantic data and output contracts.
 pub mod model;
 pub use config::*;
+pub use locale::DiagnosticLanguage;
 pub use model::*;

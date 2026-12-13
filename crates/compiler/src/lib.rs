@@ -43,6 +43,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use texel_core::tr;
 use texel_core::*;
 
 /// Requested endpoint of the compilation pipeline.
@@ -267,7 +268,12 @@ impl Compiler {
         {
             return config_failure(Diagnostic::error(
                 "E0002",
-                format!("未知 renderer 参数：{renderer}（仅支持 katex 或 mathjax）"),
+                tr!(
+                    format,
+                    "未知 renderer 参数：{renderer}（仅支持 katex 或 mathjax）",
+                    "Unknown renderer {renderer}. Use katex or mathjax.",
+                    "未知の renderer 値 {renderer} です。katex または mathjax を指定してください"
+                ),
                 None,
             ));
         }
@@ -276,8 +282,11 @@ impl Compiler {
         {
             return config_failure(Diagnostic::error(
                 "E0002",
-                format!(
+                tr!(
+                    format,
                     "未知 theme 参数：{theme}（内置主题：{}）",
+                    "Unknown theme {theme} (built-in themes include {})",
+                    "未知のテーマ {theme} です（組み込みテーマは {}）",
                     BUILTIN_THEMES.join(" / ")
                 ),
                 None,
@@ -305,7 +314,15 @@ impl Compiler {
             );
         }
         if request.selection != BuildSelection::default() {
-            return config_failure(Diagnostic::error("E0002", "作品选择需要 v2 项目", None));
+            return config_failure(Diagnostic::error(
+                "E0002",
+                tr!(
+                    "作品选择需要 v2 项目",
+                    "Work selection requires a v2 project",
+                    "作品の選択には v2 プロジェクトが必要です"
+                ),
+                None,
+            ));
         }
         let mut config = match parse_config(&config_raw) {
             Ok(c) => c,
@@ -520,7 +537,12 @@ impl Compiler {
             let Ok(bytes) = bytes_res else {
                 return runtime_failure(vec![Diagnostic::error(
                     "E0003",
-                    format!("序列化 {name} 失败"),
+                    tr!(
+                        format,
+                        "序列化 {name} 失败",
+                        "Cannot serialize {name}",
+                        "{name} をシリアライズできません"
+                    ),
                     None,
                 )]);
             };
@@ -647,28 +669,69 @@ pub fn init_project(target_dir: &Path) -> DiagResult<()> {
             if is_symlink_or_reparse(&meta) || !meta.is_dir() {
                 return Err(err(
                     "E0003",
-                    "init 目标不是普通目录（或为符号链接/重解析点）",
+                    tr!(
+                        "init 目标不是普通目录（或为符号链接/重解析点）",
+                        "The init target must be a regular directory without symbolic links or reparse points",
+                        "init の対象にはシンボリックリンクや再解析ポイントを含まない通常のディレクトリを指定してください"
+                    ),
                 ));
             }
-            let mut entries =
-                fs::read_dir(target_dir).map_err(|_| err("E0003", "无法读取 init 目标目录"))?;
+            let mut entries = fs::read_dir(target_dir).map_err(|_| {
+                err(
+                    "E0003",
+                    tr!(
+                        "无法读取 init 目标目录",
+                        "Cannot read the init target directory",
+                        "init の対象ディレクトリを読み込めません"
+                    ),
+                )
+            })?;
             if entries.next().is_some() {
                 return Err(err(
                     "E0002",
-                    "init 只允许新建目录或空目录，拒绝覆盖已有内容",
+                    tr!(
+                        "init 只允许新建目录或空目录，拒绝覆盖已有内容",
+                        "init only accepts a new or empty directory. Existing files will not be overwritten.",
+                        "init には新規または空のディレクトリを指定してください。既存の内容は上書きしません"
+                    ),
                 ));
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            fs::create_dir_all(target_dir).map_err(|_| err("E0003", "无法创建 init 目标目录"))?;
+            fs::create_dir_all(target_dir).map_err(|_| {
+                err(
+                    "E0003",
+                    tr!(
+                        "无法创建 init 目标目录",
+                        "Cannot create the init target directory",
+                        "init の対象ディレクトリを作成できません"
+                    ),
+                )
+            })?;
         }
         Err(_) => {
-            return Err(err("E0003", "无法检查 init 目标目录"));
+            return Err(err(
+                "E0003",
+                tr!(
+                    "无法检查 init 目标目录",
+                    "Cannot inspect the init target directory",
+                    "init の対象ディレクトリを確認できません"
+                ),
+            ));
         }
     }
 
     let notes_dir = target_dir.join("notes");
-    fs::create_dir_all(&notes_dir).map_err(|_| err("E0003", "无法创建 notes 目录"))?;
+    fs::create_dir_all(&notes_dir).map_err(|_| {
+        err(
+            "E0003",
+            tr!(
+                "无法创建 notes 目录",
+                "Cannot create the notes directory",
+                "notes ディレクトリを作成できません"
+            ),
+        )
+    })?;
 
     let texel_toml = concat!(
         "schema_version = 1\n",
@@ -724,12 +787,36 @@ pub fn init_project(target_dir: &Path) -> DiagResult<()> {
         "::::\n",
     );
 
-    fs::write(target_dir.join("texel.toml"), texel_toml)
-        .map_err(|_| err("E0003", "写入 texel.toml 失败"))?;
-    fs::write(target_dir.join("book.toml"), book_toml)
-        .map_err(|_| err("E0003", "写入 book.toml 失败"))?;
-    fs::write(notes_dir.join("intro.md"), intro_md)
-        .map_err(|_| err("E0003", "写入 notes/intro.md 失败"))?;
+    fs::write(target_dir.join("texel.toml"), texel_toml).map_err(|_| {
+        err(
+            "E0003",
+            tr!(
+                "写入 texel.toml 失败",
+                "Cannot write texel.toml",
+                "texel.toml に書き込めません"
+            ),
+        )
+    })?;
+    fs::write(target_dir.join("book.toml"), book_toml).map_err(|_| {
+        err(
+            "E0003",
+            tr!(
+                "写入 book.toml 失败",
+                "Cannot write book.toml",
+                "book.toml に書き込めません"
+            ),
+        )
+    })?;
+    fs::write(notes_dir.join("intro.md"), intro_md).map_err(|_| {
+        err(
+            "E0003",
+            tr!(
+                "写入 notes/intro.md 失败",
+                "Cannot write notes/intro.md",
+                "notes/intro.md に書き込めません"
+            ),
+        )
+    })?;
 
     Ok(())
 }
@@ -777,7 +864,8 @@ fn sort_diagnostics(diags: &mut [Diagnostic]) {
         let b_src = b.primary.as_ref().map_or("", |s| s.source.as_str());
         let a_start = a.primary.as_ref().map_or(usize::MAX, |s| s.start);
         let b_start = b.primary.as_ref().map_or(usize::MAX, |s| s.start);
-        (a_src, a_start, &a.code, &a.message).cmp(&(b_src, b_start, &b.code, &b.message))
+        // Stable sort keeps emission order for ties in every language.
+        (a_src, a_start, &a.code).cmp(&(b_src, b_start, &b.code))
     });
 }
 
@@ -847,7 +935,11 @@ fn prepare(
     {
         return Err(config_failure(Diagnostic::error(
             "E0002",
-            "project.output 不得与配置、.texel、文献源、样式或 notebook.inputs 路径重叠",
+            tr!(
+                "project.output 不得与配置、.texel、文献源、样式或 notebook.inputs 路径重叠",
+                "project.output overlaps configuration, .texel, bibliography, style or notebook.inputs paths",
+                "project.output が設定、.texel、参考文献、スタイル、または notebook.inputs のパスと重複しています"
+            ),
             Some(SourceSpan::new("texel.toml", 0, 0)),
         )));
     }
@@ -859,7 +951,13 @@ fn prepare(
                 if paths_overlap(&config.project.output, &section.source) {
                     return Err(config_failure(Diagnostic::error(
                         "E0002",
-                        format!("project.output 不得与源文件路径重叠：{}", section.source),
+                        tr!(
+                            format,
+                            "project.output 不得与源文件路径重叠：{}",
+                            "project.output overlaps a source path ({})",
+                            "project.output がソースパスと重複しています（{}）",
+                            section.source
+                        ),
                         Some(SourceSpan::new("texel.toml", 0, 0)),
                     )));
                 }

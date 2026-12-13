@@ -10,6 +10,7 @@ import base64
 import hashlib
 import importlib.metadata as importlib_metadata
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -18,6 +19,16 @@ from . import WORKER_VERSION
 
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
 MAX_NOTEBOOK_BYTES = 128 * 1024 * 1024
+# Consume the launcher's choice without forwarding it to the user kernel.
+_LANG = os.environ.pop("TEXEL_WORKER_LANG", "en")
+
+
+def _tr(zh: str, en: str, ja: str) -> str:
+    return {"zh": zh, "ja": ja}.get(_LANG, en)
+
+
+def _error(code: str, zh: str, en: str, ja: str) -> list[dict[str, Any]]:
+    return [{"code": code, "message": _tr(zh, en, ja), "cell_id": None}]
 
 
 def _sha256_text(text: str) -> str:
@@ -138,7 +149,12 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
             "request_id": req_id,
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0003", "message": "Notebook 或工作目录越出项目根", "cell_id": None}],
+            "diagnostics": _error(
+                "E0003",
+                "Notebook 或工作目录越出项目根",
+                "Notebook or working directory escapes the project root",
+                "Notebook または作業ディレクトリがプロジェクトの範囲外です",
+            ),
         }
 
     import nbformat
@@ -153,7 +169,12 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
             "request_id": req_id,
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0002", "message": f"读取 Notebook 失败：{exc}", "cell_id": None}],
+            "diagnostics": _error(
+                "E0002",
+                f"读取 Notebook 失败：{exc}",
+                f"Cannot read notebook ({exc})",
+                f"Notebook を読み込めません（{exc}）",
+            ),
         }
 
     # Apply eval=false on in-memory copy only (never mutates disk .ipynb).
@@ -186,7 +207,12 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
             "request_id": req_id,
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0502", "message": f"Notebook cell 执行超时：{exc}", "cell_id": None}],
+            "diagnostics": _error(
+                "E0502",
+                f"Notebook cell 执行超时：{exc}",
+                f"Notebook cell timed out ({exc})",
+                f"Notebook のセルがタイムアウトしました（{exc}）",
+            ),
         }
     except CellExecutionError as exc:
         msg = f"{exc.ename}: {exc.evalue}" if getattr(exc, "ename", None) else str(exc)
@@ -195,7 +221,12 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
             "request_id": req_id,
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0502", "message": f"Notebook 执行错误：{msg}", "cell_id": None}],
+            "diagnostics": _error(
+                "E0502",
+                f"Notebook 执行错误：{msg}",
+                f"Notebook execution failed ({msg})",
+                f"Notebook の実行に失敗しました（{msg}）",
+            ),
         }
     except Exception as exc:
         return {
@@ -203,7 +234,12 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
             "request_id": req_id,
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0502", "message": f"Kernel 启动或执行失败：{exc}", "cell_id": None}],
+            "diagnostics": _error(
+                "E0502",
+                f"Kernel 启动或执行失败：{exc}",
+                f"Kernel startup or execution failed ({exc})",
+                f"カーネルの起動または実行に失敗しました（{exc}）",
+            ),
         }
 
     total_bytes = 0
@@ -224,7 +260,11 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
                     "cells": [],
                     "diagnostics": [{
                         "code": "E0505",
-                        "message": f"单个输出大小（{size} bytes）超过 32 MiB 限制",
+                        "message": _tr(
+                            f"单个输出大小（{size} bytes）超过 32 MiB 限制",
+                            f"Output ({size} bytes) exceeds the 32 MiB limit",
+                            f"単一出力（{size} バイト）が上限の 32 MiB を超えています",
+                        ),
                         "cell_id": cid,
                     }],
                 }
@@ -237,7 +277,11 @@ def _handle_execute(req: dict[str, Any]) -> dict[str, Any]:
                     "cells": [],
                     "diagnostics": [{
                         "code": "E0505",
-                        "message": f"Notebook 输出总大小（{total_bytes} bytes）超过 128 MiB 限制",
+                        "message": _tr(
+                            f"Notebook 输出总大小（{total_bytes} bytes）超过 128 MiB 限制",
+                            f"Total notebook output ({total_bytes} bytes) exceeds the 128 MiB limit",
+                            f"Notebook の出力合計（{total_bytes} バイト）が上限の 128 MiB を超えています",
+                        ),
                         "cell_id": cid,
                     }],
                 }
@@ -265,7 +309,12 @@ def main() -> int:
             "request_id": "",
             "status": "error",
             "cells": [],
-            "diagnostics": [{"code": "E0502", "message": "Worker 收到空请求", "cell_id": None}],
+            "diagnostics": _error(
+                "E0502",
+                "Worker 收到空请求",
+                "Empty worker request",
+                "ワーカーへの要求が空です",
+            ),
         }
     else:
         try:
@@ -276,7 +325,12 @@ def main() -> int:
                 "request_id": "",
                 "status": "error",
                 "cells": [],
-                "diagnostics": [{"code": "E0502", "message": f"无效 Worker JSON 请求：{exc}", "cell_id": None}],
+                "diagnostics": _error(
+                    "E0502",
+                    f"无效 Worker JSON 请求：{exc}",
+                    f"Invalid worker JSON request ({exc})",
+                    f"ワーカーへの JSON 要求が無効です（{exc}）",
+                ),
             }
         else:
             if not isinstance(req, dict) or req.get("version") != 1:
@@ -285,7 +339,12 @@ def main() -> int:
                     "request_id": str(req.get("request_id", "")) if isinstance(req, dict) else "",
                     "status": "error",
                     "cells": [],
-                    "diagnostics": [{"code": "E0502", "message": "不支持的 Worker 协议版本", "cell_id": None}],
+                    "diagnostics": _error(
+                        "E0502",
+                        "不支持的 Worker 协议版本",
+                        "Unsupported worker protocol version",
+                        "未対応のワーカープロトコルのバージョンです",
+                    ),
                 }
             elif req.get("op") == "fingerprint":
                 resp = _handle_fingerprint(req)
@@ -297,7 +356,12 @@ def main() -> int:
                     "request_id": str(req.get("request_id", "")),
                     "status": "error",
                     "cells": [],
-                    "diagnostics": [{"code": "E0502", "message": f"未知 Worker op：{req.get('op')}", "cell_id": None}],
+                    "diagnostics": _error(
+                        "E0502",
+                        f"未知 Worker op：{req.get('op')}",
+                        f"Unknown worker operation {req.get('op')}",
+                        f"未知のワーカー操作 {req.get('op')} です",
+                    ),
                 }
 
     proto_out.write(json.dumps(resp, ensure_ascii=False) + "\n")

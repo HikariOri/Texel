@@ -11,6 +11,7 @@ use quick_xml::events::Event;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use texel_core::tr;
 use texel_core::*;
 use texel_parser::tex::validate_tex;
 
@@ -72,7 +73,11 @@ pub fn trust_notebook(project_root: &Path, notebook_rel: &str) -> DiagResult<()>
     if !notebook_rel.ends_with(".ipynb") {
         return Err(Box::new(Diagnostic::error(
             "E0002",
-            "trust 命令仅接受 .ipynb 相对路径",
+            tr!(
+                "trust 命令仅接受 .ipynb 相对路径",
+                "trust requires a relative .ipynb path",
+                "trust には .ipynb の相対パスを指定してください"
+            ),
             Some(SourceSpan::new(notebook_rel, 0, 0)),
         )));
     }
@@ -91,7 +96,11 @@ pub fn trust_notebook(project_root: &Path, notebook_rel: &str) -> DiagResult<()>
     let Some(nb) = parsed else {
         return Err(Box::new(Diagnostic::error(
             "E0002",
-            "Notebook 解析失败",
+            tr!(
+                "Notebook 解析失败",
+                "Cannot parse notebook",
+                "Notebook を解析できません"
+            ),
             Some(SourceSpan::new(notebook_rel, 0, 0)),
         )));
     };
@@ -130,8 +139,10 @@ pub fn compile_notebook_section(
         if !is_trusted(project_root, canon_root, &section.source, &nb.code_hash) {
             diagnostics.push(Diagnostic::error(
                 "E0501",
-                format!(
+                tr!(format,
                     "Notebook 未授权执行或代码已变更（{}），请先运行 `texel trust {}` 确认信任（注意：信任授权不等于沙箱）",
+                    "Notebook is untrusted or its code changed ({}). Review it before running `texel trust {}`. Trust does not provide a sandbox.",
+                    "Notebook が未承認か、コードが変更されました（{}）。内容を確認してから `texel trust {}` を実行してください。信頼の承認によって実行環境が隔離されることはありません",
                     section.source, section.source
                 ),
                 Some(SourceSpan::new(&section.source, 0, 0)),
@@ -288,7 +299,11 @@ pub fn compile_notebook_section(
             "raw" => {
                 diagnostics.push(Diagnostic::warning(
                     "W0501",
-                    "Notebook 包含 raw cell，未执行并按纯文本显示",
+                    tr!(
+                        "Notebook 包含 raw cell，未执行并按纯文本显示",
+                        "Raw notebook cell displayed as plain text without execution",
+                        "Notebook の raw セルは実行せず、プレーンテキストとして表示します"
+                    ),
                     Some(cell_span.clone()),
                 ));
                 blocks.push(BlockIr {
@@ -354,8 +369,10 @@ pub fn compile_notebook_section(
                     } else if numbered_fig_or_tbl_indices.len() > 1 {
                         diagnostics.push(Diagnostic::error(
                             "E0103",
-                            format!(
+                            tr!(format,
                                 "cell {} 产生多个可编号图表输出，#| label: {label} 存在歧义（请改用 Markdown MIME 显式分组）",
+                                "Cell {} produced multiple numberable outputs. The #| label: {label} is ambiguous. Group outputs explicitly with Markdown MIME.",
+                                "セル {} に採番可能な出力が複数あり、#| label: {label} が曖昧です。Markdown MIME で明示的にグループ化してください",
                                 cell.id
                             ),
                             Some(cell_span),
@@ -369,7 +386,12 @@ pub fn compile_notebook_section(
             other => {
                 diagnostics.push(Diagnostic::error(
                     "E0103",
-                    format!("不支持的 Notebook cell 类型：{other}"),
+                    tr!(
+                        format,
+                        "不支持的 Notebook cell 类型：{other}",
+                        "Unsupported notebook cell type {other}",
+                        "未対応の Notebook セル型 {other} です"
+                    ),
                     Some(cell_span),
                 ));
             }
@@ -432,7 +454,12 @@ fn lower_worker_output(
             let evalue = output.evalue.as_deref().unwrap_or("");
             diagnostics.push(Diagnostic::error(
                 "E0502",
-                format!("Notebook 执行错误：{ename}: {evalue}"),
+                tr!(
+                    format,
+                    "Notebook 执行错误：{ename}: {evalue}",
+                    "Notebook execution failed ({ename}: {evalue})",
+                    "Notebook の実行に失敗しました（{ename}: {evalue}）"
+                ),
                 Some(cell_span.clone()),
             ));
         }
@@ -479,7 +506,11 @@ fn lower_worker_output(
                     if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
                         diagnostics.push(Diagnostic::error(
                             "E0702",
-                            "Notebook PNG 输出字节头非法",
+                            tr!(
+                                "Notebook PNG 输出字节头非法",
+                                "Invalid PNG header in notebook output",
+                                "Notebook 出力の PNG ヘッダーが無効です"
+                            ),
                             Some(cell_span.clone()),
                         ));
                         return;
@@ -599,7 +630,11 @@ fn lower_worker_output(
             {
                 diagnostics.push(Diagnostic::warning(
                     "W0502",
-                    "不支持交互式 Jupyter widget 输出，已跳过",
+                    tr!(
+                        "不支持交互式 Jupyter widget 输出，已跳过",
+                        "Skipped unsupported interactive Jupyter widget output",
+                        "未対応の対話型 Jupyter ウィジェット出力をスキップしました"
+                    ),
                     Some(cell_span.clone()),
                 ));
             }
@@ -656,7 +691,12 @@ fn parse_ipynb(
         Err(_) => {
             diags.push(Diagnostic::error(
                 "E0002",
-                format!("Notebook JSON 格式无效：{source_rel}"),
+                tr!(
+                    format,
+                    "Notebook JSON 格式无效：{source_rel}",
+                    "Invalid notebook JSON ({source_rel})",
+                    "Notebook の JSON が無効です（{source_rel}）"
+                ),
                 Some(SourceSpan::new(source_rel, 0, 0)),
             ));
             return (None, diags);
@@ -665,7 +705,12 @@ fn parse_ipynb(
     if root.get("nbformat").and_then(Value::as_u64) != Some(4) {
         diags.push(Diagnostic::error(
             "E0002",
-            format!("仅支持 nbformat v4：{source_rel}"),
+            tr!(
+                format,
+                "仅支持 nbformat v4：{source_rel}",
+                "Only nbformat v4 is supported ({source_rel})",
+                "nbformat v4 のみ対応しています（{source_rel}）"
+            ),
             Some(SourceSpan::new(source_rel, 0, 0)),
         ));
         return (None, diags);
@@ -673,7 +718,12 @@ fn parse_ipynb(
     let Some(raw_cells) = root.get("cells").and_then(Value::as_array) else {
         diags.push(Diagnostic::error(
             "E0002",
-            format!("Notebook 缺少 cells 数组：{source_rel}"),
+            tr!(
+                format,
+                "Notebook 缺少 cells 数组：{source_rel}",
+                "Notebook is missing the cells array ({source_rel})",
+                "Notebook に cells 配列がありません（{source_rel}）"
+            ),
             Some(SourceSpan::new(source_rel, 0, 0)),
         ));
         return (None, diags);
@@ -701,7 +751,12 @@ fn parse_ipynb(
             sp.cell = Some(id.clone());
             diags.push(Diagnostic::error(
                 "E0202",
-                format!("Notebook 中存在重复 cell id：{id}"),
+                tr!(
+                    format,
+                    "Notebook 中存在重复 cell id：{id}",
+                    "Duplicate notebook cell ID {id}",
+                    "Notebook のセル ID {id} が重複しています"
+                ),
                 Some(sp),
             ));
         }
@@ -827,7 +882,11 @@ fn apply_metadata_options(
                 Some(b) => options.echo = b,
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata echo 必须为 bool",
+                    tr!(
+                        "cell metadata echo 必须为 bool",
+                        "Cell metadata echo must be a boolean",
+                        "セルのメタデータの echo は真偽値にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -835,7 +894,11 @@ fn apply_metadata_options(
                 Some(b) => options.output = b,
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata output 必须为 bool",
+                    tr!(
+                        "cell metadata output 必须为 bool",
+                        "Cell metadata output must be a boolean",
+                        "セルのメタデータの output は真偽値にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -843,7 +906,11 @@ fn apply_metadata_options(
                 Some(b) => options.eval = b,
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata eval 必须为 bool",
+                    tr!(
+                        "cell metadata eval 必须为 bool",
+                        "Cell metadata eval must be a boolean",
+                        "セルのメタデータの eval は真偽値にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -851,7 +918,11 @@ fn apply_metadata_options(
                 Some(b) => options.warning = b,
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata warning 必须为 bool",
+                    tr!(
+                        "cell metadata warning 必须为 bool",
+                        "Cell metadata warning must be a boolean",
+                        "セルのメタデータの warning は真偽値にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -859,7 +930,11 @@ fn apply_metadata_options(
                 Some(b) => options.cache = b,
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata cache 必须为 bool",
+                    tr!(
+                        "cell metadata cache 必须为 bool",
+                        "Cell metadata cache must be a boolean",
+                        "セルのメタデータの cache は真偽値にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -867,7 +942,11 @@ fn apply_metadata_options(
                 Some(s) if valid_id(s) => options.label = Some(s.to_owned()),
                 _ => diags.push(Diagnostic::error(
                     "E0206",
-                    "cell metadata label 非法",
+                    tr!(
+                        "cell metadata label 非法",
+                        "Invalid label in cell metadata",
+                        "セルのメタデータの label が無効です"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -875,7 +954,11 @@ fn apply_metadata_options(
                 Some(s) => options.fig_cap = Some(s.to_owned()),
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata fig-cap 必须为字符串",
+                    tr!(
+                        "cell metadata fig-cap 必须为字符串",
+                        "Cell metadata fig-cap must be a string",
+                        "セルのメタデータの fig-cap は文字列にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
@@ -883,13 +966,22 @@ fn apply_metadata_options(
                 Some(s) => options.tbl_cap = Some(s.to_owned()),
                 None => diags.push(Diagnostic::error(
                     "E0103",
-                    "cell metadata tbl-cap 必须为字符串",
+                    tr!(
+                        "cell metadata tbl-cap 必须为字符串",
+                        "Cell metadata tbl-cap must be a string",
+                        "セルのメタデータの tbl-cap は文字列にしてください"
+                    ),
                     Some(span.clone()),
                 )),
             },
             other => diags.push(Diagnostic::error(
                 "E0103",
-                format!("未知 cell metadata.texel 键：{other}"),
+                tr!(
+                    format,
+                    "未知 cell metadata.texel 键：{other}",
+                    "Unknown cell metadata.texel key {other}",
+                    "セルの metadata.texel に未知のキー {other} があります"
+                ),
                 Some(span.clone()),
             )),
         }
@@ -920,7 +1012,12 @@ fn parse_leading_directives(
         let Some((k, v)) = entry.split_once(':') else {
             diags.push(Diagnostic::error(
                 "E0103",
-                format!("无效 #| 指令语法（需要 key: value）：{entry}"),
+                tr!(
+                    format,
+                    "无效 #| 指令语法（需要 key: value）：{entry}",
+                    "Invalid #| directive ({entry}). Use key: value.",
+                    "#| 指令（{entry}）が無効です。key: value 形式を使用してください"
+                ),
                 Some(span.clone()),
             ));
             continue;
@@ -930,7 +1027,12 @@ fn parse_leading_directives(
         if !seen.insert(key.to_owned()) {
             diags.push(Diagnostic::error(
                 "E0102",
-                format!("重复的 #| cell 指令：{key}"),
+                tr!(
+                    format,
+                    "重复的 #| cell 指令：{key}",
+                    "Duplicate #| cell directive {key}",
+                    "#| セル指令 {key} が重複しています"
+                ),
                 Some(span.clone()),
             ));
             continue;
@@ -947,7 +1049,12 @@ fn parse_leading_directives(
                 } else {
                     diags.push(Diagnostic::error(
                         "E0206",
-                        format!("无效 #| label：{val}"),
+                        tr!(
+                            format,
+                            "无效 #| label：{val}",
+                            "Invalid #| label {val}",
+                            "#| label {val} が無効です"
+                        ),
                         Some(span.clone()),
                     ));
                 }
@@ -956,7 +1063,12 @@ fn parse_leading_directives(
             "tbl-cap" => options.tbl_cap = Some(val),
             other => diags.push(Diagnostic::error(
                 "E0103",
-                format!("未知 #| cell 指令：{other}"),
+                tr!(
+                    format,
+                    "未知 #| cell 指令：{other}",
+                    "Unknown #| cell directive {other}",
+                    "未知の #| セル指令 {other} です"
+                ),
                 Some(span.clone()),
             )),
         }
@@ -976,7 +1088,12 @@ fn parse_bool_directive(
         "false" => *target = false,
         _ => diags.push(Diagnostic::error(
             "E0103",
-            format!("#| {name} 必须为 true 或 false：{val}"),
+            tr!(
+                format,
+                "#| {name} 必须为 true 或 false：{val}",
+                "#| {name} must be true or false ({val})",
+                "#| {name} は true または false にしてください（{val}）"
+            ),
             Some(span.clone()),
         )),
     }
@@ -1167,7 +1284,12 @@ fn check_size_limit(
     if size > MAX_OUTPUT_BYTES {
         diags.push(Diagnostic::error(
             "E0505",
-            format!("单个 Notebook 输出大小（{size} bytes）超过 32 MiB 限制"),
+            tr!(
+                format,
+                "单个 Notebook 输出大小（{size} bytes）超过 32 MiB 限制",
+                "Notebook output ({size} bytes) exceeds the 32 MiB limit",
+                "Notebook の単一出力（{size} バイト）が上限の 32 MiB を超えています"
+            ),
             Some(span.clone()),
         ));
         return Err(());
@@ -1176,7 +1298,13 @@ fn check_size_limit(
     if *total > MAX_NOTEBOOK_BYTES {
         diags.push(Diagnostic::error(
             "E0505",
-            format!("Notebook 输出总大小（{} bytes）超过 128 MiB 限制", *total),
+            tr!(
+                format,
+                "Notebook 输出总大小（{} bytes）超过 128 MiB 限制",
+                "Total notebook output ({} bytes) exceeds the 128 MiB limit",
+                "Notebook の出力合計（{} バイト）が上限の 128 MiB を超えています",
+                *total
+            ),
             Some(span.clone()),
         ));
         return Err(());
@@ -1193,7 +1321,11 @@ fn decode_base64_checked(
     let Some(bytes) = decode_base64(encoded) else {
         diags.push(Diagnostic::error(
             "E0702",
-            "Notebook 二进制输出 base64 编码非法",
+            tr!(
+                "Notebook 二进制输出 base64 编码非法",
+                "Invalid base64 in notebook binary output",
+                "Notebook のバイナリ出力の base64 が無効です"
+            ),
             Some(span.clone()),
         ));
         return None;

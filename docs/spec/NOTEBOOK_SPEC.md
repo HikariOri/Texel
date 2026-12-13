@@ -16,3 +16,5 @@ Rust spawn configured python -m texel_worker；stdin/stdout 单次 UTF-8 JSON li
 ## v2 书籍正文
 
 Notebook 通过 TOML 的节表登记，章页使用节表的 ID 和标题生成 H2。Markdown 单元格内小标题从 H3 开始，标题错误定位到单元格和行。Markdown 引入指令不能加载 Notebook。读取已保存输出、信任、执行和缓存遵循上述规则。
+
+启动器通过内部环境变量 `TEXEL_WORKER_LANG` 传入已选的诊断语言（`zh`、`en` 或 `ja`）。Python worker 读取后立即移除该变量，避免传给内核。协议版本与字段不变。异常类型和异常原文保持不变，语言选择不改变信任或执行条件。

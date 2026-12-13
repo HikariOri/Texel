@@ -11,6 +11,7 @@ mod themes;
 
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use texel_core::tr;
 use texel_core::*;
 
 const CSP_SELF: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'";
@@ -70,7 +71,11 @@ impl OutputBackend for HtmlBackend {
         if book.parts.is_empty() && config.publication.is_none() {
             return Err(Box::new(Diagnostic::error(
                 "E0002",
-                "BookIr 缺少 Part",
+                tr!(
+                    "BookIr 缺少 Part",
+                    "Missing part in BookIr",
+                    "BookIr に部がありません"
+                ),
                 None,
             )));
         }
@@ -113,12 +118,39 @@ impl OutputBackend for HtmlBackend {
         let global_render_hash = compute_global_render_hash(config, resolved);
 
         let mut artifacts = assets::static_assets(&config.theme.name, resolved.uses_bundled_csl);
-        let graph_json = serde_json::to_string(&resolved.graph)
-            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化图谱数据失败", None)))?;
-        let search_json = serde_json::to_string(&resolved.search)
-            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化搜索索引失败", None)))?;
-        let macros_json = serde_json::to_string(&config.math.macros)
-            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化数学宏失败", None)))?;
+        let graph_json = serde_json::to_string(&resolved.graph).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                tr!(
+                    "序列化图谱数据失败",
+                    "Cannot serialize graph data",
+                    "グラフデータをシリアライズできません"
+                ),
+                None,
+            ))
+        })?;
+        let search_json = serde_json::to_string(&resolved.search).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                tr!(
+                    "序列化搜索索引失败",
+                    "Cannot serialize the search index",
+                    "検索インデックスをシリアライズできません"
+                ),
+                None,
+            ))
+        })?;
+        let macros_json = serde_json::to_string(&config.math.macros).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                tr!(
+                    "序列化数学宏失败",
+                    "Cannot serialize math macros",
+                    "数式マクロをシリアライズできません"
+                ),
+                None,
+            ))
+        })?;
         let page_math = MathPageMeta {
             font: config.math.font,
             icon: config
@@ -144,8 +176,17 @@ impl OutputBackend for HtmlBackend {
             previews.by_span.extend(m.backlink_html.iter().cloned());
             previews.by_id.extend(m.preview_html.clone())
         }
-        let previews_json = serde_json::to_string(&previews.by_id)
-            .map_err(|_| Box::new(Diagnostic::error("E0003", "序列化悬浮预览数据失败", None)))?;
+        let previews_json = serde_json::to_string(&previews.by_id).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0003",
+                tr!(
+                    "序列化悬浮预览数据失败",
+                    "Cannot serialize hover preview data",
+                    "ホバープレビューのデータをシリアライズできません"
+                ),
+                None,
+            ))
+        })?;
         artifacts.push(Artifact {
             path: "assets/graph-data.js".into(),
             bytes: js_global_bytes("TEXEL_GRAPH", &graph_json),

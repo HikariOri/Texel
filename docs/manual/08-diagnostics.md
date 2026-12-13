@@ -4,6 +4,14 @@
 
 诊断以 `E`（错误，构建失败）或 `W`（警告，不阻断构建）开头，能定位的错误附带源文件位置。支持 `--json` 的命令可输出机器可读的诊断。遇到未规定或有歧义的输入时，Texel 明确报错而不静默降级。
 
+## 选择诊断语言
+
+Texel 按顺序读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，采用第一个非空值。三者都为空时，Windows 使用当前用户的界面语言。中文（`zh`）和日文（`ja`）使用对应译文，其他语言、`C`、`POSIX` 和无法识别的设置使用英文。
+
+在 Bash 中用 `LC_ALL=ja_JP.UTF-8 texel check` 可以临时查看日文诊断。PowerShell 中可在新终端执行 `$env:LC_ALL = "ja-JP"`，再运行 `texel check`。切换语言后请重启正在运行的 `watch` 或 `serve`。
+
+诊断语言独立于 `project.language`。脚本应读取 JSON 中的 `code`、`reason` 和位置字段，避免匹配 `message` 或 `hint` 的文字。命令帮助和第三方错误详情可能仍是英文。
+
 ## 根据提示修复
 
 运行 `texel check --project examples/textbook --json` 可查看结构化诊断。先看 `primary` 和 `position`，再读 `hint`。行列从 1 开始，中文字符按一个 Unicode 标量计。字节范围从 0 开始，包含起点，不含终点。

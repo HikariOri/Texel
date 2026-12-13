@@ -122,6 +122,14 @@ After reviewing the code, `texel trust analysis/ftc.ipynb --project examples/tex
 | `TEXEL_MATH_WORKER` | Static math script, normally `workers/math/render_math.mjs` |
 | `TEXEL_NODE_BIN` | Node.js executable, default `node` |
 
+## Choose the diagnostic language
+
+Texel uses the first nonblank value of `LC_ALL`, `LC_MESSAGES` and `LANG`, in that order. If all three are empty, Windows uses the current user's UI language. Chinese (`zh`) and Japanese (`ja`) select their respective translations. Other languages, `C`, `POSIX` and unknown settings use English.
+
+In Bash, run `LC_ALL=ja_JP.UTF-8 texel check` to see Japanese diagnostics for one command. In a new PowerShell session, run `$env:LC_ALL = "ja-JP"` followed by `texel check`. Restart any running `watch` or `serve` process after changing the language.
+
+Diagnostic language is independent of `project.language`. Scripts should read `code`, `reason` and location fields in JSON. The wording of `message` and `hint` varies by language. Command help and third-party error details may remain in English.
+
 ## Read the first error
 
 Run `texel check --project examples/textbook --json`. An E code blocks publication. W codes report warnings. Look for `primary` and `position` first. Follow `related` to a second definition and use `hint` when available. A notebook location can include a cell ID. After a failed build the previous successful output remains available.
