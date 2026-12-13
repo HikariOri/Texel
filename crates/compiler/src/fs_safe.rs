@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use texel_core::{DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
 
+/// Compute a lowercase hexadecimal SHA-256 digest of `bytes`.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -17,6 +18,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
+/// Check metadata obtained without following links for a symlink or Windows reparse point.
 pub fn is_symlink_or_reparse(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -31,6 +33,14 @@ pub fn is_symlink_or_reparse(meta: &fs::Metadata) -> bool {
     }
 }
 
+/// Compare normalized POSIX paths for equality or ancestry on component boundaries.
+/// The comparison is case-sensitive and does not touch the filesystem.
+///
+/// ```
+/// use texel_compiler::fs_safe::paths_overlap;
+/// assert!(paths_overlap("notes", "notes/intro.md"));
+/// assert!(!paths_overlap("notes", "notes-old"));
+/// ```
 pub fn paths_overlap(a: &str, b: &str) -> bool {
     a == b || a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"))
 }
@@ -39,6 +49,10 @@ fn io_err(code: &str, msg: impl Into<String>, span: Option<SourceSpan>) -> Box<D
     Box::new(Diagnostic::error(code, msg, span))
 }
 
+/// Return the canonical path of an existing project root.
+///
+/// # Errors
+/// Returns `E0003` for an inaccessible root, file, symlink or reparse point.
 pub fn check_root_dir(root: &Path) -> DiagResult<PathBuf> {
     let meta = fs::symlink_metadata(root)
         .map_err(|_| io_err("E0003", "项目根目录不存在或无法访问", None))?;
@@ -52,6 +66,12 @@ pub fn check_root_dir(root: &Path) -> DiagResult<PathBuf> {
     fs::canonicalize(root).map_err(|_| io_err("E0003", "无法规范化项目根目录路径", None))
 }
 
+/// Join `rel_posix` to a previously checked `root`, inspecting existing path
+/// components. Missing components are allowed for future output paths.
+///
+/// # Errors
+/// Returns `E0002` for invalid syntax or a detected case mismatch, and `E0003`
+/// for links, reparse points or inaccessible metadata.
 pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
     if let Err(reason) = validate_rel_posix_path(rel_posix) {
         return Err(io_err(
@@ -109,6 +129,12 @@ pub fn resolve_no_symlink(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
     Ok(cur)
 }
 
+/// Read a regular file at `rel_posix` under `root`. Pass the result of
+/// [`check_root_dir`] for that root as `canon_root`.
+///
+/// # Errors
+/// Propagates [`resolve_no_symlink`] errors. Returns `E0003` if the file escapes
+/// the canonical root, is not a regular file or cannot be read.
 pub fn read_safe_bytes(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagResult<Vec<u8>> {
     let path = resolve_no_symlink(root, rel_posix)?;
     let meta = fs::symlink_metadata(&path).map_err(|_| {
@@ -148,6 +174,10 @@ pub fn read_safe_bytes(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagR
     })
 }
 
+/// Read `rel_posix` as UTF-8, using `root` and its canonical path `canon_root`.
+///
+/// # Errors
+/// Propagates [`read_safe_bytes`] errors and reports `E0003` on invalid UTF-8.
 pub fn read_safe_utf8(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagResult<String> {
     let bytes = read_safe_bytes(root, canon_root, rel_posix)?;
     String::from_utf8(bytes).map_err(|_| {
@@ -159,6 +189,12 @@ pub fn read_safe_utf8(root: &Path, canon_root: &Path, rel_posix: &str) -> DiagRe
     })
 }
 
+/// Create missing parent directories beneath a checked `root` and return
+/// the parent of `rel_posix`. The last component is treated as a file name.
+///
+/// # Errors
+/// Propagates [`resolve_no_symlink`] errors and reports `E0003` for unsafe or
+/// unwritable parents.
 pub fn ensure_safe_parent_dirs(root: &Path, rel_posix: &str) -> DiagResult<PathBuf> {
     let _ = resolve_no_symlink(root, rel_posix)?;
     let segments: Vec<&str> = rel_posix.split('/').collect();

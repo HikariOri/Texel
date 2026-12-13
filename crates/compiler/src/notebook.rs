@@ -59,6 +59,14 @@ struct ParsedNotebook {
     code_hash: String,
 }
 
+/// Record trust for the reviewed `.ipynb` at `notebook_rel` under `project_root`.
+/// This writes the current code fingerprint without executing the notebook.
+/// Only call after explicit authorization. Future execution runs with the user's
+/// permissions and requires a matching trust record.
+///
+/// # Errors
+/// Returns a diagnostic for unsafe paths, invalid notebook data or failure to
+/// read the notebook or persist the record.
 pub fn trust_notebook(project_root: &Path, notebook_rel: &str) -> DiagResult<()> {
     let canon_root = check_root_dir(project_root)?;
     if !notebook_rel.ends_with(".ipynb") {

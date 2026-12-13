@@ -3,14 +3,35 @@
 
 use texel_core::{DiagResult, Diagnostic, RefFormat, SourceSpan, valid_id};
 
+/// A cross-reference before symbol lookup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedReference {
+    /// IDs in author order, including any work qualifiers.
     pub targets: Vec<String>,
+    /// Requested label format.
     pub format: RefFormat,
+    /// Explicit display text, if supplied.
     pub text: Option<String>,
+    /// True for the `@refs` form.
     pub multi: bool,
 }
 
+/// Parse `raw` as one complete reference expression. The caller supplies its
+/// source `span` for diagnostics. This does not check whether targets exist.
+///
+/// # Errors
+/// Returns a diagnostic for malformed syntax, invalid IDs, duplicate parameters
+/// or incompatible display options.
+///
+/// ```
+/// use texel_core::SourceSpan;
+/// use texel_parser::refs::parse_reference;
+/// let raw = "@ref(algebra::thm-spectral)";
+/// let span = SourceSpan::new("notes.md", 0, raw.len());
+/// assert_eq!(parse_reference(raw, &span).unwrap().targets, ["algebra::thm-spectral"]);
+/// let bad = SourceSpan::new("notes.md", 0, 4);
+/// assert_eq!(parse_reference("@Bad", &bad).unwrap_err().primary, Some(bad));
+/// ```
 pub fn parse_reference(raw: &str, span: &SourceSpan) -> DiagResult<ParsedReference> {
     if let Some(inner) = raw.strip_prefix("@ref(").and_then(|s| s.strip_suffix(')')) {
         parse_single_ref(inner, span)

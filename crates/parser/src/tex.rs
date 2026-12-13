@@ -1,6 +1,5 @@
-//! Static validation for TeX math expressions in M1.
-//! Full typesetting validation runs in the browser with KaTeX; Rust rejects
-//! TeX-owned numbering/labeling commands and auto-numbering environments.
+//! Checks for TeX commands that conflict with Texel's numbering and references.
+//! The configured renderer typesets formulas during the build or in the browser.
 
 const FORBIDDEN_COMMANDS: &[&str] = &[
     "label", "tag", "ref", "eqref", "pageref", "autoref", "cref", "Cref", "vref",
@@ -17,6 +16,17 @@ const FORBIDDEN_ENVS: &[&str] = &[
     "subequations",
 ];
 
+/// Check a TeX body for conflicts with compiler-managed numbering and references.
+/// Successful validation leaves typesetting checks to the selected renderer.
+///
+/// # Errors
+/// Returns a message for empty input, forbidden commands or auto-numbering environments.
+///
+/// ```
+/// use texel_parser::tex::validate_tex;
+/// assert!(validate_tex("x^2").is_ok());
+/// assert!(validate_tex(r"x^2 \label{eq-x}").is_err());
+/// ```
 pub fn validate_tex(tex: &str) -> Result<(), String> {
     if tex.trim().is_empty() {
         return Err("数学公式不能为空".into());

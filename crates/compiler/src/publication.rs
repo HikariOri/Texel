@@ -4,11 +4,17 @@ use crate::chapters::{ChapterInput, Outlines, PartInput};
 use std::collections::BTreeSet;
 use toml::{Table, Value};
 
+/// V2 work filter. The default selects the whole publication. Choose at most one
+/// of `book`, nonempty `articles` and `all_blogs`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BuildSelection {
+    /// Publish the book with this work ID.
     pub book: Option<String>,
+    /// Publish these article IDs.
     pub articles: Vec<String>,
+    /// Select all articles without selecting books.
     pub all_blogs: bool,
+    /// Optional project-relative destination, overriding the selection default.
     pub output: Option<String>,
 }
 impl BuildSelection {
@@ -145,6 +151,20 @@ pub fn is_v2(raw: &str) -> bool {
         .and_then(|t| t.get("schema_version").and_then(Value::as_integer))
         == Some(2)
 }
+/// Compute a project-relative output path from raw `texel.toml` and selection `s`.
+/// V1 reads the configured destination. V2 considers explicit output before
+/// deriving a path from the selected work IDs. This does not load work files.
+///
+/// # Errors
+/// Returns a diagnostic for invalid configuration text, incompatible v2 filters
+/// or a rejected destination.
+///
+/// ```
+/// use texel_compiler::{BuildSelection, output_path};
+/// let raw = "schema_version = 2\n[project]\nkind = 'project'\ntitle = 'Notes'";
+/// let selection = BuildSelection { book: Some("algebra".into()), ..Default::default() };
+/// assert_eq!(output_path(raw, &selection).unwrap(), "dist/books/algebra");
+/// ```
 pub fn output_path(raw: &str, s: &BuildSelection) -> DiagResult<String> {
     if !is_v2(raw) {
         return Ok(parse_config(raw)?.project.output);

@@ -26,6 +26,10 @@ jobs:
           python -m pip install pytest
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked --offline -- -D warnings
+      - name: Check public Rust API documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings -D missing_docs"
+        run: cargo doc --workspace --no-deps --locked --offline
       - run: cargo test --workspace --locked --offline
       - run: cargo build --bin texel --locked --offline
       - run: cargo run --locked --offline --bin texel -- check --project site

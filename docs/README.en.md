@@ -7,6 +7,8 @@
 
 ## For contributors
 
+Generate [Rust API documentation](design/TESTING.md#m19-rustdoc) with `cargo doc --workspace --no-deps --locked --offline`. Open `target/doc/texel_compiler/index.html` and start with the example for `Compiler::run`.
+
 Design documents are in Chinese. Where documents disagree, the language, configuration and IR specifications take precedence.
 
 - [Specifications](spec) · [Design](design) · [Roadmap](design/ROADMAP.md) · [Backlog](design/BACKLOG.md)

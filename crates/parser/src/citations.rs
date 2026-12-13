@@ -2,18 +2,38 @@
 
 use texel_core::{DiagResult, Diagnostic, SourceSpan};
 
+/// Unit of a citation locator passed to the bibliography processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParsedLocatorKind {
+    /// A page or range introduced by `p.` or `pp.`.
     Page,
+    /// A chapter introduced by `ch.`.
     Chapter,
 }
 
+/// One citation before bibliography lookup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedCitationItem {
+    /// Case-sensitive source key without `@`.
     pub key: String,
+    /// Optional locator kind and its trimmed value.
     pub locator: Option<(ParsedLocatorKind, String)>,
 }
 
+/// Parse a bracketed citation group in source order. `span` locates the entire
+/// group for diagnostics. Bibliography lookup happens during compilation.
+///
+/// # Errors
+/// Returns `E0103` for malformed brackets, keys or locators.
+///
+/// ```
+/// use texel_core::SourceSpan;
+/// use texel_parser::citations::{parse_citation, ParsedLocatorKind};
+/// let raw = "[@one, pp. 8-10; @two]";
+/// let items = parse_citation(raw, &SourceSpan::new("a.md", 0, raw.len())).unwrap();
+/// assert_eq!(items[0].locator, Some((ParsedLocatorKind::Page, "8-10".into())));
+/// assert_eq!(items[1].key, "two");
+/// ```
 pub fn parse_citation(raw: &str, span: &SourceSpan) -> DiagResult<Vec<ParsedCitationItem>> {
     let inner = raw
         .strip_prefix('[')

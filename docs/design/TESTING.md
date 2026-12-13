@@ -70,3 +70,27 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 先备齐 Cargo 锁定源码并构建 CLI，运行 `python -m pytest tests/m18 -q`。Windows 走 ZIP，Linux 走 tar.gz。同一可执行文件打包两次，比较字节，校验 SHA-256、worker、锁文件、Cargo 依赖和许可链接。将解压出的 CLI 与教材复制到 worker 目录外，清空 PATH，构建含已保存输出和文献的教材。现有两平台 CI 的 pytest 步骤自动收集此用例。
 
 发行包用 `python scripts/package.py` 生成。即使指定 `--skip-build`，也需要 Cargo 和已缓存的全部锁定源码来收集许可材料。变更清单和补丁时，按 [M18 报告](../milestones/m18/REPORT.md) 重新检查每个 crate 的包装、依赖树与安装结果。
+
+## M19 Rustdoc
+
+在仓库根目录使用已缓存的锁定依赖。以下命令与 CI 的文档检查等价，最后一行仅运行示例。完整的 `cargo test --workspace --locked --offline` 也会运行它们。
+
+```sh
+RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --workspace --no-deps --locked --offline
+cargo test --workspace --doc --locked --offline
+```
+
+在 PowerShell 中可临时设置环境变量，并在生成文档后恢复。
+
+```powershell
+$previous = $env:RUSTDOCFLAGS
+try {
+    $env:RUSTDOCFLAGS = "-D warnings -D missing_docs"
+    cargo doc --workspace --no-deps --locked --offline
+} finally {
+    $env:RUSTDOCFLAGS = $previous
+}
+cargo test --workspace --doc --locked --offline
+```
+
+从 `target/doc/texel_compiler/index.html` 进入 `Compiler::run`，查看从检查到发布的示例。配置与数据模型、解析和渲染各自位于同级目录 `texel_core`、`texel_parser` 和 `texel_render_html`。修改公开接口时同步更新说明，尤其要说明可选结果何时缺失、失败如何报告、调用会写入哪些文件。示例应断言可观察的结果。

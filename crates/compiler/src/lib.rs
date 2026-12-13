@@ -1,4 +1,11 @@
-//! UI-independent compiler service: multi-page load, incremental parse/render cache, cancellation, watch, serve, and safe publish.
+//! Check, publish and preview Texel projects.
+//!
+//! Start with [`BuildRequest::simple`] and [`Compiler::run`]. Inspect the returned
+//! [`BuildReport`] for diagnostics and a single work's resolved data or a collection
+//! index. Both models expose a graph for [`query_local_graph`] and [`query_backlinks`].
+//!
+//! For local preview, [`run_watch`] rebuilds changed sources and [`PreviewServer`]
+//! serves an output directory. These are separate operations.
 
 mod assets;
 mod bib;
@@ -36,38 +43,76 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use texel_core::*;
 
+/// Requested endpoint of the compilation pipeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildMode {
+    /// Validate and resolve without publishing. Caches may still be written.
     Check,
+    /// Validate, render and publish the selected output.
     Build,
 }
 
+/// Snapshot sent to the progress callback during a build.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuildProgress {
+    /// Caller-supplied job identifier.
     pub job_id: u64,
+    /// Caller-supplied revision for distinguishing successive builds.
     pub generation: u64,
+    /// Name of the active compiler phase.
     pub phase: String,
+    /// Progress within this phase.
     pub current: usize,
+    /// Total units reported for this phase.
     pub total: usize,
 }
 
+/// Options for a single compiler invocation. Start with [`Self::simple`].
 #[derive(Clone)]
 pub struct BuildRequest {
+    /// Directory containing `texel.toml`.
     pub project_root: PathBuf,
+    /// Whether to stop before publishing.
     pub mode: BuildMode,
+    /// Request execution of trusted notebooks. Defaults to false.
     pub execute: bool,
+    /// Bypass compiler cache reuse.
     pub no_cache: bool,
+    /// Override the math renderer with `katex` or `mathjax`.
     pub renderer_override: Option<String>,
+    /// Override browser or build-time typesetting.
     pub math_mode_override: Option<MathMode>,
+    /// Work selection and optional output override for a v2 project.
     pub selection: BuildSelection,
+    /// Override the built-in reader theme.
     pub theme_override: Option<String>,
+    /// Caller identifier copied to progress events.
     pub job_id: u64,
+    /// Revision supplied with progress events.
     pub generation: u64,
+    /// Set the shared flag to request cooperative cancellation.
     pub cancel: Option<Arc<AtomicBool>>,
+    /// Synchronous callback for phase progress.
     pub progress: Option<Arc<dyn Fn(BuildProgress) + Send + Sync>>,
 }
 
 impl BuildRequest {
+    /// Create a request for `project_root` in `mode` with caches enabled, execution
+    /// disabled, no overrides and no progress or cancellation hooks.
+    ///
+    /// A request cancelled before the call returns without reading the project.
+    ///
+    /// ```
+    /// use std::sync::{Arc, atomic::AtomicBool};
+    /// use texel_compiler::{BuildMode, BuildRequest, BuildStatus, Compiler};
+    /// use texel_render_html::HtmlBackend;
+    ///
+    /// let mut request = BuildRequest::simple("notes".into(), BuildMode::Check);
+    /// request.cancel = Some(Arc::new(AtomicBool::new(true)));
+    /// let report = Compiler::run(&request, &HtmlBackend);
+    /// assert_eq!(report.status, BuildStatus::Cancelled);
+    /// assert!(report.manifest.is_none());
+    /// ```
     pub fn simple(project_root: PathBuf, mode: BuildMode) -> Self {
         Self {
             project_root,
@@ -104,37 +149,57 @@ impl BuildRequest {
     }
 }
 
+/// Terminal state of a compiler invocation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BuildStatus {
+    /// The requested check or publication completed.
     Ok,
+    /// A blocking diagnostic prevented completion.
     Failed,
+    /// The compiler observed a cancellation request.
     Cancelled,
 }
 
+/// Counts accumulated while processing a build request.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuildStats {
+    /// Sections processed, excluding synthetic chapter introductions.
     pub sections: usize,
+    /// Blocks counted while compiling the input.
     pub blocks: usize,
+    /// Blocking findings reported.
     pub errors: usize,
+    /// Non-blocking findings reported.
     pub warnings: usize,
+    /// Sources recovered from the parse cache.
     #[serde(default)]
     pub parse_cache_hits: usize,
+    /// Output pages reused from a previous render.
     #[serde(default)]
     pub reused_pages: usize,
+    /// Output pages freshly rendered.
     #[serde(default)]
     pub rendered_pages: usize,
 }
 
+/// Outcome of [`Compiler::run`]. Inspect `status` before consuming optional results.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BuildReport {
+    /// How the invocation finished.
     pub status: BuildStatus,
+    /// Errors and warnings for this invocation.
     pub diagnostics: Vec<Diagnostic>,
+    /// Collection index when building a project with a landing page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<Box<ProjectIr>>,
+    /// Single-work semantic tree when available.
     pub ir: Option<BookIr>,
+    /// Resolved single-work data, including the graph and search index.
     pub resolved: Option<ResolvedBook>,
+    /// Files and hashes from a successful publication. Absent in check mode.
     pub manifest: Option<Manifest>,
+    /// Compilation and cache counters.
     pub stats: BuildStats,
     /// True when failure is a CLI/configuration error (exit code 2).
     #[serde(skip)]
@@ -154,9 +219,40 @@ fn project_publish_lock(canon_root: &Path) -> Arc<Mutex<()>> {
     )
 }
 
+/// Stateless entry point for checking and publishing Texel projects.
 pub struct Compiler;
 
 impl Compiler {
+    /// Compile the project described by `request` using `backend` for output.
+    /// The call blocks until completion. Errors and cancellation are reported in
+    /// [`BuildReport::status`] together with any diagnostics. A successful check
+    /// returns semantic data without publishing the output directory.
+    ///
+    /// # Example
+    ///
+    /// Check a fresh project, query a symbol, then publish the same input.
+    ///
+    /// ```
+    /// use texel_compiler::{BuildMode, BuildRequest, BuildStatus, Compiler, init_project};
+    /// use texel_render_html::HtmlBackend;
+    ///
+    /// let root = std::env::temp_dir().join(format!("texel-doc-{}", std::process::id()));
+    /// std::fs::create_dir(&root).unwrap();
+    /// init_project(&root).unwrap();
+    /// let mut request = BuildRequest::simple(root.clone(), BuildMode::Check);
+    /// let check = Compiler::run(&request, &HtmlBackend);
+    /// assert_eq!(check.status, BuildStatus::Ok);
+    /// assert!(check.manifest.is_none());
+    /// assert!(check.resolved.unwrap().symbols.contains_key("thm-sample"));
+    /// # assert!(!root.join("dist").exists());
+    ///
+    /// request.mode = BuildMode::Build;
+    /// let build = Compiler::run(&request, &HtmlBackend);
+    /// assert_eq!(build.status, BuildStatus::Ok);
+    /// assert!(build.manifest.is_some());
+    /// # assert!(root.join("dist/html/index.html").is_file());
+    /// std::fs::remove_dir_all(root).unwrap();
+    /// ```
     pub fn run(request: &BuildRequest, backend: &dyn OutputBackend) -> BuildReport {
         if request.is_cancelled() {
             return cancelled_report();
@@ -526,6 +622,12 @@ fn to_pretty_json_bytes<T: Serialize>(value: &T) -> Result<Vec<u8>, serde_json::
     Ok(s.into_bytes())
 }
 
+/// Create a v1 starter project in a new or empty `target_dir`, writing
+/// `texel.toml`, `book.toml` and `notes/intro.md`.
+///
+/// # Errors
+/// Returns `E0002` for a nonempty directory or `E0003` for an unsafe target or
+/// filesystem failure. An interrupted write can leave a partial project.
 pub fn init_project(target_dir: &Path) -> DiagResult<()> {
     let err = |code, msg| Box::new(Diagnostic::error(code, msg, None));
     match fs::symlink_metadata(target_dir) {

@@ -61,4 +61,8 @@
 
 - [x] 08　暂缓 crates.io 发布，验证从源码安装 CLI。平台发行包补齐 worker 依赖锁文件、第三方清单和许可材料。见 [ADR 0033](../adr/0033-distribution.md)、[任务清单](../milestones/m18/TASKS.md)与[验收记录](../milestones/m18/REPORT.md)。
 
-下一阶段建议处理待办 19，补齐公开 API 的 Rustdoc 和可运行示例。
+## M19　公开 Rust 接口文档
+
+- [x] 19　补齐公开接口说明，加入 15 个可执行示例和严格的 Rustdoc 检查。见 [ADR 0034](../adr/0034-public-rustdoc.md)、[任务清单](../milestones/m19/TASKS.md)与[验收记录](../milestones/m19/REPORT.md)。
+
+下一阶段建议处理待办 16a，为标题冲突和配置拼写错误提供具体修复建议。

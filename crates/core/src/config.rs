@@ -6,25 +6,36 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Effective settings for one work. Use [`parse_config`] for v1 project text.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Runtime v2 work information added by the compiler and skipped by serde.
     #[serde(skip)]
     pub publication: Option<Publication>,
+    /// Configuration schema version.
     pub schema_version: u32,
+    /// Project identity and output location.
     pub project: ProjectConfig,
+    /// Formula rendering defaults.
     #[serde(default)]
     pub math: MathConfig,
+    /// Structural numbering and object counters.
     #[serde(default)]
     pub numbering: NumberingConfig,
+    /// Reference sources and formatting.
     #[serde(default)]
     pub bibliography: BibliographyConfig,
+    /// Notebook execution and presentation defaults.
     #[serde(default)]
     pub notebook: NotebookConfig,
+    /// Reader style selection.
     #[serde(default)]
     pub theme: ThemeConfig,
+    /// Local graph limits.
     #[serde(default)]
     pub graph: GraphConfig,
+    /// Custom environments keyed by their fence names.
     #[serde(default)]
     pub environments: BTreeMap<String, EnvironmentConfig>,
 }
@@ -33,9 +44,11 @@ fn default_max_local_nodes() -> usize {
     300
 }
 
+/// Limits for neighborhood exploration.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphConfig {
+    /// Maximum nodes in a local graph query.
     #[serde(default = "default_max_local_nodes")]
     pub max_local_nodes: usize,
 }
@@ -48,43 +61,59 @@ impl Default for GraphConfig {
     }
 }
 
+/// Scalar kinds accepted in custom environment attributes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CustomAttrType {
+    /// Text value.
     String,
+    /// True or false.
     Bool,
+    /// Signed integer.
     Int,
 }
 
+/// One attribute declaration in an environment schema.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CustomAttrConfig {
+    /// Expected value kind, serialized as `type`.
     #[serde(rename = "type")]
     pub attr_type: CustomAttrType,
+    /// Whether authors must supply the attribute.
     #[serde(default)]
     pub required: bool,
 }
 
+/// A user-defined semantic environment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EnvironmentConfig {
+    /// Display name supplied by the author.
     pub title: String,
+    /// Explicit numbering override, otherwise inferred from counter membership.
     #[serde(default)]
     pub numbered: Option<bool>,
+    /// Shared counter name, if specified.
     #[serde(default)]
     pub counter: Option<String>,
+    /// Style name, defaulting to the environment name.
     #[serde(default)]
     pub style: Option<String>,
+    /// Additional accepted attributes by key.
     #[serde(default)]
     pub attributes: BTreeMap<String, CustomAttrConfig>,
 }
 
 impl EnvironmentConfig {
+    /// Use the explicit flag if present, otherwise infer numbering from a named counter
+    /// or membership in a counter's list (`in_counter_members`).
     pub fn resolved_numbered(&self, in_counter_members: bool) -> bool {
         self.numbered
             .unwrap_or(self.counter.is_some() || in_counter_members)
     }
 
+    /// Return the declared style, falling back to the supplied environment `name`.
     pub fn resolved_style<'a>(&'a self, name: &'a str) -> &'a str {
         self.style.as_deref().unwrap_or(name)
     }
@@ -107,11 +136,16 @@ impl Config {
         }
     }
 
+    /// Resolve the effective counters including custom environments.
+    ///
+    /// # Errors
+    /// Returns `E0301` for inconsistent membership or invalid numbering settings.
     pub fn resolved_counters(&self) -> DiagResult<BTreeMap<String, CounterConfig>> {
         self.numbering
             .resolved_counters_with_envs(&self.environments)
     }
 
+    /// Determine the numbering default for `env` before block-level overrides.
     pub fn env_default_numbered(&self, env: &str) -> bool {
         if let Some(cfg) = self.environments.get(env) {
             let in_members = self
@@ -124,6 +158,7 @@ impl Config {
         default_numbered(env)
     }
 
+    /// Return a custom title or the built-in Chinese (`zh`) or English label for `env`.
     pub fn env_display_label<'a>(&'a self, env: &'a str, zh: bool) -> &'a str {
         if let Some(cfg) = self.environments.get(env) {
             return cfg.title.as_str();
@@ -131,6 +166,7 @@ impl Config {
         env_label(env, zh)
     }
 
+    /// Return the style for `env`, defaulting to its name.
     pub fn env_style<'a>(&'a self, env: &'a str) -> &'a str {
         if let Some(cfg) = self.environments.get(env) {
             return cfg.resolved_style(env);
@@ -138,6 +174,7 @@ impl Config {
         env
     }
 
+    /// Check whether `env` can be the target of a proof's `of` attribute.
     pub fn is_provable_env(&self, env: &str) -> bool {
         if PROVABLE_ENVIRONMENTS.contains(&env) {
             return true;
@@ -169,27 +206,38 @@ fn default_total_timeout_sec() -> u64 {
     600
 }
 
+/// Defaults for notebook cells. Execution also requires an explicit request and trust.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NotebookConfig {
+    /// Interpreter used to start the worker.
     #[serde(default = "default_python")]
     pub python: String,
+    /// Jupyter kernelspec name.
     #[serde(default = "default_kernel_name")]
     pub kernel_name: String,
+    /// Per-cell timeout in seconds.
     #[serde(default = "default_timeout_sec")]
     pub timeout_sec: u64,
+    /// Overall worker timeout in seconds.
     #[serde(default = "default_total_timeout_sec")]
     pub total_timeout_sec: u64,
+    /// Show cell source by default.
     #[serde(default = "yes")]
     pub echo: bool,
+    /// Include stored or executed outputs.
     #[serde(default = "yes")]
     pub output: bool,
+    /// Evaluate eligible cells when execution is authorized.
     #[serde(default = "yes")]
     pub eval: bool,
+    /// Display warning text.
     #[serde(default = "yes")]
     pub warning: bool,
+    /// Allow reuse of successful executions.
     #[serde(default = "yes")]
     pub cache: bool,
+    /// Declared input paths contributing to cache invalidation.
     #[serde(default)]
     pub inputs: Vec<String>,
 }
@@ -211,31 +259,42 @@ impl Default for NotebookConfig {
     }
 }
 
+/// Unit in which citations are processed together.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BibliographyScope {
+    /// Share a bibliography across chapters.
     #[default]
     Book,
+    /// Process references independently per chapter.
     Chapter,
 }
 
+/// Sources and style for bibliographic citations.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BibliographyConfig {
+    /// Bibliography file paths in lookup order.
     #[serde(default)]
     pub sources: Vec<String>,
+    /// Style selection, or `None` for the built-in default.
     #[serde(default)]
     pub style: Option<String>,
+    /// Scope for collecting entries and numbering citations.
     #[serde(default)]
     pub scope: BibliographyScope,
 }
 
+/// Shared project metadata and default output directory.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectConfig {
+    /// Reader-facing project title.
     pub title: String,
+    /// Language tag used for reader labels.
     #[serde(default = "language")]
     pub language: String,
+    /// Project-relative destination directory.
     #[serde(default = "output")]
     pub output: String,
 }
@@ -252,6 +311,7 @@ fn default_renderer() -> String {
 fn yes() -> bool {
     true
 }
+/// Accepted theme names, including the `academic` alias.
 pub const BUILTIN_THEMES: &[&str] = &[
     "default",
     "github",
@@ -262,6 +322,7 @@ pub const BUILTIN_THEMES: &[&str] = &[
     "academic",
 ];
 
+/// Check an exact, case-sensitive theme name against [`BUILTIN_THEMES`].
 pub fn is_supported_theme(name: &str) -> bool {
     BUILTIN_THEMES.contains(&name)
 }
@@ -276,15 +337,19 @@ fn global_chapter() -> String {
     "global".into()
 }
 
+/// When to typeset TeX expressions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MathMode {
+    /// Defer typesetting to the reader's browser.
     #[default]
     Dynamic,
+    /// Run the local math worker at build time. Static KaTeX still uses CDN assets.
     Static,
 }
 
 impl MathMode {
+    /// Return the lowercase configuration spelling of this mode.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Dynamic => "dynamic",
@@ -293,17 +358,23 @@ impl MathMode {
     }
 }
 
+/// Formula settings independent of equation numbering.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MathConfig {
+    /// MathJax font family.
     #[serde(default, skip_serializing_if = "MathFont::legacy")]
     pub font: MathFont,
+    /// Renderer name, `katex` or `mathjax`.
     #[serde(default = "default_renderer")]
     pub renderer: String,
+    /// Browser or build-time typesetting.
     #[serde(default)]
     pub mode: MathMode,
+    /// Strictness setting for KaTeX.
     #[serde(default = "yes")]
     pub strict: bool,
+    /// Macro definitions keyed without a leading backslash.
     #[serde(default)]
     pub macros: BTreeMap<String, String>,
 }
@@ -319,30 +390,43 @@ impl Default for MathConfig {
     }
 }
 
+/// Boundary at which a sequence restarts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CounterScope {
+    /// Use one sequence for the work.
     Book,
+    /// Restart in each part.
     Part,
+    /// Restart in each chapter.
     Chapter,
+    /// Restart in each section.
     Section,
 }
 
+/// A named sequence shared by one or more object kinds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CounterConfig {
+    /// Boundary that resets the count.
     pub scope: CounterScope,
+    /// Display template containing the counter value and optional structural components.
     pub format: String,
+    /// Object kinds that advance this sequence.
     pub members: Vec<String>,
 }
 
+/// Structural numbering policy and named counter overrides.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NumberingConfig {
+    /// Part label format, `roman` or `arabic`.
     #[serde(default = "roman")]
     pub part: String,
+    /// Chapter sequence policy, currently `global`.
     #[serde(default = "global_chapter")]
     pub chapter: String,
+    /// Counters replacing or extending the built-in definitions by name.
     #[serde(default)]
     pub counters: BTreeMap<String, CounterConfig>,
 }
@@ -358,6 +442,7 @@ impl Default for NumberingConfig {
 }
 
 impl NumberingConfig {
+    /// Build the default counter definitions before work-specific overrides.
     pub fn default_counters() -> BTreeMap<String, CounterConfig> {
         let mut map = BTreeMap::new();
         map.insert(
@@ -432,10 +517,18 @@ impl NumberingConfig {
         map
     }
 
+    /// Merge overrides with built-in counters without registering custom environments.
+    ///
+    /// # Errors
+    /// Returns `E0301` for invalid numbering, formats or member assignments.
     pub fn resolved_counters(&self) -> DiagResult<BTreeMap<String, CounterConfig>> {
         self.resolved_counters_with_envs(&BTreeMap::new())
     }
 
+    /// Merge counters by name, validate their formats and register the custom `envs`.
+    ///
+    /// # Errors
+    /// Returns `E0301` on invalid policies, missing counters or conflicting memberships.
     pub fn resolved_counters_with_envs(
         &self,
         envs: &BTreeMap<String, EnvironmentConfig>,
@@ -555,9 +648,11 @@ fn validate_counter_format(name: &str, scope: CounterScope, format: &str) -> Dia
     Ok(())
 }
 
+/// Visual style of the generated reader.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeConfig {
+    /// One of the names in [`BUILTIN_THEMES`].
     #[serde(default = "theme")]
     pub name: String,
 }
@@ -567,31 +662,46 @@ impl Default for ThemeConfig {
     }
 }
 
+/// Ordered structure used for a single book. See [`parse_book`] for v1 input.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BookConfig {
+    /// Book manifest schema version.
     pub schema_version: u32,
+    /// Parts in reading order.
     pub parts: Vec<Part>,
 }
+/// One division of the book outline.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
+    /// Unique structural identifier.
     pub id: String,
+    /// Heading for this division.
     pub title: String,
+    /// Chapters belonging to this part.
     pub chapters: Vec<Chapter>,
 }
+/// A chapter in the book outline.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chapter {
+    /// Unique chapter identifier.
     pub id: String,
+    /// Chapter heading.
     pub title: String,
+    /// Sections in reading order.
     pub sections: Vec<Section>,
 }
+/// A section declaration before reading its source.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Section {
+    /// Unique section identifier.
     pub id: String,
+    /// Section heading.
     pub title: String,
+    /// Relative Markdown or notebook path.
     pub source: String,
 }
 
@@ -611,6 +721,19 @@ fn numbering_error(message: &str) -> Box<Diagnostic> {
     ))
 }
 
+/// Parse and validate a v1 `texel.toml` string, applying defaults without reading files.
+/// Use the compiler entry point to load v2 publication manifests.
+///
+/// # Errors
+/// Returns a diagnostic for malformed TOML, invalid settings or inconsistent counters.
+///
+/// ```
+/// use texel_core::parse_config;
+/// let text = "schema_version = 1\n[project]\ntitle = \"Calculus\"";
+/// let config = parse_config(text).unwrap();
+/// assert_eq!(config.project.output, "dist/html");
+/// assert_eq!(parse_config("unknown = true").unwrap_err().code, "E0002");
+/// ```
 pub fn parse_config(text: &str) -> DiagResult<Config> {
     let value: toml::Value =
         toml::from_str(text).map_err(|_| config_error("texel.toml", "无效 TOML 配置"))?;
@@ -771,12 +894,20 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
     Ok(config)
 }
 
+/// Parse v1 `book.toml` text and check the resulting outline with [`validate_book`].
+///
+/// # Errors
+/// Returns `E0002` on malformed TOML, unexpected fields or an invalid outline.
 pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
     let book: BookConfig = toml::from_str(text)
         .map_err(|_| config_error("book.toml", "未知键、无效 TOML 或缺少必填书籍配置"))?;
     validate_book(&book)?;
     Ok(book)
 }
+/// Check a v1 outline without opening the referenced files.
+///
+/// # Errors
+/// Returns `E0002` for invalid structure, IDs, titles or conflicting source paths.
 pub fn validate_book(book: &BookConfig) -> DiagResult<()> {
     if book.schema_version != 1 {
         return Err(config_error("book.toml", "schema_version 必须为 1"));
@@ -834,11 +965,14 @@ pub fn validate_book(book: &BookConfig) -> DiagResult<()> {
     }
     Ok(())
 }
+/// MathJax font choice.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum MathFont {
+    /// Classic TeX font.
     #[default]
     Tex,
+    /// New Computer Modern.
     Newcm,
 }
 impl MathFont {
@@ -846,28 +980,38 @@ impl MathFont {
         *self == Self::Tex
     }
 }
+/// Optional artwork for a v2 publication.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
+    /// Logo image location.
     pub logo: Option<String>,
+    /// Browser icon location.
     pub favicon: Option<String>,
+    /// Banner image location.
     pub banner: Option<String>,
 }
 /// One external link in the site owner's profile.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileLink {
+    /// Visible link text.
     pub label: String,
+    /// External destination.
     pub url: String,
 }
 /// Site owner shown on the home page of a project or blog collection.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
+    /// Public display name.
     pub name: String,
+    /// Short biography.
     #[serde(default)]
     pub bio: String,
+    /// Optional portrait image location.
     pub avatar: Option<String>,
+    /// External links in display order.
     #[serde(default)]
     pub links: Vec<ProfileLink>,
 }
@@ -875,30 +1019,52 @@ pub struct Profile {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Footer {
+    /// Escaped as text when rendered.
     pub text: String,
 }
+/// Runtime context for rendering one v2 work and its links to other works.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Publication {
+    /// Preview snippets for backlink source ranges.
     pub backlink_html: Vec<(SourceSpan, String)>,
+    /// Rendered previews by target ID.
     pub preview_html: BTreeMap<String, String>,
+    /// Search metadata for preview targets.
     pub preview_items: BTreeMap<String, crate::SearchItem>,
+    /// Work ID used for qualified references.
     pub id: String,
+    /// Display title.
     pub title: String,
+    /// Secondary title, empty when omitted.
     pub subtitle: String,
+    /// Credited authors in display order.
     pub authors: Vec<String>,
+    /// Summary for work listings.
     pub description: String,
+    /// First publication date when given.
     pub date: Option<String>,
+    /// Last update date when given.
     pub updated: Option<String>,
+    /// Author-supplied tags.
     pub tags: Vec<String>,
+    /// Optional cover image location.
     pub cover: Option<String>,
+    /// Work directory relative to the publication root.
     pub prefix: String,
+    /// True for a blog article.
     pub article: bool,
+    /// Resolved site artwork.
     pub appearance: Appearance,
     /// Heading of the article group on the home page (the blog title).
     pub blog_title: String,
+    /// Owner information for a collection home page.
     pub profile: Option<Profile>,
+    /// Optional plain-text footer.
     pub footer: Option<String>,
 }
+/// Synthetic part containing the chapters of a flat v2 book.
 pub const BODY_PART: &str = "part-texel-body";
+/// Synthetic part containing independently paginated appendices.
 pub const BACK_PART: &str = "part-texel-appendices";
+/// Synthetic part wrapping a blog article.
 pub const POST_PART: &str = "part-texel-post";

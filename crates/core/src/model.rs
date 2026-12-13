@@ -1,15 +1,21 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Half-open UTF-8 byte range in a source file or decoded notebook cell.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SourceSpan {
+    /// Project-relative source ID.
     pub source: String,
+    /// Cell ID for notebook content, otherwise `None`.
     pub cell: Option<String>,
+    /// First byte included.
     pub start: usize,
+    /// First byte after the range.
     pub end: usize,
 }
 
 impl SourceSpan {
+    /// Create a file span from the source ID and byte bounds. The caller supplies valid offsets.
     pub fn new(source: &str, start: usize, end: usize) -> Self {
         Self {
             source: source.into(),
@@ -20,31 +26,46 @@ impl SourceSpan {
     }
 }
 
+/// Effect of a diagnostic on compilation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
+    /// Prevents publication.
     Error,
+    /// Allows compilation to continue.
     Warning,
 }
 
+/// One-based location for displaying a diagnostic.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Position {
+    /// Line counted from the start of the source.
     pub line: usize,
+    /// Column counted in Unicode scalar values.
     pub column: usize,
 }
 
+/// A compiler finding with machine-readable identity and optional source context.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
+    /// Stable error or warning code, such as `E0201`.
     pub code: String,
+    /// Whether the finding blocks publication.
     pub severity: Severity,
+    /// Human-readable description.
     pub message: String,
+    /// Main location if the problem can be localized.
     pub primary: Option<SourceSpan>,
+    /// Additional locations, such as an earlier definition.
     pub related: Vec<SourceSpan>,
+    /// Suggested correction when available.
     pub hint: Option<String>,
+    /// Display coordinates computed for the primary span, when available.
     pub position: Option<Position>,
 }
 
 impl Diagnostic {
+    /// Create a blocking diagnostic with the given code, message and optional location.
     pub fn error(code: &str, message: impl Into<String>, span: Option<SourceSpan>) -> Self {
         Self {
             code: code.into(),
@@ -56,6 +77,7 @@ impl Diagnostic {
             position: None,
         }
     }
+    /// Create a non-blocking diagnostic with the given code, message and optional location.
     pub fn warning(code: &str, message: impl Into<String>, span: Option<SourceSpan>) -> Self {
         let mut result = Self::error(code, message, span);
         result.severity = Severity::Warning;
@@ -63,13 +85,17 @@ impl Diagnostic {
     }
 }
 
+/// Source text with a line index built from its original bytes.
 pub struct SourceFile {
+    /// Identifier copied into spans.
     pub id: String,
+    /// Unnormalized UTF-8 text. Recreate the file after edits to refresh its line index.
     pub text: String,
     line_starts: Vec<usize>,
 }
 
 impl SourceFile {
+    /// Index the original UTF-8 `text` under `id`, retaining CRLF byte offsets.
     pub fn new(id: impl Into<String>, text: String) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(
@@ -83,6 +109,15 @@ impl SourceFile {
             line_starts,
         }
     }
+    /// Convert a byte boundary to a one-based position. Returns `None` inside a UTF-8
+    /// character or past the end. The end of the file is a valid position.
+    ///
+    /// ```
+    /// use texel_core::{Position, SourceFile};
+    /// let file = SourceFile::new("chapter.md", "甲\r\n乙".into());
+    /// assert_eq!(file.position(1), None);
+    /// assert_eq!(file.position(5), Some(Position { line: 2, column: 1 }));
+    /// ```
     pub fn position(&self, byte: usize) -> Option<Position> {
         if byte > self.text.len() || !self.text.is_char_boundary(byte) {
             return None;
@@ -98,304 +133,494 @@ impl SourceFile {
     }
 }
 
+/// Typed value of a Texel attribute.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AttrValue {
+    /// String literal or identifier.
     String(String),
+    /// Boolean switch.
     Bool(bool),
+    /// Signed integer literal.
     Int(i64),
 }
 
+/// One attribute with its original location.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attr {
+    /// Name used for validation and lookup.
     pub key: String,
+    /// Parsed scalar.
     pub value: AttrValue,
+    /// Source range of the attribute.
     pub span: SourceSpan,
 }
 
+/// An inline element and its location before reference resolution.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Inline {
+    /// Range in the containing source.
     pub span: SourceSpan,
+    /// Content or markup at that range.
     #[serde(flatten)]
     pub value: InlineKind,
 }
 
+/// Inline Markdown and Texel constructs shared by the AST and semantic model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InlineKind {
+    /// Literal prose.
     Text {
+        /// Decoded text.
         text: String,
     },
+    /// Inline code span.
     Code {
+        /// Literal code content.
         text: String,
     },
+    /// Inline formula.
     Math {
+        /// TeX body without delimiters.
         tex: String,
     },
+    /// Emphasized content.
     Emphasis {
+        /// Nested inline elements.
         children: Vec<Inline>,
     },
+    /// Strong emphasis.
     Strong {
+        /// Nested inline elements.
         children: Vec<Inline>,
     },
+    /// Strikethrough.
     Strike {
+        /// Deleted inline content.
         children: Vec<Inline>,
     },
+    /// Markdown hyperlink.
     Link {
+        /// Link target before rendering.
         destination: String,
+        /// Optional link title, empty when omitted.
         title: String,
+        /// Visible link content.
         children: Vec<Inline>,
     },
+    /// Inline image.
     Image {
+        /// Image source before asset processing.
         destination: String,
+        /// Optional image title, empty when omitted.
         title: String,
+        /// Alternative text as inline content.
         children: Vec<Inline>,
     },
+    /// Cross-reference pending resolution.
     Reference {
+        /// Reference syntax retained for parsing.
         raw: String,
     },
+    /// Bibliographic citation group.
     Citation {
+        /// Citation syntax including keys and locators.
         raw: String,
     },
+    /// Footnote call.
     FootnoteRef {
+        /// Label matching its definition.
         name: String,
     },
+    /// Task list checkbox.
     TaskMarker {
+        /// Whether the box is ticked.
         checked: bool,
     },
+    /// Source newline without a forced line break.
     SoftBreak,
+    /// Explicit line break.
     HardBreak,
 }
 
+/// Horizontal alignment of a table column.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Align {
+    /// Use the renderer default.
     None,
+    /// Align to the left.
     Left,
+    /// Center the cell content.
     Center,
+    /// Align to the right.
     Right,
 }
 
+/// A parsed block before semantic lowering.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AstNode {
+    /// Extent of the block in its original source.
     pub span: SourceSpan,
+    /// Block syntax and child nodes.
     #[serde(flatten)]
     pub value: Block,
 }
 
+/// Block syntax preserved by the parser, including recoverable failures.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
+    /// Chapter or section inclusion directive.
     Include {
+        /// Literal path relative to the including file.
         path: String,
     },
+    /// Paragraph of running text.
     Paragraph {
+        /// Inline contents in reading order.
         children: Vec<Inline>,
     },
+    /// Markdown heading.
     Heading {
+        /// Heading depth starting at one.
         level: u8,
+        /// Heading text and markup.
         children: Vec<Inline>,
+        /// Attributes attached to the heading.
         attrs: Vec<Attr>,
     },
+    /// A fenced environment or structural container.
     Container {
+        /// Registered name following the opening fence.
         env: String,
+        /// Opening fence attributes.
         attrs: Vec<Attr>,
+        /// Enclosed blocks in source order.
         children: Vec<AstNode>,
     },
+    /// Display equation.
     DisplayMath {
+        /// TeX body without delimiters.
         tex: String,
+        /// Equation metadata before validation.
         attrs: Vec<Attr>,
     },
+    /// Block image with optional layout and caption.
     Figure {
+        /// Source image path.
         destination: String,
+        /// Alternative text.
         alt: String,
+        /// Image title.
         title: String,
+        /// Figure attributes before lowering.
         attrs: Vec<Attr>,
     },
+    /// Literal code block.
     Code {
+        /// Language hint for highlighting.
         language: String,
+        /// Code with line breaks preserved.
         text: String,
     },
+    /// Markdown table.
     Table {
+        /// Column alignment hints.
         align: Vec<Align>,
+        /// Header cells in column order.
         header: Vec<Vec<Inline>>,
+        /// Body rows containing cells of inline elements.
         rows: Vec<Vec<Vec<Inline>>>,
     },
+    /// Ordered or unordered list.
     List {
+        /// First ordinal, or `None` for bullets.
         start: Option<u64>,
+        /// Blocks grouped by list item.
         items: Vec<Vec<AstNode>>,
     },
+    /// Block quotation.
     Quote {
+        /// Quoted blocks.
         children: Vec<AstNode>,
     },
+    /// Footnote definition.
     Footnote {
+        /// Label for matching footnote calls.
         name: String,
+        /// Footnote body.
         children: Vec<AstNode>,
     },
+    /// Horizontal separator.
     ThematicBreak,
+    /// Placeholder for syntax that could not be parsed.
     Invalid {
+        /// Original invalid source fragment.
         raw: String,
     },
 }
 
+/// Parsed content of a single source.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Document {
+    /// Identifier used by this document's spans.
     pub source: String,
+    /// Top-level blocks in source order.
     pub blocks: Vec<AstNode>,
 }
 
+/// Recovered document and findings from one parse. Check diagnostics before lowering.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ParseResult {
+    /// Syntax tree, possibly containing invalid nodes.
     pub ast: Document,
+    /// Errors and warnings encountered during parsing.
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// Explicit semantic link from the enclosing object.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Relation {
+    /// Relationship name such as `depends_on`.
     pub kind: String,
+    /// Referenced symbol ID.
     pub target: String,
 }
 
+/// Metadata common to lowered blocks and subfigures.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
+    /// Build-local identity, including for anonymous objects.
     pub key: String,
+    /// Public symbol ID when addressable.
     pub id: Option<String>,
+    /// Origin of the object.
     pub span: SourceSpan,
+    /// Optional author-supplied heading.
     pub title: Option<String>,
+    /// Whether a counter should be assigned.
     pub numbered: bool,
+    /// Declared links to other symbols.
     pub relations: Vec<Relation>,
+    /// Additional attributes accepted by a custom environment.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub custom_attrs: BTreeMap<String, AttrValue>,
 }
 
+/// One semantic block after structural validation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockIr {
+    /// Identity, source and numbering policy.
     pub meta: Meta,
+    /// Validated block content.
     #[serde(flatten)]
     pub value: BlockKind,
 }
 
+/// Horizontal placement of a figure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FigureAlign {
+    /// Left edge.
     Left,
+    /// Centered placement.
     Center,
+    /// Right edge.
     Right,
 }
 
+/// Sizing and placement overrides for an individual image.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FigureLayout {
+    /// Width as a percentage of available space.
     pub width: Option<u8>,
+    /// Horizontal placement override.
     pub align: Option<FigureAlign>,
+    /// Named area in a group layout.
     pub area: Option<String>,
 }
 
+/// Validated layout for a group of figures.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GridLayout {
+    /// Column track sizes in display order.
     pub columns: Vec<String>,
+    /// Optional matrix of grid area names.
     pub areas: Option<Vec<Vec<String>>>,
+    /// Spacing between tracks in pixels.
     pub gap_px: u8,
 }
 
+/// A separately addressable member of a figure group.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FigureIr {
+    /// Subfigure identity and metadata.
     pub meta: Meta,
+    /// Published image asset path.
     pub asset: String,
+    /// Text alternative to the image.
     pub alt: String,
+    /// Formatted subcaption.
     pub caption: Vec<Inline>,
+    /// Sizing and grid placement.
     pub layout: FigureLayout,
 }
 
+/// Origin of a text-like notebook block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OutputKind {
+    /// Standard output stream.
     Stream,
+    /// Standard error stream.
     Stderr,
+    /// Textual display or result.
     Text,
+    /// Raw notebook cell.
     Raw,
 }
 
+/// Semantic block variants consumed by output backends.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BlockKind {
+    /// Paragraph of running text.
     Paragraph {
+        /// Inline content.
         children: Vec<Inline>,
     },
+    /// In-body heading.
     Heading {
+        /// Heading depth starting at one.
         level: u8,
+        /// Formatted heading text.
         children: Vec<Inline>,
     },
+    /// Built-in or custom mathematical environment.
     Environment {
+        /// Registered environment name.
         env: String,
+        /// Nested semantic blocks.
         body: Vec<BlockIr>,
     },
+    /// Display equation.
     Equation {
+        /// TeX source without delimiters.
         tex: String,
     },
+    /// Standalone image.
     Figure {
+        /// Published image asset path.
         asset: String,
+        /// Text alternative.
         alt: String,
+        /// Formatted figure caption.
         caption: Vec<Inline>,
+        /// Sizing and alignment.
         layout: FigureLayout,
     },
+    /// Images sharing a group caption.
     FigureGroup {
+        /// Formatted group caption.
         caption: Vec<Inline>,
+        /// Grid and spacing rules.
         layout: GridLayout,
+        /// Subfigures in reading order.
         figures: Vec<FigureIr>,
     },
+    /// Code listing.
     Code {
+        /// Syntax highlighting hint.
         language: String,
+        /// Literal source text.
         text: String,
     },
+    /// Text-like notebook output.
     Output {
+        /// Origin of the content.
         stream: OutputKind,
+        /// Output to display as text.
         text: String,
     },
+    /// Table with optional caption.
     Table {
+        /// Formatted table caption.
         caption: Vec<Inline>,
+        /// Per-column alignment.
         align: Vec<Align>,
+        /// Cells in the header row.
         header: Vec<Vec<Inline>>,
+        /// Body rows containing cells of inline elements.
         rows: Vec<Vec<Vec<Inline>>>,
     },
+    /// Insertion point for the current scope's bibliography.
     Bibliography,
+    /// Ordered or unordered list.
     List {
+        /// Initial ordinal, or `None` for bullets.
         start: Option<u64>,
+        /// Lowered blocks for each list item.
         items: Vec<Vec<BlockIr>>,
     },
+    /// Block quotation.
     Quote {
+        /// Quoted semantic blocks.
         children: Vec<BlockIr>,
     },
+    /// Footnote definition.
     Footnote {
+        /// Footnote label.
         name: String,
+        /// Lowered footnote body.
         children: Vec<BlockIr>,
     },
+    /// Horizontal separator.
     ThematicBreak,
 }
 
+/// Semantic tree of one work before presentation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BookIr {
+    /// Version of the book IR encoding.
     pub schema_version: u32,
+    /// Parts in publication order, including synthetic wrappers.
     pub parts: Vec<PartIr>,
 }
+/// A book division or an internal grouping of chapters.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartIr {
+    /// Structural ID.
     pub id: String,
+    /// Display title.
     pub title: String,
+    /// Chapters in reading order.
     pub chapters: Vec<ChapterIr>,
 }
+/// A chapter and its ordered section bodies.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChapterIr {
+    /// Chapter symbol ID.
     pub id: String,
+    /// Display heading.
     pub title: String,
+    /// Section bodies, possibly starting with an introduction.
     pub sections: Vec<SectionIr>,
 }
+/// Content unit that may share a chapter page with other sections.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SectionIr {
+    /// Section ID or generated introduction key.
     pub id: String,
+    /// Display heading.
     pub title: String,
+    /// Original source ID, shared when splitting one Markdown chapter.
     pub source: String,
+    /// Source heading if supplied by Markdown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading_span: Option<SourceSpan>,
+    /// Lowered body in reading order.
     pub blocks: Vec<BlockIr>,
 }
 
@@ -406,173 +631,280 @@ impl SectionIr {
     }
 }
 
+/// How to display a cross-reference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RefFormat {
+    /// Use the target's label and number or fallback title.
     Default,
+    /// Display only the assigned number.
     Number,
 }
 
+/// Addressable object or structural element of a work.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Symbol {
+    /// Stable lookup ID.
     pub id: String,
+    /// Build-local node key.
     pub key: String,
+    /// Object category used for labeling.
     pub kind: String,
+    /// Title when supplied.
     pub title: Option<String>,
+    /// Containing section if applicable.
     pub section: Option<String>,
+    /// Declaration location when available.
     pub span: Option<SourceSpan>,
+    /// Formatted counter value, absent for unnumbered symbols.
     pub number: Option<String>,
+    /// Link from the publication root, including any fragment.
     pub href: String,
 }
 
+/// One destination of a resolved cross-reference.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedRefItem {
+    /// Whether the reader can follow the link.
     #[serde(default, skip_serializing_if = "Availability::published")]
     pub availability: Availability,
+    /// Target symbol, possibly qualified by work.
     pub target: String,
+    /// Compiler-generated display text.
     pub label: String,
+    /// Destination or an empty string for preview-only targets.
     pub href: String,
 }
 
+/// One cross-reference occurrence, possibly naming several targets.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedRef {
+    /// Key matching the inline reference in this build.
     pub occurrence: String,
+    /// ID of the referring section.
     pub section: String,
+    /// Requested label style.
     pub format: RefFormat,
+    /// Author's replacement text if provided.
     pub text: Option<String>,
+    /// Destinations in author order.
     pub items: Vec<ResolvedRefItem>,
+    /// Range of the reference syntax.
     pub span: SourceSpan,
 }
 
+/// Destination for one cited work.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedCitationItem {
+    /// Bibliography lookup key.
     pub key: String,
+    /// Fragment identifier of the entry.
     pub anchor: String,
+    /// Destination including the entry fragment.
     pub href: String,
 }
 
+/// A citation group formatted by the bibliography processor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedCitation {
+    /// Key matching this inline citation.
     pub occurrence: String,
+    /// Referring section ID.
     pub section: String,
+    /// Formatted citation for display.
     pub text: String,
+    /// Cited entries and their destinations.
     pub items: Vec<ResolvedCitationItem>,
+    /// Origin of the citation group.
     pub span: SourceSpan,
 }
 
+/// A formatted entry in a scoped bibliography.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BibliographyEntry {
+    /// Lookup key in the bibliography source.
     pub key: String,
+    /// HTML fragment identifier for incoming citations.
     pub anchor: String,
+    /// Formatted reference text.
     pub text: String,
 }
 
+/// References for one book or chapter scope.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BibliographyOutput {
+    /// Identifier of the bibliography scope.
     pub scope_key: String,
+    /// Destination for this bibliography.
     pub target_href: String,
+    /// Section containing an explicit insertion point, if present.
     pub inline_section: Option<String>,
+    /// Chapter for chapter-scoped output.
     pub chapter_id: Option<String>,
+    /// Entries in processor-defined order.
     pub entries: Vec<BibliographyEntry>,
 }
 
+/// Symbol or bibliography entry represented in the graph.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GraphNode {
+    /// Endpoint identifier, qualified in a project graph.
     pub id: String,
+    /// Symbol or entry category.
     pub kind: String,
+    /// Display title if known.
     pub title: Option<String>,
+    /// Formatted number when assigned.
     pub number: Option<String>,
+    /// Reader destination.
     pub href: String,
+    /// Containing part, if applicable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<String>,
+    /// Containing chapter, if applicable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter: Option<String>,
+    /// Containing section, if applicable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
 }
 
+/// Evidence for one occurrence of a graph relation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GraphEdgeOccurrence {
+    /// ID of the object that contributed the occurrence.
     pub source_id: String,
+    /// Location that established the relation.
     pub span: SourceSpan,
+    /// Optional source excerpt for display.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snippet: Option<String>,
 }
 
+/// Relation aggregated by endpoint pair and kind.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GraphEdge {
+    /// Source endpoint ID.
     pub from: String,
+    /// Destination endpoint ID.
     pub to: String,
+    /// Relation name. Symmetric relations use canonical endpoint order.
     pub kind: String,
+    /// Number of occurrences aggregated.
     pub count: usize,
+    /// Individual locations contributing to this edge.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub occurrences: Vec<GraphEdgeOccurrence>,
 }
 
+/// Knowledge graph or bounded neighborhood returned by a query.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Graph {
+    /// Graph encoding version.
     pub schema_version: u32,
+    /// Configured node limit for local exploration.
     pub max_local_nodes: usize,
+    /// Whether the query left out nodes due to its limit.
     #[serde(default)]
     pub truncated: bool,
+    /// Vertices in the result.
     pub nodes: Vec<GraphNode>,
+    /// Relations between returned vertices.
     pub edges: Vec<GraphEdge>,
 }
 
+/// An incoming relation enriched with the referring node's display data.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Backlink {
+    /// ID whose backlinks were requested.
     pub target: String,
+    /// Referring node ID.
     pub from: String,
+    /// Category of the referring node.
     pub from_kind: String,
+    /// Referring title when available.
     pub from_title: Option<String>,
+    /// Formatted number of the referring node.
     pub from_number: Option<String>,
+    /// Reader link back to the source.
     pub from_href: String,
+    /// Name of the incoming relation.
     pub kind: String,
+    /// Aggregated number of occurrences.
     pub count: usize,
+    /// Source locations and optional excerpts.
     pub occurrences: Vec<GraphEdgeOccurrence>,
 }
 
+/// One entry in the offline reader's search index.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchItem {
+    /// Searchable object ID.
     pub id: String,
+    /// Machine-readable object category.
     pub kind: String,
+    /// Localized category for display.
     pub kind_label: String,
+    /// Object title when present.
     pub title: Option<String>,
+    /// Formatted object number when assigned.
     pub number: Option<String>,
+    /// Reader destination.
     pub href: String,
+    /// Part context if available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<String>,
+    /// Chapter context if available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapter: Option<String>,
+    /// Section context if available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+    /// Human-readable location in the work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+    /// Short excerpt for result lists.
     pub preview: String,
+    /// Searchable content.
     pub text: String,
 }
 
+/// Search data emitted alongside the reader.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchIndex {
+    /// Index encoding version.
     pub schema_version: u32,
+    /// Entries for the published content.
     pub items: Vec<SearchItem>,
 }
 
+/// One work with compiler-generated lookup tables for rendering.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedBook {
+    /// Resolved model encoding version.
     pub schema_version: u32,
+    /// Lowered semantic tree.
     pub book: BookIr,
+    /// Addressable objects indexed by symbol ID.
     pub symbols: BTreeMap<String, Symbol>,
+    /// Formatted counter values indexed by node key.
     pub numbers: BTreeMap<String, String>,
+    /// Resolved cross-reference occurrences.
     pub refs: Vec<ResolvedRef>,
+    /// Formatted citation groups.
     pub citations: Vec<ResolvedCitation>,
+    /// References grouped by scope.
     pub bibliographies: Vec<BibliographyOutput>,
+    /// Object relations used for graph views and backlinks.
     #[serde(default)]
     pub graph: Graph,
+    /// Reader search data.
     #[serde(default)]
     pub search: SearchIndex,
+    /// Whether bundled citation styles require attribution.
     #[serde(default)]
     pub uses_bundled_csl: bool,
+    /// Static formula fragments indexed by [`math_fragment_key`].
     #[serde(skip)]
     pub precompiled_math: BTreeMap<String, String>,
 }
@@ -587,37 +919,58 @@ pub fn math_fragment_key(display: bool, tex: &str) -> String {
 /// independent artifact roots, relative to the site index.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorkIr {
+    /// Work identifier used to qualify local IDs.
     pub id: String,
+    /// Title for the project index.
     pub title: String,
+    /// True for an article, false for a book.
     pub article: bool,
+    /// Output directory relative to the site root.
     pub prefix: String,
 }
+/// Collection-level index linking the selected works.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProjectIr {
+    /// Collection encoding version.
     pub schema_version: u32,
+    /// Published works in display order.
     pub works: Vec<WorkIr>,
+    /// Merged graph with work-qualified endpoints.
     pub graph: Graph,
+    /// Combined search index for the selection.
     pub search: SearchIndex,
 }
+/// Result of a fallible stage that reports a single structured diagnostic.
 pub type DiagResult<T> = Result<T, Box<Diagnostic>>;
 
+/// A generated file held in memory until publication.
 pub struct Artifact {
+    /// Relative destination under the output root.
     pub path: String,
+    /// Complete file contents.
     pub bytes: Vec<u8>,
 }
 
+/// Complete rendered output and reuse accounting for the next build.
 pub struct IncrementalRenderOutput {
+    /// All output files, including any reused pages.
     pub artifacts: Vec<Artifact>,
+    /// Content fingerprints by page path.
     pub page_hashes: BTreeMap<String, String>,
+    /// Pages served from cached bytes.
     pub reused_pages: usize,
+    /// Pages regenerated by this render pass.
     pub rendered_pages: usize,
 }
 
+/// Navigation policy for a resolved reference.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Availability {
+    /// Destination is included in the output.
     #[default]
     Published,
+    /// Only a preview of the excluded destination is available.
     PreviewOnly,
 }
 impl Availability {
@@ -625,14 +978,26 @@ impl Availability {
         *self == Self::Published
     }
 }
+/// Work component of a qualified reference. Use [`QualifiedId::parse`] to validate input.
 #[derive(Clone, Debug, Ord, PartialOrd, PartialEq, Eq)]
 pub struct WorkId(pub String);
+/// A reference that names both the work and the object within it.
 #[derive(Clone, Debug, Ord, PartialOrd, PartialEq, Eq)]
 pub struct QualifiedId {
+    /// Work containing the target.
     pub work: WorkId,
+    /// Symbol ID local to that work.
     pub object: String,
 }
 impl QualifiedId {
+    /// Split `work::object`, returning `None` unless both components pass [`valid_id`].
+    ///
+    /// ```
+    /// use texel_core::QualifiedId;
+    /// let id = QualifiedId::parse("algebra::thm-spectral").unwrap();
+    /// assert_eq!(id.work.0, "algebra");
+    /// assert!(QualifiedId::parse("book::auto-1").is_none());
+    /// ```
     pub fn parse(s: &str) -> Option<Self> {
         let (w, o) = s.split_once("::")?;
         (valid_id(w) && valid_id(o)).then(|| Self {
@@ -641,17 +1006,23 @@ impl QualifiedId {
         })
     }
 }
+/// Accept either a local symbol ID or a valid `work::object` pair.
 pub fn valid_target(s: &str) -> bool {
     valid_id(s) || QualifiedId::parse(s).is_some()
 }
 
+/// Rendered preview fragments indexed by object and source range.
 #[derive(Default)]
 pub struct PreviewIndex {
+    /// Previews addressed by symbol ID.
     pub by_id: BTreeMap<String, String>,
+    /// Source ranges paired with rendered HTML.
     pub by_span: Vec<(SourceSpan, String)>,
 }
 
 impl PreviewIndex {
+    /// Return the smallest nonblank preview enclosing `span` in the same file and cell,
+    /// or `None` when no such fragment exists.
     pub fn find_span_html(&self, span: &SourceSpan) -> Option<&str> {
         self.by_span
             .iter()
@@ -667,10 +1038,17 @@ impl PreviewIndex {
     }
 }
 
+/// Convert resolved content to in-memory files. The compiler handles publication.
 pub trait OutputBackend {
+    /// Build preview fragments for a work using its configuration and root placement.
+    /// The default returns an empty index.
     fn previews(&self, _c: &crate::Config, _b: &ResolvedBook, _at_root: bool) -> PreviewIndex {
         PreviewIndex::default()
     }
+    /// Render the collection index for the ordered works, graph and search index.
+    ///
+    /// # Errors
+    /// Returns a rendering diagnostic. The default rejects collections with `E0002`.
     fn landing(
         &self,
         _config: &crate::Config,
@@ -684,8 +1062,17 @@ pub trait OutputBackend {
             None,
         )))
     }
+    /// Render all artifacts for a resolved work using its effective configuration.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if the model cannot be rendered.
     fn render(&self, book: &ResolvedBook, config: &crate::Config) -> DiagResult<Vec<Artifact>>;
 
+    /// Render a complete work, optionally reusing pages with matching previous hashes
+    /// and cached bytes. The default calls [`Self::render`] and reports no cache statistics.
+    ///
+    /// # Errors
+    /// Propagates errors encountered while rendering the work.
     fn render_incremental(
         &self,
         book: &ResolvedBook,
@@ -703,6 +1090,7 @@ pub trait OutputBackend {
     }
 }
 
+/// Built-in mathematical environment names.
 pub const ENVIRONMENTS: &[&str] = &[
     "definition",
     "theorem",
@@ -723,7 +1111,9 @@ pub const ENVIRONMENTS: &[&str] = &[
     "proof",
     "solution",
 ];
+/// Structural containers recognized alongside mathematical environments.
 pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography"];
+/// Names reserved for structural or built-in syntax.
 pub const RESERVED_ENV_NAMES: &[&str] = &[
     "part",
     "chapter",
@@ -735,6 +1125,7 @@ pub const RESERVED_ENV_NAMES: &[&str] = &[
     "bib",
     "bibliography",
 ];
+/// Attribute keys handled by the built-in environment logic.
 pub const BUILTIN_ENV_ATTRS: &[&str] = &[
     "id",
     "title",
@@ -749,8 +1140,10 @@ pub const BUILTIN_ENV_ATTRS: &[&str] = &[
     "of",
 ];
 
+/// Built-in environments that omit numbering by default.
 pub const UNNUMBERED_ENVIRONMENTS: &[&str] =
     &["proof", "solution", "remark", "assumption", "notation"];
+/// Built-in kinds that a proof may target.
 pub const PROVABLE_ENVIRONMENTS: &[&str] = &[
     "theorem",
     "lemma",
@@ -761,10 +1154,13 @@ pub const PROVABLE_ENVIRONMENTS: &[&str] = &[
     "identity",
 ];
 
+/// Return whether `env` is outside the list of unnumbered built-ins.
+/// For custom declarations use [`crate::Config::env_default_numbered`].
 pub fn default_numbered(env: &str) -> bool {
     !UNNUMBERED_ENVIRONMENTS.contains(&env)
 }
 
+/// Return a Chinese (`zh`) or English label, falling back to the generic environment label.
 pub fn env_label(env: &str, zh: bool) -> &'static str {
     if zh {
         match env {
@@ -813,6 +1209,8 @@ pub fn env_label(env: &str, zh: bool) -> &'static str {
     }
 }
 
+/// Check for a lowercase ASCII initial followed by lowercase letters, digits, `_` or `-`.
+/// The `auto-` namespace belongs to the compiler.
 pub fn valid_id(id: &str) -> bool {
     id.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && id
@@ -821,6 +1219,7 @@ pub fn valid_id(id: &str) -> bool {
         && !id.starts_with("auto-")
 }
 
+/// Check environment name syntax (lowercase initial, lowercase ASCII, digits and hyphens).
 pub fn valid_env_name(name: &str) -> bool {
     name.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && name
@@ -828,6 +1227,7 @@ pub fn valid_env_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// Check attribute name syntax, which also permits underscores after the initial letter.
 pub fn valid_attr_name(name: &str) -> bool {
     name.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && name
@@ -835,6 +1235,17 @@ pub fn valid_attr_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
+/// Check the spelling of a portable project-relative path without accessing the filesystem.
+/// Callers must check actual filesystem boundaries separately.
+///
+/// # Errors
+/// Returns a reason for invalid segments, forbidden characters or reserved device names.
+///
+/// ```
+/// use texel_core::validate_rel_posix_path;
+/// assert!(validate_rel_posix_path("notes/intro.md").is_ok());
+/// assert!(validate_rel_posix_path("../intro.md").is_err());
+/// ```
 pub fn validate_rel_posix_path(path: &str) -> Result<(), &'static str> {
     if path.is_empty() {
         return Err("路径不能为空");
@@ -885,21 +1296,31 @@ pub fn validate_rel_posix_path(path: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// A generated file tracked for publication.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestFile {
+    /// Path relative to the output root.
     pub path: String,
+    /// Lowercase hexadecimal SHA-256 of the file bytes.
     pub sha256: String,
 }
 
+/// Content-based publication record used to identify a generation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
+    /// Manifest encoding version.
     pub schema_version: u32,
+    /// Fingerprint of the build configuration.
     pub config_hash: String,
+    /// Managed output files sorted by path.
     pub files: Vec<ManifestFile>,
+    /// Logical page identifiers in this publication.
     pub page_ids: Vec<String>,
+    /// Digest of the schema, configuration and ordered file hashes.
     pub generation: String,
 }
 
+/// Borrow attributes by name in key order. A later duplicate replaces the earlier value.
 pub fn attrs_map(attrs: &[Attr]) -> BTreeMap<&str, &AttrValue> {
     attrs.iter().map(|a| (a.key.as_str(), &a.value)).collect()
 }

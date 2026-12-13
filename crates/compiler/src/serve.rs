@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use texel_core::{DiagResult, Diagnostic};
 
+/// Background HTTP server for previewing a local output tree. Dropping it calls [`Self::stop`].
 pub struct PreviewServer {
     addr: SocketAddr,
     stop_flag: Arc<AtomicBool>,
@@ -17,6 +18,12 @@ pub struct PreviewServer {
 }
 
 impl PreviewServer {
+    /// Serve `dist_dir` on the supplied `host` and `port`. Use `127.0.0.1` for
+    /// local preview and port zero to request an available port. Library callers
+    /// must enforce loopback binding themselves. The CLI checks its host argument.
+    ///
+    /// # Errors
+    /// Returns `E0003` if binding fails or the local address cannot be read.
     pub fn start(dist_dir: PathBuf, host: &str, port: u16) -> DiagResult<Self> {
         let bind_addr = format!("{host}:{port}");
         let listener = TcpListener::bind(&bind_addr).map_err(|e| {
@@ -54,14 +61,17 @@ impl PreviewServer {
         })
     }
 
+    /// Return the actual bound port, including one assigned by the operating system.
     pub fn port(&self) -> u16 {
         self.addr.port()
     }
 
+    /// Format the HTTP root URL using the listener's bound IP address and port.
     pub fn url(&self) -> String {
         format!("http://{}:{}/", self.addr.ip(), self.addr.port())
     }
 
+    /// Request shutdown, wake the listener and wait for the serving thread to finish.
     pub fn stop(&mut self) {
         self.stop_flag.store(true, Ordering::Relaxed);
         let _ = TcpStream::connect(self.addr);

@@ -1,4 +1,8 @@
-//! Structured, escaped multi-page offline HTML renderer backed by KaTeX 0.19.1 or MathJax 4.1.3.
+//! Render a resolved publication as HTML with [`HtmlBackend`].
+//!
+//! The compiler supplies numbering, graph data and root-relative links.
+//! [`relative_href`] converts those links for the current page. Static MathJax
+//! embeds formulas as SVG for offline reading.
 
 mod assets;
 mod highlight;
@@ -12,6 +16,9 @@ use texel_core::*;
 const CSP_SELF: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'";
 const CSP_MATH_CDN: &str = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'none'";
 
+/// Stateless [`OutputBackend`] for HTML pages, previews and reader assets.
+/// Pass `&HtmlBackend` to the compiler, which supplies the resolved work and
+/// publishes the resulting files. Dynamic math and static KaTeX use CDN assets.
 pub struct HtmlBackend;
 
 impl OutputBackend for HtmlBackend {
@@ -2459,6 +2466,16 @@ fn render_page_backlinks(
     w.raw("</aside>\n");
 }
 
+/// Express a root-relative reader destination as a link from `from_page`.
+/// Supply normalized publication paths without a leading slash. A target on the
+/// same page becomes its fragment, or `#` when there is no fragment.
+///
+/// ```
+/// use texel_render_html::relative_href;
+/// let page = "chapters/ch-limits.html";
+/// assert_eq!(relative_href(page, "chapters/ch-limits.html#sec-one"), "#sec-one");
+/// assert_eq!(relative_href(page, "references.html#bib-a"), "../references.html#bib-a");
+/// ```
 pub fn relative_href(from_page: &str, target_root_href: &str) -> String {
     let (target_path, fragment) = match target_root_href.split_once('#') {
         Some((p, f)) => (p, Some(f)),

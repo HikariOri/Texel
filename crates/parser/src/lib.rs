@@ -1,10 +1,25 @@
 //! Stack-delimited Texel blocks with original UTF-8 offsets and owned Markdown AST.
+//!
+//! Use [`parse`] for built-in syntax and [`parse_with_envs`] for projects with
+//! custom environments. [`refs::parse_reference`] and [`citations::parse_citation`]
+//! decode individual expressions before compiler lookup.
 mod attributes;
 pub mod citations;
 mod markdown;
 pub mod refs;
 pub mod tex;
 
+/// Parse paragraph content from `text` under `source_id`, concatenating the inline
+/// children of paragraphs and ignoring other blocks. `base_offset` is the fragment's
+/// starting byte in the parent source and must leave room for `text.len()` bytes.
+/// Returns inlines and diagnostics with primary spans shifted to the parent source.
+///
+/// ```
+/// use texel_parser::parse_inline_fragment;
+/// let (nodes, findings) = parse_inline_fragment("a.md", "甲", 6);
+/// assert!(findings.is_empty());
+/// assert_eq!(nodes[0].span.start..nodes[0].span.end, 6..9);
+/// ```
 pub fn parse_inline_fragment(
     source_id: &str,
     text: &str,
@@ -54,10 +69,25 @@ pub(crate) fn options() -> Options {
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_FOOTNOTES
 }
+/// Parse one UTF-8 source using built-in environments. Inspect the returned
+/// [`ParseResult::diagnostics`] even when the AST contains usable blocks.
+/// The parser records include directives without opening the referenced files.
+///
+/// ```
+/// use texel_core::{Block, SourceFile};
+/// let source = SourceFile::new("notes.md", "# Title\n\nBody".into());
+/// let result = texel_parser::parse(&source);
+/// assert!(result.diagnostics.is_empty());
+/// assert!(matches!(result.ast.blocks[0].value, Block::Heading { level: 1, .. }));
+/// assert_eq!(result.ast.blocks[1].span.start, 9);
+/// ```
 pub fn parse(source: &SourceFile) -> ParseResult {
     parse_with_envs(source, &BTreeMap::new())
 }
 
+/// Parse `source` with the additional environment declarations from
+/// [`Config::environments`]. Returns a recovered AST and diagnostics, preserving
+/// byte positions even for input containing CRLF line breaks.
 pub fn parse_with_envs(
     source: &SourceFile,
     custom_envs: &BTreeMap<String, EnvironmentConfig>,

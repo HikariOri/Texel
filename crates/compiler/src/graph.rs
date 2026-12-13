@@ -778,7 +778,39 @@ fn detect_depends_on_cycles(
     diagnostics
 }
 
-/// Deterministic bidirectional BFS local subgraph query (depth 1..=3, max_nodes limit + truncation flag).
+/// Return a breadth-first neighborhood up to `depth` hops in either direction.
+/// The `max_nodes` budget includes the focus. Check [`Graph::truncated`] for overflow.
+///
+/// Traverse from `focus` across allowed edge kinds, omitting containment unless
+/// `include_contains` is set. `node_kinds` filters results after traversal, so the
+/// limit counts visited nodes even if the filter later hides them.
+///
+/// # Errors
+/// Returns `E0002` for a depth outside `1..=3` or zero capacity, and `E0201` if
+/// `focus` is absent from `graph`.
+///
+/// # Example
+///
+/// Find the parent chapter of a section in the [`crate::init_project`] starter book.
+///
+/// ```
+/// # use texel_compiler::{BuildMode, BuildRequest, Compiler, init_project};
+/// # use texel_render_html::HtmlBackend;
+/// # let root = std::env::temp_dir().join(format!("texel-graph-doc-{}", std::process::id()));
+/// # std::fs::create_dir(&root).unwrap();
+/// # init_project(&root).unwrap();
+/// # let request = BuildRequest::simple(root.clone(), BuildMode::Check);
+/// # let report = Compiler::run(&request, &HtmlBackend);
+/// # std::fs::remove_dir_all(root).unwrap();
+/// use texel_compiler::{query_backlinks, query_local_graph};
+///
+/// let graph = &report.resolved.unwrap().graph;
+/// let local = query_local_graph(graph, "sec-intro", 1, 10, None, None, true).unwrap();
+/// assert!(local.nodes.iter().any(|n| n.id == "ch-intro"));
+/// let links = query_backlinks(&local, "sec-intro", true).unwrap();
+/// assert!(links.iter().any(|b| b.from == "ch-intro" && b.kind == "contains"));
+/// assert_eq!(query_backlinks(&local, "missing", false).unwrap_err().code, "E0201");
+/// ```
 pub fn query_local_graph(
     graph: &Graph,
     focus: &str,
@@ -894,7 +926,12 @@ pub fn query_local_graph(
     })
 }
 
-/// Incoming backlinks query for a single target node (excludes `contains` by default and self-edges).
+/// Return sorted incoming links for `target`, excluding self-edges.
+/// Set `include_contains` to include incoming containment edges. An existing
+/// node with no matching edges yields an empty list.
+///
+/// # Errors
+/// Returns `E0201` when `target` is absent from `graph`.
 pub fn query_backlinks(
     graph: &Graph,
     target: &str,
@@ -912,6 +949,8 @@ pub fn query_backlinks(
 }
 
 /// Build incoming backlink index for all nodes in the graph, deterministically sorted.
+/// Self-edges are skipped, `related_to` contributes in both directions and
+/// `include_contains` controls structural links. Targets with no entries are omitted.
 pub fn all_backlinks_by_target(
     graph: &Graph,
     include_contains: bool,

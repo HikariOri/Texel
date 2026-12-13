@@ -11,20 +11,33 @@ use std::thread;
 use std::time::{Duration, Instant};
 use texel_core::{MathMode, OutputBackend};
 
+/// Settings shared across the initial build and subsequent rebuilds.
 #[derive(Clone)]
 pub struct WatchOptions {
+    /// Directory to monitor and compile.
     pub project_root: PathBuf,
+    /// Quiet period after a change in milliseconds, with a minimum of 20.
     pub debounce_ms: u64,
+    /// Math renderer override for each build.
     pub renderer_override: Option<String>,
+    /// Math typesetting mode override.
     pub math_mode_override: Option<MathMode>,
+    /// V2 work and output selection.
     pub selection: crate::BuildSelection,
+    /// Reader theme override.
     pub theme_override: Option<String>,
+    /// Bypass cache reuse on each build.
     pub no_cache: bool,
+    /// Optional cycle limit including the initial build. Use `Some(1)` for one run.
     pub max_cycles: Option<usize>,
+    /// Shared cancellation flag for the loop and builds.
     pub cancel: Option<Arc<AtomicBool>>,
 }
 
 /// Runs an initial build and then watches project sources for debounced incremental rebuilds.
+/// Calls `on_report` with the one-based cycle and its result, including failures.
+/// Each cycle uses `backend` and disables notebook execution. Returns the last
+/// report when `options` requests cancellation or the cycle limit is reached.
 pub fn run_watch<F>(
     options: &WatchOptions,
     backend: &dyn OutputBackend,
