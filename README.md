@@ -19,7 +19,7 @@
 - **Automatic numbering & references**: All numbering, `@thm-xxx` cross-references, and BibTeX/CSL citations are resolved by the compiler, supporting forward and cross-page references.
 - **Interactive knowledge graph**: Obsidian-style force-directed graph with drag, zoom, hover neighborhood highlighting, click preview, and double-click navigation, alongside backlinks, hover previews, and offline search.
 - **Light / dark themes**: Follows system preference with manual toggle and persistence; equations, code blocks, and the graph canvas update in sync.
-- Dynamic math and static KaTeX use CDN assets. For offline math, prepare Node.js and the locked packages, then run `texel build --renderer mathjax --math-mode static`. Cytoscape stays local.
+- Dynamic math and static KaTeX use CDN assets. For offline math, prepare Node.js and the locked packages, then run `texel build --renderer mathjax --math-mode static`. The graph renderer stays local.
 - **Security-first**: Never modifies source files, rejects symlinks and path escapes outside the project root, sanitizes HTML/SVG, and never executes notebooks by default (`--execute` requires explicit trust).
 
 ## Publishing books and articles

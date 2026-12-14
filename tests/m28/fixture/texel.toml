@@ -1,0 +1,6 @@
+schema_version = 1
+[project]
+title = "Graph acceptance"
+language = "zh-CN"
+[graph]
+max_local_nodes = 300

@@ -49,14 +49,9 @@ def copy_licenses(stage: Path) -> None:
         ["cargo", "metadata", "--format-version", "1", "--locked"], cwd=ROOT,
     ))
     licenses = stage / "licenses"
-    assets = ROOT / "crates/render-html/assets/cytoscape"
-    (licenses / "cytoscape").mkdir(parents=True)
-    for name in ("LICENSE", "NOTICE.md"):
-        shutil.copyfile(assets / name, licenses / "cytoscape" / name)
+    licenses.mkdir()
     lines = [
         "# Third-party components", "",
-        "Cytoscape.js is embedded under [MIT](licenses/cytoscape/LICENSE). "
-        "See the [asset notice](licenses/cytoscape/NOTICE.md).",
         "Hayagriva's bundled CSL styles and locales are CC BY-SA 3.0. See its NOTICE below.",
         "Python and Node dependencies are supplied separately. See workers/python/requirements.lock "
         "and pnpm-lock.yaml.", "",

@@ -8,7 +8,7 @@
 dist/html/
   index.html  graph.html  references.html
   parts/  chapters/  pages/          每个 Part / Chapter / Section 一页
-  assets/                            本地样式、脚本、Cytoscape、图片等资源
+  assets/                            本地样式、脚本、图谱渲染脚本、图片等资源
   graph.json  search.json  symbols.json  resolved.json  ir.json  manifest.json
 ```
 
@@ -42,7 +42,7 @@ dist/html/
 | `mathjax` | `static` | 本地 Node.js、worker 和数学包 | 直接显示内联 SVG，公式无需脚本或 CDN |
 | `katex` | `static` | 本地 Node.js、worker 和数学包 | 已生成 HTML 与 MathML，仍从 jsDelivr 加载样式、字体和 `copy-tex` |
 
-MathJax 默认字体在 v1 为 `tex`，v2 为 `newcm`。KaTeX 的 `copy-tex` 支持选中公式后复制 TeX 源码。Cytoscape、搜索数据和主题脚本随站点发布。
+MathJax 默认字体在 v1 为 `tex`，v2 为 `newcm`。KaTeX 的 `copy-tex` 支持选中公式后复制 TeX 源码。图谱渲染脚本、搜索数据和主题脚本随站点发布。
 
 ### 构建离线公式
 

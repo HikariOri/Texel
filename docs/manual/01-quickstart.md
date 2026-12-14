@@ -7,7 +7,7 @@
 **发行包**：从 Releases 下载 `texel-<版本>-<平台>.zip|tar.gz`，解压后把 `bin/` 加入 `PATH`。包内含：
 
 ```
-bin/texel            可执行文件（内置模板、主题和 Cytoscape）
+bin/texel            可执行文件（内置模板、主题和 图谱渲染器）
 workers/math/        静态公式脚本，需另备 Node.js 和数学依赖
 workers/python/      Notebook 执行 worker（仅 --execute 时需要）
 examples/            四个示例项目

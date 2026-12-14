@@ -14,9 +14,6 @@ importers:
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
-      cytoscape:
-        specifier: 3.35.1
-        version: 3.35.1
       katex:
         specifier: 0.19.1
         version: 0.19.1
@@ -40,10 +37,6 @@ packages:
   commander@15.1.0:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
-
-  cytoscape@3.35.1:
-    resolution: {integrity: sha512-Eq7vF+RzjDVmUrfm/FpgVHHhnHKEjHLhbLlvbLfsUnDYgQHZ3WoQzMUWPz5F5OCDSBmoobMmL5xGqvrPOmzcAg==}
-    engines: {node: '>=0.10'}
 
   katex@0.19.1:
     resolution: {integrity: sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==}
@@ -73,8 +66,6 @@ snapshots:
       playwright: 1.65.2
 
   commander@15.1.0: {}
-
-  cytoscape@3.35.1: {}
 
   katex@0.19.1:
     dependencies:

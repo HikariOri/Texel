@@ -23,6 +23,8 @@ Open `graph.html` or use the graph control from a page to center on its current 
 | `depends_on`, `derives_from`, `related_to` | `depends-on`, `derives-from`, `related-to` |
 | `generalizes`, `specializes`, `illustrates`, `contradicts` | Same names in source |
 
+A bundled native Canvas renderer draws the graph. Drag empty space to pan; wheel zoom stays anchored under the pointer. Touch supports two-finger zoom. Node positions are kept separately for local and global views within the current page and reset on reload. Layout runs on load and filtering, with no continuous motion after dragging. At low zoom, ordinary labels are hidden; the list and preview retain full titles.
+
 ## Backlinks and local search
 
 Find the backlinks below the whole chapter in v2 or the section in v1. Entries are grouped by target. External references show the original paragraph or object, with math, code and figures. Expand same-page relationships separately. Hover a reference for a preview, then follow it. The highlight fades but the address retains its fragment. Click a figure to enlarge it, switch figures with the arrow keys and close with Esc.

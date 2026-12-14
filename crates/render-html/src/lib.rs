@@ -1241,7 +1241,7 @@ fn write_head(
     if is_graph_page {
         w.raw("<script defer src=\"");
         w.attr_val(assets_prefix);
-        w.raw("/cytoscape/cytoscape.min.js\"></script>\n<script defer src=\"");
+        w.raw("/graph-canvas.js\"></script>\n<script defer src=\"");
         w.attr_val(assets_prefix);
         w.raw("/graph-data.js\"></script>\n<script defer src=\"");
         w.attr_val(assets_prefix);
@@ -2663,11 +2663,8 @@ mod tests {
         // KaTeX and MathJax runtimes are loaded from pinned CDN, not bundled locally.
         assert!(!arts.iter().any(|a| a.path.starts_with("assets/katex/")));
         assert!(!arts.iter().any(|a| a.path.starts_with("assets/mathjax/")));
-        // Cytoscape stays bundled locally.
-        assert!(
-            arts.iter()
-                .any(|a| a.path == "assets/cytoscape/cytoscape.min.js")
-        );
+        // The first-party graph renderer stays bundled locally.
+        assert!(arts.iter().any(|a| a.path == "assets/graph-canvas.js"));
         let mut w = HtmlWriter::new();
         write_nav_tools(&mut w, ".", None, false);
         assert!(w.finish().contains("tx-theme-toggle"));

@@ -49,7 +49,7 @@ async function serveDir(dir) {
   };
 }
 
-test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and interactive Cytoscape graph', async ({ page }) => {
+test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and interactive native graph', async ({ page }) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-m5-examples-'));
   let srv;
   try {
@@ -90,15 +90,15 @@ test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and
     // Verify backlink on integral page pointing back to sec-limit.
     await expect(page.locator('.tx-backlinks a[href="sec-limit.html"]')).toBeVisible();
 
-    // 2. Navigate to interactive offline Cytoscape graph page.
+    // 2. Navigate to interactive offline native graph page.
     await page.click('.tx-graph-link');
     await page.waitForURL(/graph\.html\?focus=sec-integral$/);
     await expect(page.locator('body')).toHaveAttribute('data-graph-ready', 'true');
 
     // Verify contains edges are hidden by default and both references & depends_on are present.
     const initialStats = await page.evaluate(() => ({
-      nodes: window.texelCy.nodes().map(n => n.id()),
-      edgeKinds: Array.from(new Set(window.texelCy.edges().map(e => e.data('kind')))).sort(),
+      nodes: window.texelGraph.snapshot().nodes.map(n => n.id),
+      edgeKinds: Array.from(new Set(window.texelGraph.snapshot().edges.map(e => e.kind))).sort(),
     }));
     expect(initialStats.nodes).toContain('thm-ftc');
     expect(initialStats.nodes).toContain('def-continuity');
@@ -107,15 +107,11 @@ test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and
     expect(initialStats.edgeKinds).toContain('depends_on');
     expect(initialStats.edgeKinds).toContain('references');
 
-    // Click actual Cytoscape node `thm-ftc` on canvas.
-    // Force-directed `cose` can place `thm-ftc` near the bottom of the 540px canvas,
-    // which sits below the 720px default viewport unless scrolled into view first.
+    // Click actual canvas node `thm-ftc` on canvas.
     const canvas = page.locator('#tx-graph-canvas');
     await canvas.scrollIntoViewIfNeeded();
     const pos = await page.evaluate(() => {
-      const cy = window.texelCy;
-      cy.resize();
-      const rp = cy.getElementById('thm-ftc').renderedPosition();
+      const rp = window.texelGraph.snapshot().nodes.find(n => n.id === 'thm-ftc');
       const el = document.getElementById('tx-graph-canvas');
       const cs = getComputedStyle(el);
       return {
@@ -137,13 +133,13 @@ test('M5 offline reader: examples/ hover preview, backlinks, Unicode search, and
     // Center local graph on selected `def-continuity`, then filter relation -> depends_on only.
     await page.click('#tx-graph-set-focus');
     await page.selectOption('#tx-graph-relation', 'depends_on');
-    const filteredKinds = await page.evaluate(() => Array.from(new Set(window.texelCy.edges().map(e => e.data('kind')))));
+    const filteredKinds = await page.evaluate(() => Array.from(new Set(window.texelGraph.snapshot().edges.map(e => e.kind))));
     expect(filteredKinds).toEqual(['depends_on']);
 
     // Switch to global clustered mode -> Part/Chapter clusters present.
     await page.selectOption('#tx-graph-relation', 'all');
     await page.selectOption('#tx-graph-mode', 'global');
-    const clusterCount = await page.evaluate(() => window.texelCy.nodes('.tx-cluster').length);
+    const clusterCount = await page.evaluate(() => window.texelGraph.snapshot().clusters.length);
     expect(clusterCount).toBeGreaterThan(0);
 
     // Clicking open link jumps directly to source paragraph.
@@ -224,7 +220,7 @@ test('M5 offline reader: local graph truncation, custom environment escaping, an
     await expect(page.locator('body')).toHaveAttribute('data-graph-ready', 'true');
     await page.selectOption('#tx-graph-depth', '3');
     await expect(page.locator('#tx-graph-status')).toHaveAttribute('data-truncated', 'true');
-    const visibleCount = await page.evaluate(() => window.texelCy.nodes().length);
+    const visibleCount = await page.evaluate(() => window.texelGraph.snapshot().nodes.length);
     expect(visibleCount).toBe(5);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
     expect(external).toEqual([]);

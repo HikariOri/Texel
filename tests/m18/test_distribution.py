@@ -45,7 +45,6 @@ def check_archive(archive: Path, dest: Path):
         ("vendor/citationberg/NOTICE", "citationberg-0.7.0/NOTICE"),
         ("vendor/citationberg/TEXEL-PATCH.md", "citationberg-0.7.0/TEXEL-PATCH.md"),
         ("crates/render-html/assets/HAYAGRIVA-NOTICE", "hayagriva-0.10.1/NOTICE"),
-        ("crates/render-html/assets/cytoscape/LICENSE", "cytoscape/LICENSE"),
     ):
         assert (root / "licenses" / name).read_text(encoding="utf-8") == (ROOT / source).read_text(encoding="utf-8")
     return root
@@ -69,5 +68,5 @@ def test_release_archive(tmp_path):
     out = project / "dist/html"
     assert "0.841471 0.841471" in (out / "chapters/ch-integral.html").read_text(encoding="utf-8")
     assert 'data-bib-key="rudin1976"' in (out / "references.html").read_text(encoding="utf-8")
-    for path in ("cytoscape/LICENSE", "cytoscape/cytoscape.min.js", "HAYAGRIVA-NOTICE"):
+    for path in ("graph-canvas.js", "HAYAGRIVA-NOTICE"):
         assert (out / "assets" / path).read_bytes() == (ROOT / "crates/render-html/assets" / path).read_bytes()

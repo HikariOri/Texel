@@ -4,13 +4,17 @@
 ```json
 {"schema_version":1,"nodes":[{"id":"thm-ftc","kind":"theorem","title":"牛顿—莱布尼茨公式","number":"1.2.1","href":"pages/sec-integral.html#thm-ftc"},{"id":"def-continuity","kind":"definition","title":"连续","number":"1.1.1","href":"pages/sec-limit.html#def-continuity"}],"edges":[{"from":"thm-ftc","to":"def-continuity","kind":"depends_on","count":1}]}
 ```
-用邻接表或 petgraph；SCC 检查 depends_on，报告 W0601（self-loop 亦计）。一般引用环允许；DAG 路径仅针对显式依赖，不是数学正确性证明。反链查询按 incoming index，默认排除 contains；local graph BFS 双向深度 1–3、max nodes=300，类型过滤与 truncation 标记；全局图按 Part/Chapter 聚类，默认不显示 contains。布局由 Cytoscape.js 管，位置存本地 UI 状态，不进 IR。点击节点打开原段落；键盘可访问节点列表；导出 graph.json。排序稳定 by id/from/to/kind，未知 relation target error。M5 验收示例图含引用+依赖两种边、反链、深度限制、循环警告。
+用邻接表或 petgraph；SCC 检查 depends_on，报告 W0601（self-loop 亦计）。一般引用环允许；DAG 路径仅针对显式依赖，不是数学正确性证明。反链查询按 incoming index，默认排除 contains；local graph BFS 双向深度 1–3、max nodes=300，类型过滤与 truncation 标记；全局图按 Part/Chapter 聚类，默认不显示 contains。布局由第一方 Canvas 渲染器管理，位置存当前页面的 UI 状态，不进 IR。单击节点预览，双击打开原段落；键盘可访问节点列表；导出 graph.json。排序稳定 by id/from/to/kind，未知 relation target error。M5 验收示例图含引用+依赖两种边、反链、深度限制、循环警告。
 
 ## 交互与主题（ADR 0013）
-图谱页使用本地 cytoscape：力导向（cose）布局、拖拽/缩放、悬停高亮邻居并淡化其余、单击预览、双击跳转；节点/边颜色读取 CSS 变量（--tx-g-*），收到 tx-theme-change 事件后立即重绘。所有资源本地化，不放宽 CSP。
+M28（[ADR 0042](../adr/0042-native-graph.md)）将本地 Cytoscape 替换为第一方 Canvas：固定初值的力导向布局、节点拖动、空白平移、滚轮锚点缩放、双指缩放、悬停高亮邻居并淡化其余、单击预览、双击跳转；节点/边颜色读取 CSS 变量（--tx-g-*），收到 tx-theme-change 事件后立即重绘。所有资源本地化，不放宽 CSP。
 
 ## M7–M10 多作品出版
 
 集合根节点和边端点加作品 ID 与双冒号限定，引用与显式关系保留原边类型。未选作品不进入发布图谱。交互和布局沿用现有实现。
 
 [使用示例](../manual/09-publication.md)
+
+## M28 布局与显示
+
+全局图按所属章施加分组引力并绘制 Part/Chapter 边界。固定输入、视口与浏览器下初始布局可重复；坐标不作为构建产物。筛选期间按模式保留已见节点坐标，刷新页面重置。布局为有限轮数计算，拖动后不持续模拟；超过 600 节点采样斥力。重绘按动画帧合并，空图保留控件和状态。低倍率隐藏普通标签，长标题省略，完整标题可从列表和预览读取。沿用语义节点色、关系色、箭头及无向关系虚线；预览仍支持既有富文本，画布节点内不排版公式或图片。

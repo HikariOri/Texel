@@ -19,7 +19,7 @@
 - **自动编号与引用**：编号、`@thm-xxx` 交叉引用、BibTeX/CSL 文献都由编译器产生，支持前向与跨页引用。
 - **交互式知识图谱**：像 Obsidian 一样的力导向图，拖拽 / 缩放 / 悬停高亮邻居 / 点击预览 / 双击跳转，另有反向链接、悬停预览与对象搜索。
 - **light / dark 主题**：跟随系统，可手动切换并记住选择；公式、代码与图谱同步换色。
-- 动态公式和静态 KaTeX 都需要 CDN。离线阅读公式时，先备好 Node.js 与锁定依赖，再运行 `texel build --renderer mathjax --math-mode static`。Cytoscape 随站点发布。详见[渲染依赖](docs/manual/07-output-themes.md#数学渲染)与[公式编号](docs/manual/02-project.md#公式编号实测)。
+- 动态公式和静态 KaTeX 都需要 CDN。离线阅读公式时，先备好 Node.js 与锁定依赖，再运行 `texel build --renderer mathjax --math-mode static`。图谱渲染脚本随站点发布。详见[渲染依赖](docs/manual/07-output-themes.md#数学渲染)与[公式编号](docs/manual/02-project.md#公式编号实测)。
 - **安全**：不改源文件，拒绝符号链接与越界路径，HTML/SVG 净化，Notebook 默认不执行（`--execute` 需显式信任）。
 
 ## 多作品出版

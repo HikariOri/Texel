@@ -365,10 +365,10 @@ def test_examples_graph_backlinks_search_and_determinism(tmp_path: Path) -> None
     assert "def-continuity" in search_ids
     assert "bib:rudin1976" in search_ids
 
-    # Static HTML includes graph page, cytoscape offline bundle, and backlinks on pages.
+    # Static HTML includes graph page, native graph renderer, and backlinks on pages.
     assert (dist_a / "graph.html").exists()
-    assert (dist_a / "assets" / "cytoscape" / "cytoscape.min.js").exists()
-    assert (dist_a / "assets" / "cytoscape" / "LICENSE").exists()
+    assert (dist_a / "assets" / "graph-canvas.js").exists()
+    assert not (dist_a / "assets" / "cytoscape").exists()
     limit_html = (dist_a / "pages" / "sec-limit.html").read_text(encoding="utf-8")
     integral_html = (dist_a / "pages" / "sec-integral.html").read_text(encoding="utf-8")
     assert "tx-backlinks" in limit_html and "sec-integral.html" in limit_html

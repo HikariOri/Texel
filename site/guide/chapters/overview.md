@@ -30,7 +30,7 @@
 | 书籍、博客与站点 | v2 一章一页的书籍、单篇或多篇博客，以及把多部作品合成一个站点的 `kind = "project"` | @ch-config |
 | 自动编号与引用 | 跨页、前向与跨作品的 `@id` / `@ref` / `@refs` 引用、BibTeX / CSL 文献 | @ref(notes::ch-limits)、@ref(notes::ch-derivative) |
 | 数学公式渲染 | MathJax 4（经典 TeX 字体 + 右键菜单）与 KaTeX（`copy-tex`），支持 `dynamic` 与 `static` 双模式 | @ch-themes-math、@ref(notes::eq-rot-det) |
-| 知识图谱与搜索 | Cytoscape 力导向图、语义边色、反向链接、中文 / Unicode 离线搜索 | @ch-graph-search、@ref(notes::sec-groups) |
+| 知识图谱与搜索 | 原生 Canvas 力导向图、语义边色、反向链接、中文 / Unicode 离线搜索 | @ch-graph-search、@ref(notes::sec-groups) |
 | 富媒体阅读体验 | 构建期多语言代码高亮、富文本悬浮预览、锚点跳转高亮、图片灯箱 | @ref(notes::alg-diff)、@ref(notes::fig-transforms)、@ref(notes::ch-markdown) |
 | 工程与发布 | 原子 staging 发布、内容哈希增量构建、字节级确定输出、GitHub Pages 自动部署 | @ch-quickstart、@ch-cli-diagnostics |
 :::

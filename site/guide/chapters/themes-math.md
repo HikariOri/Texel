@@ -20,7 +20,7 @@ dist/html/
 │   │   ├── references.html # 本书参考文献（存在引用时生成）
 │   │   └── graph.html      # 本书知识图谱
 │   └── notes/              # 《数学笔记》，另有 pages/ 存放附录
-├── assets/                 # CSS、JS、Cytoscape、SVG/图片资源与离线搜索数据
+├── assets/                 # CSS、JS、图谱渲染脚本、SVG/图片资源与离线搜索数据
 └── *.json                  # graph.json / search.json / ir.json / manifest.json
 ```
 

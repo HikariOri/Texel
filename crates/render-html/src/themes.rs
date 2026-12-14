@@ -1,6 +1,6 @@
 //! Built-in Typora-inspired CSS themes (`github`, `newsprint`, `night`, `pixyll`, `whitey`).
 //!
-//! Each theme overrides `--tx-*` color tokens (including Cytoscape `--tx-g-*` graph variables)
+//! Each theme overrides `--tx-*` color tokens (including graph `--tx-g-*` graph variables)
 //! for both light and dark modes, plus typography, heading rules, math environment boxes,
 //! code blocks, blockquotes, and three-line table accents.
 

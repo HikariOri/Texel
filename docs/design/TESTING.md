@@ -126,3 +126,7 @@ cargo test --workspace --doc --locked
 ## M27　本地视频
 
 运行 `cargo build --bin texel --locked` 和 `python -m pytest tests/m27 -q` 验证视频、封面、哈希、去重、失败时保留旧产物及预览服务器的字节范围。运行 `pnpm test -g "local video"` 在浏览器中通过实际 CLI 播放并跳转。测试使用[本地行波样例](../../tests/m27/fixture)，无需下载媒体或安装转码器。
+
+## M28　原生图谱
+
+构建 CLI 后运行 `python -m pytest tests/m28 tests/m5 tests/m18 -q` 和 `pnpm test tests/m28/browser.spec.js tests/m5/browser.spec.js`。真实编译 [fixture](../../tests/m28/fixture) 生成 310 个节点（两个章），含 301 条星形关系、19 条局部密集关系及三个孤立对象。对照 300 节点截断局部图、全局分组、筛选与空图，验证节点拖动、空白平移、缩放锚点、窄屏适应、主题、像素淡化、键盘和原文跳转。比较两次无缓存完整输出的全部字节，确保不修改源文件。连续 90 帧缩放记录帧间隔均值和 P95，并附 CPU、OS、浏览器版本；这是本机交互测量，不替代目标硬件验收。浏览器 CI 扩展到 Windows Edge 和 Linux Chromium。

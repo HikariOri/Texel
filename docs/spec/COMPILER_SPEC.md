@@ -45,7 +45,7 @@ create PATH 必选 --project、--book、--blog 之一，--collection 仅配 --bl
 
 源码安装的 `texel` 可独立编译 Markdown 和 Notebook 已保存的输出。平台发行包保持同级 `bin/` 与 `workers/`，附带 `package.json`、`pnpm-lock.yaml`、`workers/python/requirements.lock`、示例和三语手册。用户单独准备外部运行环境。可用 `TEXEL_MATH_WORKER` 指向可信脚本，用 `TEXEL_WORKER_DIR` 指向含 `texel_worker/` 的可信目录。
 
-发行包根目录保留第一方 LICENSE。THIRD-PARTY-LICENSES.md 列出锁定的 Rust 第三方包及声明许可，licenses/ 保存随附许可和通知。生成教材时继续输出 Cytoscape 许可与 Hayagriva 通知。详见 [ADR 0033](../adr/0033-distribution.md)。
+发行包根目录保留第一方 LICENSE。THIRD-PARTY-LICENSES.md 列出锁定的 Rust 第三方包及声明许可，licenses/ 保存随附许可和通知。生成教材时继续输出 Hayagriva 通知。M28 的第一方图谱脚本沿用根目录 MIT 许可，已移除 Cytoscape 运行时和对应许可项。详见 [ADR 0033](../adr/0033-distribution.md)。
 
 ## M20　诊断明细
 

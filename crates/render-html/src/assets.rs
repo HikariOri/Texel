@@ -1,4 +1,4 @@
-//! Embedded Cytoscape 3.35.1, Hayagriva notice, CSS, and reader JS (KaTeX/MathJax load from pinned CDN).
+//! Embedded first-party graph renderer, Hayagriva notice, CSS, and reader JS (math loads from pinned CDN).
 
 use crate::themes;
 use texel_core::Artifact;
@@ -7,17 +7,6 @@ pub const KATEX_CDN_CSS: &str = "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/
 pub const KATEX_CDN_JS: &str = "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js";
 pub const KATEX_CDN_COPY_TEX_JS: &str =
     "https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/copy-tex.min.js";
-
-const CYTOSCAPE_ASSETS: &[(&str, &[u8])] = &[
-    (
-        "assets/cytoscape/LICENSE",
-        include_bytes!("../assets/cytoscape/LICENSE"),
-    ),
-    (
-        "assets/cytoscape/cytoscape.min.js",
-        include_bytes!("../assets/cytoscape/cytoscape.min.js"),
-    ),
-];
 
 const HAYAGRIVA_NOTICE: &[u8] = include_bytes!("../assets/HAYAGRIVA-NOTICE");
 
@@ -2098,7 +2087,7 @@ const GRAPH_JS: &str = r#"(function () {
   function initGraph() {
     var canvas = document.getElementById('tx-graph-canvas');
     var graph = window.TEXEL_GRAPH;
-    if (!canvas || !graph || typeof window.cytoscape !== 'function') {
+    if (!canvas || !graph || typeof window.texelCreateGraph !== 'function') {
       return;
     }
 
@@ -2251,174 +2240,17 @@ const GRAPH_JS: &str = r#"(function () {
       };
     }
 
-    function themeColor(name) {
-      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    }
-    function graphStyle() {
-      return [
-        {
-          selector: 'node',
-          style: {
-            'label': 'data(label)',
-            'background-color': themeColor('--tx-g-node'),
-            'color': themeColor('--tx-fg'),
-            'font-size': 11,
-            'text-valign': 'bottom',
-            'text-margin-y': 4,
-            'width': 26,
-            'height': 26,
-          },
-        },
-        {
-          selector: 'node[kind = "definition"], node[kind = "axiom"], node[kind = "notation"], node[kind = "assumption"]',
-          style: { 'background-color': themeColor('--tx-env-concept') || themeColor('--tx-g-def') },
-        },
-        {
-          selector: 'node[kind = "theorem"], node[kind = "lemma"], node[kind = "corollary"], node[kind = "proposition"], node[kind = "property"], node[kind = "identity"]',
-          style: { 'background-color': themeColor('--tx-env-result') || themeColor('--tx-g-node') },
-        },
-        {
-          selector: 'node[kind = "example"], node[kind = "technique"]',
-          style: { 'background-color': themeColor('--tx-env-example') || themeColor('--tx-g-proof') },
-        },
-        {
-          selector: 'node[kind = "algorithm"]',
-          style: { 'background-color': themeColor('--tx-env-algorithm') || themeColor('--tx-g-bib') },
-        },
-        {
-          selector: 'node[kind = "exercise"]',
-          style: { 'background-color': themeColor('--tx-env-exercise') || themeColor('--tx-g-node') },
-        },
-        {
-          selector: 'node[kind = "conjecture"], node[kind = "counterexample"]',
-          style: { 'background-color': themeColor('--tx-env-alert') || themeColor('--tx-g-dep') },
-        },
-        {
-          selector: 'node[kind = "bibliography"]',
-          style: { 'background-color': themeColor('--tx-g-bib'), 'shape': 'round-rectangle' },
-        },
-        {
-          selector: 'node[kind = "section"], node[kind = "chapter"], node[kind = "part"]',
-          style: { 'background-color': themeColor('--tx-g-struct') },
-        },
-        {
-          selector: 'node.tx-cluster',
-          style: {
-            'background-color': themeColor('--tx-g-cluster-bg'),
-            'border-color': themeColor('--tx-g-cluster-border'),
-            'border-width': 1,
-            'text-valign': 'top',
-            'font-weight': 'bold',
-            'padding': 14,
-          },
-        },
-        {
-          selector: 'node:selected',
-          style: {
-            'border-width': 3,
-            'border-color': themeColor('--tx-g-sel'),
-          },
-        },
-        {
-          selector: 'edge',
-          style: {
-            'width': 1.8,
-            'line-color': themeColor('--tx-g-edge'),
-            'target-arrow-color': themeColor('--tx-g-edge'),
-            'target-arrow-shape': 'triangle',
-            'curve-style': 'bezier',
-            'label': 'data(kind)',
-            'font-size': 9,
-            'color': themeColor('--tx-g-edge-label'),
-          },
-        },
-        {
-          selector: 'edge[kind = "depends_on"]',
-          style: {
-            'line-color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
-            'target-arrow-color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
-            'color': themeColor('--tx-rel-depends') || themeColor('--tx-g-dep'),
-            'width': 2.4,
-          },
-        },
-        {
-          selector: 'edge[kind = "proves"]',
-          style: {
-            'line-color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
-            'target-arrow-color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
-            'color': themeColor('--tx-rel-proves') || themeColor('--tx-g-proof'),
-            'width': 2.1,
-          },
-        },
-        {
-          selector: 'edge[kind = "illustrates"]',
-          style: {
-            'line-color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
-            'target-arrow-color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
-            'color': themeColor('--tx-rel-illustrates') || themeColor('--tx-g-def'),
-          },
-        },
-        {
-          selector: 'edge[kind = "derives_from"], edge[kind = "generalizes"], edge[kind = "specializes"]',
-          style: {
-            'line-color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
-            'target-arrow-color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
-            'color': themeColor('--tx-rel-derives') || themeColor('--tx-g-bib'),
-          },
-        },
-        {
-          selector: 'edge[kind = "contradicts"]',
-          style: {
-            'line-color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
-            'target-arrow-color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
-            'color': themeColor('--tx-rel-contradicts') || themeColor('--tx-g-dep'),
-            'line-style': 'dotted',
-            'width': 2.2,
-          },
-        },
-        {
-          selector: 'edge[kind = "references"], edge[kind = "cites"]',
-          style: {
-            'line-color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
-            'target-arrow-color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
-            'color': themeColor('--tx-rel-references') || themeColor('--tx-g-node'),
-          },
-        },
-        {
-          selector: 'edge[kind = "related_to"]',
-          style: {
-            'line-color': themeColor('--tx-rel-related') || themeColor('--tx-g-edge'),
-            'target-arrow-shape': 'none',
-            'line-style': 'dashed',
-          },
-        },
-        { selector: 'node.tx-faded', style: { 'opacity': 0.15 } },
-        { selector: 'edge.tx-faded', style: { 'opacity': 0.08 } },
-      ];
-    }
-    var cy = window.cytoscape({
-      container: canvas,
-      elements: [],
-      style: graphStyle(),
-      wheelSensitivity: 0.3,
+    var renderer = window.texelCreateGraph(canvas, function (id) {
+      renderPreview(id);
+    }, function (id) {
+      var node = nodesById[id];
+      if (node && node.href) window.location.href = node.href;
     });
-    window.texelCy = cy;
-    document.addEventListener('tx-theme-change', function () {
-      cy.style(graphStyle());
-    });
-    cy.on('mouseover', 'node', function (evt) {
-      cy.elements().not(evt.target.closedNeighborhood()).addClass('tx-faded');
-    });
-    cy.on('mouseout', 'node', function () {
-      cy.elements().removeClass('tx-faded');
-    });
-    cy.on('dbltap', 'node', function (evt) {
-      var n = nodesById[evt.target.id()];
-      if (n && n.href) window.location.href = n.href;
-    });
+    window.texelGraph = renderer;
 
     function renderPreview(id) {
       selectedId = id;
+      renderer.select(id);
       var node = nodesById[id];
       previewEl.textContent = '';
 
@@ -2508,78 +2340,7 @@ const GRAPH_JS: &str = r#"(function () {
 
     function refresh() {
       var sub = computeSubgraph();
-      var elements = [];
-      var clusterIds = Object.create(null);
-
-      if (sub.mode === 'global') {
-        // Cluster non-structural nodes under Part -> Chapter compound nodes.
-        sub.nodes.forEach(function (n) {
-          if (n.kind !== 'part' && n.kind !== 'chapter') {
-            if (n.part && nodesById[n.part] && !clusterIds['cluster:' + n.part]) {
-              clusterIds['cluster:' + n.part] = true;
-              var pn = nodesById[n.part];
-              elements.push({
-                data: { id: 'cluster:' + pn.id, label: pn.title || pn.id, kind: 'cluster' },
-                classes: 'tx-cluster',
-              });
-            }
-            if (n.chapter && nodesById[n.chapter] && !clusterIds['cluster:' + n.chapter]) {
-              clusterIds['cluster:' + n.chapter] = true;
-              var cn = nodesById[n.chapter];
-              elements.push({
-                data: {
-                  id: 'cluster:' + cn.id,
-                  label: cn.title || cn.id,
-                  kind: 'cluster',
-                  parent: n.part && clusterIds['cluster:' + n.part] ? ('cluster:' + n.part) : undefined,
-                },
-                classes: 'tx-cluster',
-              });
-            }
-          }
-        });
-      }
-
-      sub.nodes.forEach(function (n) {
-        var parentCluster = undefined;
-        if (sub.mode === 'global' && n.kind !== 'part' && n.kind !== 'chapter') {
-          if (n.chapter && clusterIds['cluster:' + n.chapter]) parentCluster = 'cluster:' + n.chapter;
-          else if (n.part && clusterIds['cluster:' + n.part]) parentCluster = 'cluster:' + n.part;
-        }
-        elements.push({
-          data: {
-            id: n.id,
-            label: n.title ? (n.title + ' (' + n.id + ')') : n.id,
-            kind: n.kind,
-            href: n.href,
-            parent: parentCluster,
-          },
-        });
-      });
-
-      sub.edges.forEach(function (e, idx) {
-        elements.push({
-          data: {
-            id: 'e-' + idx + '-' + e.from + '-' + e.to + '-' + e.kind,
-            source: e.from,
-            target: e.to,
-            kind: e.kind,
-            count: e.count,
-          },
-        });
-      });
-
-      cy.elements().remove();
-      cy.add(elements);
-      cy.layout({
-        name: 'cose',
-        randomize: true,
-        idealEdgeLength: 90,
-        nodeRepulsion: 9000,
-        nodeDimensionsIncludeLabels: true,
-        padding: 28,
-        animate: false,
-      }).run();
+      renderer.setGraph(sub);
 
       statusEl.dataset.truncated = sub.truncated ? 'true' : 'false';
       statusEl.dataset.nodeCount = String(sub.nodes.length);
@@ -2600,9 +2361,6 @@ const GRAPH_JS: &str = r#"(function () {
         btn.dataset.nodeId = n.id;
         btn.textContent = (n.number ? n.number + ' ' : '') + (n.title || n.id) + ' [' + n.kind + ']';
         btn.addEventListener('click', function () {
-          cy.nodes().unselect();
-          var target = cy.getElementById(n.id);
-          if (target && target.length > 0) target.select();
           renderPreview(n.id);
         });
         var link = document.createElement('a');
@@ -2623,26 +2381,19 @@ const GRAPH_JS: &str = r#"(function () {
       }
     }
 
-    cy.on('tap', 'node', function (evt) {
-      var id = evt.target.id();
-      if (nodesById[id]) {
-        renderPreview(id);
-      }
-    });
-
     [modeEl, focusEl, depthEl, kindEl, relEl, partEl, containsEl].forEach(function (el) {
       el.addEventListener('change', refresh);
     });
     searchEl.addEventListener('input', refresh);
 
     document.getElementById('tx-graph-zoom-in').addEventListener('click', function () {
-      cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 } });
+      renderer.zoomBy(1.25);
     });
     document.getElementById('tx-graph-zoom-out').addEventListener('click', function () {
-      cy.zoom({ level: cy.zoom() / 1.25, renderedPosition: { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 } });
+      renderer.zoomBy(1 / 1.25);
     });
     document.getElementById('tx-graph-fit').addEventListener('click', function () {
-      cy.fit(undefined, 28);
+      renderer.fit();
     });
 
     refresh();
@@ -2751,7 +2502,7 @@ const THEME_JS_NIGHT_PREF: &str = r#"(function () {
 "#;
 
 pub fn static_assets(theme_name: &str, include_hayagriva_notice: bool) -> Vec<Artifact> {
-    let mut out = Vec::with_capacity(CYTOSCAPE_ASSETS.len() + 6);
+    let mut out = Vec::with_capacity(7);
     out.push(Artifact {
         path: "assets/texel.js".into(),
         bytes: TEXEL_JS.as_bytes().to_vec(),
@@ -2779,12 +2530,10 @@ pub fn static_assets(theme_name: &str, include_hayagriva_notice: bool) -> Vec<Ar
         path: "assets/theme.css".into(),
         bytes: css.into_bytes(),
     });
-    for &(path, bytes) in CYTOSCAPE_ASSETS {
-        out.push(Artifact {
-            path: path.into(),
-            bytes: bytes.to_vec(),
-        });
-    }
+    out.push(Artifact {
+        path: "assets/graph-canvas.js".into(),
+        bytes: include_bytes!("../assets/graph-canvas.js").to_vec(),
+    });
     if include_hayagriva_notice {
         out.push(Artifact {
             path: "assets/HAYAGRIVA-NOTICE".into(),

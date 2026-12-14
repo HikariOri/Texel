@@ -11,7 +11,7 @@
 从仓库的 GitHub Releases 页面下载对应平台的压缩包 `texel-<版本>-<平台>.zip`（Windows）或 `.tar.gz`（Linux / macOS），解压后将 `bin/` 目录加入系统 `PATH`。发行包包含：
 
 ```
-bin/texel            主可执行文件（已内置模板、语法高亮器、内置主题与 Cytoscape）
+bin/texel            主可执行文件（已内置模板、语法高亮器、内置主题与 图谱渲染器）
 workers/math/        静态数学脚本（另需 Node.js 与数学依赖）
 workers/python/      Notebook 执行 worker（仅在启用 --execute 时需要）
 examples/            四个独立示例项目

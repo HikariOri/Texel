@@ -95,4 +95,8 @@ M26 自定义样式及后续主题工作暂缓。
 
 - [x] 01　添加本地视频、封面、图编号引用与预览服务器分段读取。见 [ADR 0041](../adr/0041-local-video.md)、[任务清单](../milestones/m27/TASKS.md)与[验收记录](../milestones/m27/REPORT.md)。
 
-下一阶段建议处理待办 04a，先整理图谱交互和性能对照样例。
+## M28　原生图谱渲染首个切片
+
+待办 04a：建立图谱对照样例，用第一方 Canvas 替换 Cytoscape，保留筛选、预览、跳转与键盘列表。见 [ADR 0042](../adr/0042-native-graph.md)、[任务清单](../milestones/m28/TASKS.md)与[验收记录](../milestones/m28/REPORT.md)。
+
+下一阶段先关闭验收中已在旧版 HEAD 复现的 CSL 归档/构建稳定性故障，完成双平台验收，再继续 04a 的布局与交互调优；04b 和主题工作暂缓。

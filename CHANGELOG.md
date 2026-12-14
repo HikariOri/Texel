@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M28
+
+图谱改用第一方 Canvas 渲染器，支持固定初始布局、节点拖动、空白平移、指针锚点缩放和双指缩放，保留筛选、邻居高亮、富文本预览、跳转和键盘列表。移除 Cytoscape 依赖与许可打包；持续物理模拟和布局参数调节留待后续。验收情况及既有 CSL 故障见 [M28 报告](docs/milestones/m28/REPORT.md)。
+
 ## 0.1.0 — 首个版本
 
 - 项目命名为 **Texel**，提供 `texel` CLI：`init` `check` `build` `graph` `watch` `serve` `trust`。
