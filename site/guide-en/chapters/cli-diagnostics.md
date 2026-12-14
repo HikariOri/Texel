@@ -183,3 +183,5 @@ Run `texel check` again after editing. Texel leaves the sources unchanged. Other
 | `W0502` | Replace unsupported interactive widgets with saved static output. |
 | `E0701` | Check image width (1–100%), alignment, gap (0–64px) and grid areas. Specify either columns or layout. |
 | `E0702` | Check asset location, attachment name and extension. Verify the video path, MP4 or WebM header and optional poster. Remove prohibited SVG declarations such as DOCTYPE and ENTITY. |
+
+If E0002 reports unreadable bundled CSL locales, check your Texel installation and retry the same document.

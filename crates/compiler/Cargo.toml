@@ -12,6 +12,7 @@ toml.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 hayagriva = "=0.10.1"
+ciborium = "=0.2.2"
 quick-xml = "=0.42.0"
 
 [target.'cfg(unix)'.dependencies]

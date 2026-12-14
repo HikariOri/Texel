@@ -112,11 +112,13 @@ pub fn resolve_bibliography(
     }
 
     // Step 3: load CSL style (built-in or project-local .csl file).
-    let style = match load_csl_style(
+    let (style, locales) = match load_csl_style(
         project_root,
         canon_root,
         config.bibliography.style.as_deref(),
-    ) {
+    )
+    .and_then(|style| decode_locales(archive::LOCALES).map(|locales| (style, locales)))
+    {
         Ok(s) => s,
         Err(diag) => {
             diagnostics.push(*diag);
@@ -128,7 +130,6 @@ pub fn resolve_bibliography(
             };
         }
     };
-    let locales = archive::locales();
 
     // Group citation occurrences by scope while preserving book traversal order.
     let mut scope_order: Vec<String> = Vec::new();
@@ -350,6 +351,30 @@ fn scan_bibtex_keys(text: &str) -> Vec<String> {
         }
     }
     keys
+}
+
+fn decode_locales(data: &[&[u8]]) -> DiagResult<Vec<hayagriva::citationberg::Locale>> {
+    data.iter()
+        .map(|bytes| {
+            ciborium::from_reader(*bytes).map_err(|_| {
+                Box::new(Diagnostic::error(
+                    "E0002",
+                    tr!(
+                        "无法读取内置 CSL 语言数据，请检查 Texel 安装",
+                        "Cannot read bundled CSL locales. Check your Texel installation.",
+                        "内蔵 CSL ロケールを読み込めません。Texel のインストールを確認してください"
+                    ),
+                    None,
+                ))
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn truncated_locale_rejects_the_entire_set() {
+    let first = archive::LOCALES[0];
+    assert!(decode_locales(&[first, &first[..first.len() / 2]]).is_err());
 }
 
 fn load_csl_style(

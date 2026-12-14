@@ -80,3 +80,5 @@ Texel 按顺序读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，采用第一个非空�
 | `E0702` | Error | 图片与资源文件错误：找不到图片或内置附件、路径非法或越出项目根、包含符号链接、格式不在白名单（`png`/`jpg`/`jpeg`/`webp`/`svg`/`gif`）、读取失败、SVG 非 UTF-8 或包含禁止的 `DOCTYPE`/`ENTITY` 声明 |
 
 **v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
+
+内置 CSL 语言数据读取失败时会报告 E0002。请检查 Texel 安装，并用同一份文稿复验。
