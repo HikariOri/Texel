@@ -29,15 +29,14 @@
 ```powershell
 # 准备：依赖获取，不是验收结果
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
-cargo fetch --locked --config net.offline=false
 python -m venv .venv
 .venv/Scripts/python -m pip install --require-hashes -r workers/python/requirements.lock
 pnpm install --frozen-lockfile
 
 # 验收：测试阶段不下载依赖
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-cargo test --workspace --locked --offline
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 .venv/Scripts/python -m pytest tests -q --tb=short  # M0 时为 spikes/notebook，现已整合进 tests/
 pnpm test
 ```

@@ -23,7 +23,7 @@
 | mathjax | static | Node.js と依存パッケージ | インライン SVG。数式用の CDN やスクリプトは不要 |
 | katex | static | Node.js と依存パッケージ | HTML と MathML を生成。CSS、フォント、copy-tex は CDN を利用 |
 
-オフラインで数式を読む場合は静的 MathJax を選びます。配布物には `workers/math/render_math.mjs` が含まれます。Node.js と固定バージョンの依存パッケージは別途用意します。pnpm のキャッシュがそろっていれば、展開した配布物またはソースのルートで `pnpm install --offline --frozen-lockfile --ignore-scripts` を実行できます。別の実行ファイルから使う場合は `TEXEL_MATH_WORKER` でスクリプトを指定します。事前組版時に依存関係が足りなければビルドは失敗します。数式のキャッシュは `.texel/cache/math/` にあります。
+オフラインで数式を読む場合は静的 MathJax を選びます。配布物には `workers/math/render_math.mjs` が含まれます。Node.js と固定バージョンの依存パッケージは別途用意します。展開した配布物またはソースのルートで `pnpm install --frozen-lockfile --ignore-scripts` を実行できます。別の実行ファイルから使う場合は `TEXEL_MATH_WORKER` でスクリプトを指定します。事前組版時に依存関係が足りなければビルドは失敗します。数式のキャッシュは `.texel/cache/math/` にあります。
 
 ```sh
 texel build --project examples/textbook --renderer mathjax --math-mode static

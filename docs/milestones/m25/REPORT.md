@@ -8,8 +8,8 @@
 
 | 本地验证 | 结果 |
 |---|---|
-| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows 通过 |
-| 严格 Rustdoc、`cargo test --workspace --locked --offline` | Windows 和 WSL Arch Linux 各通过 77 项 |
+| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows 通过 |
+| 严格 Rustdoc、`cargo test --workspace --locked` | Windows 和 WSL Arch Linux 各通过 77 项 |
 | `python -m pytest tests/m25 -q` | Windows 与 Linux 各 6 项通过 |
 | `python -m pytest tests -q --tb=short`、`pnpm test` | Windows 106 项、Edge 31 项通过 |
 | `python scripts/sync_site_guides.py --check`、`texel check --project site`、`texel build --project site` | 官网 125 节、573 块，零警告 |

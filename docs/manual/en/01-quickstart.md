@@ -6,15 +6,14 @@
 
 Unpack the release archive for your platform and add its `bin` directory to `PATH`. Keep `workers/` next to `bin/`. The package includes four examples and the manual under `docs/manual/`. Python is optional for reading saved outputs. Static math needs Node.js and the math packages.
 
-To build from source, use the Rust version in `rust-toolchain.toml`. The first command needs network access and can be skipped if the locked dependencies are cached. The executable goes into `target/release/`. The optional packaging command writes an archive to `dist/`.
+To build from source, use the Rust version in `rust-toolchain.toml`. The executable goes into `target/release/`. The optional packaging command writes an archive to `dist/`.
 
 ```sh
-cargo fetch --locked --config net.offline=false
-cargo build --release --locked --offline --bin texel
+cargo build --release --locked --bin texel
 python scripts/package.py
 ```
 
-To install just the CLI, run `cargo install --path crates/cli --locked --offline` from the complete checkout after fetching the locked sources. Add Cargo’s installation `bin/` to `PATH`. This project does not currently offer installation from crates.io. The workers and examples stay in the checkout.
+To install just the CLI, run `cargo install --path crates/cli --locked` from the complete checkout. Add Cargo’s installation `bin/` to `PATH`. This project does not currently offer installation from crates.io. The workers and examples stay in the checkout.
 
 - Markdown and saved notebook outputs need only the CLI. Dynamic math uses a CDN at reading time.
 - Static math needs Node.js and the packages locked by `package.json` and `pnpm-lock.yaml` at the archive root. For a separate binary, point `TEXEL_MATH_WORKER` at the trusted `workers/math/render_math.mjs` script.

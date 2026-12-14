@@ -27,8 +27,8 @@
 |---|---|---|---|---|
 | 失败基线（TDD 红灯） | Windows | `python -m pytest tests/m4 -q --tb=short`（实现前） | exit 1（5 failed，预期失败） | `m4-red.log` |
 | 格式检查 | Windows | `cargo +stable fmt --all -- --check` | exit 0 | `windows-fmt.log` |
-| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
-| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked --offline` | exit 0（54 passed：core 4、parser 10、compiler 12 含 HTML/SVG 净化与黄金测试、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
+| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
+| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked` | exit 0（54 passed：core 4、parser 10、compiler 12 含 HTML/SVG 净化与黄金测试、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
 | 真实二进制 + `ipykernel` 验收 | Windows / Linux | `python -m pytest tests/m1 tests/m2 tests/m3 tests/m4 -v` | exit 0（19 passed：M1 3 + M2 6 + M3 5 + M4 T13–T17 与 `tests/fixtures/basic/` 静态/执行端到端 5 项，双平台均验证超时后无残留子进程） | `windows-cli.log` / `linux-cli.log` |
 | 真实离线浏览器验收 | Windows (Edge) | `pnpm test` | exit 0（10 passed：M0 3 + M1 2 + M2 1 + M3 2 + M4 `tests/fixtures/basic/` 跨文件前向引用/隐藏代码/输出渲染/文献跳转与 Notebook SVG/HTML XSS 防护 2 项，零外部请求） | `windows-browser.log` |
 

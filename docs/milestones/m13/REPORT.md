@@ -17,15 +17,15 @@
 | 命令 | 环境 | 结果 |
 |---|---|---|
 | `cargo fmt --all --check` | Windows | 通过 |
-| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows | 通过 |
-| `cargo test --workspace --locked --offline` | Windows、WSL Arch Linux | 各 59 项通过 |
-| `cargo build --bin texel --locked --offline` | Windows | 通过 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows | 通过 |
+| `cargo test --workspace --locked` | Windows、WSL Arch Linux | 各 59 项通过 |
+| `cargo build --bin texel --locked` | Windows | 通过 |
 | `python -m pytest tests -q --tb=short` | Windows | 34 项通过，含真实 Jupyter 内核与 6 项 M13 用例 |
 | `pnpm test` | Windows Edge | 27 项通过，含 4 项新增组合 |
 | `texel check --project PATH` 与 `texel build --project PATH` | Windows | site、examples 下的 demo、library、textbook、article、posts 及 M13 公式样例均通过 |
 | `texel build --project PATH --renderer mathjax --math-mode static --no-cache` | Windows | site 与 examples/demo 均通过，验证后恢复默认构建 |
 
-WSL 使用已备好的临时离线依赖目录，通过 `--config target/m11-linux.toml` 指定。Windows 的目录联接、浏览器和真实内核测试在本机正常环境运行。没有下载依赖、修改 golden、发布站点或运行远端 CI。
+WSL 使用已备好的临时依赖目录，通过 `--config target/m11-linux.toml` 指定。Windows 的目录联接、浏览器和真实内核测试在本机正常环境运行。没有下载依赖、修改 golden、发布站点或运行远端 CI。
 
 ## 范围
 

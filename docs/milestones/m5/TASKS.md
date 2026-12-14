@@ -8,5 +8,5 @@
 - [x] 实现编译器图谱与搜索管线（`crates/compiler/src/graph.rs`）：显式 ID 节点 + `bib:key`、最近父子 `contains`、自动 `references`/`cites`/`proves` 与全部显式关系（`related_to` 字典序规范化）、Tarjan SCC `depends_on` 环告警 `W0601`、反链索引与局部 BFS 查询、`search.json` 与 `graph.json` 确定性输出；解锁 CLI `texel graph`。
 - [x] 集成离线 Cytoscape 3.35.1 与静态阅读器交互（`crates/render-html`）：`graph.html`（局部/全局聚类图、节点/关系/Part/关键词过滤、截断提示、缩放平移、节点预览与跳转、键盘可访问替代列表）、页面反链面板、引用 250ms 净化悬停预览与离线 Unicode 对象搜索，保持严格 CSP `connect-src 'none'`；人工复核更新 `t02_nested.html.golden`。
 - [x] 补齐 Rust 单元/集成测试与离线 Playwright 浏览器 E2E（`tests/m5/browser.spec.js`，验证图谱点击/过滤/截断/键盘列表、反链跳转、悬停预览、中文搜索、自定义环境、XSS 防护与零外部请求）。
-- [x] 在 Windows 与 WSL Linux 上完成 `fmt`/`clippy -D warnings`/`cargo test`/`pytest`/`pnpm test` 全套离线验收，脱敏审计 `docs/milestones/m5/logs/`。
+- [x] 在 Windows 与 WSL Linux 上完成 `fmt`/`clippy -D warnings`/`cargo test`/`pytest`/`pnpm test` 全套验收，脱敏审计 `docs/milestones/m5/logs/`。
 - [x] 新增 `.github/workflows/ci.yml`（原阶段工作流已合并），更新 `ROADMAP.md` 与 `docs/milestones/m5/REPORT.md`。

@@ -13,13 +13,13 @@
 | 命令 | 环境 | 结果 |
 |---|---|---|
 | `cargo fmt --all --check` | Windows | 通过 |
-| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows | 通过 |
-| `cargo test --workspace --locked --offline` | Windows、WSL Arch Linux | 各 52 项通过，含既有 golden |
-| `cargo build --bin texel --locked --offline` | Windows | 通过 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows | 通过 |
+| `cargo test --workspace --locked` | Windows、WSL Arch Linux | 各 52 项通过，含既有 golden |
+| `cargo build --bin texel --locked` | Windows | 通过 |
 | `python -m pytest tests -q --tb=short` | Windows | 27 项通过，含真实 ipykernel |
 | `pnpm test` | Windows Edge | 22 项通过 |
 
-Windows 使用 Rust 1.100.1 工具链。受限环境无法可靠创建目录联接、启动 Edge 和在限时内启动真实内核，已在本机正常环境复跑。WSL 使用发行版 Rust 工具链（Cargo 1.100.0），本地索引缺少锁定的 serde 版本，使用 Windows 缓存通过 `cargo vendor --locked --offline` 生成临时目录源，并用 Cargo 的 `--config` 参数指定它。未更新依赖或 golden，未运行远端 CI。
+Windows 使用 Rust 1.100.1 工具链。受限环境无法可靠创建目录联接、启动 Edge 和在限时内启动真实内核，已在本机正常环境复跑。WSL 使用发行版 Rust 工具链（Cargo 1.100.0），本地索引缺少锁定的 serde 版本，使用 Windows 缓存通过 `cargo vendor --locked` 生成临时目录源，并用 Cargo 的 `--config` 参数指定它。未更新依赖或 golden，未运行远端 CI。
 
 ## 边界
 

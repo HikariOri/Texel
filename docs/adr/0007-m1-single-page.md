@@ -10,6 +10,6 @@ M1 编译器生成 owned AST → schema_version=1 BookIr，保留 numbered 意�
 
 初始实质 crates：core（模型/配置/诊断）、parser（扩展扫描和 Markdown 树）、compiler（lowering/校验/安全发布）、render-html（结构化转义输出和本地 KaTeX）、cli。不创建 Python/GUI 空模块。CLI 暂用标准库参数解析，HTML 使用固定结构化 writer，不引入尚无必要的 clap/Minijinja。此选择减少依赖，并非把 HTML 当 AST。
 
-构建使用本地已缓存的精确 Rust 依赖；KaTeX 0.19.1 JS/CSS/fonts/license 随 Rust 二进制嵌入，运行时不要求 Node、安装依赖或联网。check 不写构建产物，build 成功后才用 staging/backup 发布；未知/被修改的旧输出拒绝覆盖。init 只写新建或空目录，不改已有项目源。
+构建使用锁定的 Rust 依赖；KaTeX 0.19.1 JS/CSS/fonts/license 随 Rust 二进制嵌入，运行时不要求 Node、安装依赖或联网。check 不写构建产物，build 成功后才用 staging/backup 发布；未知/被修改的旧输出拒绝覆盖。init 只写新建或空目录，不改已有项目源。
 
 完整 LaTeX 检查仍在浏览器；Rust 拒绝 TeX label/tag/ref 与自动 numbering 环境，浏览器渲染错误显式显示源码和位置。不将静态 check 成功称为所有 TeX 已可排版。

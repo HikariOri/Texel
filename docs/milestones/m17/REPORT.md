@@ -18,7 +18,7 @@
 | `texel check --project site`、`texel build --project site` | Windows 与 WSL Arch Linux 均为 111 节、525 块、零警告。Linux 指定单独输出目录，两份产物的 57 个 HTML 文件逐字节一致 |
 | `python -m pytest tests -q --tb=short` | Windows 66 项通过，包含真实 Jupyter 内核 |
 | `pnpm test` | Windows Edge 28 项通过，含配置章三语切换。浏览器测试使用本地锁定的公式资源 |
-| `cargo build --release --bin texel --locked --offline`、`python scripts/package.py --skip-build --target windows-m17-local-check` | Windows 本地 ZIP 校验通过。包内三份根 README、三份示例目录和 30 份手册文件与仓库逐字节一致 |
+| `cargo build --release --bin texel --locked`、`python scripts/package.py --skip-build --target windows-m17-local-check` | Windows 本地 ZIP 校验通过。包内三份根 README、三份示例目录和 30 份手册文件与仓库逐字节一致 |
 | 本地 Markdown 路径与标题锚点 | 根 README、文档导航、各语言手册和示例目录共检查 326 处本地链接，均可定位 |
 
-Linux 使用已有离线依赖目录和 `--config target/m11-linux.toml` 编译 CLI。WSL 缺少 pytest，未在 Linux 运行 Python 套件。未下载依赖、部署 Pages、发布安装包或触发远程 CI。下一阶段建议评估待办 08。
+Linux 使用已有依赖目录和 `--config target/m11-linux.toml` 编译 CLI。WSL 缺少 pytest，未在 Linux 运行 Python 套件。未下载依赖、部署 Pages、发布安装包或触发远程 CI。下一阶段建议评估待办 08。

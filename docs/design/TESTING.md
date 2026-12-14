@@ -37,7 +37,7 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 
 ## M11　按章编排
 
-`cargo test -p texel-cli --test chapter_layout --locked --offline` 覆盖单文件与分节输入、真实命令创作、清单冲突双位置、重复 ID、错误不发布、按章复用与全量一致性。浏览器用 `pnpm test tests/browser/publication.spec.js` 点击[示例书](../../tests/m11/fixtures/chapters)的全书、Part 和章内目录，核对同页及跨章引用和反链。
+`cargo test -p texel-cli --test chapter_layout --locked` 覆盖单文件与分节输入、真实命令创作、清单冲突双位置、重复 ID、错误不发布、按章复用与全量一致性。浏览器用 `pnpm test tests/browser/publication.spec.js` 点击[示例书](../../tests/m11/fixtures/chapters)的全书、Part 和章内目录，核对同页及跨章引用和反链。
 
 ## M12　书籍分层引入
 
@@ -69,15 +69,15 @@ cargo test -p texel-cli --test publication 覆盖创建、导出、引用隔离�
 
 先备齐 Cargo 锁定源码并构建 CLI，运行 `python -m pytest tests/m18 -q`。Windows 走 ZIP，Linux 走 tar.gz。同一可执行文件打包两次，比较字节，校验 SHA-256、worker、锁文件、Cargo 依赖和许可链接。将解压出的 CLI 与教材复制到 worker 目录外，清空 PATH，构建含已保存输出和文献的教材。现有两平台 CI 的 pytest 步骤自动收集此用例。
 
-发行包用 `python scripts/package.py` 生成。即使指定 `--skip-build`，也需要 Cargo 和已缓存的全部锁定源码来收集许可材料。变更清单和补丁时，按 [M18 报告](../milestones/m18/REPORT.md) 重新检查每个 crate 的包装、依赖树与安装结果。
+发行包用 `python scripts/package.py` 生成。即使指定 `--skip-build`，也需要 Cargo 获取锁定的依赖源码来收集许可材料。变更清单和补丁时，按 [M18 报告](../milestones/m18/REPORT.md) 重新检查每个 crate 的包装、依赖树与安装结果。
 
 ## M19 Rustdoc
 
-在仓库根目录使用已缓存的锁定依赖。以下命令与 CI 的文档检查等价，最后一行仅运行示例。完整的 `cargo test --workspace --locked --offline` 也会运行它们。
+在仓库根目录运行以下命令。它们与 CI 的文档检查等价，最后一行仅运行示例。完整的 `cargo test --workspace --locked` 也会运行它们。
 
 ```sh
-RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --workspace --no-deps --locked --offline
-cargo test --workspace --doc --locked --offline
+RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --workspace --no-deps --locked
+cargo test --workspace --doc --locked
 ```
 
 在 PowerShell 中可临时设置环境变量，并在生成文档后恢复。
@@ -86,43 +86,43 @@ cargo test --workspace --doc --locked --offline
 $previous = $env:RUSTDOCFLAGS
 try {
     $env:RUSTDOCFLAGS = "-D warnings -D missing_docs"
-    cargo doc --workspace --no-deps --locked --offline
+    cargo doc --workspace --no-deps --locked
 } finally {
     $env:RUSTDOCFLAGS = $previous
 }
-cargo test --workspace --doc --locked --offline
+cargo test --workspace --doc --locked
 ```
 
 从 `target/doc/texel_compiler/index.html` 进入 `Compiler::run`，查看从检查到发布的示例。配置与数据模型、解析和渲染各自位于同级目录 `texel_core`、`texel_parser` 和 `texel_render_html`。修改公开接口时同步更新说明，尤其要说明可选结果何时缺失、失败如何报告、调用会写入哪些文件。示例应断言可观察的结果。
 
 ## M20　配置键与标题冲突
 
-运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 检查章、节和 Part 的标题冲突，以及拼写提示。用 `cargo build --bin texel --locked --offline` 构建后运行 `python -m pytest tests/m20 -q`，对同一批临时文件比较 `check` 的纯文本和 `build --json`。检查 CRLF、中文列号、带引号的键、嵌套清单、同名标题、并列候选、原文件与旧产物保护。
+运行 `cargo test -p texel-cli --test chapter_layout --locked` 检查章、节和 Part 的标题冲突，以及拼写提示。用 `cargo build --bin texel --locked` 构建后运行 `python -m pytest tests/m20 -q`，对同一批临时文件比较 `check` 的纯文本和 `build --json`。检查 CRLF、中文列号、带引号的键、嵌套清单、同名标题、并列候选、原文件与旧产物保护。
 
 添加配置键时同时检查 [ManifestKind 的候选表](../../crates/compiler/src/diagnostics.rs)和对应的拼写错误用例。清单加载器仍决定是否接受配置。改动诊断文档后同步三语指南，命令见 M17。
 
 ## M21　三语诊断
 
-运行 `cargo test -p texel-cli --test chapter_layout --locked --offline` 验证不同语言下的标题冲突与回退。构建 CLI 后运行 `python -m pytest tests/m21 -q`，对同一临时项目连续使用三种语言。对照纯文本和 JSON，比较错误码、退出码、位置、顺序和构建产物。用 `python -m pytest tests/m4 -q` 在已有的本地内核环境下检查真实异常的日文提示和原始异常内容。
+运行 `cargo test -p texel-cli --test chapter_layout --locked` 验证不同语言下的标题冲突与回退。构建 CLI 后运行 `python -m pytest tests/m21 -q`，对同一临时项目连续使用三种语言。对照纯文本和 JSON，比较错误码、退出码、位置、顺序和构建产物。用 `python -m pytest tests/m4 -q` 在已有的本地内核环境下检查真实异常的日文提示和原始异常内容。
 
 仅检查特定译文的子进程用例应显式设置语言。其他测试核对结构化字段、文件名、候选键或建议 ID。新增诊断同时填写中文、英文和日文模板。
 
 ## M22　复制代码
 
-运行 `cargo build --bin texel --locked --offline`，再运行 `pnpm test -g "copy code"`。浏览器打开由 [M22 示例](../../tests/m22/fixture)生成的章页，捕获剪贴板接口收到的文本，核对高亮、缩进、空行、转义和末尾换行。覆盖键盘与点击、拒绝授权、缺少接口、状态复位和打印。完整 `pnpm test` 还检查 Notebook 输出没有复制控件。
+运行 `cargo build --bin texel --locked`，再运行 `pnpm test -g "copy code"`。浏览器打开由 [M22 示例](../../tests/m22/fixture)生成的章页，捕获剪贴板接口收到的文本，核对高亮、缩进、空行、转义和末尾换行。覆盖键盘与点击、拒绝授权、缺少接口、状态复位和打印。完整 `pnpm test` 还检查 Notebook 输出没有复制控件。
 
 ## M23　图片灯箱
 
-运行 `cargo build --bin texel --locked --offline` 和 `pnpm test -g lightbox`。浏览器从教材的线性代数章加载真实 SVG，在 320 像素视口检查按钮尺寸、拖动、切图、复位与焦点返回。官网概览页用于单图触摸操作和横竖屏切换。测试服务器应以 `image/svg+xml` 提供 SVG，先验证图片解码再测缩放。
+运行 `cargo build --bin texel --locked` 和 `pnpm test -g lightbox`。浏览器从教材的线性代数章加载真实 SVG，在 320 像素视口检查按钮尺寸、拖动、切图、复位与焦点返回。官网概览页用于单图触摸操作和横竖屏切换。测试服务器应以 `image/svg+xml` 提供 SVG，先验证图片解码再测缩放。
 
 ## M24　排版示例
 
-运行 `cargo build --bin texel --locked --offline` 后执行 `python -m pytest tests/m24 -q -rs`。测试直接从[排版规范](../spec/TYPOGRAPHY.md)的“修改前”和“修改后”提取两个四反引号 Markdown 代码块。在同一临时项目依次编译，检查编号、引用、链接、代码和源文件字节。动态模式检查输出的 TeX 节点，静态模式调用本地 KaTeX 与 MathJax。缺少本地运行时或相应依赖时，记录对应跳过项。另以非法的行内定界符验证语法错误。
+运行 `cargo build --bin texel --locked` 后执行 `python -m pytest tests/m24 -q -rs`。测试直接从[排版规范](../spec/TYPOGRAPHY.md)的“修改前”和“修改后”提取两个四反引号 Markdown 代码块。在同一临时项目依次编译，检查编号、引用、链接、代码和源文件字节。动态模式检查输出的 TeX 节点，静态模式调用本地 KaTeX 与 MathJax。缺少本地运行时或相应依赖时，记录对应跳过项。另以非法的行内定界符验证语法错误。
 
 ## M25　自动排版
 
-运行 `cargo build --bin texel --locked --offline` 和 `python -m pytest tests/m25 tests/m13 -q`。使用临时文件和真实教材副本，核对预览不写入、检查退出码、显式写回、CRLF、无末尾换行、重复执行、越界拒绝、错误输入和自定义环境。排版前后编译同一章，比较公式编号和引用目标。用 `cargo test --workspace --locked --offline` 运行公开接口的示例。
+运行 `cargo build --bin texel --locked` 和 `python -m pytest tests/m25 tests/m13 -q`。使用临时文件和真实教材副本，核对预览不写入、检查退出码、显式写回、CRLF、无末尾换行、重复执行、越界拒绝、错误输入和自定义环境。排版前后编译同一章，比较公式编号和引用目标。用 `cargo test --workspace --locked` 运行公开接口的示例。
 
 ## M27　本地视频
 
-运行 `cargo build --bin texel --locked --offline` 和 `python -m pytest tests/m27 -q` 验证视频、封面、哈希、去重、失败时保留旧产物及预览服务器的字节范围。运行 `pnpm test -g "local video"` 在浏览器中通过实际 CLI 播放并跳转。测试使用[本地行波样例](../../tests/m27/fixture)，无需下载媒体或安装转码器。
+运行 `cargo build --bin texel --locked` 和 `python -m pytest tests/m27 -q` 验证视频、封面、哈希、去重、失败时保留旧产物及预览服务器的字节范围。运行 `pnpm test -g "local video"` 在浏览器中通过实际 CLI 播放并跳转。测试使用[本地行波样例](../../tests/m27/fixture)，无需下载媒体或安装转码器。

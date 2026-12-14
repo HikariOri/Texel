@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.15.2'
       - run: rustup toolchain install 1.100.1 --profile minimal
-      - run: cargo fetch --locked --config net.offline=false
+      - run: cargo fetch --locked
       - run: python scripts/package.py
       - uses: actions/upload-artifact@v4
         with:

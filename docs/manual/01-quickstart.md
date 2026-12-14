@@ -17,13 +17,11 @@ docs/manual/         本手册
 **源码构建**（需要 `rust-toolchain.toml` 指定的 Rust）：
 
 ```
-# 初次缺少依赖时，手动联网填充 Cargo 缓存
-cargo fetch --locked --config net.offline=false
-cargo build --release --locked --offline --bin texel
+cargo build --release --locked --bin texel
 python scripts/package.py          # 生成 dist/texel-<版本>-<平台>.(zip|tar.gz)
 ```
 
-**只安装 CLI**。在完整源码仓库根目录备齐上述依赖后，可运行 `cargo install --path crates/cli --locked --offline`。将 Cargo 安装目录下的 `bin/` 加入 `PATH`。本项目暂不提供 crates.io 安装。源码安装只复制可执行文件，示例和 worker 仍在源码目录。
+**只安装 CLI**。在完整源码仓库根目录可运行 `cargo install --path crates/cli --locked`。将 Cargo 安装目录下的 `bin/` 加入 `PATH`。本项目暂不提供 crates.io 安装。源码安装只复制可执行文件，示例和 worker 仍在源码目录。
 
 - 编译 Markdown 或读取 Notebook 已保存的输出只需 CLI。默认公式在阅读时从 CDN 加载。
 - 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。见[数学渲染依赖](07-output-themes.md#数学渲染)。

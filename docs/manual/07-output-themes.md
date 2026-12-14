@@ -46,7 +46,7 @@ MathJax 默认字体在 v1 为 `tex`，v2 为 `newcm`。KaTeX 的 `copy-tex` 支
 
 ### 构建离线公式
 
-发行包和源码均提供 `workers/math/render_math.mjs` 与依赖锁文件。请另备 Node.js 和 pnpm。若本地 pnpm 缓存已备齐，在解压目录或源码根目录运行 `pnpm install --offline --frozen-lockfile --ignore-scripts`。单独安装 CLI 时，可把 `TEXEL_MATH_WORKER` 指向已备好依赖的可信脚本。
+发行包和源码均提供 `workers/math/render_math.mjs` 与依赖锁文件。请另备 Node.js 和 pnpm。在解压目录或源码根目录运行 `pnpm install --frozen-lockfile --ignore-scripts`。单独安装 CLI 时，可把 `TEXEL_MATH_WORKER` 指向已备好依赖的可信脚本。
 
 ```sh
 texel build --project examples/textbook --renderer mathjax --math-mode static

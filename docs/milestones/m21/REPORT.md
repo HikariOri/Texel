@@ -14,9 +14,9 @@
 
 | 命令 | 结果 |
 |---|---|
-| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows 通过 |
-| M19 严格 Rustdoc 检查、`cargo test --workspace --locked --offline` | Windows 和 WSL Arch Linux 各通过 76 项，含 15 项文档测试 |
-| `cargo build --bin texel --locked --offline`、`python -m pytest tests -q --tb=short` | Windows 96 项通过，含真实内核的日文报错与原始异常检查 |
+| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows 通过 |
+| M19 严格 Rustdoc 检查、`cargo test --workspace --locked` | Windows 和 WSL Arch Linux 各通过 76 项，含 15 项文档测试 |
+| `cargo build --bin texel --locked`、`python -m pytest tests -q --tb=short` | Windows 96 项通过，含真实内核的日文报错与原始异常检查 |
 | `python -m pytest tests/m21 -q` | Windows 和 WSL Arch Linux 各通过 10 项。WSL 的系统 Python 只读加载本机已有的 pytest 模块，使用 Linux 版 CLI |
 | `pnpm test` | Windows Edge 28 项通过 |
 | `python scripts/sync_site_guides.py --check`、`texel check --project site`、`texel build --project site` | 三语指南同步，官网 117 节、550 块，零警告 |

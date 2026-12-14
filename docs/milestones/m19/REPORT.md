@@ -15,6 +15,6 @@
 
 ## 本地验证
 
-- Windows 运行 `cargo fmt --all --check` 和 `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`，均通过。
-- Windows 与 WSL Arch Linux 按[测试指南](../../design/TESTING.md#m19-rustdoc)生成文档，均无警告。两端 `cargo test --workspace --locked --offline` 各通过 59 项原有测试与 15 项文档示例。WSL 使用已有离线源和独立构建目录。
+- Windows 运行 `cargo fmt --all --check` 和 `cargo clippy --workspace --all-targets --locked -- -D warnings`，均通过。
+- Windows 与 WSL Arch Linux 按[测试指南](../../design/TESTING.md#m19-rustdoc)生成文档，均无警告。两端 `cargo test --workspace --locked` 各通过 59 项原有测试与 15 项文档示例。WSL 使用已有离线源和独立构建目录。
 - 远端 CI 待运行。未改变 CLI 行为、清单格式、依赖或分发流程。下一阶段建议先做待办 16a，完善标题冲突和配置拼写错误的修复提示。

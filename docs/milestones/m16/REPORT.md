@@ -21,8 +21,8 @@
 | 命令 | 环境 | 结果 |
 |---|---|---|
 | `cargo fmt --all --check` | Windows | 通过 |
-| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows | 通过 |
-| `cargo test --workspace --locked --offline` | Windows | 59 项通过 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows | 通过 |
+| `cargo test --workspace --locked` | Windows | 59 项通过 |
 | `python -m pytest tests -q --tb=short` | Windows | 61 项通过，含 15 项 M16 用例 |
 | `pnpm test` | Windows Edge | 27 项通过 |
 

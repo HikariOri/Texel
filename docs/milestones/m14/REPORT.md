@@ -22,8 +22,8 @@
 | 命令 | 环境 | 结果 |
 |---|---|---|
 | `cargo fmt --all --check` | Windows | 通过 |
-| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows | 通过 |
-| `cargo test --workspace --locked --offline` | Windows | 59 项通过 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows | 通过 |
+| `cargo test --workspace --locked` | Windows | 59 项通过 |
 | `python -m pytest tests -q --tb=short` | Windows | 41 项通过，含真实 Jupyter 内核与 7 项 M14 用例 |
 | `pnpm test` | Windows Edge | 27 项通过 |
 | 示例目录中的全部命令 | Windows | 由 M14 测试在临时副本中执行，含静态 MathJax 与 `--execute` |

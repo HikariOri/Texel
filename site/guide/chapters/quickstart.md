@@ -26,18 +26,16 @@ docs/manual/         离线 Markdown 使用手册
 git clone https://github.com/HikariOri/Texel.git
 cd Texel
 
-# 仓库默认开启 Cargo 离线模式，首次拉取锁定依赖需显式允许联网
-cargo fetch --locked --config net.offline=false
 
 # 编译发布版二进制文件（产物位于 target/release/texel）
-cargo build --release --locked --offline --bin texel
+cargo build --release --locked --bin texel
 ```
 
-编译完成后，可将 `target/release/` 加入 `PATH`，或运行 `python scripts/package.py` 生成完整发行包。从完整源码仓库根目录运行 `cargo install --path crates/cli --locked --offline` 也可只安装 CLI。本项目暂不提供 crates.io 安装。
+编译完成后，可将 `target/release/` 加入 `PATH`，或运行 `python scripts/package.py` 生成完整发行包。从完整源码仓库根目录运行 `cargo install --path crates/cli --locked` 也可只安装 CLI。本项目暂不提供 crates.io 安装。
 
 编译 Markdown 和读取 Notebook 已保存的输出只需 CLI。默认公式在阅读时使用 CDN。Texel 不自动安装外部依赖。
 
-- 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。备齐缓存后可运行 `pnpm install --offline --frozen-lockfile --ignore-scripts`。单独安装 CLI 时可将 `TEXEL_MATH_WORKER` 指向可信的 `workers/math/render_math.mjs`。
+- 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。运行 `pnpm install --frozen-lockfile --ignore-scripts`。单独安装 CLI 时可将 `TEXEL_MATH_WORKER` 指向可信的 `workers/math/render_math.mjs`。
 - 执行 Notebook 需要 Python、`workers/python/requirements.lock` 中的依赖和 Jupyter 内核。可将 `TEXEL_WORKER_DIR` 指向可信的 `workers/python` 目录。请先审阅代码并授权，再使用 `--execute`。
 
 ## 创建并构建第一个项目 {#sec-first-project}
@@ -125,8 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100.1 --profile minimal
-      - run: cargo fetch --locked --config net.offline=false
-      - run: cargo build --release --bin texel --locked --offline
+      - run: cargo build --release --bin texel --locked
       - run: ./target/release/texel check --project site
       - run: ./target/release/texel build --project site
       - run: touch site/dist/html/.nojekyll

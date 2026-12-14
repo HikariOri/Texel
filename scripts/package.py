@@ -1,4 +1,4 @@
-"""Build a Texel release archive from the offline Cargo workspace.
+"""Build a Texel release archive from the Cargo workspace.
 
 Usage: python scripts/package.py [--target NAME] [--skip-build]
 
@@ -46,7 +46,7 @@ def copy_tree(src: Path, dst: Path) -> None:
 
 def copy_licenses(stage: Path) -> None:
     metadata = json.loads(subprocess.check_output(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--offline"], cwd=ROOT,
+        ["cargo", "metadata", "--format-version", "1", "--locked"], cwd=ROOT,
     ))
     licenses = stage / "licenses"
     assets = ROOT / "crates/render-html/assets/cytoscape"
@@ -141,7 +141,7 @@ def main() -> int:
     ap.add_argument("--skip-build", action="store_true")
     args = ap.parse_args()
     if not args.skip_build:
-        subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "--bin", "texel"], cwd=ROOT, check=True)
+        subprocess.run(["cargo", "build", "--release", "--locked", "--bin", "texel"], cwd=ROOT, check=True)
     binary = ROOT / "target/release" / EXE
     if not binary.is_file():
         print("Missing release binary", file=sys.stderr)

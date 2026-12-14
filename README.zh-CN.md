@@ -38,7 +38,7 @@ texel build --project examples/site --blog svd
 
 ## 快速开始
 
-[安装指南](docs/manual/01-quickstart.md) · 备齐依赖后，在完整源码仓库根目录运行 `cargo install --path crates/cli --locked --offline` 可只安装 CLI。
+[安装指南](docs/manual/01-quickstart.md) · 在完整源码仓库根目录运行 `cargo install --path crates/cli --locked` 可只安装 CLI。
 
 ```bash
 # 构建（或从 Releases 下载发行包）
@@ -82,14 +82,14 @@ vendor/        打补丁的第三方依赖
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-cargo test --workspace --locked --offline
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 python -m pytest tests -q          # 需先 cargo build，并安装 workers/python/requirements.lock
 pnpm install --frozen-lockfile && pnpm test          # 离线浏览器验收（Playwright）
 python scripts/package.py          # 生成 dist/texel-<版本>-<平台> 发行包
 ```
 
-依赖已锁定且默认离线（`.cargo/config.toml`），首次需 `cargo fetch --locked --config net.offline=false`。贡献前请阅读 [AGENTS.md](AGENTS.md) 与 [测试规范](docs/design/TESTING.md)。CI 见 [`.github/workflows`](.github/workflows)；推送 `v*` 标签会自动构建 Windows / Linux / macOS 发行包。
+依赖已锁定。贡献前请阅读 [AGENTS.md](AGENTS.md) 与 [测试规范](docs/design/TESTING.md)。CI 见 [`.github/workflows`](.github/workflows)；推送 `v*` 标签会自动构建 Windows / Linux / macOS 发行包。
 
 ## 许可证
 

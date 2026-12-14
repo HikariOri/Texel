@@ -38,7 +38,7 @@ texel build --project examples/site --blog svd
 
 ## Quick Start
 
-[Installation guide](docs/manual/en/01-quickstart.md) · From the full checkout with cached dependencies, `cargo install --path crates/cli --locked --offline` installs just the CLI.
+[Installation guide](docs/manual/en/01-quickstart.md) · From the full checkout, `cargo install --path crates/cli --locked` installs just the CLI.
 
 ```bash
 # Build from source (or download a release archive from Releases)
@@ -82,14 +82,14 @@ vendor/        Patched third-party dependencies
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-cargo test --workspace --locked --offline
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 python -m pytest tests -q          # build texel first and install workers/python/requirements.lock
 pnpm install --frozen-lockfile && pnpm test          # offline browser tests (Playwright)
 python scripts/package.py          # build dist/texel-<version>-<target> release archive
 ```
 
-Dependencies are locked and Cargo defaults to offline mode (`.cargo/config.toml`); on first setup, run `cargo fetch --locked --config net.offline=false`. Before contributing, please read [AGENTS.md](AGENTS.md) and the [testing guide](docs/design/TESTING.md). See [`.github/workflows`](.github/workflows) for CI; pushing a `v*` tag automatically builds Windows / Linux / macOS release packages.
+Dependencies are locked. Before contributing, please read [AGENTS.md](AGENTS.md) and the [testing guide](docs/design/TESTING.md). See [`.github/workflows`](.github/workflows) for CI; pushing a `v*` tag automatically builds Windows / Linux / macOS release packages.
 
 ## License
 

@@ -13,14 +13,14 @@
 | 命令 | 环境 | 结果 |
 |---|---|---|
 | `cargo fmt --all --check` | Windows | 通过 |
-| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows | 通过 |
-| `cargo test --workspace --locked --offline` | Windows、WSL Arch Linux | 各 58 项通过，含已有 golden |
-| `cargo build --bin texel --locked --offline` | Windows | 通过 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows | 通过 |
+| `cargo test --workspace --locked` | Windows、WSL Arch Linux | 各 58 项通过，含已有 golden |
+| `cargo build --bin texel --locked` | Windows | 通过 |
 | `python -m pytest tests -q --tb=short` | Windows | 28 项通过，含真实 ipykernel |
 | `pnpm test` | Windows Edge | 23 项通过 |
 | `texel check --project PATH` 和 `texel build --project PATH` | Windows | M11 和 [M12 示例](../../../tests/m12/fixtures/include)、examples/library、examples/textbook、site 均通过 |
 
-WSL 使用已有临时离线依赖目录，通过 `--config target/m11-linux.toml` 指定。Windows 的目录联接、真实内核及浏览器测试在本机正常环境运行。未修改依赖或 golden，未运行远端 CI。
+WSL 使用已有临时依赖目录，通过 `--config target/m11-linux.toml` 指定。Windows 的目录联接、真实内核及浏览器测试在本机正常环境运行。未修改依赖或 golden，未运行远端 CI。
 
 另从手册提取两份 Part 配置，在临时项目中分别运行无缓存构建。两次生成的 `ch-limits.html` 和 `ch-continuity.html` 逐字节一致。检查了 19 份改动文档的本地链接和标题锚点，均能找到目标。
 

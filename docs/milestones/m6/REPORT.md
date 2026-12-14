@@ -1,6 +1,6 @@
 # M6 增量编译、`watch` 与 `serve` 阶段报告
 
-日期：2026-12-11。结论：M6 垂直切片（AST 解析缓存与按页 resolved hash 差异渲染、取消令牌与进度事件、单发布者互斥、源/输出冲突强化防护，以及标准库 `texel watch` 与 `texel serve`）已在 Windows 与 WSL Linux 本机完成全套离线验收，T19、T20、M1–M5 回归与离线浏览器 E2E 全部通过，PRD R01–R12 全部满足；CI 工作流已添加（`.github/workflows/ci.yml`（原阶段工作流已合并）），远端 CI 尚未运行。零新增外部依赖，不包含桌面 GUI 应用。
+日期：2026-12-11。结论：M6 垂直切片（AST 解析缓存与按页 resolved hash 差异渲染、取消令牌与进度事件、单发布者互斥、源/输出冲突强化防护，以及标准库 `texel watch` 与 `texel serve`）已在 Windows 与 WSL Linux 本机完成全套验收，T19、T20、M1–M5 回归与离线浏览器 E2E 全部通过，PRD R01–R12 全部满足；CI 工作流已添加（`.github/workflows/ci.yml`（原阶段工作流已合并）），远端 CI 尚未运行。零新增外部依赖，不包含桌面 GUI 应用。
 
 ## 变更概览
 
@@ -19,8 +19,8 @@
 |---|---|---|---|---|
 | 失败基线（TDD 红灯） | Windows | `python -m pytest tests/m6 -q --tb=short`（实现前） | exit 1（4 failed，预期失败） | `m6-red.log` |
 | 格式检查 | Windows | `cargo +stable fmt --all -- --check` | exit 0 | `windows-fmt.log` |
-| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
-| Rust 工作区测试 | Windows / Linux | `cargo test --workspace --locked --offline` | exit 0（57 passed：含取消与进度事件单测） | `windows-rust.log` / `linux-rust.log` |
+| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
+| Rust 工作区测试 | Windows / Linux | `cargo test --workspace --locked` | exit 0（57 passed：含取消与进度事件单测） | `windows-rust.log` / `linux-rust.log` |
 | M1–M6 CLI + Notebook 验收 | Windows / Linux | `python -m pytest tests/m1 tests/m2 tests/m3 tests/m4 tests/m5 tests/m6 -v` | exit 0（27 passed：M1–M5 23 + M6 T19/T20/`watch`/`serve` 4） | `windows-cli.log` / `linux-cli.log` |
 | 离线浏览器 E2E（M0–M5） | Windows (Edge) | `pnpm test` | exit 0（12 passed，零外部请求） | `windows-browser.log` |
 

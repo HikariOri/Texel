@@ -1,6 +1,6 @@
 # M5 知识图谱、反链、悬停预览、离线对象搜索与声明式环境注册阶段报告
 
-日期：2026-12-11。结论：M5 垂直切片（`[graph]` 与 `[environments]` 声明式扩展配置、动态环境与自定义属性解析、确定性知识图谱 `graph.json`、非递归 Tarjan SCC `depends_on` 依赖环告警 `W0601`、局部双向 BFS 与截断标记、反链索引、离线搜索索引 `search.json`、`texel graph` CLI、以及集成离线 Cytoscape.js 3.35.1 的静态交互图谱/键盘节点列表/页面反链/250ms 净化悬停预览/Unicode 搜索）已在 Windows 与 WSL Linux 本机完成全套离线验收，T18、T21、M1–M4 回归、`tests/fixtures/basic/` 端到端与离线浏览器 E2E 全部通过，PRD R01–R12 全部满足；CI 工作流已添加（`.github/workflows/ci.yml`（原阶段工作流已合并）），远端 CI 尚未运行。未新增任何锁外依赖，未提前混入 M6 功能。
+日期：2026-12-11。结论：M5 垂直切片（`[graph]` 与 `[environments]` 声明式扩展配置、动态环境与自定义属性解析、确定性知识图谱 `graph.json`、非递归 Tarjan SCC `depends_on` 依赖环告警 `W0601`、局部双向 BFS 与截断标记、反链索引、离线搜索索引 `search.json`、`texel graph` CLI、以及集成离线 Cytoscape.js 3.35.1 的静态交互图谱/键盘节点列表/页面反链/250ms 净化悬停预览/Unicode 搜索）已在 Windows 与 WSL Linux 本机完成全套验收，T18、T21、M1–M4 回归、`tests/fixtures/basic/` 端到端与离线浏览器 E2E 全部通过，PRD R01–R12 全部满足；CI 工作流已添加（`.github/workflows/ci.yml`（原阶段工作流已合并）），远端 CI 尚未运行。未新增任何锁外依赖，未提前混入 M6 功能。
 
 ## 变更概览
 
@@ -28,8 +28,8 @@
 |---|---|---|---|---|
 | 失败基线（TDD 红灯） | Windows | `python -m pytest tests/m5 -q --tb=short`（实现前） | exit 1（4 failed，预期失败） | `m5-red.log` |
 | 格式检查 | Windows | `cargo +stable fmt --all -- --check` | exit 0 | `windows-fmt.log` |
-| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
-| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked --offline` | exit 0（56 passed：core 4、parser 11、compiler 13 含 1500 节点 SCC 与黄金测试、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
+| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
+| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked` | exit 0（56 passed：core 4、parser 11、compiler 13 含 1500 节点 SCC 与黄金测试、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
 | 真实二进制 + `ipykernel` 验收 | Windows / Linux | `python -m pytest tests/m1 tests/m2 tests/m3 tests/m4 tests/m5 -v` | exit 0（23 passed：M1 3 + M2 6 + M3 5 + M4 5 + M5 T18/T21/局部图反链/`tests/fixtures/basic/` 确定性 4 项） | `windows-cli.log` / `linux-cli.log` |
 | 真实离线浏览器验收 | Windows (Edge) | `pnpm test` | exit 0（12 passed：M0 3 + M1 2 + M2 1 + M3 2 + M4 2 + M5 悬停预览/中文搜索/反链/Cytoscape 点击与键盘节点列表/全局聚类/截断与 XSS 防护 2 项，零外部请求） | `windows-browser.log` |
 

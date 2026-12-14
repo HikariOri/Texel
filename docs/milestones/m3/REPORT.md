@@ -21,8 +21,8 @@
 |---|---|---|---|---|
 | 失败基线（TDD 红灯） | Windows | `python -m pytest tests/m3 -q --tb=short`（实现前） | exit 1（预期失败） | `m3-red.log` |
 | 格式检查 | Windows | `cargo +stable fmt --all --check` | exit 0 | `windows-fmt.log` |
-| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
-| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked --offline` | exit 0（53 passed：core 4、parser 10、compiler 11 含 SVG 净化与 chapter/inline bib、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
+| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
+| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked` | exit 0（53 passed：core 4、parser 10、compiler 11 含 SVG 净化与 chapter/inline bib、render-html 2、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
 | 真实二进制 CLI 验收 | Windows / Linux | `python -m pytest tests/m1 tests/m2 tests/m3 -q --tb=short` | exit 0（14 passed：M1 3 项 + M2 6 项 + M3 T08–T12 共 5 项） | `windows-cli.log` / `linux-cli.log` |
 | 真实离线浏览器验收 | Windows (Edge) | `pnpm test` | exit 0（8 passed：M0 3 + M1 2 + M2 1 + M3 KaTeX/MathJax 双引擎三线表/图组响应式/CSL 跳转/同锚点编号，零外部请求） | `windows-browser.log` |
 

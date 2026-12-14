@@ -6,15 +6,14 @@
 
 お使いの環境に合うリリースを展開し、`bin` を `PATH` に追加します。`workers/` は `bin/` と同じ階層に置きます。配布物には四つのサンプルと `docs/manual/` のマニュアルが入っています。保存済みの出力を読むだけなら Python は不要です。数式を静的に組版するには Node.js と数式パッケージが必要です。
 
-ソースからビルドする場合は `rust-toolchain.toml` 指定の Rust を使います。最初のコマンドはネットワークを利用します。依存関係をキャッシュ済みなら省略できます。実行ファイルは `target/release/` に、任意の配布用アーカイブは `dist/` に生成されます。
+ソースからビルドする場合は `rust-toolchain.toml` 指定の Rust を使います。実行ファイルは `target/release/` に、任意の配布用アーカイブは `dist/` に生成されます。
 
 ```sh
-cargo fetch --locked --config net.offline=false
-cargo build --release --locked --offline --bin texel
+cargo build --release --locked --bin texel
 python scripts/package.py
 ```
 
-CLI だけをインストールするには、依存関係を用意した後、リポジトリのルートで `cargo install --path crates/cli --locked --offline` を実行します。Cargo のインストール先の `bin/` を `PATH` に追加してください。現在、このプロジェクトは crates.io 経由で配布していません。ワーカーとサンプルはソースツリーに残ります。
+CLI だけをインストールするには、リポジトリのルートで `cargo install --path crates/cli --locked` を実行します。Cargo のインストール先の `bin/` を `PATH` に追加してください。現在、このプロジェクトは crates.io 経由で配布していません。ワーカーとサンプルはソースツリーに残ります。
 
 - Markdown のビルドと Notebook の保存済み出力の読み込みには CLI だけで十分です。動的な数式は閲覧時に CDN を使います。
 - 数式の静的な組版には Node.js と配布物のルートにある `package.json`、`pnpm-lock.yaml` で指定したパッケージが必要です。CLI を単独で使う場合は、信頼できる `workers/math/render_math.mjs` を `TEXEL_MATH_WORKER` に指定します。

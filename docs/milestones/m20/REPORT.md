@@ -19,8 +19,8 @@ error[E0105]: H1 标题「导数」与清单标题「极限」不一致 (draft/o
 
 | 命令 | 结果 |
 |---|---|
-| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Windows 通过 |
-| M19 严格 Rustdoc 检查、`cargo test --workspace --locked --offline` | Windows 和 WSL Arch Linux 各通过 75 项测试，含 15 个文档示例。WSL 使用现有离线源 |
+| `cargo fmt --all --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` | Windows 通过 |
+| M19 严格 Rustdoc 检查、`cargo test --workspace --locked` | Windows 和 WSL Arch Linux 各通过 75 项测试，含 15 个文档示例。WSL 使用现有离线源 |
 | `python -m pytest tests -q --tb=short` | Windows 86 项通过，含 19 项 [M20 用例](../../../tests/m20/test_diagnostics.py) 与真实 Notebook 执行 |
 | `pnpm test` | Windows Edge 28 项通过 |
 | `python scripts/sync_site_guides.py --check`、`texel check --project site`、`texel build --project site` | 译文同步，官网 115 节、542 块，零警告 |

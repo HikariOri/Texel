@@ -38,7 +38,7 @@ texel build --project examples/site --blog svd
 
 ## クイックスタート
 
-[インストール手順](docs/manual/ja/01-quickstart.md) · 依存関係をキャッシュした後、リポジトリのルートで `cargo install --path crates/cli --locked --offline` を実行すると CLI だけをインストールできます。
+[インストール手順](docs/manual/ja/01-quickstart.md) · リポジトリのルートで `cargo install --path crates/cli --locked` を実行すると CLI だけをインストールできます。
 
 ```bash
 # ソースからビルド（または Releases から配布アーカイブを取得）
@@ -82,14 +82,14 @@ vendor/        パッチ適用済みサードパーティ依存
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-cargo test --workspace --locked --offline
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 python -m pytest tests -q          # 事前に cargo build と workers/python/requirements.lock の導入が必要
 pnpm install --frozen-lockfile && pnpm test          # オフラインブラウザ検証（Playwright）
 python scripts/package.py          # dist/texel-<version>-<target> 配布アーカイブを生成
 ```
 
-依存関係はロックされており、Cargo はデフォルトでオフライン設定（`.cargo/config.toml`）になっています。初回のみ `cargo fetch --locked --config net.offline=false` を実行してください。コントリビュート前に [AGENTS.md](AGENTS.md) と [テスト規約](docs/design/TESTING.md) をご一読ください。CI 設定は [`.github/workflows`](.github/workflows) にあり、`v*` タグをプッシュすると Windows / Linux / macOS 向けの配布パッケージが自動ビルドされます。
+依存関係はロックされています。コントリビュート前に [AGENTS.md](AGENTS.md) と [テスト規約](docs/design/TESTING.md) をご一読ください。CI 設定は [`.github/workflows`](.github/workflows) にあり、`v*` タグをプッシュすると Windows / Linux / macOS 向けの配布パッケージが自動ビルドされます。
 
 ## ライセンス
 

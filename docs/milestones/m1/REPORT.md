@@ -18,14 +18,14 @@
 |---|---|---|---|---|
 | 失败基线（TDD 红灯） | Windows | `python -m pytest tests/m1/test_cli.py`（实现前） | exit 1（预期失败） | `cli-red.log` |
 | 格式检查 | Windows | `cargo +stable fmt --all --check` | exit 0 | `windows-fmt.log` |
-| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
-| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked --offline` | exit 0（45 passed：core 4、parser 8、compiler 6 含 T02 IR/HTML golden 与 symlink/junction 防护、render-html 1、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
+| Clippy 静态检查 | Windows / Linux | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0（双平台零告警） | `windows-clippy.log` / `linux-clippy.log` |
+| Rust 单元/集成/黄金测试 | Windows / Linux | `cargo test --workspace --locked` | exit 0（45 passed：core 4、parser 8、compiler 6 含 T02 IR/HTML golden 与 symlink/junction 防护、render-html 1、M0 spikes 26） | `windows-rust.log` / `linux-rust.log` |
 | 真实二进制 CLI 验收 | Windows / Linux | `python -m pytest tests/m1 -q --tb=short` | exit 0（3 passed：init/check/build 确定性、T01–T03、失败保留 dist、输出冲突防护、E0001/E0002 门禁） | `windows-cli.log` / `linux-cli.log` |
 | 真实离线浏览器验收 | Windows (Edge) | `pnpm test` | exit 0（5 passed：M0 3 项 + M1 离线 KaTeX/宏/导航与零外部请求 + TeX 渲染报错定位与 XSS 中和） | `windows-browser.log` |
 
 ## 依赖与许可证
 
-- 仅从本机缓存离线锁定 17 个新增 Rust crate（全部为 `MIT` 或 `MIT OR Apache-2.0`），并内置 KaTeX 0.19.1（MIT）及其 `LICENSE`，详见 [M1 依赖许可审查](LICENSES.md)。
+- 锁定 17 个新增 Rust crate（全部为 `MIT` 或 `MIT OR Apache-2.0`），并内置 KaTeX 0.19.1（MIT）及其 `LICENSE`，详见 [M1 依赖许可审查](LICENSES.md)。
 
 ## 已知限制
 
@@ -40,4 +40,4 @@ M2 在现有 `core`/`parser`/`compiler`/`render-html`/`cli` 基础上扩展多�
 1. 放开 `book.toml` 多 Part/Chapter/Section 支持、全局/Part/Chapter TOC 与页面 outline（T22、T23 含 Windows 大小写碰撞检测）。
 2. 实现全书 symbol table、确定性编号（Part/Chapter/Section/环境/公式，T06、T07）与 `ResolvedBook` IR。
 3. 实现跨文件 `@id` / `@ref(...)` / `@refs(...)` 前向/后向引用解析与诊断（T04、T05：E0201 缺引用、E0202 重复 ID、E0205 非编号对象 `format="number"`）。
-4. 先补充 T04–T07、T22、T23 失败 fixture 与黄金测试，保持 Windows/Linux 双平台离线验证通过。
+4. 先补充 T04–T07、T22、T23 失败 fixture 与黄金测试，保持 Windows/Linux 双平台验证通过。
