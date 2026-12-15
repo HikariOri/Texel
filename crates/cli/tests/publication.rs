@@ -81,7 +81,14 @@ fn publish() {
     }
     fs::write(f.0.join("site/blog/svd/index.md"), "## Details\n\nHello").unwrap();
     f.run("build --project site", true);
-    assert!(f.read("site/dist/html/index.html").contains("algebra"));
+    assert!(
+        f.read("site/dist/html/index.html")
+            .contains("books/index.html")
+    );
+    assert!(
+        f.read("site/dist/html/books/index.html")
+            .contains("algebra")
+    );
     f.run("build --project site --blog svd", true);
     assert!(
         f.read("site/dist/articles/svd/index.html")
@@ -93,7 +100,7 @@ fn publish() {
             .contains("symbols")
     );
     f.run("build --project site --blog second --blog svd", true);
-    assert!(f.read("site/dist/blog/index.html").contains("second"));
+    assert!(f.read("site/dist/blog/blog/index.html").contains("second"));
     f.run("build --project site --book algebra --blog svd", false);
     f.run("build --project site --blog missing", false);
 }

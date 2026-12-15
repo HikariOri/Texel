@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M32b
+
+强化个人网站形态：新增 `[about]` 独立关于页（完整接入 Texel Markdown、数学、Callout、跨作品引用与反链管线）、博客文章 `updated` 更新日期、编译期确定性中英混排字数与预计阅读时间、文章/书籍/书籍单章全量 `tags` 支持（聚合至全站 `tags/index.html` 或独立书 `tags.html`）、纯粹首页与独立 `books/` / `blog/` / `blog/archives/` 分离、书籍章页去重目录，以及智能默认与可选 `[[nav]]` 自定义顶栏导航。详情见 [M32b 报告](docs/milestones/m32b/REPORT.md)。
+
 ## Unreleased · M32a
 
 移除旧 Typora 内置主题（`github` / `newsprint` / `night` / `pixyll` / `whitey`）与 `academic` 别名，收拢为唯一默认旗舰主题 `default`：浅色采用学术墨蓝强调色，暗黑采用 NexT 纯深炭灰画布，顶栏支持无衬线 / 衬线字体切换与明暗切换；按页面形态统一打造个人首页（扁平通透 + 非对称 Hero）、博客文章（NexT 双栏卡片 + 目录/概览切换 + 滚动百分比回顶）与书籍阅读（mdBook 可折叠/拖宽章节树 + 上下章导航）三套壳层。详情见 [M32a 报告](docs/milestones/m32a/REPORT.md)。

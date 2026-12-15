@@ -65,6 +65,9 @@ A dash means omitted. Required fields apply when their parent table exists. Use 
 | `profile.links.label` | string | required | Nonempty link text |
 | `profile.links.url` | string | required | https://, http:// or mailto: |
 | `footer.text` | string | required | Nonempty plain text on every v2 page |
+| `about.path` | path | required | Project-relative `.md` file rendered at `about/index.html` (sites and blogs only) |
+| `about.title` | string | localized | Optional nonempty nav and fallback title for `[about]` |
+| `nav` | table[] | `[]` | Optional custom top-bar items (`label` + site-relative, `#anchor`, or `https/http/mailto` `href`) |
 | `books` | table[] | `[]` | Ordered registrations on a v2 project |
 | `books.id` | string | required | Must match book.id |
 | `books.path` | path | required | Book manifest |

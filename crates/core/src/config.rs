@@ -123,14 +123,22 @@ impl EnvironmentConfig {
 impl Config {
     /// All v2 books publish one page per chapter. Appendices remain independent.
     pub fn chapter_page(&self, part_id: &str) -> bool {
-        part_id != BACK_PART && self.publication.as_ref().is_some_and(|p| !p.article)
+        part_id != BACK_PART
+            && self
+                .publication
+                .as_ref()
+                .is_some_and(|p| !p.is_single_page())
     }
 
     /// Work-relative page path, without an object or section fragment.
     pub fn section_page_path(&self, part: &str, chapter: &str, section: &str) -> String {
         if self.chapter_page(part) {
             format!("chapters/{chapter}.html")
-        } else if self.publication.as_ref().is_some_and(|p| p.article) {
+        } else if self
+            .publication
+            .as_ref()
+            .is_some_and(|p| p.is_single_page())
+        {
             "index.html".into()
         } else {
             format!("pages/{section}.html")
@@ -719,6 +727,9 @@ pub struct Chapter {
     pub id: String,
     /// Chapter heading.
     pub title: String,
+    /// Optional chapter-level tags (v2 books).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// Sections in reading order.
     pub sections: Vec<Section>,
 }
@@ -1049,6 +1060,21 @@ pub fn parse_book(text: &str) -> DiagResult<BookConfig> {
             ),
         )
     })?;
+    if book
+        .parts
+        .iter()
+        .flat_map(|p| &p.chapters)
+        .any(|c| !c.tags.is_empty())
+    {
+        return Err(config_error(
+            "book.toml",
+            tr!(
+                "章节 tags 仅支持 schema_version = 2",
+                "Chapter tags require schema_version = 2",
+                "章の tags は schema_version = 2 でのみ利用できます"
+            ),
+        ));
+    }
     validate_book(&book)?;
     Ok(book)
 }
@@ -1214,6 +1240,24 @@ pub struct Footer {
     /// Escaped as text when rendered.
     pub text: String,
 }
+/// Optional Markdown "About" page configured on a v2 site or blog root.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AboutConfig {
+    /// Project-relative POSIX path to the Markdown source file.
+    pub path: String,
+    /// Optional page and navigation title; defaults to a localized label.
+    pub title: Option<String>,
+}
+/// One explicit navigation entry in `[[nav]]`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NavItem {
+    /// Visible link label.
+    pub label: String,
+    /// Site-relative path, fragment (`#id`), or external URL (`https://`, `http://`, `mailto:`).
+    pub href: String,
+}
 /// Aggregate work counts displayed in collection sidebars.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SiteStats {
@@ -1221,8 +1265,20 @@ pub struct SiteStats {
     pub books: usize,
     /// Published blog articles in the site.
     pub articles: usize,
-    /// Distinct tags across published works.
+    /// Distinct tags across published works and tagged chapters.
     pub tags: usize,
+}
+/// Summary of a book chapter declaring its own tags.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct TaggedChapter {
+    /// Chapter symbol ID (matches `chapters/<id>.html`).
+    pub id: String,
+    /// Chapter display heading.
+    pub title: String,
+    /// Resolved chapter display number when numbered.
+    pub number: Option<String>,
+    /// Normalized tags declared directly on this chapter.
+    pub tags: Vec<String>,
 }
 /// Runtime context for rendering one v2 work and its links to other works.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -1255,6 +1311,28 @@ pub struct Publication {
     pub prefix: String,
     /// True for a blog article.
     pub article: bool,
+    /// True for the compiled site `[about]` page.
+    pub about: bool,
+    /// True when the site publishes an `[about]` page.
+    pub has_about: bool,
+    /// Site title shown in top-bar branding for subpages and `[about]`.
+    pub site_title: String,
+    /// Navigation label for the `[about]` page.
+    pub about_title: String,
+    /// True when the site publishes at least one book.
+    pub has_books: bool,
+    /// True when the site publishes at least one blog article.
+    pub has_articles: bool,
+    /// True when a site-wide (`tags/index.html`) or standalone book (`tags.html`) tags page is published.
+    pub has_tags: bool,
+    /// Book chapters declaring chapter-level tags.
+    pub tagged_chapters: Vec<TaggedChapter>,
+    /// Explicit top-bar navigation entries from `[[nav]]` when configured.
+    pub nav: Vec<NavItem>,
+    /// Deterministic CJK + Latin word count computed during compilation.
+    pub word_count: Option<usize>,
+    /// Deterministic estimated reading time in minutes.
+    pub reading_minutes: Option<usize>,
     /// Resolved site artwork.
     pub appearance: Appearance,
     /// Heading of the article group on the home page (the blog title).
@@ -1265,6 +1343,12 @@ pub struct Publication {
     pub site_stats: Option<SiteStats>,
     /// Optional plain-text footer.
     pub footer: Option<String>,
+}
+impl Publication {
+    /// True for single-page works rendered directly at `<prefix>index.html` (blog articles and `[about]`).
+    pub fn is_single_page(&self) -> bool {
+        self.article || self.about
+    }
 }
 /// Synthetic part containing the chapters of a flat v2 book.
 pub const BODY_PART: &str = "part-texel-body";

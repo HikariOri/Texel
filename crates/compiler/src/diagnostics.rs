@@ -24,7 +24,7 @@ impl ManifestKind {
                 "schema_version project math numbering bibliography notebook theme graph environments"
             }
             (ProjectV2, []) => {
-                "schema_version project math numbering bibliography notebook theme graph environments appearance profile footer books blog"
+                "schema_version project math numbering bibliography notebook theme graph environments appearance profile footer about nav books blog"
             }
             (ProjectV1, ["project"]) => "title language output",
             (ProjectV2, ["project"]) => "title language output kind id description",
@@ -32,6 +32,8 @@ impl ManifestKind {
             (ProjectV2, ["profile"]) => "name bio avatar links",
             (ProjectV2, ["profile", "links"]) => "label url",
             (ProjectV2, ["footer"]) => "text",
+            (ProjectV2, ["about"]) => "path title",
+            (ProjectV2, ["nav"]) => "label href",
             (ProjectV2, ["books"]) => "id path",
             (ProjectV2, ["blog"]) => "path",
             (ProjectV1 | ProjectV2, ["graph"]) => "max_local_nodes",
@@ -48,15 +50,15 @@ impl ManifestKind {
             (BookV2, []) => {
                 "schema_version book parts chapters appendices bibliography math theme numbering"
             }
-            (BookV2, ["book"]) => "id title subtitle description cover authors date updated",
+            (BookV2, ["book"]) => "id title subtitle description cover authors date updated tags",
             (BookV2, ["parts"]) => "id title source chapters",
-            (BookV2, ["chapters"] | ["parts", "chapters"]) => "id title source sections",
+            (BookV2, ["chapters"] | ["parts", "chapters"]) => "id title source sections tags",
             (BookV1 | BookV2, ["parts", "chapters", "sections"])
             | (BookV2, ["chapters", "sections"] | ["appendices"]) => "id title source",
             (Blog, []) => "schema_version blog articles",
             (Blog, ["blog"]) => "title collection",
             (Blog, ["articles"]) => {
-                "id title source date summary cover tags authors author bibliography math theme"
+                "id title source date updated summary cover tags authors author bibliography math theme"
             }
             (ProjectV1 | ProjectV2 | BookV2, ["numbering"]) => "part chapter counters",
             (ProjectV1 | ProjectV2 | BookV2, ["numbering", "counters", _]) => {

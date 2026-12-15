@@ -65,6 +65,9 @@ A dash means omitted. Required fields apply when their parent table exists. Use 
 | `profile.links.label` | string | required | Nonempty link text |
 | `profile.links.url` | string | required | https://, http:// or mailto: |
 | `footer.text` | string | required | Nonempty plain text on every v2 page |
+| `about.path` | path | required | Project-relative `.md` file rendered at `about/index.html` (sites and blogs only) |
+| `about.title` | string | localized | Optional nonempty nav and fallback title for `[about]` |
+| `nav` | table[] | `[]` | Optional custom top-bar items (`label` + site-relative, `#anchor`, or `https/http/mailto` `href`) |
 | `books` | table[] | `[]` | Ordered registrations on a v2 project |
 | `books.id` | string | required | Must match book.id |
 | `books.path` | path | required | Book manifest |
@@ -229,8 +232,9 @@ A v1 `book.toml` requires `schema_version = 1` and nonempty `[[parts]]`, `[[part
 | `book.updated` | string | — | Last update, same format, no earlier than date |
 | `book.description` | string | — | Description |
 | `book.cover` | path | — | Book cover |
+| `book.tags` | string[] | `[]` | Book-level topic labels (deduplicated, non-empty) |
 | `parts` | table[] | `[]` | Optional divisions in reading order |
-| `chapters` | table[] | `[]` | Root chapters or children of a part |
+| `chapters` | table[] | `[]` | Root chapters or children of a part (each may declare chapter-level `tags`) |
 | `sections` | table[] | — | Ordered children of a chapter |
 | `appendices` | table[] | `[]` | Root appendices A, B and onwards |
 
@@ -296,6 +300,7 @@ Use `schema_version = 2` in `blog.toml`. Articles sort by descending date, keepi
 | `title` | string | required | Nonempty headline |
 | `source` | path | required | Markdown or notebook |
 | `date` | string | — | Quoted YYYY-MM-DD |
+| `updated` | string | — | Last update, same format, no earlier than `date` |
 | `authors` | string[] | `[]` | Author list |
 | `author` | string | — | Appended after authors |
 | `summary` | string | — | Excerpt |

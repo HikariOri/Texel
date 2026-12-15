@@ -125,11 +125,13 @@ def check_links(out: Path) -> None:
 def test_site_builds_with_cross_book_links(tmp_path):
     out = build(tmp_path)
     index = (out / "index.html").read_text(encoding="utf-8")
-    assert "books/guide/index.html" in index and "books/notes/index.html" in index
+    books = (out / "books/index.html").read_text(encoding="utf-8")
+    assert 'href="books/index.html"' in index
     assert 'class="tx-logo"' in index
+    assert "guide/index.html" in books and "notes/index.html" in books
     guides = ("guide", "guide-en", "guide-ja")
     for guide in guides:
-        assert f"books/{guide}/index.html" in index
+        assert f"{guide}/index.html" in books
         for chapter in GUIDE_CHAPTERS:
             page = out / f"books/{guide}/chapters/{chapter}.html"
             html = page.read_text(encoding="utf-8")

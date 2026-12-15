@@ -1058,6 +1058,7 @@ fn prepare(
             ir_chapters.push(ChapterIr {
                 id: chapter.id.clone(),
                 title: chapter.title.clone(),
+                tags: chapter.tags.clone(),
                 sections: ir_sections,
             });
         }

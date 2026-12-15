@@ -203,7 +203,7 @@ test('chapter layout links book, part, chapter, section and object anchors', asy
   await page.locator('[data-section-id="sec-limit"] > p a[href="ch-derivatives.html#sec-definition"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#sec-definition');
   await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
-  await page.locator('.tx-toc a[href="#sec-rule"]').click();
+  await page.locator('aside.tx-book-sidebar a[href="#sec-rule"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-derivatives.html#sec-rule');
   await expect(page.locator('h2#sec-rule')).toHaveClass(/tx-jump-highlight/);
   await page.locator('[data-section-id="sec-rule"] > p a[href="#thm-smooth"]').click();
@@ -222,11 +222,13 @@ test('default site, NewCM and preview-only export', async ({ page }) => {
     execFileSync(bin, ['build', '--project', 'examples/site', '--renderer', 'mathjax', ...args]);
   }
   await page.goto(url + 'html/index.html');
+  await page.locator('.tx-topbar a[href="books/index.html"]').click();
   await expect(page.locator('.tx-books .tx-entry')).toHaveCount(1);
   await page.locator('.tx-books .tx-entry').click();
-  await page.locator('.tx-toc a[href="chapters/ch-matrices.html#sec-spectral"]').click();
+  await page.locator('main .tx-toc a[href="chapters/ch-matrices.html#sec-spectral"]').click();
   await expect(page.locator('.tx-side')).toHaveCount(0);
-  await expect(page.locator('.tx-toc a[href="#sec-spectral"]')).toBeVisible();
+  await expect(page.locator('aside.tx-book-sidebar a[href="#sec-spectral"]')).toBeVisible();
+  await expect(page.locator('.tx-chapter-toc')).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
   await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
   await expect(page.locator('.tx-math svg').first()).toBeVisible();

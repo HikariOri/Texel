@@ -790,6 +790,9 @@ pub struct ChapterIr {
     pub id: String,
     /// Display heading.
     pub title: String,
+    /// Optional chapter-level tags.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// Section bodies, possibly starting with an introduction.
     pub sections: Vec<SectionIr>,
 }

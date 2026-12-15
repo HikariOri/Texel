@@ -22,6 +22,9 @@ impl BuildSelection {
         self.book.is_none() && !self.all_blogs && self.articles.is_empty()
     }
     fn includes(&self, p: &Publication) -> bool {
+        if p.about {
+            return self.full();
+        }
         self.full()
             || if p.article {
                 self.all_blogs || self.articles.contains(&p.id)
@@ -63,6 +66,7 @@ struct Article {
     title: String,
     source: String,
     date: Option<String>,
+    updated: Option<String>,
     summary: Option<String>,
     cover: Option<String>,
     #[serde(default)]
@@ -82,6 +86,8 @@ struct BookInfo {
     subtitle: Option<String>,
     description: Option<String>,
     cover: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
     #[serde(default)]
     authors: Vec<String>,
     date: Option<String>,
@@ -105,6 +111,25 @@ struct Volume {
 }
 fn bad(msg: &str) -> Box<Diagnostic> {
     Box::new(Diagnostic::error("E0002", msg, None))
+}
+/// Trims tags, rejects blank entries, and deduplicates while preserving declaration order.
+pub(super) fn normalize_tags(tags: Vec<String>) -> DiagResult<Vec<String>> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::with_capacity(tags.len());
+    for raw in tags {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(bad(tr!(
+                "tags 中不能包含空标签",
+                "tags cannot contain empty entries",
+                "tags に空のタグは指定できません"
+            )));
+        }
+        if seen.insert(trimmed.to_string()) {
+            out.push(trimmed.to_string());
+        }
+    }
+    Ok(out)
 }
 /// Accepts only quoted calendar dates (`YYYY-MM-DD`).
 fn check_date(date: Option<&String>) -> DiagResult<()> {
@@ -152,6 +177,174 @@ fn check_profile(p: &Profile) -> DiagResult<()> {
         }
     }
     Ok(())
+}
+fn check_nav(items: &[NavItem]) -> DiagResult<()> {
+    for item in items {
+        let href = item.href.trim();
+        if item.label.trim().is_empty()
+            || href.is_empty()
+            || href != item.href
+            || href.chars().any(char::is_control)
+        {
+            return Err(bad(tr!(
+                "nav 项需要非空 label 和安全 href",
+                "Each nav entry requires a nonempty label and safe href",
+                "nav 項目には空でない label と安全な href が必要です"
+            )));
+        }
+        let external = ["https://", "http://", "mailto:"]
+            .iter()
+            .any(|s| href.len() > s.len() && href[..s.len()].eq_ignore_ascii_case(s));
+        if external {
+            continue;
+        }
+        if let Some(frag) = href.strip_prefix('#') {
+            if frag.is_empty() {
+                return Err(bad(tr!(
+                    "nav 锚点不能为空",
+                    "nav fragment href cannot be empty",
+                    "nav のフラグメント href は空にできません"
+                )));
+            }
+            continue;
+        }
+        let path_part = href.split_once('#').map_or(href, |(p, _)| p);
+        if path_part.contains(':') || validate_rel_posix_path(path_part).is_err() {
+            return Err(bad(tr!(
+                "nav.href 仅支持站内相对路径、#锚点或 https/http/mailto 链接",
+                "nav.href accepts only a site-relative path, #anchor, or https/http/mailto URL",
+                "nav.href はサイト相対パス、#アンカー、または https/http/mailto URL のみ対応します"
+            )));
+        }
+    }
+    Ok(())
+}
+fn is_cjk(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x3040..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+            | 0x20000..=0x2A6DF
+    )
+}
+fn count_text_units(s: &str, cjk: &mut usize, latin: &mut usize) {
+    let mut in_word = false;
+    for c in s.chars() {
+        if is_cjk(c) {
+            *cjk += 1;
+            in_word = false;
+        } else if c.is_alphanumeric() {
+            if !in_word {
+                *latin += 1;
+                in_word = true;
+            }
+        } else {
+            in_word = false;
+        }
+    }
+}
+fn count_inlines(inlines: &[Inline], cjk: &mut usize, latin: &mut usize) {
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } | InlineKind::Code { text } => {
+                count_text_units(text, cjk, latin)
+            }
+            InlineKind::Math { .. }
+            | InlineKind::Reference { .. }
+            | InlineKind::Citation { .. } => *latin += 1,
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. }
+            | InlineKind::Image { children, .. } => count_inlines(children, cjk, latin),
+            InlineKind::FootnoteRef { .. }
+            | InlineKind::TaskMarker { .. }
+            | InlineKind::SoftBreak
+            | InlineKind::HardBreak => {}
+        }
+    }
+}
+fn count_blocks(blocks: &[BlockIr], cjk: &mut usize, latin: &mut usize) {
+    for block in blocks {
+        if let Some(title) = &block.meta.title {
+            count_text_units(title, cjk, latin);
+        }
+        match &block.value {
+            BlockKind::Paragraph { children } | BlockKind::Heading { children, .. } => {
+                count_inlines(children, cjk, latin)
+            }
+            BlockKind::Equation { .. } => *latin += 4,
+            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                count_blocks(children, cjk, latin)
+            }
+            BlockKind::List { items, .. } => {
+                for item in items {
+                    count_blocks(item, cjk, latin);
+                }
+            }
+            BlockKind::Environment { body, .. } => count_blocks(body, cjk, latin),
+            BlockKind::Callout {
+                title, children, ..
+            } => {
+                count_inlines(title, cjk, latin);
+                count_blocks(children, cjk, latin);
+            }
+            BlockKind::Table {
+                caption,
+                header,
+                rows,
+                ..
+            } => {
+                count_inlines(caption, cjk, latin);
+                for h in header {
+                    count_inlines(h, cjk, latin);
+                }
+                for row in rows {
+                    for cell in row {
+                        count_inlines(cell, cjk, latin);
+                    }
+                }
+            }
+            BlockKind::Figure { caption, .. } => count_inlines(caption, cjk, latin),
+            BlockKind::FigureGroup {
+                caption, figures, ..
+            } => {
+                count_inlines(caption, cjk, latin);
+                for fig in figures {
+                    count_inlines(&fig.caption, cjk, latin);
+                }
+            }
+            BlockKind::Code { .. }
+            | BlockKind::Output { .. }
+            | BlockKind::Bibliography
+            | BlockKind::ThematicBreak => {}
+        }
+    }
+}
+pub(super) fn compute_reading_stats(book: &BookIr) -> (usize, usize) {
+    let mut cjk = 0usize;
+    let mut latin = 0usize;
+    for part in &book.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                count_blocks(&section.blocks, &mut cjk, &mut latin);
+            }
+        }
+    }
+    let words = cjk + latin;
+    if words == 0 {
+        return (0, 0);
+    }
+    let minutes = ((cjk as f64 / 300.0) + (latin as f64 / 200.0))
+        .ceil()
+        .max(1.0) as usize;
+    (words, minutes)
+}
+fn prefix_up(prefix: &str) -> String {
+    "../".repeat(prefix.matches('/').count())
 }
 fn decode<T: serde::de::DeserializeOwned>(v: Value) -> DiagResult<T> {
     v.try_into().map_err(|_| {
@@ -407,6 +600,8 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         .unwrap_or_default();
     let profile: Option<Profile> = t.remove("profile").map(decode).transpose()?;
     let footer: Option<Footer> = t.remove("footer").map(decode).transpose()?;
+    let about: Option<AboutConfig> = t.remove("about").map(decode).transpose()?;
+    let nav: Vec<NavItem> = t.remove("nav").map(decode).transpose()?.unwrap_or_default();
     if let Some(p) = &profile {
         if kind == "book" {
             return Err(bad(tr!(
@@ -417,6 +612,38 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         }
         check_profile(p)?;
     }
+    if let Some(ab) = &about {
+        if kind == "book" {
+            return Err(bad(tr!(
+                "about 只用于站点或博客项目，独立书不支持",
+                "about applies only to site and blog projects. Remove it from standalone books.",
+                "about はサイトとブログのプロジェクト専用です。単独の書籍では使用できません"
+            )));
+        }
+        validate_rel_posix_path(&ab.path).map_err(bad)?;
+        if !ab.path.ends_with(".md") {
+            return Err(bad(tr!(
+                "about.path 必须指向 .md 文件",
+                "about.path must point to a .md file",
+                "about.path は .md ファイルを指定してください"
+            )));
+        }
+        if paths_overlap(&output, &ab.path) {
+            return Err(bad(tr!(
+                "输出与 about.path 重叠",
+                "Output overlaps about.path",
+                "出力先が about.path と重複しています"
+            )));
+        }
+        if ab.title.as_ref().is_some_and(|s| s.trim().is_empty()) {
+            return Err(bad(tr!(
+                "about.title 不能为空",
+                "about.title cannot be empty",
+                "about.title は空にできません"
+            )));
+        }
+    }
+    check_nav(&nav)?;
     if footer.as_ref().is_some_and(|f| f.text.trim().is_empty()) {
         return Err(bad(tr!(
             "footer.text 不能为空",
@@ -462,12 +689,27 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         .entry("font")
         .or_insert(Value::String("newcm".into()));
     let mut cfg = config(&t, r)?;
+    let about_title = about
+        .as_ref()
+        .and_then(|ab| ab.title.clone())
+        .unwrap_or_else(|| {
+            if cfg.project.language.starts_with("zh") {
+                "关于".into()
+            } else if cfg.project.language.starts_with("ja") {
+                "について".into()
+            } else {
+                "About".into()
+            }
+        });
     let mut home = Publication {
         description: desc,
         appearance,
         title: cfg.project.title.clone(),
         profile,
         footer: footer.map(|f| f.text),
+        has_about: about.is_some(),
+        about_title: about_title.clone(),
+        nav: nav.clone(),
         ..Default::default()
     };
     let mut works = Vec::new();
@@ -536,11 +778,13 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                     .map(|sec| Chapter {
                         id: format!("ch-texel-{}", sec.id),
                         title: sec.title.clone(),
+                        tags: vec![],
                         sections: vec![sec],
                     })
                     .collect(),
             });
         }
+        let book_tags = normalize_tags(i.tags)?;
         let mut volume = work(
             Publication {
                 id: i.id,
@@ -548,6 +792,7 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 subtitle: i.subtitle.unwrap_or_default(),
                 authors: i.authors,
                 description: i.description.unwrap_or_default(),
+                tags: book_tags,
                 cover: i.cover,
                 date: i.date,
                 updated: i.updated,
@@ -583,13 +828,25 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
         b.articles.sort_by(|a, b| b.date.cmp(&a.date));
         for mut a in b.articles {
             check_date(a.date.as_ref())?;
+            check_date(a.updated.as_ref())?;
+            if let (Some(d), Some(u)) = (&a.date, &a.updated)
+                && u < d
+            {
+                return Err(bad(tr!(
+                    "articles.updated 不得早于 articles.date",
+                    "articles.updated cannot precede articles.date",
+                    "articles.updated に articles.date より前の日付は指定できません"
+                )));
+            }
             a.authors.extend(a.author);
+            let article_tags = normalize_tags(a.tags)?;
             let parts = vec![Part {
                 id: POST_PART.into(),
                 title: b.blog.title.clone(),
                 chapters: vec![Chapter {
                     id: "ch-texel-post".into(),
                     title: a.title.clone(),
+                    tags: vec![],
                     sections: vec![Section {
                         id: "sec-texel-post".into(),
                         title: a.title.clone(),
@@ -604,7 +861,8 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                     authors: a.authors,
                     description: a.summary.unwrap_or_default(),
                     date: a.date,
-                    tags: a.tags,
+                    updated: a.updated,
+                    tags: article_tags,
                     cover: a.cover,
                     article: true,
                     ..Default::default()
@@ -616,6 +874,36 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 [a.bibliography, a.math, a.theme, None],
             )?);
         }
+    }
+    if let Some(ab) = &about {
+        let root_source = Arc::new(SourceFile::new("texel.toml", raw.into()));
+        let parts = vec![Part {
+            id: POST_PART.into(),
+            title: about_title.clone(),
+            chapters: vec![Chapter {
+                id: "ch-texel-about".into(),
+                title: about_title.clone(),
+                tags: vec![],
+                sections: vec![Section {
+                    id: "sec-texel-about".into(),
+                    title: about_title.clone(),
+                    source: ab.path.clone(),
+                }],
+            }],
+        }];
+        works.push(work(
+            Publication {
+                id: "texel-about".into(),
+                title: about_title.clone(),
+                about: true,
+                ..Default::default()
+            },
+            parts,
+            &root_source,
+            &t,
+            r,
+            [None, None, None, None],
+        )?);
     }
     let mut ids = BTreeSet::new();
     let mut sources = BTreeSet::new();
@@ -657,14 +945,14 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             }
         }
     }
-    if sel
-        .book
-        .as_ref()
-        .is_some_and(|id| !works.iter().any(|w| !w.meta.article && w.meta.id == *id))
-        || sel
-            .articles
+    if sel.book.as_ref().is_some_and(|id| {
+        !works
             .iter()
-            .any(|id| !works.iter().any(|w| w.meta.article && w.meta.id == *id))
+            .any(|w| !w.meta.is_single_page() && w.meta.id == *id)
+    }) || sel
+        .articles
+        .iter()
+        .any(|id| !works.iter().any(|w| w.meta.article && w.meta.id == *id))
     {
         return Err(bad(tr!(
             "找不到所选作品",
@@ -672,21 +960,67 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             "選択した作品が見つかりません"
         )));
     }
+    let non_about_count = works.iter().filter(|w| !w.meta.about).count();
     let landing = if sel.full() {
-        kind == "project" || (kind == "blog" && (collection || works.len() != 1))
+        kind == "project"
+            || (kind == "blog" && (collection || non_about_count != 1 || about.is_some()))
     } else {
         sel.all_blogs || sel.articles.len() > 1
     };
+    home.has_books = works
+        .iter()
+        .any(|w| !w.meta.article && !w.meta.about && sel.includes(&w.meta));
+    home.has_articles = works
+        .iter()
+        .any(|w| w.meta.article && sel.includes(&w.meta));
+    home.has_about = about.is_some() && sel.full();
+    let any_site_tag = works
+        .iter()
+        .filter(|w| !w.meta.about && sel.includes(&w.meta))
+        .any(|w| {
+            !w.meta.tags.is_empty()
+                || w.tree
+                    .parts
+                    .iter()
+                    .filter(|p| p.id != BACK_PART)
+                    .flat_map(|p| &p.chapters)
+                    .any(|c| !c.tags.is_empty())
+        });
+    home.has_tags = landing && (home.has_articles || any_site_tag);
     for w in &mut works {
         w.meta.footer = home.footer.clone();
+        w.meta.nav = home.nav.clone();
+        w.meta.site_title = home.title.clone();
+        w.meta.has_books = home.has_books;
+        w.meta.has_articles = home.has_articles;
+        w.meta.has_about = home.has_about;
+        w.meta.has_tags = if landing {
+            home.has_tags
+        } else if !w.meta.is_single_page() {
+            !w.meta.tags.is_empty()
+                || w.tree
+                    .parts
+                    .iter()
+                    .filter(|p| p.id != BACK_PART)
+                    .flat_map(|p| &p.chapters)
+                    .any(|c| !c.tags.is_empty())
+        } else {
+            false
+        };
+        w.meta.about_title = home.about_title.clone();
+        w.meta.blog_title = home.blog_title.clone();
     }
     if landing {
         for w in &mut works {
-            w.meta.prefix = format!(
-                "{}/{}/",
-                if w.meta.article { "articles" } else { "books" },
-                w.meta.id
-            );
+            w.meta.prefix = if w.meta.about {
+                "about/".into()
+            } else {
+                format!(
+                    "{}/{}/",
+                    if w.meta.article { "articles" } else { "books" },
+                    w.meta.id
+                )
+            };
         }
     }
     cfg.publication = Some(home);
@@ -799,7 +1133,7 @@ pub(super) fn run(
         let mut articles = 0usize;
         let mut tags = BTreeSet::new();
         for w in &works {
-            if r.selection.includes(&w.meta) {
+            if !w.meta.about && r.selection.includes(&w.meta) {
                 if w.meta.article {
                     articles += 1;
                 } else {
@@ -807,6 +1141,19 @@ pub(super) fn run(
                 }
                 for tag in &w.meta.tags {
                     tags.insert(tag.clone());
+                }
+                if !w.meta.is_single_page() {
+                    for ch in w
+                        .tree
+                        .parts
+                        .iter()
+                        .filter(|p| p.id != BACK_PART)
+                        .flat_map(|p| &p.chapters)
+                    {
+                        for tag in &ch.tags {
+                            tags.insert(tag.clone());
+                        }
+                    }
                 }
             }
         }
@@ -846,7 +1193,14 @@ pub(super) fn run(
                 w.meta.appearance.favicon = Some(icon.clone());
                 p.asset_store.files.insert(icon.clone(), bytes.clone());
             }
-            if w.meta.article {
+            if w.meta.about
+                && let Some(logo) = &home.appearance.logo
+                && let Some(bytes) = home_assets.files.get(logo)
+            {
+                w.meta.appearance.logo = Some(logo.clone());
+                p.asset_store.files.insert(logo.clone(), bytes.clone());
+            }
+            if w.meta.article || w.meta.about {
                 w.meta.site_stats = site_stats;
                 if let Some(profile) = &home.profile {
                     w.meta.profile = Some(profile.clone());
@@ -858,6 +1212,11 @@ pub(super) fn run(
                 }
             }
         }
+        if w.meta.article {
+            let (words, minutes) = compute_reading_stats(&p.book_ir);
+            w.meta.word_count = Some(words);
+            w.meta.reading_minutes = Some(minutes);
+        }
         image(r, canon, &mut p.asset_store, &mut w.meta.cover, output)?;
         w.config.publication = Some(w.meta.clone());
         stats.sections += p.section_count;
@@ -866,7 +1225,7 @@ pub(super) fn run(
         prepared.push((w, p));
     }
     let mut resolved = Vec::new();
-    let mut external = BTreeMap::new();
+    let mut external_root = BTreeMap::new();
     let mut indexed = Vec::new();
     for (w, p) in prepared {
         let index = resolve::collect(&p.book_ir, &w.config);
@@ -875,25 +1234,40 @@ pub(super) fn run(
             target.id = format!("{}::{}", w.meta.id, sym.id);
             target.href = if r.selection.includes(&w.meta) {
                 if landing {
-                    format!("../../{}{}", w.meta.prefix, sym.href)
+                    format!("{}{}", w.meta.prefix, sym.href)
                 } else {
                     sym.href.clone()
                 }
             } else {
                 String::new()
             };
-            external.insert(target.id.clone(), target);
+            external_root.insert(target.id.clone(), target);
         }
         indexed.push((w, p, index));
     }
-    for (w, mut p, index) in indexed {
+    for (mut w, mut p, index) in indexed {
+        let up = if landing {
+            prefix_up(&w.meta.prefix)
+        } else {
+            String::new()
+        };
+        let work_external: BTreeMap<String, Symbol> = external_root
+            .iter()
+            .map(|(k, sym)| {
+                let mut s = sym.clone();
+                if !s.href.is_empty() && !up.is_empty() {
+                    s.href.insert_str(0, &up);
+                }
+                (k.clone(), s)
+            })
+            .collect();
         let (mut b, ds) = resolve::resolve_indexed(
             p.book_ir,
             &w.config,
             &r.project_root,
             canon,
             index,
-            &external,
+            &work_external,
         );
         p.diagnostics.extend(ds);
         for mut d in p.diagnostics {
@@ -919,6 +1293,23 @@ pub(super) fn run(
                 Ok(m) => b.precompiled_math = m,
                 Err(ds) => diagnostics.extend(ds),
             }
+        }
+        if !w.meta.is_single_page() {
+            w.meta.tagged_chapters = b
+                .book
+                .parts
+                .iter()
+                .filter(|p| p.id != BACK_PART)
+                .flat_map(|p| &p.chapters)
+                .filter(|ch| !ch.tags.is_empty())
+                .map(|ch| TaggedChapter {
+                    id: ch.id.clone(),
+                    title: ch.title.clone(),
+                    number: b.numbers.get(&format!("ch:{}", ch.id)).cloned(),
+                    tags: ch.tags.clone(),
+                })
+                .collect();
+            w.config.publication = Some(w.meta.clone());
         }
         resolved.push((w, b, p.asset_store));
     }
@@ -1139,7 +1530,7 @@ fn attach_previews(
     let destinations: BTreeMap<_, _> = works
         .iter()
         .filter(|(w, _, _)| sel.includes(&w.meta))
-        .map(|(w, _, _)| (w.meta.id.clone(), w.meta.article))
+        .map(|(w, _, _)| (w.meta.id.clone(), w.meta.article || w.meta.about))
         .collect();
     let mut incoming: BTreeMap<String, Vec<(SourceSpan, String)>> = BTreeMap::new();
     for (w, b, store) in works.iter() {
@@ -1161,7 +1552,7 @@ fn attach_previews(
         }
         for (depth, links) in requests.into_iter().enumerate() {
             let at_root = depth == 1;
-            let ids = targets.filter(|_| at_root == w.meta.article);
+            let ids = targets.filter(|_| at_root == w.meta.is_single_page());
             if ids.is_none() && links.is_empty() {
                 continue;
             }
@@ -1271,14 +1662,99 @@ fn attach_backlinks(graph: &Graph, works: &mut [(Work, ResolvedBook, AssetStore)
         let (Some(&idx), Some(&node)) = (indices.get(dst), nodes.get(e.from.as_str())) else {
             continue;
         };
+        let up = prefix_up(&works[idx].0.meta.prefix);
         let local = &mut works[idx].1.graph;
         if !local.nodes.iter().any(|n| n.id == e.from) {
             let mut from = node.clone();
-            from.href.insert_str(0, "../../");
+            from.href.insert_str(0, &up);
             local.nodes.push(from);
         }
         let mut incoming = e.clone();
         incoming.to = target.into();
         local.edges.push(incoming);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reading_stats_counts_cjk_latin_and_math_deterministically() {
+        let span = SourceSpan::new("post.md", 0, 1);
+        let mk_inline = |value: InlineKind| Inline {
+            value,
+            span: span.clone(),
+        };
+        let mk_meta = |key: &str| Meta {
+            key: key.into(),
+            id: None,
+            span: span.clone(),
+            title: None,
+            numbered: false,
+            relations: vec![],
+            custom_attrs: BTreeMap::new(),
+        };
+        let book = BookIr {
+            schema_version: 2,
+            parts: vec![PartIr {
+                id: POST_PART.into(),
+                title: "Blog".into(),
+                chapters: vec![ChapterIr {
+                    id: "ch-texel-post".into(),
+                    title: "Post".into(),
+                    tags: vec![],
+                    sections: vec![SectionIr {
+                        id: "sec-texel-post".into(),
+                        title: "Post".into(),
+                        source: "post.md".into(),
+                        heading_span: None,
+                        blocks: vec![
+                            BlockIr {
+                                meta: mk_meta("sec:0"),
+                                value: BlockKind::Paragraph {
+                                    children: vec![
+                                        mk_inline(InlineKind::Text {
+                                            text: "中文测试 hello world 2026".into(),
+                                        }),
+                                        mk_inline(InlineKind::Math { tex: "x^2".into() }),
+                                    ],
+                                },
+                            },
+                            BlockIr {
+                                meta: mk_meta("sec:1"),
+                                value: BlockKind::Equation {
+                                    tex: "E = mc^2".into(),
+                                },
+                            },
+                        ],
+                    }],
+                }],
+            }],
+        };
+        // 4 CJK chars + 3 Latin words + 1 inline math + 4 display eq = 12 units -> 1 min
+        assert_eq!(compute_reading_stats(&book), (12, 1));
+
+        let empty = BookIr {
+            schema_version: 2,
+            parts: vec![],
+        };
+        assert_eq!(compute_reading_stats(&empty), (0, 0));
+    }
+
+    #[test]
+    fn normalize_tags_trims_deduplicates_and_rejects_blank() {
+        assert_eq!(
+            normalize_tags(vec![
+                " 数学 ".into(),
+                "代数".into(),
+                "数学".into(),
+                "线性代数".into(),
+            ])
+            .unwrap(),
+            vec!["数学", "代数", "线性代数"]
+        );
+        assert!(normalize_tags(vec!["  ".into()]).is_err());
+        assert!(normalize_tags(vec!["数学".into(), "".into()]).is_err());
     }
 }

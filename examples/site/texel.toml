@@ -25,6 +25,11 @@ url = "https://github.com/HikariOri/Texel"
 label = "邮箱"
 url = "mailto:notes@example.org"
 
+# 独立关于页，走完整 Texel Markdown 编译管线。
+[about]
+path = "about.md"
+title = "关于"
+
 # 页脚出现在每个页面底部。
 [footer]
 text = "© 2026 林知 · 本站内容采用 CC BY 4.0 许可"

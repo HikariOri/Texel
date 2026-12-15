@@ -84,15 +84,15 @@ font = "newcm"
 mode = "dynamic"
 ```
 
-书籍在 [book.toml](../../examples/site/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、date（首版）、updated（最近更新，不得早于 date）、description 和 cover。文章在 [blog.toml](../../examples/site/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date、tags、summary 和 cover。日期都写成引号包围的 YYYY-MM-DD。文章按日期倒序，同日按清单顺序，无日期在最后。
+书籍在 [book.toml](../../examples/site/books/algebra/book.toml) 的 [book] 下设置 id、title，可添加 subtitle、authors 数组、date（首版）、updated（最近更新，不得早于 date）、tags、description 和 cover；各章（`[[chapters]]` 或 `[[parts.chapters]]`）也可单独设置 `tags` 数组。文章在 [blog.toml](../../examples/site/blog/blog.toml) 的每个 [[articles]] 中设置 id、title、source，可添加 author 或 authors、date、updated（最近更新，不得早于 date）、tags、summary 和 cover。日期都写成引号包围的 YYYY-MM-DD，标签不可为空白且自动去重。文章按日期倒序，同日按清单顺序，无日期在最后。
 
-首页和作品页显示同一组信息：副标题；作者、日期和“更新于”日期合为一行；标签；简介或摘要。未填写的字段不占位。首页的书籍分组按站点语言显示“书籍”或 Books，文章分组使用 `blog.title`。`[profile]` 在首页标题与简介之后展示站长姓名、介绍、头像和外部链接，只用于站点和博客。`[footer]` 的文字出现在每个页面底部，独立书也可使用。字段约束见[配置参考](02-project.md#根配置-texeltoml)。
+书籍列表页（`books/index.html`）、博客列表页（`blog/index.html`）与作品页显示同一组信息：副标题；作者、日期和“更新于”日期合为一行；标签；简介或摘要；书籍单章的独立标签显示在章页标题下方；文章另由编译器自动计算字数与预计阅读时间。未填写的字段不占位。首页（`index.html`）保持为纯粹个人主页，展示站点标题、简介、`[profile]` 站长信息（姓名、介绍、头像和外部链接，只用于站点和博客）以及直达各专栏的精简入口，不将书籍与文章列表混排在首页。`[about]` 可编译独立关于页 `about/index.html`（完整支持公式、Callout 与跨作品引用）；多作品站点自动生成独立 `books/index.html`、`blog/index.html`、`blog/archives/index.html` 与全站统一 `tags/index.html`（聚合书籍、单章与文章；独立书含标签时自动生成 `tags.html`），顶栏默认智能导航也可通过 `[[nav]]` 自定义。`[footer]` 的文字出现在每个页面底部，独立书也可使用。字段约束见[配置参考](02-project.md#根配置-texeltoml)。
 
 作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题为唯一内置主题 `default`（支持浅/深切换与无衬线/衬线字体切换）。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式和静态 KaTeX 需要浏览器访问锁定 CDN，详见[渲染依赖](07-output-themes.md#数学渲染)。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
 
 ## 一章一页
 
-v2 书籍正文每章生成一页，开头列出本章各节。全书和各 Part 的目录都可以直接跳到节。可以用一个文件写完一章，也可以将各节拆开，用 TOML 或 Markdown 排列顺序。
+v2 书籍正文每章生成一页，左侧可折叠目录树列出全书章节、当前章各节与本章参考文献，正文开头不再重复插入内联目录。全书和各 Part 的目录都可以直接跳到节。可以用一个文件写完一章，也可以将各节拆开，用 TOML 或 Markdown 排列顺序。
 
 ### 用一个 Markdown 文件写整章
 

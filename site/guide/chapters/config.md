@@ -43,7 +43,8 @@ logo = "assets/logo.svg"
 [footer]                    # 可选；纯文本，显示在每个页面底部
 text = "© 2026 Texel contributors · MIT License"
 
-# 个人站点可加站长信息，显示在首页：
+# 个人站点可加站长信息、[about] 关于页与 [[nav]] 自定义顶栏；
+# 多作品站点会自动生成 books/、blog/、blog/archives/、tags/（书籍/单章/文章统一标签）页面：
 # [profile]
 # name = "林知"
 # bio = "整理数学笔记"

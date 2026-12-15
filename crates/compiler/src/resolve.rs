@@ -112,9 +112,14 @@ pub fn collect(book: &BookIr, config: &Config) -> Index {
         }
     }
 
-    if config.publication.as_ref().is_some_and(|m| m.article) {
+    if config
+        .publication
+        .as_ref()
+        .is_some_and(|m| m.is_single_page())
+    {
         symbols.remove(POST_PART);
         symbols.remove("ch-texel-post");
+        symbols.remove("ch-texel-about");
     }
     if config.publication.is_some() {
         symbols.remove(BODY_PART);

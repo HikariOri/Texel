@@ -151,12 +151,14 @@ def check_outputs(name: str, project: Path) -> None:
         assert (project / "dist/mathjax/chapters/ch-limits.html").is_file()
     elif name == "site":
         index = read(out / "index.html")
-        assert "线性代数" in index and "理解奇异值分解" in index
+        books_page = read(out / "books/index.html")
+        blog_page = read(out / "blog/index.html")
+        assert 'href="books/index.html"' in index and 'href="blog/index.html"' in index
         assert 'class="tx-logo"' in index and 'class="tx-banner"' in index
-        assert '<p class="tx-subtitle">从对称矩阵到奇异值</p>' in index
-        assert '更新于 <time datetime="2026-12-12">' in index and '<ul class="tx-tags"><li>线性代数</li></ul>' in index
-        assert '<h2 id="books">书籍</h2>' in index and '<h2 id="articles">文章</h2>' in index
         assert '<p class="tx-profile-name">林知</p>' in index and 'class="tx-avatar"' in index
+        assert "线性代数" in books_page and '<p class="tx-subtitle">从对称矩阵到奇异值</p>' in books_page
+        assert '更新于 <time datetime="2026-12-12">' in books_page
+        assert "理解奇异值分解" in blog_page and "线性代数" in blog_page
         footer = '<footer class="tx-footer"><p>© 2026 林知 · 本站内容采用 CC BY 4.0 许可</p></footer>'
         assert footer in index and footer in read(out / "articles/geometry/index.html")
         assert 'id="thm-spectral"' in read(out / "books/algebra/chapters/ch-matrices.html")
@@ -164,6 +166,12 @@ def check_outputs(name: str, project: Path) -> None:
         assert (project / "dist/books/algebra/chapters/ch-matrices.html").is_file()
         assert (project / "dist/articles/svd/index.html").is_file()
         assert (project / "dist/blog/index.html").is_file()
+        assert (out / "about/index.html").is_file()
+        assert (out / "books/index.html").is_file()
+        assert (out / "blog/index.html").is_file()
+        assert (out / "blog/archives/index.html").is_file()
+        assert (out / "tags/index.html").is_file()
+        assert '更新于 <time datetime="2026-12-15">' in read(out / "articles/svd/index.html")
 
 
 def test_textbook_build_is_deterministic(tmp_path):

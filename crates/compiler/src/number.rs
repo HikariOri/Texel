@@ -50,7 +50,10 @@ pub fn assign_numbers(
         for (index, chapter) in part.chapters.iter().enumerate() {
             chapter_idx += 1;
             let appendix = config.publication.is_some() && part.id == BACK_PART;
-            let article = config.publication.as_ref().is_some_and(|p| p.article);
+            let article = config
+                .publication
+                .as_ref()
+                .is_some_and(|p| p.is_single_page());
             let ch_num = if appendix {
                 excel_letters(index).to_uppercase()
             } else {

@@ -1,6 +1,6 @@
 //! Normalize v2 book inputs, then partition the cached AST without changing source offsets.
 use crate::lower::{extract_id, plain_inline_text};
-use crate::publication::join;
+use crate::publication::{join, normalize_tags};
 use crate::{BuildRequest, fs_safe::paths_overlap, read_markdown};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +25,8 @@ pub(super) struct ChapterInput {
     title: Spanned<String>,
     source: Option<String>,
     sections: Option<Vec<SectionInput>>,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -168,6 +170,7 @@ impl Reader<'_> {
                         Chapter {
                             id,
                             title,
+                            tags: vec![],
                             sections: vec![],
                         },
                         child,
@@ -202,9 +205,11 @@ impl Reader<'_> {
 
     fn manifest_chapter(&mut self, row: ChapterInput) -> DiagResult<Chapter> {
         let declared = span(self.manifest, &row.title);
+        let tags = normalize_tags(row.tags)?;
         let mut ch = Chapter {
             id: row.id,
             title: row.title.into_inner(),
+            tags,
             sections: vec![],
         };
         match (row.source, row.sections) {

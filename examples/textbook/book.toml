@@ -6,6 +6,7 @@ title = "数学笔记"
 subtitle = "分析与代数选讲"
 authors = ["Texel 示例"]
 description = "用一本小书演示 Texel 的章节编排、交叉引用、Notebook 与图表。"
+tags = ["数学分析", "线性代数"]
 
 # 分析：章序和节序都写在清单里。
 [[parts]]
@@ -17,11 +18,13 @@ title = "分析"
 id = "ch-limits"
 title = "极限与连续"
 source = "analysis/limits.md"
+tags = ["极限", "连续性"]
 
 # 每节一个文件，节序由清单决定。
 [[parts.chapters]]
 id = "ch-derivative"
 title = "导数"
+tags = ["导数", "微积分"]
 
 [[parts.chapters.sections]]
 id = "sec-derivative"

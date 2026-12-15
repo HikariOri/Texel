@@ -10,6 +10,7 @@ id = "svd"
 title = "理解奇异值分解"
 source = "svd/index.md"
 date = "2026-12-12"
+updated = "2026-12-15"
 author = "Texel 示例"
 summary = "从实对称矩阵的谱定理出发。"
 tags = ["线性代数"]

@@ -65,6 +65,9 @@ $$ {#eq-limit}
 | `profile.links.label` | 文字列 | 必須 | 空でないリンク名 |
 | `profile.links.url` | 文字列 | 必須 | https://、http://、mailto: のいずれか |
 | `footer.text` | 文字列 | 必須 | v2 全ページに表示する空でない平文 |
+| `about.path` | パス | 必須 | サイトまたはブログの `about/index.html` を生成する `.md` ファイル |
+| `about.title` | 文字列 | 言語別既定 | `[about]` の任意のナビ・見出しタイトル |
+| `nav` | 表配列 | `[]` | 任意のカスタム上部ナビ項目（`label` とサイト相対パス／`#アンカー`／`https`・`http`・`mailto` の `href`） |
 | `books` | 表配列 | `[]` | v2 サイトの書籍登録順 |
 | `books.id` | 文字列 | 必須 | book.id と同じ値 |
 | `books.path` | パス | 必須 | 書籍の設定ファイル |

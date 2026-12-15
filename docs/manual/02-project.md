@@ -72,6 +72,9 @@ $$ {#eq-limit}
 | `profile.avatar` | 路径字符串 | 默认无头像，填写时图片必须存在 |
 | `[[profile.links]]` | 表数组 | 默认 `[]`。每项必填非空 `label` 与 `url`，`url` 仅支持 `https://`、`http://`、`mailto:` |
 | `footer.text` | 字符串 | 仅 v2，`[footer]` 表内必填且非空。按纯文本显示在每个页面底部，常用于版权或许可声明 |
+| `about.path` | 路径字符串 | 仅 v2 站点与博客，`[about]` 表内必填，指向项目根内 `.md` 文件，走完整管线输出到 `about/index.html` |
+| `about.title` | 字符串 | 仅 v2，`[about]` 表内可选且非空，用于导航与回退标题，默认按站点语言显示“关于 / About / について” |
+| `[[nav]]` | 表数组 | 仅 v2，默认空（自动生成站点导航）。每项必填非空 `label` 与 `href`（站内相对路径、`#锚点` 或 `https://`、`http://`、`mailto:`） |
 | `[[books]]` | 表数组 | 仅 v2 站点，默认 `[]`。每本书一项，按登记顺序展示 |
 | `books.id` | ID 字符串 | 必填，与该书的 `book.id` 一致 |
 | `books.path` | 路径字符串 | 必填，指向书籍清单，如 `books/algebra/book.toml` |
@@ -257,6 +260,7 @@ v2 不接受 `book.layout` 或单数 `book.author`。部 ID 保留 `part-texel-b
 | `title` | 字符串 | 必填，非空，文章标题 |
 | `source` | 路径字符串 | 必填，`.md` 或 `.ipynb`，相对博客清单 |
 | `date` | 字符串 | 默认无，写成 `"2026-12-13"`。有日期的按日期倒序，同日按清单顺序，无日期置后 |
+| `updated` | 字符串 | 默认无，最近更新日期，格式同上，不得早于 `date` |
 | `author` | 字符串 | 默认无单独作者，同时提供时追加到 `authors` 后 |
 | `authors` | 字符串数组 | `[]`，多位作者 |
 | `summary` | 字符串 | 默认无摘要 |

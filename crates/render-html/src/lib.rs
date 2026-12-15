@@ -169,7 +169,10 @@ impl OutputBackend for HtmlBackend {
             &backlinks_by_target,
             &inline_bibs,
             zh,
-            config.publication.as_ref().is_some_and(|m| m.article),
+            config
+                .publication
+                .as_ref()
+                .is_some_and(|m| m.is_single_page()),
         );
         if let Some(m) = &config.publication {
             previews.by_span.extend(m.backlink_html.iter().cloned());
@@ -202,12 +205,25 @@ impl OutputBackend for HtmlBackend {
             path: "assets/search-data.js".into(),
             bytes: search_and_previews,
         });
-        let article = config.publication.as_ref().is_some_and(|m| m.article);
+        let article = config
+            .publication
+            .as_ref()
+            .is_some_and(|m| m.is_single_page());
         if !article {
             artifacts.push(Artifact {
                 path: "index.html".into(),
                 bytes: render_index(config, resolved, &page_math, zh).into_bytes(),
             });
+            if config
+                .publication
+                .as_ref()
+                .is_some_and(|m| m.prefix.is_empty() && m.has_tags)
+            {
+                artifacts.push(Artifact {
+                    path: "tags.html".into(),
+                    bytes: render_book_tags_page(config, resolved, &page_math, zh).into_bytes(),
+                });
+            }
         }
         artifacts.push(Artifact {
             path: "graph.html".into(),
@@ -512,7 +528,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
                             (&s.id, &s.title, s.is_intro(), s_num, href)
                         })
                         .collect();
-                    (&c.id, &c.title, c_num, secs)
+                    (&c.id, &c.title, c_num, &c.tags, secs)
                 })
                 .collect();
             (&p.id, &p.title, p_num, chs)
@@ -523,7 +539,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .iter()
         .any(|b| b.inline_section.is_none() && b.target_href == "references.html");
     let payload = serde_json::json!({
-        "schema": 10,
+        "schema": 11,
         "publication": &config.publication,
         "title": &config.project.title,
         "language": &config.project.language,
@@ -611,7 +627,7 @@ fn compute_section_render_hash(
     let payload = serde_json::json!({
         "global": global_hash,
         "part": (&part.id, &part.title, p_num),
-        "chapter": (&chapter.id, &chapter.title, c_num),
+        "chapter": (&chapter.id, &chapter.title, c_num, &chapter.tags),
         "section_num": s_num,
         "prev": prev.map(|s| (&s.id, &s.title)),
         "next": next.map(|s| (&s.id, &s.title)),
@@ -786,7 +802,11 @@ fn write_book_sidebar(
                     .filter(|s| !s.is_intro())
                     .filter_map(|s| resolved.symbols.get(&s.id).map(|sym| (s, sym)))
                     .collect();
-                if !visible_secs.is_empty() {
+                let ch_bib = resolved.bibliographies.iter().find(|b| {
+                    b.inline_section.is_none()
+                        && b.chapter_id.as_deref() == Some(chapter.id.as_str())
+                });
+                if !visible_secs.is_empty() || ch_bib.is_some() {
                     w.raw("\n<ol class=\"tx-sidebar-sections\">\n");
                     for (section, sym) in visible_secs {
                         let sec_active = active_section == Some(section.id.as_str());
@@ -809,6 +829,19 @@ fn write_book_sidebar(
                         w.text(&section.title);
                         w.raw("</a></li>\n");
                     }
+                    if let Some(bib) = ch_bib {
+                        w.raw("<li><a class=\"tx-sidebar-sec-link\" href=\"");
+                        w.attr_val(&sidebar_href(page_path, &bib.target_href));
+                        w.raw("\">");
+                        w.text(if zh {
+                            "本章参考文献"
+                        } else if ja {
+                            "章末参考文献"
+                        } else {
+                            "Chapter References"
+                        });
+                        w.raw("</a></li>\n");
+                    }
                     w.raw("</ol>\n");
                 }
             }
@@ -821,7 +854,33 @@ fn write_book_sidebar(
     if !back_matter {
         write_refs(w);
     }
-    w.raw("</ol>\n<div class=\"tx-sidebar-foot\"><a class=\"tx-sidebar-link\" href=\"");
+    w.raw("</ol>\n<div class=\"tx-sidebar-foot\">");
+    if let Some(m) = &config.publication
+        && let Some(tags_href) =
+            publication::tags_page_href_for_work(m, if page_path.contains('/') { 1 } else { 0 })
+    {
+        let tags_active = m.prefix.is_empty() && page_path == "tags.html";
+        w.raw("<a class=\"tx-sidebar-link");
+        if tags_active {
+            w.raw(" is-active");
+        }
+        w.raw("\" href=\"");
+        w.attr_val(&tags_href);
+        w.raw("\"");
+        if tags_active {
+            w.raw(" aria-current=\"page\"");
+        }
+        w.raw(">");
+        w.text(if zh {
+            "标签"
+        } else if ja {
+            "タグ"
+        } else {
+            "Tags"
+        });
+        w.raw("</a>");
+    }
+    w.raw("<a class=\"tx-sidebar-link\" href=\"");
     w.attr_val(&sidebar_href(page_path, "graph.html"));
     w.raw("\">");
     w.text(if zh {
@@ -879,7 +938,7 @@ fn render_index(
     w.text(&config.project.title);
     w.raw("</h1>");
     if let Some(m) = &config.publication {
-        publication::details(&mut w, m, config.project.language.starts_with("zh"));
+        publication::details(&mut w, m, &config.project.language);
     }
     w.raw("\n<nav class=\"tx-toc\" aria-label=\"Table of Contents\">\n<ul>\n");
     let references = resolved
@@ -950,6 +1009,140 @@ fn render_index(
         "Knowledge Graph"
     });
     w.raw("</a></li>\n</ul>\n</nav>\n</main>\n</div>\n</div>\n");
+    publication::close_page(&mut w, config);
+    w.finish()
+}
+
+fn render_book_tags_page(
+    config: &Config,
+    resolved: &ResolvedBook,
+    page_math: &MathPageMeta<'_>,
+    zh: bool,
+) -> String {
+    let ja = config.project.language.starts_with("ja");
+    let heading = if zh {
+        "标签"
+    } else if ja {
+        "タグ"
+    } else {
+        "Tags"
+    };
+    let book_label = if zh {
+        "书籍"
+    } else if ja {
+        "書籍"
+    } else {
+        "Book"
+    };
+    let chapter_label = if zh {
+        "章节"
+    } else if ja {
+        "章"
+    } else {
+        "Chapter"
+    };
+    let title = format!("{heading} — {}", config.project.title);
+    let mut by_tag: BTreeMap<String, Vec<(&str, &str, String, String)>> = BTreeMap::new();
+    if let Some(m) = &config.publication {
+        for tag in &m.tags {
+            by_tag.entry(tag.clone()).or_default().push((
+                "tx-tag-kind-book",
+                book_label,
+                "index.html".into(),
+                m.title.clone(),
+            ));
+        }
+    }
+    for part in &resolved.book.parts {
+        if config.publication.is_some() && part.id == BACK_PART {
+            continue;
+        }
+        for chapter in &part.chapters {
+            if chapter.tags.is_empty() {
+                continue;
+            }
+            let c_num = resolved
+                .numbers
+                .get(&format!("ch:{}", chapter.id))
+                .map(String::as_str);
+            let label = match c_num {
+                Some(n) if zh || ja => format!("第 {n} 章 {}", chapter.title),
+                Some(n) => format!("Chapter {n} {}", chapter.title),
+                None => chapter.title.clone(),
+            };
+            let href = format!("chapters/{}.html", chapter.id);
+            for tag in &chapter.tags {
+                by_tag.entry(tag.clone()).or_default().push((
+                    "tx-tag-kind-chapter",
+                    chapter_label,
+                    href.clone(),
+                    label.clone(),
+                ));
+            }
+        }
+    }
+
+    let mut w = HtmlWriter::new();
+    write_head(
+        &mut w,
+        &config.project.language,
+        &title,
+        "assets",
+        ".",
+        Some(*page_math),
+        false,
+        "tx-shell-book",
+    );
+    w.raw("<header class=\"tx-topbar tx-book-topbar\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-topbar-left\">");
+    write_sidebar_toggle_button(&mut w, &config.project.language);
+    w.raw("<span class=\"tx-breadcrumb\">");
+    publication::home(&mut w, config, ".");
+    w.raw("<a href=\"index.html\">");
+    w.text(&config.project.title);
+    w.raw("</a> / ");
+    w.text(heading);
+    w.raw("</span></span>");
+    write_nav_tools(&mut w, ".", None, zh);
+    w.raw("</nav></header>\n<div class=\"tx-book-shell\">\n");
+    write_book_sidebar(&mut w, config, resolved, "tags.html", None, None, None, zh);
+    w.raw("<div class=\"tx-book-content\">\n<main class=\"tx-book-main\">\n<h1>");
+    w.text(heading);
+    w.raw("</h1>\n");
+    w.raw("<nav class=\"tx-tag-cloud\" aria-label=\"");
+    w.attr_val(heading);
+    w.raw("\">");
+    for (tag, items) in &by_tag {
+        let slug = publication::tag_slug(tag);
+        w.raw("<a class=\"tx-tag-pill\" href=\"#");
+        w.attr_val(&slug);
+        w.raw("\"><span>");
+        w.text(tag);
+        w.raw("</span><span class=\"tx-tag-count\">");
+        w.text(&items.len().to_string());
+        w.raw("</span></a>");
+    }
+    w.raw("</nav>\n");
+    for (tag, items) in &by_tag {
+        let slug = publication::tag_slug(tag);
+        w.raw("<section class=\"tx-tag-section\" id=\"");
+        w.attr_val(&slug);
+        w.raw("\"><h2>");
+        w.text(tag);
+        w.raw("</h2><ul class=\"tx-archive-list\">");
+        for (kind_cls, kind_label, href, label) in items {
+            w.raw("<li class=\"tx-archive-row\"><span class=\"tx-archive-date\"><span class=\"tx-tag-kind ");
+            w.raw(kind_cls);
+            w.raw("\">");
+            w.text(kind_label);
+            w.raw("</span></span><div class=\"tx-archive-body\"><a class=\"tx-entry\" href=\"");
+            w.attr_val(href);
+            w.raw("\">");
+            w.text(label);
+            w.raw("</a></div></li>");
+        }
+        w.raw("</ul></section>\n");
+    }
+    w.raw("</main>\n</div>\n</div>\n");
     publication::close_page(&mut w, config);
     w.finish()
 }
@@ -1183,24 +1376,39 @@ fn render_chapter(
     );
     w.raw("<div class=\"tx-book-content\">\n<main class=\"tx-book-main\">\n<h1>");
     write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
-    w.raw("</h1>");
-    w.raw("\n<nav class=\"tx-toc tx-chapter-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
-    write_section_links(&mut w, resolved, chapter, &page_path);
-    if let Some(ch_bib) = resolved.bibliographies.iter().find(|b| {
-        b.inline_section.is_none() && b.chapter_id.as_deref() == Some(chapter.id.as_str())
-    }) {
-        let href = relative_href(&page_path, &ch_bib.target_href);
-        w.raw("<li><a href=\"");
-        w.attr_val(&href);
-        w.raw("\">");
-        w.text(if zh {
-            "本章参考文献"
-        } else {
-            "Chapter References"
-        });
-        w.raw("</a></li>\n");
+    w.raw("</h1>\n");
+    if !chapter.tags.is_empty() {
+        let tags_href = config
+            .publication
+            .as_ref()
+            .and_then(|m| publication::tags_page_href_for_work(m, 1));
+        publication::render_tag_list(
+            &mut w,
+            &chapter.tags,
+            tags_href.as_deref(),
+            Some("tx-chapter-tags"),
+        );
+        w.raw("\n");
     }
-    w.raw("</ul>\n</nav>\n");
+    if !config.chapter_page(&part.id) {
+        w.raw("<nav class=\"tx-toc tx-chapter-toc\" aria-label=\"Chapter Contents\">\n<ul>\n");
+        write_section_links(&mut w, resolved, chapter, &page_path);
+        if let Some(ch_bib) = resolved.bibliographies.iter().find(|b| {
+            b.inline_section.is_none() && b.chapter_id.as_deref() == Some(chapter.id.as_str())
+        }) {
+            let href = relative_href(&page_path, &ch_bib.target_href);
+            w.raw("<li><a href=\"");
+            w.attr_val(&href);
+            w.raw("\">");
+            w.text(if zh {
+                "本章参考文献"
+            } else {
+                "Chapter References"
+            });
+            w.raw("</a></li>\n");
+        }
+        w.raw("</ul>\n</nav>\n");
+    }
     body(&mut w);
     if prev_chapter.is_some() || next_chapter.is_some() {
         w.raw("<nav class=\"tx-pager\" aria-label=\"Chapter Navigation\">\n");
@@ -1235,7 +1443,10 @@ fn render_bibliography_page(
     page_math: &MathPageMeta<'_>,
     zh: bool,
 ) -> String {
-    let post = config.publication.as_ref().is_some_and(|m| m.article);
+    let post = config
+        .publication
+        .as_ref()
+        .is_some_and(|m| m.is_single_page());
     let (assets_prefix, root_prefix) = if bib.target_href.contains('/') {
         ("../assets", "..")
     } else {
@@ -1377,14 +1588,25 @@ fn render_section(
 ) -> String {
     let macros_json = serde_json::to_string(&config.math.macros).unwrap_or_else(|_| "{}".into());
     let post = config.publication.as_ref().is_some_and(|m| m.article);
-    let root = if post { "." } else { ".." };
-    let title = format!("{} — {}", section.title, config.project.title);
+    let about = config.publication.as_ref().is_some_and(|m| m.about);
+    let single = post || about;
+    let root = if single { "." } else { ".." };
+    let title = if about {
+        let site_name = config
+            .publication
+            .as_ref()
+            .filter(|m| !m.site_title.is_empty())
+            .map_or(config.project.title.as_str(), |m| m.site_title.as_str());
+        format!("{} — {site_name}", section.title)
+    } else {
+        format!("{} — {}", section.title, config.project.title)
+    };
     let mut w = HtmlWriter::new();
     write_head(
         &mut w,
         &config.project.language,
         &title,
-        if post { "assets" } else { "../assets" },
+        if single { "assets" } else { "../assets" },
         root,
         Some(MathPageMeta {
             font: config.math.font,
@@ -1398,7 +1620,9 @@ fn render_section(
             macros_json: &macros_json,
         }),
         false,
-        if post {
+        if about {
+            "tx-shell-home"
+        } else if post {
             "tx-shell-post"
         } else {
             "tx-shell-book"
@@ -1410,42 +1634,58 @@ fn render_section(
     let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
     let outline = collect_outline(&section.blocks, &resolved.numbers);
 
-    w.raw("<header class=\"tx-topbar");
-    if post {
-        w.raw(" tx-post-topbar");
+    if about && let Some(meta) = &config.publication {
+        publication::write_site_topbar(
+            &mut w,
+            config,
+            meta,
+            "about/index.html",
+            "..",
+            "assets/",
+            zh,
+        );
     } else {
-        w.raw(" tx-book-topbar");
-    }
-    w.raw("\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-topbar-left\">");
-    if !post {
-        write_sidebar_toggle_button(&mut w, &config.project.language);
-    }
-    w.raw("<span class=\"tx-breadcrumb\">");
-    publication::home(&mut w, config, root);
-    if post {
-        w.text(&config.project.title);
-    } else {
-        w.raw("<a href=\"../index.html\">");
-        w.text(&config.project.title);
-        w.raw("</a>");
-        if config.publication.is_none() || !matches!(part.id.as_str(), BODY_PART | BACK_PART) {
-            w.raw(" / <a href=\"../parts/");
-            w.attr_val(&part.id);
+        w.raw("<header class=\"tx-topbar");
+        if post {
+            w.raw(" tx-post-topbar");
+        } else {
+            w.raw(" tx-book-topbar");
+        }
+        w.raw("\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-topbar-left\">");
+        if !post {
+            write_sidebar_toggle_button(&mut w, &config.project.language);
+        }
+        w.raw("<span class=\"tx-breadcrumb\">");
+        publication::home(&mut w, config, root);
+        if post {
+            w.text(&config.project.title);
+        } else {
+            w.raw("<a href=\"../index.html\">");
+            w.text(&config.project.title);
+            w.raw("</a>");
+            if config.publication.is_none() || !matches!(part.id.as_str(), BODY_PART | BACK_PART) {
+                w.raw(" / <a href=\"../parts/");
+                w.attr_val(&part.id);
+                w.raw(".html\">");
+                write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+                w.raw("</a>");
+            }
+            w.raw(" / <a href=\"../chapters/");
+            w.attr_val(&chapter.id);
             w.raw(".html\">");
-            write_part_heading(&mut w, p_num.map(String::as_str), &part.title, zh);
+            write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
             w.raw("</a>");
         }
-        w.raw(" / <a href=\"../chapters/");
-        w.attr_val(&chapter.id);
-        w.raw(".html\">");
-        write_chapter_heading(&mut w, c_num.map(String::as_str), &chapter.title, zh);
-        w.raw("</a>");
+        w.raw("</span></span>");
+        write_nav_tools(&mut w, root, Some(&section.id), zh);
+        w.raw("</nav></header>\n");
     }
-    w.raw("</span></span>");
-    write_nav_tools(&mut w, root, Some(&section.id), zh);
-    w.raw("</nav></header>\n");
 
-    if post {
+    if about {
+        w.raw("<main class=\"tx-home tx-about-page\">\n<article class=\"tx-about-article\" data-section-id=\"");
+        w.attr_val(&section.id);
+        w.raw("\">\n");
+    } else if post {
         let ja = config.project.language.starts_with("ja");
         let toc_active = !outline.is_empty();
         w.raw("<div class=\"tx-post-layout\">\n<aside class=\"tx-post-sidebar\" aria-label=\"");
@@ -1563,9 +1803,9 @@ fn render_section(
     }
 
     if post && let Some(m) = &config.publication {
-        publication::details(&mut w, m, config.project.language.starts_with("zh"));
+        publication::details(&mut w, m, &config.project.language);
     }
-    if !post && !outline.is_empty() {
+    if !single && !outline.is_empty() {
         w.raw("<nav class=\"tx-outline\" aria-label=\"Page Outline\">\n<div class=\"tx-outline-title\">");
         w.text(if zh { "本节目录" } else { "Outline" });
         w.raw("</div>\n<ul>\n");
@@ -1606,7 +1846,7 @@ fn render_section(
         render_block(&mut w, block, &mut ctx);
     }
 
-    if post
+    if single
         && let Some(bib) = resolved
             .bibliographies
             .iter()
@@ -1651,7 +1891,9 @@ fn render_section(
         w.raw("\n</nav>\n");
     }
 
-    if post {
+    if about {
+        w.raw("</article>\n</main>\n");
+    } else if post {
         w.raw("</article>\n</main>\n</div>\n");
     } else {
         w.raw("</article>\n</main>\n</div>\n</div>\n");
@@ -1926,7 +2168,11 @@ fn build_previews_map(
                 let s_num = resolved.numbers.get(&format!("sec:{}", section.id));
                 let page_path = if at_root {
                     "index.html".into()
-                } else if config.publication.as_ref().is_some_and(|p| p.article) {
+                } else if config
+                    .publication
+                    .as_ref()
+                    .is_some_and(|p| p.is_single_page())
+                {
                     // A book can embed this article's preview one level below its root.
                     format!("pages/{}.html", section.id)
                 } else {

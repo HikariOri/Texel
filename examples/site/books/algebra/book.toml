@@ -9,10 +9,12 @@ description = "谱定理与二次型的读书笔记。"
 cover = "cover.svg"
 date = "2026-09-01"
 updated = "2026-12-12"
+tags = ["线性代数", "教材"]
 
 [[chapters]]
 id = "ch-matrices"
 title = "矩阵"
+tags = ["矩阵", "谱定理"]
 
 [[chapters.sections]]
 id = "sec-spectral"

@@ -135,19 +135,23 @@ def read(path: Path) -> str:
 
 
 def test_home_shows_metadata_profile_and_localized_groups(tmp_path):
-    index = read(built(site(tmp_path)) / "index.html")
-    assert '<a href="#books">书籍</a><a href="#articles">随笔</a>' in index
-    assert '<h2 id="books">书籍</h2>' in index and '<h2 id="articles">随笔</h2>' in index
+    out = built(site(tmp_path))
+    index = read(out / "index.html")
+    books_page = read(out / "books/index.html")
+    blog_page = read(out / "blog/index.html")
+    assert '<a href="books/index.html">书籍</a><a href="blog/index.html">随笔</a>' in index
     assert "Books" not in index and "Articles" not in index
-    book = index[index.index('href="books/algebra/index.html"'):index.index('href="books/plain/index.html"')]
+    assert "tx-books" not in index and "tx-articles" not in index
+    assert "<h1>书籍</h1>" in books_page
+    book = books_page[books_page.index('href="algebra/index.html"'):books_page.index('href="plain/index.html"')]
     assert '<p class="tx-subtitle">从矩阵到谱</p>' in book
     assert '<span class="tx-authors">林知、周行</span>' in book
     assert '<time datetime="2026-01-15">2026-01-15</time>' in book
     assert '<span class="tx-updated">更新于 <time datetime="2026-12-01">2026-12-01</time></span>' in book
-    plain = index[index.index('href="books/plain/index.html"'):index.index('<h2 id="articles">')]
+    plain = books_page[books_page.index('href="plain/index.html"'):books_page.index("</ul>")]
     assert "tx-meta" not in plain and "tx-subtitle" not in plain
-    article = index[index.index('href="articles/svd/index.html"'):index.index('href="articles/bare/index.html"')]
-    assert '<ul class="tx-tags"><li>线性代数</li><li>分解</li></ul>' in article
+    article = blog_page[blog_page.index('href="../articles/svd/index.html"'):blog_page.index('href="../articles/bare/index.html"')]
+    assert "线性代数" in article and "分解" in article
     assert '<time datetime="2026-12-12">2026-12-12</time>' in article
     assert '<p class="tx-description">从谱定理出发</p>' in article
     profile = index[index.index('<section class="tx-profile">'):index.index("</section>")]
@@ -163,7 +167,8 @@ def test_work_pages_show_dates_and_every_page_has_footer(tmp_path):
     assert '<p class="tx-subtitle">从矩阵到谱</p>' in book
     assert '更新于 <time datetime="2026-12-01">' in book
     svd = read(out / "articles/svd/index.html")
-    assert '<ul class="tx-tags"><li>线性代数</li><li>分解</li></ul>' in svd
+    assert '<ul class="tx-tags">' in svd and ">线性代数<" in svd and ">分解<" in svd
+    assert "../../tags/index.html#tag-" in svd
     assert "tx-meta" not in read(out / "articles/bare/index.html")
     footer = '<footer class="tx-footer"><p>© 2026 林知 &lt;CC BY 4.0&gt;</p></footer>'
     for page in ("index.html", "graph.html", "books/algebra/index.html", "books/algebra/chapters/ch-one.html",
@@ -176,9 +181,11 @@ def test_work_pages_show_dates_and_every_page_has_footer(tmp_path):
 def test_english_site_uses_english_labels(tmp_path):
     out = built(site(tmp_path, language="en"))
     index = read(out / "index.html")
-    assert '<h2 id="books">Books</h2>' in index and '<h2 id="articles">随笔</h2>' in index
-    assert '<span class="tx-authors">林知, 周行</span>' in index
-    assert '<span class="tx-updated">Updated <time datetime="2026-12-01">' in index
+    books_page = read(out / "books/index.html")
+    assert '<a href="books/index.html">Books</a><a href="blog/index.html">随笔</a>' in index
+    assert "<h1>Books</h1>" in books_page
+    assert '<span class="tx-authors">林知, 周行</span>' in books_page
+    assert '<span class="tx-updated">Updated <time datetime="2026-12-01">' in books_page
 
 
 def test_standalone_book_supports_dates_and_footer(tmp_path):

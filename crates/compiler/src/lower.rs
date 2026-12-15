@@ -250,7 +250,9 @@ impl<'a> LowerCtx<'a> {
                             ),
                             Some(node.span.clone()),
                         ));
-                    } else if heading_text.trim() != self.section_title.trim() {
+                    } else if !self.config.publication.as_ref().is_some_and(|p| p.about)
+                        && heading_text.trim() != self.section_title.trim()
+                    {
                         self.diagnostics.push(crate::diagnostics::title_mismatch(
                             &node.span,
                             1,
