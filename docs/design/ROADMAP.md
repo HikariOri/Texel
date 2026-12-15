@@ -97,6 +97,10 @@ M26 自定义样式及后续主题工作暂缓。
 
 ## M28　原生图谱渲染首个切片
 
-待办 04a：建立图谱对照样例，用第一方 Canvas 替换 Cytoscape，保留筛选、预览、跳转与键盘列表。见 [ADR 0042](../adr/0042-native-graph.md)、[任务清单](../milestones/m28/TASKS.md)与[验收记录](../milestones/m28/REPORT.md)。
+- [x] 04a（首切片）　建立图谱对照样例，用第一方 Canvas 替换 Cytoscape，保留筛选、预览、跳转与键盘列表。见 [ADR 0042](../adr/0042-native-graph.md)、[任务清单](../milestones/m28/TASKS.md)与[验收记录](../milestones/m28/REPORT.md)。
 
-下一阶段先关闭验收中已在旧版 HEAD 复现的 CSL 归档/构建稳定性故障，完成双平台验收，再继续 04a 的布局与交互调优；04b 和主题工作暂缓。
+## M29　CSL 稳定性调查与全量验收
+
+- [x] 处理内置 CSL 语言归档解码错误（E0002），显式映射内置样式归档并单独验证全部三种内置样式与 63 个语言归档；完成 `unsafe` 审计、`cdb` 栈水位测量及 2,000+ 次 Windows/WSL 压测，达成 Windows 全量验收（80 Rust + 125 Python + 37 浏览器）与 WSL Linux Rust/CSL 验收（远端 Linux Python/Chromium CI 待推送触发）。见 [ADR 0043](../adr/0043-csl-locales.md)、[任务清单](../milestones/m29/TASKS.md)与[验收记录](../milestones/m29/REPORT.md)。
+
+下一阶段可继续 04a 的持续物理模拟与布局调优，或先规划待办 25（CLI 命令重构，参考待办 26 mdBook）；04b 和主题工作暂缓。

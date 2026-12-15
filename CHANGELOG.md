@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M29
+
+内置 CSL 语言归档解码失败统一返回 `E0002` 并阻止发布；内置样式归档（`gb-t-7714-2015-numeric`、`apa`、`ieee`）改为显式枚举映射并消除 `ieee` 的静默回退，补充独立样式与语言归档单测及多进程回归测试。完成 `0xC0000005` 稳定性排查与本机 Windows 全量验收及 WSL Linux Rust/CSL 验收，详情见 [M29 报告](docs/milestones/m29/REPORT.md)。
+
 ## Unreleased · M28
 
 图谱改用第一方 Canvas 渲染器，支持固定初始布局、节点拖动、空白平移、指针锚点缩放和双指缩放，保留筛选、邻居高亮、富文本预览、跳转和键盘列表。移除 Cytoscape 依赖与许可打包；持续物理模拟和布局参数调节留待后续。验收情况及既有 CSL 故障见 [M28 报告](docs/milestones/m28/REPORT.md)。

@@ -377,32 +377,71 @@ fn truncated_locale_rejects_the_entire_set() {
     assert!(decode_locales(&[first, &first[..first.len() / 2]]).is_err());
 }
 
+#[test]
+fn all_bundled_locales_decode_cleanly() {
+    let locales = decode_locales(archive::LOCALES).expect("all bundled locales should decode");
+    assert_eq!(locales.len(), archive::LOCALES.len());
+}
+
+#[test]
+fn bundled_styles_decode_as_independent_without_locales() {
+    let cases = [
+        (None, "china-national-standard-gb-t-7714-2015-numeric"),
+        (
+            Some("gb-t-7714-2015-numeric"),
+            "china-national-standard-gb-t-7714-2015-numeric",
+        ),
+        (Some("apa"), "apa"),
+        (Some("ieee"), "ieee"),
+    ];
+    for (configured, expected_id_suffix) in cases {
+        let archived = bundled_csl_style(configured).expect("bundled style should resolve");
+        match archived.get() {
+            Style::Independent(ind) => {
+                assert!(
+                    ind.info.id.ends_with(expected_id_suffix),
+                    "unexpected CSL id {} for {:?}",
+                    ind.info.id,
+                    configured
+                );
+            }
+            Style::Dependent(_) => panic!("bundled style {:?} must be independent", configured),
+        }
+    }
+    assert!(bundled_csl_style(Some("custom.csl")).is_none());
+}
+
+fn bundled_csl_style(configured: Option<&str>) -> Option<ArchivedStyle> {
+    match configured {
+        None | Some("gb-t-7714-2015-numeric") => Some(ArchivedStyle::Gb77142015Numeric),
+        Some("apa") => Some(ArchivedStyle::AmericanPsychologicalAssociation),
+        Some("ieee") => Some(ArchivedStyle::InstituteOfElectricalAndElectronicsEngineers),
+        Some(_) => None,
+    }
+}
+
 fn load_csl_style(
     project_root: &Path,
     canon_root: &Path,
     configured: Option<&str>,
 ) -> DiagResult<IndependentStyle> {
-    let style = match configured {
-        None | Some("gb-t-7714-2015-numeric") => ArchivedStyle::Gb77142015Numeric.get(),
-        Some("apa") => ArchivedStyle::AmericanPsychologicalAssociation.get(),
-        Some("ieee") => ArchivedStyle::by_name("ieee")
-            .unwrap_or(ArchivedStyle::Gb77142015Numeric)
-            .get(),
-        Some(rel_path) => {
-            let xml = read_safe_utf8(project_root, canon_root, rel_path)?;
-            Style::from_xml(&xml).map_err(|_| {
-                Box::new(Diagnostic::error(
-                    "E0002",
-                    tr!(
-                        format,
-                        "CSL 样式文件解析失败：{rel_path}",
-                        "Cannot parse CSL style file {rel_path}",
-                        "CSL スタイルファイル {rel_path} を解析できません"
-                    ),
-                    Some(SourceSpan::new(rel_path, 0, 0)),
-                ))
-            })?
-        }
+    let style = if let Some(archived) = bundled_csl_style(configured) {
+        archived.get()
+    } else {
+        let rel_path = configured.unwrap_or_default();
+        let xml = read_safe_utf8(project_root, canon_root, rel_path)?;
+        Style::from_xml(&xml).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0002",
+                tr!(
+                    format,
+                    "CSL 样式文件解析失败：{rel_path}",
+                    "Cannot parse CSL style file {rel_path}",
+                    "CSL スタイルファイル {rel_path} を解析できません"
+                ),
+                Some(SourceSpan::new(rel_path, 0, 0)),
+            ))
+        })?
     };
     match style {
         Style::Independent(ind) => Ok(ind),
