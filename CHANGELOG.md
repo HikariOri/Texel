@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M31
+
+新增 Callout 提示块双语法支持：兼容 Obsidian / GitHub 风格 `> [!type][+|-]` 引用块语法与可嵌套 Texel 自定义块的 `::: callout` 容器语法，内置 11 种语义类型与中/日/英默认标题，未知类型或非法折叠属性报 `E0103`。输出零 JS 原生 `<aside>` / `<details>` 语义 HTML、静态 SVG 图标与浅/深色主题变量，完整接入公式、静态数学预编译、交叉引用、文献、图谱与 `texel format`。详情见 [M31 报告](docs/milestones/m31/REPORT.md)。
+
 ## Unreleased · M30
 
 原生 Canvas 图谱升级为确定性 Barnes-Hut 四叉树斥力与视口裁剪，新增按度数缩放节点、拖动节点实时拉动邻居并自动阻尼休眠的持续物理模拟，以及侧边栏可折叠布局参数面板（中心引力、节点斥力、连接拉力、连接距离、箭头开关与一键重置），并完成 1,057 节点大规模全局图性能验收。详情见 [M30 报告](docs/milestones/m30/REPORT.md)。

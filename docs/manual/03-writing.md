@@ -85,6 +85,24 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 
 `title` 提供播放器名称，默认也用作图注。用 `caption` 单独设置图注，`width` 接受 1% 到 100% 的整数百分比，`align` 可选 `left`、`center` 或 `right`。视频参与图编号，附加 `numbered=false` 可关闭。保持块内为空。远程 URL、iframe 和自定义脚本均不支持。
 
+## Callout 提示块
+
+支持引用块与容器两种写法，均支持行内公式、交叉引用、文献、代码、嵌套及原生折叠（禁用 JS 仍可展开/收起）：
+
+```markdown
+> [!note]
+> 省略标题时按文档语言自动显示默认标题，支持公式 $a^2 + b^2 = c^2$。
+
+> [!tip]+ 默认展开的可折叠提示
+> 点击标题栏可收起；把 `+` 改为 `-` 表示默认收起。
+
+:::: callout {#cal-example type="warning" title="容器写法" fold="closed"}
+容器写法支持 `#id` 与嵌套定理、三线表或图组。
+::::
+```
+
+内置类型（大小写不敏感）：`note`、`tip`（`hint`）、`info`、`important`、`warning`（`caution`）、`danger`（`error`）、`question`（`faq`）、`abstract`（`summary`）、`success`（`check`）、`example`、`quote`。未知类型、缺少 `type` 或非法 `fold` 会报错 `E0103`。需要普通引用块且行首恰为字面 `[!note]` 时，写 `> \[!note]` 转义。
+
 ## 文献
 
 在 `texel.toml` 配置 `bibliography.sources` 后引用即可，全书默认生成 `references.html`。也可在某处放置一个空的 `::: bibliography` 块指定位置。未被引用的条目不输出。Texel 不联网获取 DOI。

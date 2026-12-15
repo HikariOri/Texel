@@ -91,3 +91,12 @@ columns 可整数 1–6 或 1–6 个正数 fr 权重；areas 可选，各行用
 `embed` 是保留容器。首版要求 `type="video"`、非空 `src` 且块内无正文。可选 `poster`、`title`、`caption`、ID、`numbered`、`width`、`align` 和图的关系属性。未知类型、非法属性或非空正文报 E0103。宽度接受 1% 至 100% 的整数百分比，对齐接受 left、center、right，非法布局报 E0701。播放器名称优先使用 title，图注优先使用 caption，缺省时取 title。共享图编号与引用规则，支持 `numbered=false`。
 
 路径相对于声明所在源文件，归一化后必须在项目内且与输出目录分离。拒绝远程 URL、绝对路径、符号链接及重解析点。视频仅允许 .mp4 与 .webm，封面遵守图片规则。路径、资源或文件头错误报 E0702。示例见[行波](../../tests/m27/fixture/notes/wave.md)。
+
+## Callout 提示块（M31）
+
+支持两种等价语法，统一降级为语义 IR `BlockKind::Callout`（见 [ADR 0045](../adr/0045-callout.md)）：
+
+1. **引用块语法**：首行形如 `> [!type][+|-] [可选行内标题]`。`+` 为默认展开的可折叠块，`-` 为默认收起的可折叠块，省略则不可折叠；省略标题时按文档语言自动显示本地化默认标题。支持行内公式、交叉引用、文献、代码、列表与嵌套 Callout；转义 `> \[!note]` 保持为普通引用块。
+2. **容器语法**：`callout` 为保留容器，接受属性 `id`、`type`（必填）、`title`（可选，支持行内格式与公式）、`fold`（可选：`none` / `open` / `closed`）及显式关系属性，可在块内嵌套 `::: theorem`、`::: table`、`::: figure-group` 等自定义块。
+
+内置 11 种类型（大小写不敏感）：`note`、`tip`（别名 `hint`）、`info`、`important`、`warning`（别名 `caution`）、`danger`（别名 `error`）、`question`（别名 `faq`）、`abstract`（别名 `summary`）、`success`（别名 `check`）、`example`、`quote`。未知类型、缺少 `type` 或非法 `fold` 值均报 `E0103`。Callout 默认不自动编号，容器写法带 `#id` 时可被 `@ref` 引用并进入符号表与知识图谱。

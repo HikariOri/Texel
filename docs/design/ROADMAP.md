@@ -107,4 +107,8 @@ M26 自定义样式及后续主题工作暂缓。
 
 - [x] 04a（完成）　升级第一方 Canvas 图谱为确定性 Barnes-Hut 四叉树（$O(N \log N)$）与视口裁剪，新增按度数节点缩放、拖动节点实时拉动邻居并阻尼休眠的持续物理模拟、可折叠布局力参数与箭头控制面板及一键重置，完成 1,057 节点大规模全局图性能与 Windows 全量 / WSL Linux Rust 验收。见 [ADR 0044](../adr/0044-graph-physics-controls.md)、[任务清单](../milestones/m30/TASKS.md)与[验收记录](../milestones/m30/REPORT.md)。
 
-下一阶段推进待办 28（Callout 语法与渲染）。待办 25（CLI 命令重构）延后至其他功能完善后再统一整理，避免中途新增命令造成返工；26（参考 mdBook）、04b、06/09/10 主题工作与 27（个人站点形态）按需排期。
+## M31　Callout 语法与渲染
+
+- [x] 28　同时支持 Obsidian / GitHub 风格引用块语法（`> [!type][+|-]`）与 `::: callout` 容器语法，统一降级至强类型 `BlockKind::Callout`，内置 11 种语义类型与三语默认标题，未知类型与非法属性报 `E0103`；零 JS 原生 `<aside>` / `<details>` 渲染、内联 SVG 图标与明暗主题适配。见 [ADR 0045](../adr/0045-callout.md)、[任务清单](../milestones/m31/TASKS.md)与[验收记录](../milestones/m31/REPORT.md)。
+
+下一阶段可推进待办 26（参考 mdBook 架构与实践）、04b（丰富图谱节点内容）、06/09/10（自定义样式与主题）或 27（强化个人网站形态）；待办 25（CLI 命令重构）延后至其他功能完善后再统一整理。

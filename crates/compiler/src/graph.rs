@@ -501,6 +501,18 @@ impl GraphWalker<'_> {
                 BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
                     self.walk_blocks(children, block_owner);
                 }
+                BlockKind::Callout {
+                    title, children, ..
+                } => {
+                    let title_snip =
+                        truncate_chars(&normalize_whitespace(&self.text.inlines(title)), 140);
+                    self.walk_inlines(
+                        title,
+                        block_owner,
+                        (!title_snip.is_empty()).then_some(title_snip.as_str()),
+                    );
+                    self.walk_blocks(children, block_owner);
+                }
                 BlockKind::Equation { .. }
                 | BlockKind::Code { .. }
                 | BlockKind::Output { .. }
@@ -1162,6 +1174,20 @@ impl ReaderText<'_> {
                 .join(" "),
             BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
                 self.blocks(children)
+            }
+            BlockKind::Callout {
+                title, children, ..
+            } => {
+                let mut parts = Vec::new();
+                let t = self.inlines(title);
+                if !t.is_empty() {
+                    parts.push(t);
+                }
+                let body = self.blocks(children);
+                if !body.is_empty() {
+                    parts.push(body);
+                }
+                parts.join(" ")
             }
             BlockKind::Bibliography | BlockKind::ThematicBreak => String::new(),
         }

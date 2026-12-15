@@ -597,6 +597,27 @@ fn collect_section_cites(
                     diagnostics,
                 );
             }
+            BlockKind::Callout {
+                title, children, ..
+            } => {
+                collect_inline_cites(
+                    scope_key,
+                    section_id,
+                    title,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+                collect_section_cites(
+                    scope_key,
+                    section_id,
+                    children,
+                    explicit_bibs,
+                    cite_ordinal,
+                    occurrences,
+                    diagnostics,
+                );
+            }
             BlockKind::Equation { .. }
             | BlockKind::Code { .. }
             | BlockKind::Output { .. }

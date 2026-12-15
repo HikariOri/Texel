@@ -277,3 +277,70 @@ fn parses_custom_environments_and_validates_typed_required_attributes() {
     let bad_res = parse_with_envs(&bad_type, &envs);
     assert!(bad_res.diagnostics.iter().any(|d| d.code == "E0103"));
 }
+
+#[test]
+fn parses_blockquote_and_container_callouts_and_rejects_unknown_kinds() {
+    let md = "\
+> [!NOTE]
+> 默认标题。
+
+> [!hint]+ 含公式 $x^2$
+> 展开正文。
+>
+> > [!caution]- 内层折叠
+> > 警告正文。
+
+> \\[!note] 转义字面量
+
+::: callout {#cal-1 type=\"error\" title=\"危险操作\" fold=\"closed\"}
+容器正文。
+:::
+";
+    let src = SourceFile::new("notes/callout.md", md.into());
+    let res = parse(&src);
+    assert!(res.diagnostics.is_empty(), "{:?}", res.diagnostics);
+    assert_eq!(res.ast.blocks.len(), 4);
+
+    assert!(matches!(
+        &res.ast.blocks[0].value,
+        Block::Callout {
+            callout_kind: CalloutKind::Note,
+            title,
+            fold: CalloutFold::None,
+            children,
+        } if title.is_empty() && children.len() == 1
+    ));
+
+    let Block::Callout {
+        callout_kind: CalloutKind::Tip,
+        title,
+        fold: CalloutFold::Open,
+        children,
+    } = &res.ast.blocks[1].value
+    else {
+        panic!("expected outer tip callout, got {:?}", res.ast.blocks[1]);
+    };
+    assert!(
+        title
+            .iter()
+            .any(|i| matches!(&i.value, InlineKind::Math { tex } if tex == "x^2"))
+    );
+    assert!(matches!(
+        &children[1].value,
+        Block::Callout {
+            callout_kind: CalloutKind::Warning,
+            fold: CalloutFold::Closed,
+            ..
+        }
+    ));
+
+    assert!(matches!(&res.ast.blocks[2].value, Block::Quote { .. }));
+    assert!(matches!(
+        &res.ast.blocks[3].value,
+        Block::Container { env, .. } if env == "callout"
+    ));
+
+    let bad = SourceFile::new("notes/bad.md", "> [!todo] 不支持\n> 正文。\n".into());
+    let bad_res = parse(&bad);
+    assert!(bad_res.diagnostics.iter().any(|d| d.code == "E0103"));
+}

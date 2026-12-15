@@ -70,6 +70,28 @@ const THEME_CSS: &str = r#":root {
   --tx-rel-references-bg: rgba(29, 78, 216, 0.1);
   --tx-rel-related: #475569;
   --tx-rel-related-bg: rgba(71, 85, 105, 0.1);
+  --tx-callout-note: #1d4ed8;
+  --tx-callout-note-bg: rgba(29, 78, 216, 0.06);
+  --tx-callout-tip: #047857;
+  --tx-callout-tip-bg: rgba(4, 120, 87, 0.065);
+  --tx-callout-info: #0369a1;
+  --tx-callout-info-bg: rgba(3, 105, 161, 0.06);
+  --tx-callout-important: #7c3aed;
+  --tx-callout-important-bg: rgba(124, 58, 237, 0.065);
+  --tx-callout-warning: #b45309;
+  --tx-callout-warning-bg: rgba(180, 83, 9, 0.07);
+  --tx-callout-danger: #be123c;
+  --tx-callout-danger-bg: rgba(190, 18, 60, 0.07);
+  --tx-callout-question: #a16207;
+  --tx-callout-question-bg: rgba(161, 98, 7, 0.065);
+  --tx-callout-abstract: #0f766e;
+  --tx-callout-abstract-bg: rgba(15, 118, 110, 0.065);
+  --tx-callout-success: #15803d;
+  --tx-callout-success-bg: rgba(21, 128, 61, 0.065);
+  --tx-callout-example: #6d28d9;
+  --tx-callout-example-bg: rgba(109, 40, 217, 0.06);
+  --tx-callout-quote: #475569;
+  --tx-callout-quote-bg: rgba(71, 85, 105, 0.06);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
@@ -132,6 +154,28 @@ const THEME_CSS: &str = r#":root {
   --tx-rel-references-bg: rgba(96, 165, 250, 0.16);
   --tx-rel-related: #94a3b8;
   --tx-rel-related-bg: rgba(148, 163, 184, 0.16);
+  --tx-callout-note: #60a5fa;
+  --tx-callout-note-bg: rgba(96, 165, 250, 0.1);
+  --tx-callout-tip: #34d399;
+  --tx-callout-tip-bg: rgba(52, 211, 153, 0.1);
+  --tx-callout-info: #38bdf8;
+  --tx-callout-info-bg: rgba(56, 189, 248, 0.1);
+  --tx-callout-important: #a78bfa;
+  --tx-callout-important-bg: rgba(167, 139, 250, 0.11);
+  --tx-callout-warning: #fbbf24;
+  --tx-callout-warning-bg: rgba(251, 191, 36, 0.1);
+  --tx-callout-danger: #fb7185;
+  --tx-callout-danger-bg: rgba(251, 113, 133, 0.11);
+  --tx-callout-question: #facc15;
+  --tx-callout-question-bg: rgba(250, 204, 21, 0.1);
+  --tx-callout-abstract: #2dd4bf;
+  --tx-callout-abstract-bg: rgba(45, 212, 191, 0.1);
+  --tx-callout-success: #4ade80;
+  --tx-callout-success-bg: rgba(74, 222, 128, 0.1);
+  --tx-callout-example: #c084fc;
+  --tx-callout-example-bg: rgba(192, 132, 252, 0.1);
+  --tx-callout-quote: #94a3b8;
+  --tx-callout-quote-bg: rgba(148, 163, 184, 0.1);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -183,6 +227,28 @@ const THEME_CSS: &str = r#":root {
     --tx-rel-references-bg: rgba(96, 165, 250, 0.16);
     --tx-rel-related: #94a3b8;
     --tx-rel-related-bg: rgba(148, 163, 184, 0.16);
+    --tx-callout-note: #60a5fa;
+    --tx-callout-note-bg: rgba(96, 165, 250, 0.1);
+    --tx-callout-tip: #34d399;
+    --tx-callout-tip-bg: rgba(52, 211, 153, 0.1);
+    --tx-callout-info: #38bdf8;
+    --tx-callout-info-bg: rgba(56, 189, 248, 0.1);
+    --tx-callout-important: #a78bfa;
+    --tx-callout-important-bg: rgba(167, 139, 250, 0.11);
+    --tx-callout-warning: #fbbf24;
+    --tx-callout-warning-bg: rgba(251, 191, 36, 0.1);
+    --tx-callout-danger: #fb7185;
+    --tx-callout-danger-bg: rgba(251, 113, 133, 0.11);
+    --tx-callout-question: #facc15;
+    --tx-callout-question-bg: rgba(250, 204, 21, 0.1);
+    --tx-callout-abstract: #2dd4bf;
+    --tx-callout-abstract-bg: rgba(45, 212, 191, 0.1);
+    --tx-callout-success: #4ade80;
+    --tx-callout-success-bg: rgba(74, 222, 128, 0.1);
+    --tx-callout-example: #c084fc;
+    --tx-callout-example-bg: rgba(192, 132, 252, 0.1);
+    --tx-callout-quote: #94a3b8;
+    --tx-callout-quote-bg: rgba(148, 163, 184, 0.1);
   }
 }
 .tx-theme-toggle {
@@ -382,6 +448,74 @@ main.tx-graph-main {
 .tx-ref:hover, .tx-cite:hover {
   border-bottom-style: solid;
 }
+.tx-callout {
+  --tx-callout-color: var(--tx-callout-note);
+  --tx-callout-bg: var(--tx-callout-note-bg);
+  margin: 1.15rem 0;
+  border-left: 4px solid var(--tx-callout-color);
+  border-radius: 6px;
+  background: var(--tx-callout-bg);
+  padding: 0.75rem 1rem;
+}
+.tx-callout-note { --tx-callout-color: var(--tx-callout-note); --tx-callout-bg: var(--tx-callout-note-bg); }
+.tx-callout-tip { --tx-callout-color: var(--tx-callout-tip); --tx-callout-bg: var(--tx-callout-tip-bg); }
+.tx-callout-info { --tx-callout-color: var(--tx-callout-info); --tx-callout-bg: var(--tx-callout-info-bg); }
+.tx-callout-important { --tx-callout-color: var(--tx-callout-important); --tx-callout-bg: var(--tx-callout-important-bg); }
+.tx-callout-warning { --tx-callout-color: var(--tx-callout-warning); --tx-callout-bg: var(--tx-callout-warning-bg); }
+.tx-callout-danger { --tx-callout-color: var(--tx-callout-danger); --tx-callout-bg: var(--tx-callout-danger-bg); }
+.tx-callout-question { --tx-callout-color: var(--tx-callout-question); --tx-callout-bg: var(--tx-callout-question-bg); }
+.tx-callout-abstract { --tx-callout-color: var(--tx-callout-abstract); --tx-callout-bg: var(--tx-callout-abstract-bg); }
+.tx-callout-success { --tx-callout-color: var(--tx-callout-success); --tx-callout-bg: var(--tx-callout-success-bg); }
+.tx-callout-example { --tx-callout-color: var(--tx-callout-example); --tx-callout-bg: var(--tx-callout-example-bg); }
+.tx-callout-quote { --tx-callout-color: var(--tx-callout-quote); --tx-callout-bg: var(--tx-callout-quote-bg); }
+.tx-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  color: var(--tx-callout-color);
+  line-height: 1.45;
+  list-style: none;
+}
+.tx-callout-title::-webkit-details-marker { display: none; }
+details.tx-callout > summary.tx-callout-title {
+  cursor: pointer;
+  border-radius: 4px;
+}
+details.tx-callout > summary.tx-callout-title:focus-visible {
+  outline: 2px solid var(--tx-callout-color);
+  outline-offset: 2px;
+}
+.tx-callout-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.tx-callout-title-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tx-callout-fold-indicator {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+details.tx-callout[open] > summary .tx-callout-fold-indicator {
+  transform: rotate(45deg);
+}
+.tx-callout-body {
+  margin-top: 0.5rem;
+  color: var(--tx-fg);
+}
+.tx-callout-body > :first-child { margin-top: 0; }
+.tx-callout-body > :last-child { margin-bottom: 0; }
+.tx-callout-body .tx-callout { margin: 0.75rem 0; }
 .tx-backlinks {
   margin-top: 2.25rem;
   padding: 1rem 1.15rem;

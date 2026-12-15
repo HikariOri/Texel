@@ -310,6 +310,7 @@ impl<'a> LowerCtx<'a> {
             } => match env.as_str() {
                 "table" => self.lower_named_table(&node.span, attrs, children),
                 "embed" => self.lower_embed(&node.span, attrs, children),
+                "callout" => self.lower_callout(&node.span, attrs, children),
                 "figure-group" => self.lower_figure_group(&node.span, attrs, children),
                 "bibliography" => self.lower_bibliography(&node.span, children),
                 _ => {
@@ -426,6 +427,42 @@ impl<'a> LowerCtx<'a> {
                     value: BlockKind::Quote { children: lowered },
                 })
             }
+            Block::Callout {
+                callout_kind,
+                title,
+                fold,
+                children,
+            } => {
+                let key = self.next_key();
+                let lowered_title = self.lower_inlines(title);
+                let title_plain = if lowered_title.is_empty() {
+                    Some(
+                        callout_kind
+                            .default_label(&self.config.project.language)
+                            .to_owned(),
+                    )
+                } else {
+                    Some(plain_inline_text(&lowered_title))
+                };
+                let lowered = self.lower_blocks(children);
+                Some(BlockIr {
+                    meta: Meta {
+                        key,
+                        id: None,
+                        span: node.span.clone(),
+                        title: title_plain,
+                        numbered: false,
+                        relations: Vec::new(),
+                        custom_attrs: BTreeMap::new(),
+                    },
+                    value: BlockKind::Callout {
+                        callout_kind: *callout_kind,
+                        title: lowered_title,
+                        fold: *fold,
+                        children: lowered,
+                    },
+                })
+            }
             Block::Footnote { name, children } => {
                 let key = self.next_key();
                 let lowered = self.lower_blocks(children);
@@ -518,6 +555,121 @@ impl<'a> LowerCtx<'a> {
                 align: align.clone(),
                 header,
                 rows,
+            },
+        })
+    }
+
+    fn lower_callout(
+        &mut self,
+        span: &SourceSpan,
+        attrs: &[Attr],
+        children: &[AstNode],
+    ) -> Option<BlockIr> {
+        let Some((raw_type, type_span)) = extract_string_attr(attrs, "type") else {
+            let mut diag = Diagnostic::error(
+                "E0103",
+                tr!(
+                    "::: callout 必须指定 type 属性",
+                    "::: callout requires a type attribute",
+                    "::: callout には type 属性が必要です"
+                ),
+                Some(span.clone()),
+            );
+            diag.hint = Some(tr!(
+                format,
+                "支持的 Callout 类型：{}",
+                "Supported callout types: {}",
+                "対応している Callout 種別：{}",
+                CalloutKind::VALID_NAMES
+            ));
+            self.diagnostics.push(diag);
+            return None;
+        };
+        let Some(callout_kind) = CalloutKind::parse(&raw_type) else {
+            let mut diag = Diagnostic::error(
+                "E0103",
+                tr!(
+                    format,
+                    "未知的 Callout 类型：{raw_type}",
+                    "Unknown callout type: {raw_type}",
+                    "未知の Callout 種別です：{raw_type}"
+                ),
+                Some(type_span),
+            );
+            diag.hint = Some(tr!(
+                format,
+                "支持的 Callout 类型：{}",
+                "Supported callout types: {}",
+                "対応している Callout 種別：{}",
+                CalloutKind::VALID_NAMES
+            ));
+            self.diagnostics.push(diag);
+            return None;
+        };
+        let fold = match extract_string_attr(attrs, "fold") {
+            None => CalloutFold::None,
+            Some((raw_fold, fold_span)) => match raw_fold.trim().to_ascii_lowercase().as_str() {
+                "none" => CalloutFold::None,
+                "open" => CalloutFold::Open,
+                "closed" => CalloutFold::Closed,
+                _ => {
+                    let mut diag = Diagnostic::error(
+                        "E0103",
+                        tr!(
+                            format,
+                            "无效的 Callout 折叠属性 fold=\"{raw_fold}\"",
+                            "Invalid callout fold value \"{raw_fold}\"",
+                            "無効な Callout 折りたたみ設定 fold=\"{raw_fold}\" です"
+                        ),
+                        Some(fold_span),
+                    );
+                    diag.hint = Some(
+                        tr!(
+                            "可选值：none、open 或 closed",
+                            "Allowed values: none, open, or closed",
+                            "指定できる値：none、open、closed"
+                        )
+                        .to_owned(),
+                    );
+                    self.diagnostics.push(diag);
+                    return None;
+                }
+            },
+        };
+        let id = extract_id(attrs);
+        let relations = extract_relations(attrs);
+        let (title_inlines, title_plain) = match extract_string_attr(attrs, "title") {
+            Some((raw, tspan)) => {
+                let inlines = self.parse_caption_inlines(&raw, &tspan);
+                let plain = plain_inline_text(&inlines);
+                (inlines, Some(plain))
+            }
+            None => (
+                Vec::new(),
+                Some(
+                    callout_kind
+                        .default_label(&self.config.project.language)
+                        .to_owned(),
+                ),
+            ),
+        };
+        let key = self.next_key();
+        let lowered = self.lower_blocks(children);
+        Some(BlockIr {
+            meta: Meta {
+                key,
+                id: id.map(|(v, _)| v),
+                span: span.clone(),
+                title: title_plain,
+                numbered: false,
+                relations,
+                custom_attrs: BTreeMap::new(),
+            },
+            value: BlockKind::Callout {
+                callout_kind,
+                title: title_inlines,
+                fold,
+                children: lowered,
             },
         })
     }

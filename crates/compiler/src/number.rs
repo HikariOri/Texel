@@ -175,7 +175,9 @@ impl NumberState {
                         self.visit_blocks(item, ctx, sub);
                     }
                 }
-                BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+                BlockKind::Quote { children }
+                | BlockKind::Footnote { children, .. }
+                | BlockKind::Callout { children, .. } => {
                     self.visit_blocks(children, ctx, sub);
                 }
                 BlockKind::Paragraph { .. }

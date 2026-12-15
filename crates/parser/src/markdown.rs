@@ -703,10 +703,9 @@ impl Builder<'_> {
                 });
             }
             BlockFrame::BlockQuote { start, children } => {
-                self.push_block(AstNode {
-                    span: self.span(start..end),
-                    value: Block::Quote { children },
-                });
+                let span = self.span(start..end);
+                let value = self.finish_blockquote(children);
+                self.push_block(AstNode { span, value });
             }
             BlockFrame::List {
                 start,
@@ -782,6 +781,176 @@ impl Builder<'_> {
                     value: Block::Footnote { name, children },
                 });
             }
+        }
+    }
+
+    fn finish_blockquote(&mut self, mut children: Vec<AstNode>) -> Block {
+        let Some(first_para) = children.first() else {
+            return Block::Quote { children };
+        };
+        let Block::Paragraph { children: inlines } = &first_para.value else {
+            return Block::Quote { children };
+        };
+        let Some(first_inline) = inlines.first() else {
+            return Block::Quote { children };
+        };
+        let InlineKind::Text { text } = &first_inline.value else {
+            return Block::Quote { children };
+        };
+        // Respect escaped `\[!note]`: raw source at span.start must begin with "[!"
+        // and not be preceded by an odd number of backslashes.
+        let raw_head = self
+            .source
+            .text
+            .get(first_inline.span.start..)
+            .unwrap_or("");
+        let mut slashes = 0usize;
+        let mut pos = first_inline.span.start;
+        while pos > 0 && self.source.text.as_bytes()[pos - 1] == b'\\' {
+            slashes += 1;
+            pos -= 1;
+        }
+        if slashes % 2 == 1 || !raw_head.starts_with("[!") || !text.starts_with("[!") {
+            return Block::Quote { children };
+        }
+        let first_line = text.split('\n').next().unwrap_or(text.as_str());
+        let Some(close_idx) = first_line.find(']') else {
+            return Block::Quote { children };
+        };
+        let raw_kind = &first_line[2..close_idx];
+        if raw_kind.is_empty()
+            || !raw_kind
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Block::Quote { children };
+        }
+        let after_bracket = &first_line[close_idx + 1..];
+        let (fold, after_marker_offset) = if after_bracket.starts_with('+') {
+            (CalloutFold::Open, close_idx + 2)
+        } else if after_bracket.starts_with('-') {
+            (CalloutFold::Closed, close_idx + 2)
+        } else {
+            (CalloutFold::None, close_idx + 1)
+        };
+        let rest_of_text = &text[after_marker_offset..];
+        let boundary_ok = if rest_of_text.is_empty() {
+            inlines.len() == 1
+                || matches!(
+                    inlines.get(1).map(|i| &i.value),
+                    Some(InlineKind::SoftBreak | InlineKind::HardBreak)
+                )
+        } else {
+            rest_of_text.chars().next().is_some_and(char::is_whitespace)
+        };
+        if !boundary_ok {
+            return Block::Quote { children };
+        }
+
+        let marker_span = SourceSpan::new(
+            &self.source.id,
+            first_inline.span.start,
+            (first_inline.span.start + after_marker_offset).min(first_inline.span.end),
+        );
+        let Some(callout_kind) = CalloutKind::parse(raw_kind) else {
+            let mut diag = Diagnostic::error(
+                "E0103",
+                tr!(
+                    format,
+                    "未知的 Callout 类型：{raw_kind}",
+                    "Unknown callout type: {raw_kind}",
+                    "未知の Callout 種別です：{raw_kind}"
+                ),
+                Some(marker_span),
+            );
+            diag.hint = Some(tr!(
+                format,
+                "支持的 Callout 类型：{}",
+                "Supported callout types: {}",
+                "対応している Callout 種別：{}",
+                CalloutKind::VALID_NAMES
+            ));
+            self.diagnostics.push(diag);
+            return Block::Quote { children };
+        };
+
+        let trimmed_owned = rest_of_text.trim_start_matches([' ', '\t']).to_owned();
+        let leading_ws = rest_of_text.len() - trimmed_owned.len();
+
+        let para_node = children.remove(0);
+        let para_span_end = para_node.span.end;
+        let Block::Paragraph {
+            children: mut mut_inlines,
+        } = para_node.value
+        else {
+            unreachable!()
+        };
+        let first_span = mut_inlines[0].span.clone();
+        if trimmed_owned.is_empty() {
+            mut_inlines.remove(0);
+        } else {
+            let new_start =
+                (first_span.start + after_marker_offset + leading_ws).min(first_span.end);
+            mut_inlines[0] = Inline {
+                span: SourceSpan::new(&self.source.id, new_start, first_span.end),
+                value: InlineKind::Text {
+                    text: trimmed_owned,
+                },
+            };
+        }
+
+        let mut title = Vec::new();
+        let mut body_inlines = Vec::new();
+        let mut split_found = false;
+        for inline in mut_inlines {
+            if !split_found && matches!(inline.value, InlineKind::SoftBreak | InlineKind::HardBreak)
+            {
+                split_found = true;
+                continue;
+            }
+            if split_found {
+                body_inlines.push(inline);
+            } else {
+                title.push(inline);
+            }
+        }
+        if let Some(last) = title.last_mut()
+            && let InlineKind::Text { text } = &mut last.value
+        {
+            let trimmed_end = text.trim_end_matches([' ', '\t']);
+            if trimmed_end.len() != text.len() {
+                *text = trimmed_end.to_owned();
+            }
+        }
+        if matches!(
+            title.last().map(|i| &i.value),
+            Some(InlineKind::Text { text }) if text.is_empty()
+        ) {
+            title.pop();
+        }
+
+        if !body_inlines.is_empty() {
+            let body_start = body_inlines[0].span.start;
+            let body_end = body_inlines
+                .last()
+                .map(|i| i.span.end)
+                .unwrap_or(para_span_end);
+            children.insert(
+                0,
+                AstNode {
+                    span: SourceSpan::new(&self.source.id, body_start, body_end),
+                    value: Block::Paragraph {
+                        children: body_inlines,
+                    },
+                },
+            );
+        }
+
+        Block::Callout {
+            callout_kind,
+            title,
+            fold,
+            children,
         }
     }
 }

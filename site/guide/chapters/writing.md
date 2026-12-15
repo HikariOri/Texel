@@ -119,3 +119,21 @@ Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线�
 
 - 图片路径必须位于项目目录内，允许 `png`、`jpg`、`jpeg`、`webp`、`svg`、`gif`；所有 SVG 均会经过严格净化，剔除脚本与非法实体声明。
 - 标题禁止跳级。v2 书籍的章文件以与清单章名一致的 H1 开头，H2 开启各节；独立的节文件以 H2 开头。标题行尾可附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。
+
+## Callout 提示块 {#sec-callouts}
+
+Texel 同时支持 Obsidian / GitHub 风格的引用块语法（`> [!type][+|-]`）与可嵌套 Texel 自定义块的 `::: callout` 容器语法，禁用 JavaScript 仍可原生折叠与阅读：
+
+```markdown
+> [!tip]+ 默认展开的可折叠提示
+> 正文支持公式 $e^{i\pi}+1=0$、代码、交叉引用与嵌套 Callout；将 `+` 改为 `-` 默认收起。
+
+:::: callout {#cal-demo type="warning" title="容器写法" fold="closed"}
+容器写法支持 `#id` 与在内部嵌套定理、三线表或图组。
+::::
+```
+
+> [!tip]+ 实际效果预览
+> 这是一个默认展开的 Callout，标题与正文均支持行内公式 $e^{i\pi}+1=0$ 与浅色 / 深色主题自动适配。
+
+内置 11 种语义类型（大小写不敏感）：`note`、`tip`（`hint`）、`info`、`important`、`warning`（`caution`）、`danger`（`error`）、`question`（`faq`）、`abstract`（`summary`）、`success`（`check`）、`example`、`quote`。未知类型、缺少 `type` 或非法 `fold` 均报 `E0103`；若需字面 `[!note]` 引用块可写 `> \[!note]` 转义。

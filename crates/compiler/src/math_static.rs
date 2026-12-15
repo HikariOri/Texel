@@ -520,6 +520,12 @@ fn collect_blocks(blocks: &[BlockIr], out: &mut BTreeMap<String, MathOccurrence>
             BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
                 collect_blocks(children, out);
             }
+            BlockKind::Callout {
+                title, children, ..
+            } => {
+                collect_inlines(title, out);
+                collect_blocks(children, out);
+            }
             BlockKind::Code { .. }
             | BlockKind::Output { .. }
             | BlockKind::Bibliography

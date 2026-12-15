@@ -81,5 +81,20 @@ Place the three images beside the source or adjust the paths. Standalone images 
 
 Register BibTeX files under `bibliography.sources` and cite with `[@rudin1976, pp. 8-10; @lang2002]`. Citation keys have their own namespace. Only cited entries appear. Use an empty `::: bibliography` block to choose placement or open `references.html`. Texel does not fetch DOI data.
 
+## Callouts
+
+Write callouts with blockquote markers (`> [!type]`, optional `+` to start expanded or `-` to start collapsed, and an optional inline title) or with a `::: callout` container when you need `#id` anchors or nested Texel blocks such as theorems or tables:
+
+```markdown
+> [!tip]+ Collapsible tip with $e^{i\pi}+1=0$
+> Body text supports math, code, cross-references, citations, and nested callouts.
+
+:::: callout {#cal-note type="warning" title="Common pitfall" fold="closed"}
+Container callouts support `fold="none" | "open" | "closed"` and nested blocks.
+::::
+```
+
+Built-in types (case-insensitive): `note`, `tip` (`hint`), `info`, `important`, `warning` (`caution`), `danger` (`error`), `question` (`faq`), `abstract` (`summary`), `success` (`check`), `example`, and `quote`. Unknown types, missing `type`, or invalid `fold` values fail compilation with `E0103`. Escape literal markers with `> \[!note]`.
+
 ::: embed {#fig-wave type="video" src="../../assets/wave.webm" poster="../../assets/cover.png" title="Traveling sine wave" width="80%"}
 :::

@@ -1566,6 +1566,27 @@ fn render_block_collect(
             }
             w.raw("</blockquote>\n");
         }
+        BlockKind::Callout {
+            callout_kind,
+            title,
+            fold,
+            children,
+        } => {
+            write_callout_open(w, None, *callout_kind, title, *fold, ctx);
+            let mut body_w = HtmlWriter::new();
+            for child in children {
+                render_block_collect(&mut body_w, child, ctx, previews);
+            }
+            let body_html = body_w.finish();
+            w.raw(&body_html);
+            write_callout_close(w, *fold);
+            previews
+                .by_span
+                .push((block.meta.span.clone(), body_html.clone()));
+            if let Some(id) = &block.meta.id {
+                previews.by_id.insert(id.clone(), body_html);
+            }
+        }
         BlockKind::Footnote { name, children } => {
             w.raw("<aside class=\"tx-footnote\" data-footnote=\"");
             w.attr_val(name);
@@ -2036,6 +2057,25 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             }
             w.raw("</blockquote>\n");
         }
+        BlockKind::Callout {
+            callout_kind,
+            title,
+            fold,
+            children,
+        } => {
+            write_callout_open(
+                w,
+                block.meta.id.as_deref(),
+                *callout_kind,
+                title,
+                *fold,
+                ctx,
+            );
+            for child in children {
+                render_block(w, child, ctx);
+            }
+            write_callout_close(w, *fold);
+        }
         BlockKind::Footnote { name, children } => {
             w.raw("<aside class=\"tx-footnote\" id=\"fn-");
             w.attr_val(name);
@@ -2047,6 +2087,103 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
         }
         BlockKind::ThematicBreak => {
             w.raw("<hr>\n");
+        }
+    }
+}
+
+fn write_callout_open(
+    w: &mut HtmlWriter,
+    id: Option<&str>,
+    kind: CalloutKind,
+    title: &[Inline],
+    fold: CalloutFold,
+    ctx: &mut RenderCtx<'_>,
+) {
+    let kind_str = kind.as_str();
+    let collapsible = !matches!(fold, CalloutFold::None);
+    if collapsible {
+        w.raw("<details");
+    } else {
+        w.raw("<aside");
+    }
+    if let Some(id) = id {
+        w.raw(" id=\"");
+        w.attr_val(id);
+        w.raw("\"");
+    }
+    w.raw(" class=\"tx-callout tx-callout-");
+    w.attr_val(kind_str);
+    w.raw("\" data-callout=\"");
+    w.attr_val(kind_str);
+    w.raw("\"");
+    if matches!(fold, CalloutFold::Open) {
+        w.raw(" open");
+    }
+    w.raw(">\n");
+    if collapsible {
+        w.raw("<summary class=\"tx-callout-title\">");
+    } else {
+        w.raw("<div class=\"tx-callout-title\">");
+    }
+    w.raw("<span class=\"tx-callout-icon\" aria-hidden=\"true\">");
+    w.raw(callout_icon_svg(kind));
+    w.raw("</span><span class=\"tx-callout-title-text\">");
+    if title.is_empty() {
+        w.text(kind.default_label(&ctx.config.project.language));
+    } else {
+        render_inlines(w, title, ctx);
+    }
+    w.raw("</span>");
+    if collapsible {
+        w.raw("<span class=\"tx-callout-fold-indicator\" aria-hidden=\"true\"></span></summary>\n");
+    } else {
+        w.raw("</div>\n");
+    }
+    w.raw("<div class=\"tx-callout-body\">\n");
+}
+
+fn write_callout_close(w: &mut HtmlWriter, fold: CalloutFold) {
+    if matches!(fold, CalloutFold::None) {
+        w.raw("</div>\n</aside>\n");
+    } else {
+        w.raw("</div>\n</details>\n");
+    }
+}
+
+fn callout_icon_svg(kind: CalloutKind) -> &'static str {
+    match kind {
+        CalloutKind::Note => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5l2 2L6 12H4v-2l7.5-7.5z"/><path d="M3 13.5h10"/></svg>"#
+        }
+        CalloutKind::Tip => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2a4 4 0 0 0-2.2 7.3c.4.3.7.8.7 1.3V11h3v-.4c0-.5.3-1 .7-1.3A4 4 0 0 0 8 2z"/><path d="M6.2 13.5h3.6"/></svg>"#
+        }
+        CalloutKind::Info => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v4"/><path d="M8 4.8h.01"/></svg>"#
+        }
+        CalloutKind::Important => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l5.5 3.2v5.6L8 14 2.5 10.8V5.2L8 2z"/><path d="M8 5.5v3.2"/><path d="M8 11h.01"/></svg>"#
+        }
+        CalloutKind::Warning => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2L14 13H2L8 2.2z"/><path d="M8 6.2v3.2"/><path d="M8 11.4h.01"/></svg>"#
+        }
+        CalloutKind::Danger => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5.2,2 10.8,2 14,5.2 14,10.8 10.8,14 5.2,14 2,10.8 2,5.2"/><path d="M8 5.2v3.4"/><path d="M8 11.1h.01"/></svg>"#
+        }
+        CalloutKind::Question => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 0 1 3.6.6c0 1.2-1.8 1.4-1.8 2.5"/><path d="M8 11.6h.01"/></svg>"#
+        }
+        CalloutKind::Abstract => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.2" width="10" height="11.6" rx="1.4"/><path d="M5.5 5.5h5"/><path d="M5.5 8h5"/><path d="M5.5 10.5h3.2"/></svg>"#
+        }
+        CalloutKind::Success => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/></svg>"#
+        }
+        CalloutKind::Example => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10"/><path d="M3 8h10"/><path d="M3 12h6.5"/></svg>"#
+        }
+        CalloutKind::Quote => {
+            r#"<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5h3V6.5h-2.5c0-1.4.8-2.4 2-3"/><path d="M9.5 9.5h3V6.5H10c0-1.4.8-2.4 2-3"/></svg>"#
         }
     }
 }

@@ -80,3 +80,18 @@ Markdown ファイルからの相対パスで、プロジェクト内の MP4 ま
 画像は原稿と同じ階層に置くか、パスを調整します。単独の画像と GFM 表は自動採番されます。表内の数式では `\vert` を使います。PNG、JPEG、WebP、GIF、安全処理した SVG に対応します。`columns` は 1～6 または比率です。任意の `areas` は長方形、`gap` は 0～64px とします。狭い画面では縦に並びます。子図は 2.3(a) のように図群の番号を引き継ぎます。
 
 `bibliography.sources` に BibTeX ファイルを登録し、`[@rudin1976, pp. 8-10; @lang2002]` と引用します。文献キーは本文の ID と別に管理されます。引用された項目だけが掲載されます。空の `::: bibliography` ブロックで掲載位置を指定するか、`references.html` を開きます。DOI の取得は行いません。
+
+## Callout ブロック
+
+引用ブロック記法（`> [!type]`、任意の `+` 展開 / `-` 折りたたみ、任意のインライン見出し）または `#id` や定理・表などの入れ子に使える `::: callout` コンテナ記法の両方に対応します。
+
+```markdown
+> [!tip]+ 数式入り見出し $e^{i\pi}+1=0$
+> 本文では数式、コード、相互参照、文献引用、入れ子 Callout が使えます。
+
+:::: callout {#cal-note type="warning" title="注意点" fold="closed"}
+コンテナ記法では `fold="none" | "open" | "closed"` とカスタムブロックの入れ子に対応します。
+::::
+```
+
+組み込み種別（大文字・小文字を区別しません）：`note`、`tip`（`hint`）、`info`、`important`、`warning`（`caution`）、`danger`（`error`）、`question`（`faq`）、`abstract`（`summary`）、`success`（`check`）、`example`、`quote`。未知の種別、`type` の欠落、不正な `fold` 値は `E0103` でビルドを停止します。リテラルとして `[!note]` を書く場合は `> \[!note]` とエスケープします。

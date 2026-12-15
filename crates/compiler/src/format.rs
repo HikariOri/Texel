@@ -195,3 +195,14 @@ impl Spacing<'_> {
         }
     }
 }
+
+#[test]
+fn format_preserves_blockquote_callout_and_formats_container_callout_body() {
+    let raw = "> [!tip]+ 用Rust写作\n> 保留引用块Callout原样。\n\n::: callout {type=\"note\" title=\"提示\"}\n用Rust计算$x+y$。\n:::\n";
+    let src = SourceFile::new("demo.md", raw.into());
+    let formatted = format_markdown(&src, None).expect("format callouts");
+    assert_eq!(
+        formatted,
+        "> [!tip]+ 用Rust写作\n> 保留引用块Callout原样。\n\n::: callout {type=\"note\" title=\"提示\"}\n用 Rust 计算 $x+y$。\n:::\n"
+    );
+}

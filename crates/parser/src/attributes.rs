@@ -249,6 +249,10 @@ pub fn parse_with_custom(
                 .contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())
             }
+            "callout" => {
+                ["id", "type", "title", "fold"].contains(&key.as_str())
+                    || rel_keys.contains(&key.as_str())
+            }
             "table" => {
                 ["id", "caption", "numbered"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())

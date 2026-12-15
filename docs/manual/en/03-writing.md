@@ -80,3 +80,18 @@ Paths are relative to the Markdown file and must stay inside the project. Use a 
 Place the three images beside the source or adjust the paths. Standalone images and GFM tables get numbers automatically. Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
 
 Register BibTeX files under `bibliography.sources` and cite with `[@rudin1976, pp. 8-10; @lang2002]`. Citation keys have their own namespace. Only cited entries appear. Use an empty `::: bibliography` block to choose placement or open `references.html`. Texel does not fetch DOI data.
+
+## Callouts
+
+Write callouts with blockquote markers (`> [!type]`, optional `+` to start expanded or `-` to start collapsed, and an optional inline title) or with a `::: callout` container when you need `#id` anchors or nested Texel blocks such as theorems or tables:
+
+```markdown
+> [!tip]+ Collapsible tip with $e^{i\pi}+1=0$
+> Body text supports math, code, cross-references, citations, and nested callouts.
+
+:::: callout {#cal-note type="warning" title="Common pitfall" fold="closed"}
+Container callouts support `fold="none" | "open" | "closed"` and nested blocks.
+::::
+```
+
+Built-in types (case-insensitive): `note`, `tip` (`hint`), `info`, `important`, `warning` (`caution`), `danger` (`error`), `question` (`faq`), `abstract` (`summary`), `success` (`check`), `example`, and `quote`. Unknown types, missing `type`, or invalid `fold` values fail compilation with `E0103`. Escape literal markers with `> \[!note]`.

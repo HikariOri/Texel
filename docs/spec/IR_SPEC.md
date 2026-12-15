@@ -45,3 +45,7 @@ v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 par
 ## M27　视频描述
 
 独立图的 `embed` 缺省时仍为图片，序列化普通图时省略该字段。视频的 `embed` 为 `{"type":"video","poster":null}` 或带封面资源 ID 的同型对象。`asset` 指向视频，`alt` 保存播放器标题。沿用 figure 符号、编号和链接。使用 Rust 构造 `BlockKind::Figure` 的调用方需补充 `embed` 字段。
+
+## M31　Callout 提示块
+
+`BlockKind::Callout { callout_kind: CalloutKind, title: Vec<Inline>, fold: CalloutFold, children: Vec<BlockIr> }` 统一承载引用块 `> [!type][+|-]` 与 `::: callout` 容器两种语法。`callout_kind` 序列化为规范小写名（`note`/`tip`/`info`/`important`/`warning`/`danger`/`question`/`abstract`/`success`/`example`/`quote`），`fold` 为 `none`/`open`/`closed`；`title` 为空时由渲染器按文档语言回退到默认标题。不可折叠输出 `<aside class="tx-callout tx-callout-<kind>">`，可折叠输出原生 `<details>` 与 `<summary>`。见 [ADR 0045](../adr/0045-callout.md)。

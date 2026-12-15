@@ -1213,7 +1213,9 @@ fn attach_cell_id(blocks: &mut [BlockIr], cell_id: &str) {
                     attach_cell_id(item, cell_id);
                 }
             }
-            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+            BlockKind::Quote { children }
+            | BlockKind::Footnote { children, .. }
+            | BlockKind::Callout { children, .. } => {
                 attach_cell_id(children, cell_id);
             }
             BlockKind::Table {

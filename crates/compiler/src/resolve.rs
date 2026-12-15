@@ -351,6 +351,7 @@ fn collect_block_symbols(
                 BlockKind::FigureGroup { .. } => {
                     ("figure-group".to_owned(), block.meta.title.clone())
                 }
+                BlockKind::Callout { .. } => ("callout".to_owned(), block.meta.title.clone()),
                 _ => ("block".to_owned(), block.meta.title.clone()),
             };
             insert_symbol(
@@ -415,7 +416,9 @@ fn collect_block_symbols(
                     );
                 }
             }
-            BlockKind::Quote { children } | BlockKind::Footnote { children, .. } => {
+            BlockKind::Quote { children }
+            | BlockKind::Footnote { children, .. }
+            | BlockKind::Callout { children, .. } => {
                 collect_block_symbols(
                     section_id,
                     page,
@@ -614,6 +617,30 @@ fn resolve_blocks(
                     diagnostics,
                 );
             }
+            BlockKind::Callout {
+                title, children, ..
+            } => {
+                resolve_inlines(
+                    section_id,
+                    title,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+                resolve_blocks(
+                    section_id,
+                    children,
+                    symbols,
+                    config,
+                    zh,
+                    ref_ordinal,
+                    refs,
+                    diagnostics,
+                );
+            }
             BlockKind::Equation { .. }
             | BlockKind::Code { .. }
             | BlockKind::Output { .. }
@@ -773,6 +800,10 @@ fn format_ref_label(
                 sym.id.clone()
             }
         }
+        "callout" => sym
+            .title
+            .clone()
+            .unwrap_or_else(|| if zh { "提示" } else { "Callout" }.to_owned()),
         env => {
             let kind_label = config.env_display_label(env, zh);
             if let Some(n) = &sym.number {

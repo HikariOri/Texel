@@ -277,6 +277,136 @@ pub enum Align {
     Right,
 }
 
+/// Built-in semantic callout types.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CalloutKind {
+    /// General note.
+    Note,
+    /// Practical tip or hint.
+    Tip,
+    /// Informational callout.
+    Info,
+    /// Important highlight.
+    Important,
+    /// Warning or caution.
+    Warning,
+    /// Danger or critical alert.
+    Danger,
+    /// Question or FAQ.
+    Question,
+    /// Abstract or summary.
+    Abstract,
+    /// Success or takeaway.
+    Success,
+    /// Example callout.
+    Example,
+    /// Styled quotation callout.
+    Quote,
+}
+
+impl CalloutKind {
+    /// Canonical list of built-in callout type names for diagnostics.
+    pub const VALID_NAMES: &'static str =
+        "note, tip, info, important, warning, danger, question, abstract, success, example, quote";
+
+    /// Parse a case-insensitive callout type name or built-in alias.
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "note" => Some(Self::Note),
+            "tip" | "hint" => Some(Self::Tip),
+            "info" => Some(Self::Info),
+            "important" => Some(Self::Important),
+            "warning" | "caution" => Some(Self::Warning),
+            "danger" | "error" => Some(Self::Danger),
+            "question" | "faq" => Some(Self::Question),
+            "abstract" | "summary" => Some(Self::Abstract),
+            "success" | "check" => Some(Self::Success),
+            "example" => Some(Self::Example),
+            "quote" => Some(Self::Quote),
+            _ => None,
+        }
+    }
+
+    /// Canonical lowercase identifier used in CSS classes and IR serialization.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Note => "note",
+            Self::Tip => "tip",
+            Self::Info => "info",
+            Self::Important => "important",
+            Self::Warning => "warning",
+            Self::Danger => "danger",
+            Self::Question => "question",
+            Self::Abstract => "abstract",
+            Self::Success => "success",
+            Self::Example => "example",
+            Self::Quote => "quote",
+        }
+    }
+
+    /// Localized default title when the author omits an explicit callout title.
+    pub fn default_label(self, language: &str) -> &'static str {
+        let lower = language.trim().to_ascii_lowercase();
+        if lower.starts_with("zh") {
+            match self {
+                Self::Note => "注记",
+                Self::Tip => "提示",
+                Self::Info => "信息",
+                Self::Important => "重要",
+                Self::Warning => "警告",
+                Self::Danger => "危险",
+                Self::Question => "思考",
+                Self::Abstract => "摘要",
+                Self::Success => "结论",
+                Self::Example => "示例",
+                Self::Quote => "引语",
+            }
+        } else if lower.starts_with("ja") {
+            match self {
+                Self::Note => "注記",
+                Self::Tip => "ヒント",
+                Self::Info => "情報",
+                Self::Important => "重要",
+                Self::Warning => "警告",
+                Self::Danger => "危険",
+                Self::Question => "質問",
+                Self::Abstract => "要約",
+                Self::Success => "結論",
+                Self::Example => "例",
+                Self::Quote => "引用",
+            }
+        } else {
+            match self {
+                Self::Note => "Note",
+                Self::Tip => "Tip",
+                Self::Info => "Info",
+                Self::Important => "Important",
+                Self::Warning => "Warning",
+                Self::Danger => "Danger",
+                Self::Question => "Question",
+                Self::Abstract => "Abstract",
+                Self::Success => "Success",
+                Self::Example => "Example",
+                Self::Quote => "Quote",
+            }
+        }
+    }
+}
+
+/// Folding behavior for a callout block.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CalloutFold {
+    /// Non-collapsible static callout (`<aside>`).
+    #[default]
+    None,
+    /// Collapsible callout rendered expanded by default (`<details open>`).
+    Open,
+    /// Collapsible callout rendered collapsed by default (`<details>`).
+    Closed,
+}
+
 /// A parsed block before semantic lowering.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AstNode {
@@ -363,6 +493,17 @@ pub enum Block {
     /// Block quotation.
     Quote {
         /// Quoted blocks.
+        children: Vec<AstNode>,
+    },
+    /// Callout admonition block parsed from blockquote `[!type]` syntax.
+    Callout {
+        /// Semantic callout kind.
+        callout_kind: CalloutKind,
+        /// Optional custom inline title; empty uses the localized default label.
+        title: Vec<Inline>,
+        /// Folding behavior.
+        fold: CalloutFold,
+        /// Body blocks in source order.
         children: Vec<AstNode>,
     },
     /// Footnote definition.
@@ -600,6 +741,17 @@ pub enum BlockKind {
     /// Block quotation.
     Quote {
         /// Quoted semantic blocks.
+        children: Vec<BlockIr>,
+    },
+    /// Callout admonition block.
+    Callout {
+        /// Semantic callout kind.
+        callout_kind: CalloutKind,
+        /// Optional custom inline title; empty uses the localized default label.
+        title: Vec<Inline>,
+        /// Folding behavior.
+        fold: CalloutFold,
+        /// Lowered callout body blocks.
         children: Vec<BlockIr>,
     },
     /// Footnote definition.
@@ -1149,7 +1301,7 @@ pub const ENVIRONMENTS: &[&str] = &[
     "solution",
 ];
 /// Structural containers recognized alongside mathematical environments.
-pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography", "embed"];
+pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography", "embed", "callout"];
 /// Names reserved for structural or built-in syntax.
 pub const RESERVED_ENV_NAMES: &[&str] = &[
     "part",
