@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M30
+
+原生 Canvas 图谱升级为确定性 Barnes-Hut 四叉树斥力与视口裁剪，新增按度数缩放节点、拖动节点实时拉动邻居并自动阻尼休眠的持续物理模拟，以及侧边栏可折叠布局参数面板（中心引力、节点斥力、连接拉力、连接距离、箭头开关与一键重置），并完成 1,057 节点大规模全局图性能验收。详情见 [M30 报告](docs/milestones/m30/REPORT.md)。
+
 ## Unreleased · M29
 
 内置 CSL 语言归档解码失败统一返回 `E0002` 并阻止发布；内置样式归档（`gb-t-7714-2015-numeric`、`apa`、`ieee`）改为显式枚举映射并消除 `ieee` 的静默回退，补充独立样式与语言归档单测及多进程回归测试。完成 `0xC0000005` 稳定性排查与本机 Windows 全量验收及 WSL Linux Rust/CSL 验收，详情见 [M29 报告](docs/milestones/m29/REPORT.md)。

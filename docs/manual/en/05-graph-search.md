@@ -23,7 +23,7 @@ Open `graph.html` or use the graph control from a page to center on its current 
 | `depends_on`, `derives_from`, `related_to` | `depends-on`, `derives-from`, `related-to` |
 | `generalizes`, `specializes`, `illustrates`, `contradicts` | Same names in source |
 
-A bundled native Canvas renderer draws the graph. Drag empty space to pan; wheel zoom stays anchored under the pointer. Touch supports two-finger zoom. Node positions are kept separately for local and global views within the current page and reset on reload. Layout runs on load and filtering, with no continuous motion after dragging. At low zoom, ordinary labels are hidden; the list and preview retain full titles.
+A bundled native Canvas renderer draws the graph. Drag empty space to pan; wheel zoom stays anchored under the pointer. Touch supports two-finger zoom. Node sizes scale smoothly with their degree in the visible subgraph. Dragging a node pulls connected neighbors with damped live force physics that automatically settle to rest after release. Expand the **Forces & Display** panel in the sidebar to tune center, repel, and link forces, adjust link distance, toggle directed arrows, or reset the layout. Node positions are kept separately for local and global views within the current page and reset on reload. At low zoom, ordinary labels are hidden; the list and preview retain full titles.
 
 ## Backlinks and local search
 

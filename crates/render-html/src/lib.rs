@@ -719,7 +719,25 @@ fn render_graph_page(config: &Config, page_math: &MathPageMeta<'_>, zh: bool) ->
     });
     w.raw("</label>\n<button type=\"button\" id=\"tx-graph-zoom-in\">+</button>\n<button type=\"button\" id=\"tx-graph-zoom-out\">-</button>\n<button type=\"button\" id=\"tx-graph-fit\">");
     w.text(if zh { "适配" } else { "Fit" });
-    w.raw("</button>\n</div>\n<div id=\"tx-graph-status\" class=\"tx-graph-status\" aria-live=\"polite\"></div>\n<div class=\"tx-graph-layout\">\n<div id=\"tx-graph-canvas\" role=\"region\" aria-label=\"Knowledge Graph Canvas\"></div>\n<aside class=\"tx-graph-sidebar\">\n<section id=\"tx-graph-preview\" class=\"tx-graph-card\" aria-live=\"polite\"></section>\n<section class=\"tx-graph-card\" aria-label=\"Accessible Node List\">\n<h2>");
+    w.raw("</button>\n</div>\n<div id=\"tx-graph-status\" class=\"tx-graph-status\" aria-live=\"polite\"></div>\n<div class=\"tx-graph-layout\">\n<div id=\"tx-graph-canvas\" role=\"region\" aria-label=\"Knowledge Graph Canvas\"></div>\n<aside class=\"tx-graph-sidebar\">\n<details id=\"tx-graph-settings\" class=\"tx-graph-card tx-graph-settings\">\n<summary>");
+    w.text(if zh {
+        "布局参数"
+    } else {
+        "Forces & Display"
+    });
+    w.raw("</summary>\n<div class=\"tx-graph-controls\">\n<label><span>");
+    w.text(if zh { "中心引力" } else { "Center force" });
+    w.raw(" <output id=\"tx-graph-center-val\" for=\"tx-graph-center\">1.0</output></span><input id=\"tx-graph-center\" type=\"range\" min=\"0.1\" max=\"2.5\" step=\"0.1\" value=\"1.0\"></label>\n<label><span>");
+    w.text(if zh { "节点斥力" } else { "Repel force" });
+    w.raw(" <output id=\"tx-graph-repel-val\" for=\"tx-graph-repel\">1.0</output></span><input id=\"tx-graph-repel\" type=\"range\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\"></label>\n<label><span>");
+    w.text(if zh { "连接拉力" } else { "Link force" });
+    w.raw(" <output id=\"tx-graph-link-val\" for=\"tx-graph-link\">1.0</output></span><input id=\"tx-graph-link\" type=\"range\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\"></label>\n<label><span>");
+    w.text(if zh { "连接距离" } else { "Link distance" });
+    w.raw(" <output id=\"tx-graph-distance-val\" for=\"tx-graph-distance\">100</output></span><input id=\"tx-graph-distance\" type=\"range\" min=\"40\" max=\"240\" step=\"10\" value=\"100\"></label>\n<label class=\"tx-graph-toggle\"><input id=\"tx-graph-arrows\" type=\"checkbox\" checked><span>");
+    w.text(if zh { "显示箭头" } else { "Show arrows" });
+    w.raw("</span></label>\n<button type=\"button\" id=\"tx-graph-reset\" class=\"tx-graph-reset-btn\">");
+    w.text(if zh { "重置布局" } else { "Reset layout" });
+    w.raw("</button>\n</div>\n</details>\n<section id=\"tx-graph-preview\" class=\"tx-graph-card\" aria-live=\"polite\"></section>\n<section class=\"tx-graph-card\" aria-label=\"Accessible Node List\">\n<h2>");
     w.text(if zh {
         "节点列表（键盘可访问）"
     } else {

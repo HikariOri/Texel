@@ -1,6 +1,94 @@
 /* Texel graph renderer. First-party MIT; no external runtime or network access. */
 (function () {
   'use strict';
+  var DEFAULT_FORCES = { center: 1.0, repel: 1.0, link: 1.0, distance: 100 };
+  var BH_THETA2 = 0.64; // theta = 0.8
+  var QUAD_MAX_DEPTH = 16;
+
+  function clamp(v, lo, hi, fallback) {
+    var n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function buildQuadtree(nodes) {
+    if (!nodes.length) return null;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.x < minX) minX = n.x;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.y > maxY) maxY = n.y;
+    }
+    var half = Math.max(1, (maxX - minX) / 2, (maxY - minY) / 2) + 1;
+    var root = { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, half: half, mass: 0, sx: 0, sy: 0, node: null, children: null };
+    for (var k = 0; k < nodes.length; k++) insertQuad(root, nodes[k], 0);
+    return root;
+  }
+
+  function childIndex(cell, x, y) {
+    return (x >= cell.cx ? 1 : 0) + (y >= cell.cy ? 2 : 0);
+  }
+
+  function ensureChild(cell, idx) {
+    if (!cell.children) cell.children = [null, null, null, null];
+    var child = cell.children[idx];
+    if (!child) {
+      var h = cell.half / 2;
+      child = {
+        cx: cell.cx + (idx & 1 ? h : -h),
+        cy: cell.cy + (idx & 2 ? h : -h),
+        half: h, mass: 0, sx: 0, sy: 0, node: null, children: null
+      };
+      cell.children[idx] = child;
+    }
+    return child;
+  }
+
+  function insertQuad(cell, node, depth) {
+    cell.mass += 1;
+    cell.sx += node.x;
+    cell.sy += node.y;
+    if (cell.mass === 1) {
+      cell.node = node;
+      return;
+    }
+    if (depth >= QUAD_MAX_DEPTH || cell.half < 0.5) {
+      cell.node = null;
+      return;
+    }
+    if (cell.node) {
+      var prev = cell.node;
+      cell.node = null;
+      insertQuad(ensureChild(cell, childIndex(cell, prev.x, prev.y)), prev, depth + 1);
+    }
+    insertQuad(ensureChild(cell, childIndex(cell, node.x, node.y)), node, depth + 1);
+  }
+
+  function accumulateRepulsion(cell, target, repelStrength, out) {
+    if (!cell || cell.mass === 0) return;
+    if (cell.node === target && cell.mass === 1) return;
+    var qx = cell.sx / cell.mass, qy = cell.sy / cell.mass;
+    var dx = target.x - qx, dy = target.y - qy;
+    var d2 = dx * dx + dy * dy;
+    var w = cell.half * 2;
+    if (!cell.children || (w * w < BH_THETA2 * d2)) {
+      if (d2 < 36) {
+        if (d2 < 1e-6) { dx = 0.5; dy = -0.5; d2 = 36; }
+        else d2 = 36;
+      }
+      var inv = 1 / Math.sqrt(d2);
+      var f = (repelStrength * cell.mass) / d2;
+      out.x += dx * inv * f;
+      out.y += dy * inv * f;
+      return;
+    }
+    for (var i = 0; i < 4; i++) {
+      if (cell.children[i]) accumulateRepulsion(cell.children[i], target, repelStrength, out);
+    }
+  }
+
   window.texelCreateGraph = function (host, onSelect, onOpen) {
     var canvas = document.createElement('canvas');
     canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -8,8 +96,14 @@
     host.appendChild(canvas);
     var ctx = canvas.getContext('2d');
     var nodes = [], edges = [], clusters = [], byId = new Map(), positions = new Map();
+    var nodeIndex = new Map(), groups = new Map(), lastSub = null;
     var width = 1, height = 1, scale = 1, ox = 0, oy = 0, selected = '', hovered = '';
     var frame = 0, colors = {}, pointers = new Map(), gesture = null, mode = 'local';
+    var forces = Object.assign({}, DEFAULT_FORCES);
+    var showArrows = true;
+    var alpha = 0, simulating = false;
+    var ALPHA_MIN = 0.008, ALPHA_DECAY = 0.935;
+
     function color(name) { return colors[name] || colors['--tx-g-node']; }
     function palette() {
       var css = getComputedStyle(document.documentElement);
@@ -23,9 +117,29 @@
       });
       requestDraw();
     }
-    function requestDraw() {
-      if (!frame) frame = requestAnimationFrame(function () { frame = 0; draw(); });
+
+    function tick() {
+      frame = 0;
+      if (simulating) {
+        stepLivePhysics();
+      }
+      draw();
+      if (simulating) {
+        frame = requestAnimationFrame(tick);
+      }
     }
+
+    function requestDraw() {
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+
+    function heat(targetAlpha) {
+      if (!nodes.length) return;
+      alpha = Math.max(alpha, targetAlpha);
+      simulating = true;
+      requestDraw();
+    }
+
     function screen(n) { return { x: n.x * scale + ox, y: n.y * scale + oy }; }
     function world(p) { return { x: (p.x - ox) / scale, y: (p.y - oy) / scale }; }
     function eventPoint(e) {
@@ -36,7 +150,8 @@
       var found = null, best = Infinity;
       nodes.forEach(function (n) {
         var s = screen(n), d = Math.hypot(p.x - s.x, p.y - s.y);
-        if (d < Math.max(8, 13 * scale) && d < best) { found = n; best = d; }
+        var limit = Math.max(9, (n.r || 12) * scale + 3);
+        if (d < limit && d < best) { found = n; best = d; }
       });
       return found;
     }
@@ -58,12 +173,95 @@
         contradicts: 'contradicts', references: 'references', cites: 'references', related_to: 'related' };
       return color(keys[e.kind] ? '--tx-rel-' + keys[e.kind] : '--tx-g-edge');
     }
+
+    function computeForces() {
+      var tree = buildQuadtree(nodes);
+      var repelStrength = 1500 * forces.repel;
+      var centerStrength = 0.008 * forces.center;
+      var linkStrength = 0.012 * forces.link;
+      var linkDist = forces.distance;
+      var groupRadius = groups.size > 1 ? Math.sqrt(nodes.length) * 55 : 0;
+      var groupCount = Math.max(1, groups.size);
+      var out = new Array(nodes.length);
+
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        var gx = 0, gy = 0;
+        if (mode === 'global') {
+          var group = groups.get(n.chapter || n.part || n.id) || 0;
+          var angle = group * 2 * Math.PI / groupCount;
+          gx = Math.cos(angle) * groupRadius;
+          gy = Math.sin(angle) * groupRadius;
+        }
+        var f = { x: (gx - n.x) * centerStrength, y: (gy - n.y) * centerStrength };
+        accumulateRepulsion(tree, n, repelStrength, f);
+        out[i] = f;
+      }
+
+      for (var k = 0; k < edges.length; k++) {
+        var e = edges[k];
+        var ia = nodeIndex.get(e.from), ib = nodeIndex.get(e.to);
+        if (ia === undefined || ib === undefined || ia === ib) continue;
+        var a = nodes[ia], b = nodes[ib];
+        var dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
+        var pull = (d - linkDist) * linkStrength / d;
+        out[ia].x += dx * pull; out[ia].y += dy * pull;
+        out[ib].x -= dx * pull; out[ib].y -= dy * pull;
+      }
+      return out;
+    }
+
+    function stepLivePhysics() {
+      var draggingNode = gesture && !gesture.pinch && gesture.moved && gesture.node ? gesture.node : null;
+      var fList = computeForces();
+      var maxMove = 0;
+      var stepScale = Math.min(1.4, 0.35 + alpha * 1.4);
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n.pinned || n.userFixed) {
+          n.vx = 0; n.vy = 0;
+          continue;
+        }
+        var f = fList[i];
+        var mag = Math.hypot(f.x, f.y);
+        var cap = mag > 16 ? 16 / mag : 1;
+        n.vx = (n.vx + f.x * cap * stepScale) * 0.7;
+        n.vy = (n.vy + f.y * cap * stepScale) * 0.7;
+        var speed = Math.hypot(n.vx, n.vy);
+        if (speed > 18) {
+          n.vx = n.vx * 18 / speed;
+          n.vy = n.vy * 18 / speed;
+          speed = 18;
+        }
+        n.x += n.vx;
+        n.y += n.vy;
+        if (speed > maxMove) maxMove = speed;
+        positions.set(mode + ':' + n.id, { x: n.x, y: n.y, userFixed: false });
+      }
+      if (mode === 'global') updateClusters();
+      if (draggingNode) {
+        alpha = Math.max(alpha, 0.32);
+      } else {
+        alpha *= ALPHA_DECAY;
+        if (alpha < ALPHA_MIN || (alpha < 0.04 && maxMove < 0.08)) {
+          alpha = 0;
+          simulating = false;
+          for (var j = 0; j < nodes.length; j++) { nodes[j].vx = 0; nodes[j].vy = 0; }
+        }
+      }
+    }
+
     function draw() {
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.translate(ox, oy); ctx.scale(scale, scale);
       ctx.font = '11px sans-serif';
+      var pad = 90 / Math.max(0.02, scale);
+      var vx1 = -ox / scale - pad, vy1 = -oy / scale - pad;
+      var vx2 = (width - ox) / scale + pad, vy2 = (height - oy) / scale + pad;
+
       clusters.forEach(function (c) {
+        if (c.x + c.w < vx1 || c.x > vx2 || c.y + c.h < vy1 || c.y > vy2) return;
         ctx.globalAlpha = .65;
         ctx.fillStyle = color('--tx-g-cluster-bg');
         ctx.strokeStyle = color('--tx-g-cluster-border');
@@ -72,63 +270,90 @@
         ctx.globalAlpha = 1; ctx.fillStyle = color('--tx-fg');
         ctx.fillText(c.title, c.x + 8, c.y + 15);
       });
+
       var neighbors = new Set([hovered]);
       if (hovered) edges.forEach(function (e) {
         if (e.from === hovered) neighbors.add(e.to);
         if (e.to === hovered) neighbors.add(e.from);
       });
+
       edges.forEach(function (e) {
         var a = byId.get(e.from), b = byId.get(e.to);
-        ctx.globalAlpha = hovered && e.from !== hovered && e.to !== hovered ? .08 : .75;
+        if (!a || !b) return;
+        if (Math.max(a.x, b.x) < vx1 || Math.min(a.x, b.x) > vx2 ||
+            Math.max(a.y, b.y) < vy1 || Math.min(a.y, b.y) > vy2) return;
+        var highlighted = !hovered || e.from === hovered || e.to === hovered;
+        ctx.globalAlpha = highlighted ? (hovered ? .92 : .72) : .08;
         ctx.strokeStyle = ctx.fillStyle = edgeColor(e);
-        ctx.lineWidth = e.kind === 'depends_on' ? 2.4 : 1.5;
+        ctx.lineWidth = (e.kind === 'depends_on' ? 2.4 : 1.5) * (hovered && highlighted ? 1.15 : 1);
         ctx.setLineDash(e.kind === 'related_to' ? [6, 4] : e.kind === 'contradicts' ? [2, 4] : []);
         ctx.beginPath();
+        var length = 0, mx = a.x, my = a.y, targetR = (b.r || 12) + 2;
         if (a === b) {
-          ctx.arc(a.x, a.y - 19, 18, .3, Math.PI * 2 + .1);
+          ctx.arc(a.x, a.y - (a.r || 12) - 6, 16, .3, Math.PI * 2 + .1);
         } else {
-          var dx = b.x - a.x, dy = b.y - a.y, length = Math.max(1, Math.hypot(dx, dy));
+          var dx = b.x - a.x, dy = b.y - a.y;
+          length = Math.max(1, Math.hypot(dx, dy));
           var ux = dx / length, uy = dy / length;
           var bend = e.offset * 16;
-          var mx = (a.x + b.x) / 2 - uy * bend, my = (a.y + b.y) / 2 + ux * bend;
-          ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x - ux * 14, b.y - uy * 14);
+          mx = (a.x + b.x) / 2 - uy * bend; my = (a.y + b.y) / 2 + ux * bend;
+          ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x - ux * targetR, b.y - uy * targetR);
         }
         ctx.stroke(); ctx.setLineDash([]);
-        if (a === b && e.kind !== 'related_to') {
-          ctx.beginPath(); ctx.moveTo(a.x + 18, a.y - 17);
-          ctx.lineTo(a.x + 12, a.y - 23); ctx.lineTo(a.x + 22, a.y - 25);
-          ctx.closePath(); ctx.fill();
+        if (showArrows) {
+          if (a === b && e.kind !== 'related_to') {
+            ctx.beginPath(); ctx.moveTo(a.x + 16, a.y - (a.r || 12) - 4);
+            ctx.lineTo(a.x + 10, a.y - (a.r || 12) - 10); ctx.lineTo(a.x + 20, a.y - (a.r || 12) - 12);
+            ctx.closePath(); ctx.fill();
+          }
+          if (a !== b && e.kind !== 'related_to' && length > targetR + 14) {
+            var angle = Math.atan2(b.y - my, b.x - mx);
+            var x = b.x - Math.cos(angle) * (targetR + 1), y = b.y - Math.sin(angle) * (targetR + 1);
+            ctx.beginPath(); ctx.moveTo(x, y);
+            ctx.lineTo(x - Math.cos(angle - .45) * 8, y - Math.sin(angle - .45) * 8);
+            ctx.lineTo(x - Math.cos(angle + .45) * 8, y - Math.sin(angle + .45) * 8);
+            ctx.closePath(); ctx.fill();
+          }
         }
-        if (a !== b && e.kind !== 'related_to' && length > 30) {
-          var angle = Math.atan2(b.y - my, b.x - mx);
-          var x = b.x - Math.cos(angle) * 15, y = b.y - Math.sin(angle) * 15;
-          ctx.beginPath(); ctx.moveTo(x, y);
-          ctx.lineTo(x - Math.cos(angle - .45) * 8, y - Math.sin(angle - .45) * 8);
-          ctx.lineTo(x - Math.cos(angle + .45) * 8, y - Math.sin(angle + .45) * 8);
-          ctx.closePath(); ctx.fill();
-        }
-        if (scale > .8 && (!hovered || e.from === hovered || e.to === hovered) && a !== b) {
+        if (scale > .8 && highlighted && a !== b) {
           ctx.fillText(e.kind, mx + 3, my - 3);
         }
       });
+
       nodes.forEach(function (n) {
-        ctx.globalAlpha = hovered && !neighbors.has(n.id) ? .15 : 1;
+        if (n.x < vx1 || n.x > vx2 || n.y < vy1 || n.y > vy2) return;
+        var r = n.r || 12;
+        var alphaNode = hovered && !neighbors.has(n.id) ? .15 : 1;
+        ctx.globalAlpha = alphaNode;
+        if (n.id === selected || n.id === hovered) {
+          ctx.save();
+          ctx.globalAlpha = .25 * alphaNode;
+          ctx.fillStyle = color('--tx-g-sel');
+          ctx.beginPath();
+          if (n.kind === 'bibliography') ctx.rect(n.x - r - 4, n.y - r * .82 - 4, (r + 4) * 2, (r * .82 + 4) * 2);
+          else ctx.arc(n.x, n.y, r + 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          ctx.globalAlpha = alphaNode;
+        }
         ctx.fillStyle = nodeColor(n); ctx.beginPath();
-        if (n.kind === 'bibliography') ctx.rect(n.x - 12, n.y - 10, 24, 20);
-        else ctx.arc(n.x, n.y, 13, 0, Math.PI * 2);
+        if (n.kind === 'bibliography') ctx.rect(n.x - r, n.y - r * .82, r * 2, r * 1.64);
+        else ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
         ctx.fill();
         if (n.id === selected || n.id === hovered) {
-          ctx.strokeStyle = color('--tx-g-sel'); ctx.lineWidth = 3 / scale; ctx.stroke();
+          ctx.strokeStyle = color('--tx-g-sel'); ctx.lineWidth = 2.5 / scale; ctx.stroke();
         }
-        if (scale > .45 || n.id === selected || n.id === hovered) {
+        var showLabel = scale > .45 || n.id === selected || n.id === hovered || (scale > .25 && n.degree >= 12);
+        if (showLabel) {
           ctx.fillStyle = color('--tx-fg'); ctx.textAlign = 'center';
           var label = n.title || n.id;
-          ctx.fillText(label.length > 30 ? label.slice(0, 29) + '…' : label, n.x, n.y + 27);
+          ctx.fillText(label.length > 30 ? label.slice(0, 29) + '…' : label, n.x, n.y + r + 14);
           ctx.textAlign = 'left';
         }
       });
       ctx.restore();
     }
+
     function resize() {
       width = Math.max(1, host.clientWidth); height = Math.max(1, host.clientHeight);
       var dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -159,58 +384,53 @@
       requestDraw();
     }
     function setGraph(sub) {
+      lastSub = sub;
       hovered = ''; gesture = null; mode = sub.mode;
+      alpha = 0; simulating = false;
+      var deg = new Map();
+      sub.edges.forEach(function (e) {
+        if (e.from === e.to) return;
+        deg.set(e.from, (deg.get(e.from) || 0) + 1);
+        deg.set(e.to, (deg.get(e.to) || 0) + 1);
+      });
       nodes = sub.nodes.map(function (n, i) {
         var saved = positions.get(mode + ':' + n.id), angle = i * 2.399963229728653;
-        var r = Math.sqrt(i + 1) * 36;
-        return Object.assign({}, n, saved || { x: Math.cos(angle) * r, y: Math.sin(angle) * r }, { fixed: !!saved });
+        var rSpiral = Math.sqrt(i + 1) * 36;
+        var d = deg.get(n.id) || 0;
+        var radius = 9 + Math.min(9, Math.sqrt(d) * 2.2);
+        return Object.assign(
+          {}, n,
+          saved ? { x: saved.x, y: saved.y } : { x: Math.cos(angle) * rSpiral, y: Math.sin(angle) * rSpiral },
+          { vx: 0, vy: 0, fixed: !!saved, userFixed: !!(saved && saved.userFixed), pinned: false, degree: d, r: radius }
+        );
       });
       byId = new Map(nodes.map(function (n) { return [n.id, n]; }));
+      nodeIndex = new Map(nodes.map(function (n, i) { return [n.id, i]; }));
       var pairs = new Map();
       edges = sub.edges.filter(function (e) { return byId.has(e.from) && byId.has(e.to); }).map(function (e) {
         var key = JSON.stringify([e.from, e.to].sort()), index = pairs.get(key) || 0;
         pairs.set(key, index + 1);
         return Object.assign({}, e, { offset: index === 0 ? 0 : (index % 2 ? 1 : -1) * Math.ceil(index / 2) });
       });
-      var groups = new Map();
+      groups = new Map();
       if (sub.mode === 'global') nodes.forEach(function (n) {
         var key = n.chapter || n.part || n.id;
         if (!groups.has(key)) groups.set(key, groups.size);
       });
-      // Fixed initialization and iteration order keep layout reproducible. Cap pair work on large global graphs.
-      var steps = nodes.length > 600 ? 45 : 110, stride = Math.max(1, Math.ceil(nodes.length / 600));
-      var index = new Map(nodes.map(function (n, i) { return [n.id, i]; }));
+
+      // Fixed initialization and deterministic Barnes-Hut iteration order keep layout reproducible.
+      var steps = nodes.length > 600 ? 75 : 110;
       var needsLayout = nodes.some(function (n) { return !n.fixed; });
       for (var step = 0; needsLayout && step < steps; step++) {
-        var forces = nodes.map(function (n) {
-          var group = groups.get(n.chapter || n.part || n.id) || 0;
-          var angle = group * 2 * Math.PI / Math.max(1, groups.size);
-          var r = groups.size > 1 ? Math.sqrt(nodes.length) * 55 : 0;
-          return { x: ((sub.mode === 'global' ? Math.cos(angle) * r : 0) - n.x) * .008,
-            y: ((sub.mode === 'global' ? Math.sin(angle) * r : 0) - n.y) * .008 };
-        });
-        nodes.forEach(function (a, i) {
-          for (var j = (step % stride); j < nodes.length; j += stride) {
-            if (i === j) continue;
-            var b = nodes[j], dx = a.x - b.x, dy = a.y - b.y;
-            var d2 = Math.max(36, dx * dx + dy * dy), force = 1500 * stride / d2;
-            forces[i].x += dx * force / Math.sqrt(d2); forces[i].y += dy * force / Math.sqrt(d2);
-          }
-        });
-        edges.forEach(function (e) {
-          var i = index.get(e.from), j = index.get(e.to), a = nodes[i], b = nodes[j];
-          var dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
-          var pull = (d - 100) * .012 / d;
-          forces[i].x += dx * pull; forces[i].y += dy * pull;
-          forces[j].x -= dx * pull; forces[j].y -= dy * pull;
-        });
-        nodes.forEach(function (n, i) {
-          if (n.fixed) return;
-          var f = forces[i], d = Math.max(1, Math.hypot(f.x, f.y) / 12);
+        var fList = computeForces();
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i];
+          if (n.fixed) continue;
+          var f = fList[i], d = Math.max(1, Math.hypot(f.x, f.y) / 12);
           n.x += f.x / d; n.y += f.y / d;
-        });
+        }
       }
-      nodes.forEach(function (n) { positions.set(mode + ':' + n.id, { x: n.x, y: n.y }); });
+      nodes.forEach(function (n) { positions.set(mode + ':' + n.id, { x: n.x, y: n.y, userFixed: !!n.userFixed }); });
       updateClusters();
       resize(); fit();
     }
@@ -238,6 +458,31 @@
         });
       }
     }
+    function setForces(partial) {
+      if (!partial || typeof partial !== 'object') return;
+      if ('center' in partial) forces.center = clamp(partial.center, 0.1, 2.5, forces.center);
+      if ('repel' in partial) forces.repel = clamp(partial.repel, 0.2, 3.0, forces.repel);
+      if ('link' in partial) forces.link = clamp(partial.link, 0.2, 3.0, forces.link);
+      if ('distance' in partial) forces.distance = clamp(partial.distance, 40, 240, forces.distance);
+      nodes.forEach(function (n) { n.userFixed = false; n.fixed = false; });
+      heat(0.7);
+    }
+    function setDisplay(partial) {
+      if (!partial || typeof partial !== 'object') return;
+      if ('showArrows' in partial) showArrows = !!partial.showArrows;
+      requestDraw();
+    }
+    function resetLayout() {
+      forces = Object.assign({}, DEFAULT_FORCES);
+      showArrows = true;
+      alpha = 0; simulating = false;
+      var prefix = mode + ':';
+      Array.from(positions.keys()).forEach(function (k) {
+        if (k.indexOf(prefix) === 0) positions.delete(k);
+      });
+      if (lastSub) setGraph(lastSub);
+    }
+
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault(); zoomBy(Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * .002), eventPoint(e));
     }, { passive: false });
@@ -267,10 +512,14 @@
           if (Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 4) gesture.moved = true;
           if (gesture.moved) {
             var dx = p.x - gesture.last.x, dy = p.y - gesture.last.y;
+            canvas.style.cursor = 'grabbing';
             if (gesture.node) {
+              gesture.node.pinned = true;
+              gesture.node.vx = 0; gesture.node.vy = 0;
               gesture.node.x += dx / scale; gesture.node.y += dy / scale;
-              positions.set(mode + ':' + gesture.node.id, { x: gesture.node.x, y: gesture.node.y });
+              positions.set(mode + ':' + gesture.node.id, { x: gesture.node.x, y: gesture.node.y, userFixed: true });
               updateClusters();
+              heat(0.4);
             } else { ox += dx; oy += dy; }
           }
           gesture.last = p;
@@ -283,24 +532,42 @@
     });
     function release(e) {
       if (!pointers.has(e.pointerId)) return;
-      if (e.type === 'pointerup' && gesture && !gesture.pinch && !gesture.moved && gesture.node) {
-        selected = gesture.node.id; onSelect(selected);
+      if (gesture && !gesture.pinch && gesture.node) {
+        gesture.node.pinned = false;
+        if (gesture.moved) {
+          gesture.node.userFixed = true;
+          gesture.node.vx = 0; gesture.node.vy = 0;
+          positions.set(mode + ':' + gesture.node.id, { x: gesture.node.x, y: gesture.node.y, userFixed: true });
+        } else if (e.type === 'pointerup') {
+          selected = gesture.node.id; onSelect(selected);
+        }
       }
-      pointers.delete(e.pointerId); gesture = null; requestDraw();
+      pointers.delete(e.pointerId); gesture = null;
+      canvas.style.cursor = hovered ? 'grab' : 'default';
+      requestDraw();
     }
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (type) { canvas.addEventListener(type, release); });
-    canvas.addEventListener('pointerleave', function () { hovered = ''; requestDraw(); });
+    canvas.addEventListener('pointerleave', function () {
+      hovered = '';
+      if (!pointers.size) canvas.style.cursor = 'default';
+      requestDraw();
+    });
     canvas.addEventListener('dblclick', function (e) { var n = hit(eventPoint(e)); if (n) onOpen(n.id); });
     new ResizeObserver(resize).observe(host);
     document.addEventListener('tx-theme-change', palette);
     palette(); resize();
     return {
       setGraph: setGraph, fit: fit, zoomBy: zoomBy,
+      setForces: setForces,
+      getForces: function () { return Object.assign({}, forces); },
+      setDisplay: setDisplay,
+      resetLayout: resetLayout,
       select: function (id) { selected = id; requestDraw(); },
       snapshot: function () {
         return { zoom: scale, hovered: hovered, selected: selected, color: color('--tx-g-node'),
+          simulating: simulating, alpha: alpha, showArrows: showArrows, forces: Object.assign({}, forces),
           clusters: clusters.map(function (c) { return c.id; }),
-          nodes: nodes.map(function (n) { return Object.assign({ id: n.id }, screen(n)); }),
+          nodes: nodes.map(function (n) { return Object.assign({ id: n.id, r: n.r }, screen(n)); }),
           edges: edges.map(function (e) { return { from: e.from, to: e.to, kind: e.kind }; }) };
       }
     };

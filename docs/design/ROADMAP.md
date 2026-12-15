@@ -103,4 +103,8 @@ M26 自定义样式及后续主题工作暂缓。
 
 - [x] 处理内置 CSL 语言归档解码错误（E0002），显式映射内置样式归档并单独验证全部三种内置样式与 63 个语言归档；完成 `unsafe` 审计、`cdb` 栈水位测量及 2,000+ 次 Windows/WSL 压测，达成 Windows 全量验收（80 Rust + 125 Python + 37 浏览器）与 WSL Linux Rust/CSL 验收（远端 Linux Python/Chromium CI 待推送触发）。见 [ADR 0043](../adr/0043-csl-locales.md)、[任务清单](../milestones/m29/TASKS.md)与[验收记录](../milestones/m29/REPORT.md)。
 
-下一阶段可继续 04a 的持续物理模拟与布局调优，或先规划待办 25（CLI 命令重构，参考待办 26 mdBook）；04b 和主题工作暂缓。
+## M30　原生图谱持续物理模拟、参数调节与大规模优化
+
+- [x] 04a（完成）　升级第一方 Canvas 图谱为确定性 Barnes-Hut 四叉树（$O(N \log N)$）与视口裁剪，新增按度数节点缩放、拖动节点实时拉动邻居并阻尼休眠的持续物理模拟、可折叠布局力参数与箭头控制面板及一键重置，完成 1,057 节点大规模全局图性能与 Windows 全量 / WSL Linux Rust 验收。见 [ADR 0044](../adr/0044-graph-physics-controls.md)、[任务清单](../milestones/m30/TASKS.md)与[验收记录](../milestones/m30/REPORT.md)。
+
+下一阶段推进待办 28（Callout 语法与渲染）。待办 25（CLI 命令重构）延后至其他功能完善后再统一整理，避免中途新增命令造成返工；26（参考 mdBook）、04b、06/09/10 主题工作与 27（个人站点形态）按需排期。

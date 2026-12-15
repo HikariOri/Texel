@@ -794,6 +794,57 @@ a.tx-backlink-target-link:hover {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
+.tx-graph-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.94rem;
+  list-style-position: inside;
+}
+.tx-graph-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+  font-size: 0.85rem;
+}
+.tx-graph-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.tx-graph-controls label span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--tx-muted);
+}
+.tx-graph-controls output {
+  font-variant-numeric: tabular-nums;
+  color: var(--tx-fg);
+}
+.tx-graph-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--tx-accent);
+}
+.tx-graph-controls label.tx-graph-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+.tx-graph-reset-btn {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 0.28rem 0.65rem;
+  border: 1px solid var(--tx-border);
+  border-radius: 4px;
+  background: var(--tx-bg);
+  color: var(--tx-fg);
+  cursor: pointer;
+}
+.tx-graph-reset-btn:hover {
+  border-color: var(--tx-accent);
+}
 .tx-graph-node-list {
   list-style: none;
   margin: 0;
@@ -2395,6 +2446,62 @@ const GRAPH_JS: &str = r#"(function () {
     document.getElementById('tx-graph-fit').addEventListener('click', function () {
       renderer.fit();
     });
+
+    var centerEl = document.getElementById('tx-graph-center');
+    var repelEl = document.getElementById('tx-graph-repel');
+    var linkEl = document.getElementById('tx-graph-link');
+    var distEl = document.getElementById('tx-graph-distance');
+    var arrowsEl = document.getElementById('tx-graph-arrows');
+    var resetEl = document.getElementById('tx-graph-reset');
+
+    function syncControlOutputs() {
+      var pairs = [
+        [centerEl, 'tx-graph-center-val', 1],
+        [repelEl, 'tx-graph-repel-val', 1],
+        [linkEl, 'tx-graph-link-val', 1],
+        [distEl, 'tx-graph-distance-val', 0],
+      ];
+      pairs.forEach(function (pair) {
+        if (!pair[0]) return;
+        var out = document.getElementById(pair[1]);
+        if (out) out.textContent = Number(pair[0].value).toFixed(pair[2]);
+      });
+    }
+
+    function applyForces() {
+      syncControlOutputs();
+      if (typeof renderer.setForces === 'function') {
+        renderer.setForces({
+          center: centerEl ? Number(centerEl.value) : 1.0,
+          repel: repelEl ? Number(repelEl.value) : 1.0,
+          link: linkEl ? Number(linkEl.value) : 1.0,
+          distance: distEl ? Number(distEl.value) : 100,
+        });
+      }
+    }
+
+    [centerEl, repelEl, linkEl, distEl].forEach(function (el) {
+      if (el) el.addEventListener('input', applyForces);
+    });
+    if (arrowsEl) {
+      arrowsEl.addEventListener('change', function () {
+        if (typeof renderer.setDisplay === 'function') {
+          renderer.setDisplay({ showArrows: !!arrowsEl.checked });
+        }
+      });
+    }
+    if (resetEl) {
+      resetEl.addEventListener('click', function () {
+        if (centerEl) centerEl.value = '1.0';
+        if (repelEl) repelEl.value = '1.0';
+        if (linkEl) linkEl.value = '1.0';
+        if (distEl) distEl.value = '100';
+        if (arrowsEl) arrowsEl.checked = true;
+        syncControlOutputs();
+        if (typeof renderer.resetLayout === 'function') renderer.resetLayout();
+      });
+    }
+    syncControlOutputs();
 
     refresh();
     document.body.dataset.graphReady = 'true';
