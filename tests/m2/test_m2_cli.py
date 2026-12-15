@@ -272,12 +272,14 @@ source = "notes/b.md"
     assert "pages/sec-b.html" in index_html
 
     part_one_html = (out / "parts/part-one.html").read_text(encoding="utf-8")
-    assert "ch-one.html" in part_one_html
-    assert "ch-two.html" not in part_one_html
+    part_one_main = part_one_html[part_one_html.index("<main"):part_one_html.index("</main>")]
+    assert "ch-one.html" in part_one_main
+    assert "ch-two.html" not in part_one_main
 
     ch_two_html = (out / "chapters/ch-two.html").read_text(encoding="utf-8")
-    assert "sec-b.html" in ch_two_html
-    assert "sec-a.html" not in ch_two_html
+    ch_two_main = ch_two_html[ch_two_html.index("<main"):ch_two_html.index("</main>")]
+    assert "sec-b.html" in ch_two_main
+    assert "sec-a.html" not in ch_two_main
 
 
 def test_t23_unicode_paths_succeed_and_case_collision_is_rejected(tmp_path):

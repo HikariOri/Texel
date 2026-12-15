@@ -11,9 +11,30 @@
 <script defer src="../assets/search-data.js"></script>
 <script defer src="../assets/texel.js"></script>
 </head>
-<body data-root-prefix=".." data-math-renderer="mathjax" data-math-strict="true" data-math-macros="{&quot;RR&quot;:&quot;\\mathbb{R}&quot;}">
-<main>
-<nav class="tx-nav"><span><a href="../index.html">Texel 示例</a> / <a href="../parts/part-main.html">第 I 部分 正文</a> / <a href="../chapters/ch-intro.html">第 1 章 导论</a></span><span class="tx-nav-tools"><a class="tx-graph-link" href="../graph.html?focus=sec-intro">图谱</a><button type="button" class="tx-search-trigger">搜索</button><button type="button" class="tx-theme-toggle">深色</button></span></nav>
+<body class="tx-shell-book" data-root-prefix=".." data-math-renderer="mathjax" data-math-strict="true" data-math-macros="{&quot;RR&quot;:&quot;\\mathbb{R}&quot;}">
+<header class="tx-topbar tx-book-topbar"><nav class="tx-nav tx-topbar-inner"><span class="tx-topbar-left"><button type="button" class="tx-sidebar-toggle" aria-controls="tx-book-sidebar" aria-expanded="true" aria-label="切换目录侧栏"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg></button><span class="tx-breadcrumb"><a href="../index.html">Texel 示例</a> / <a href="../parts/part-main.html">第 I 部分 正文</a> / <a href="../chapters/ch-intro.html">第 1 章 导论</a></span></span><span class="tx-nav-tools"><a class="tx-graph-link" href="../graph.html?focus=sec-intro">图谱</a><button type="button" class="tx-search-trigger">搜索</button><button type="button" class="tx-font-toggle">衬线</button><button type="button" class="tx-theme-toggle">深色</button></span></nav></header>
+<div class="tx-book-shell">
+<aside class="tx-book-sidebar" id="tx-book-sidebar" aria-label="书籍目录">
+<div class="tx-sidebar-inner">
+<div class="tx-sidebar-head"><a class="tx-sidebar-book-title" href="../index.html">Texel 示例</a></div>
+<ol class="tx-sidebar-tree">
+<li class="tx-sidebar-part"><a class="tx-sidebar-part-link" href="../parts/part-main.html">第 I 部分 正文</a>
+<ol class="tx-sidebar-chapters">
+<li class="tx-sidebar-chapter"><a class="tx-sidebar-link" href="../chapters/ch-intro.html">第 1 章 导论</a>
+<ol class="tx-sidebar-sections">
+<li><a class="tx-sidebar-sec-link is-active" href="sec-intro.html" aria-current="page"><span class="tx-sidebar-num">1.1</span>入门</a></li>
+</ol>
+</li>
+</ol>
+</li>
+</ol>
+<div class="tx-sidebar-foot"><a class="tx-sidebar-link" href="../graph.html">知识图谱</a></div>
+</div>
+<div class="tx-sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="调整目录宽度" tabindex="0"></div>
+</aside>
+<div class="tx-sidebar-backdrop" hidden></div>
+<div class="tx-book-content">
+<main class="tx-book-main">
 <article data-section-id="sec-intro">
 <h1><span class="tx-heading-num">1.1</span>入门</h1>
 <section class="tx-env tx-env-theorem" data-env="theorem" data-numbered="true" data-node-key="sec-intro:0" id="thm-a">
@@ -30,5 +51,8 @@
 </section>
 </article>
 </main>
+</div>
+</div>
+<button type="button" class="tx-back-to-top" aria-label="回到顶部" hidden><span class="tx-btt-arrow" aria-hidden="true">↑</span><span class="tx-btt-pct">0%</span></button>
 </body>
 </html>

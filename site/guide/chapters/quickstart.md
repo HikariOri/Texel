@@ -92,9 +92,8 @@ texel serve --project my-notes --watch
 # 编译独立示例项目
 texel build --project examples/textbook
 
-# 编译本站文档与示例书（切换不同主题或数学渲染模式）
+# 编译本站文档与示例书（可按需切换数学渲染模式）
 texel build --project site
-texel build --project site --theme github
 texel build --project site --renderer mathjax --math-mode static
 
 # 只导出使用说明，输出到 site/dist/books/guide

@@ -368,33 +368,23 @@ test('KaTeX static mode precompiles static HTML readable without JS and keeps co
   }
 });
 
-test('Typora-inspired themes (newsprint & night) apply distinct palettes and dark default for night', async ({ page }) => {
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-typora-themes-'));
+test('Default flagship theme switches between academic light and charcoal dark modes', async ({ page }) => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texel-default-theme-'));
   let srv;
   try {
     await setupMathProject(tmp, 'mathjax', 'static');
-
-    // 1. Newsprint theme -> warm cream #f3f2ee background.
-    execFileSync(BIN, ['build', '--project', tmp, '--theme', 'newsprint'], { stdio: 'pipe' });
+    execFileSync(BIN, ['build', '--project', tmp, '--theme', 'default'], { stdio: 'pipe' });
     srv = await serveDir(path.join(tmp, 'dist', 'html'));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
-    const npBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(npBg).toBe('rgb(243, 242, 238)');
-    await srv.close();
-    srv = null;
-
-    // 2. Night theme -> opens in dark mode by default with #363b40 background, toggles cleanly to light.
-    execFileSync(BIN, ['build', '--project', tmp, '--theme', 'night'], { stdio: 'pipe' });
-    srv = await serveDir(path.join(tmp, 'dist', 'html'));
-    await page.goto(`${srv.baseUrl}/pages/sec-main.html`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    const nightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(nightBg).toBe('rgb(54, 59, 64)');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const lightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(lightBg).toBe('rgb(255, 255, 255)');
 
     await page.click('.tx-theme-toggle');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    const nightLightBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(nightLightBg).toBe('rgb(244, 246, 248)');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(darkBg).toBe('rgb(22, 23, 26)');
   } finally {
     if (srv) await srv.close();
     await fs.rm(tmp, { recursive: true, force: true });

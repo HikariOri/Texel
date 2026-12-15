@@ -794,6 +794,33 @@ pub(super) fn run(
             image(r, canon, &mut home_assets, &mut profile.avatar, output)?;
         }
     }
+    let site_stats = if landing {
+        let mut books = 0usize;
+        let mut articles = 0usize;
+        let mut tags = BTreeSet::new();
+        for w in &works {
+            if r.selection.includes(&w.meta) {
+                if w.meta.article {
+                    articles += 1;
+                } else {
+                    books += 1;
+                }
+                for tag in &w.meta.tags {
+                    tags.insert(tag.clone());
+                }
+            }
+        }
+        Some(SiteStats {
+            books,
+            articles,
+            tags: tags.len(),
+        })
+    } else {
+        None
+    };
+    if let Some(home) = &mut config.publication {
+        home.site_stats = site_stats;
+    }
     let mut prepared = Vec::new();
     let mut diagnostics = Vec::new();
     let mut stats = BuildStats::default();
@@ -812,12 +839,24 @@ pub(super) fn run(
             Ok(p) => p,
             Err(e) => return Ok(e),
         };
-        if let Some(home) = &config.publication
-            && let Some(icon) = &home.appearance.favicon
-            && let Some(bytes) = home_assets.files.get(icon)
-        {
-            w.meta.appearance.favicon = Some(icon.clone());
-            p.asset_store.files.insert(icon.clone(), bytes.clone());
+        if let Some(home) = &config.publication {
+            if let Some(icon) = &home.appearance.favicon
+                && let Some(bytes) = home_assets.files.get(icon)
+            {
+                w.meta.appearance.favicon = Some(icon.clone());
+                p.asset_store.files.insert(icon.clone(), bytes.clone());
+            }
+            if w.meta.article {
+                w.meta.site_stats = site_stats;
+                if let Some(profile) = &home.profile {
+                    w.meta.profile = Some(profile.clone());
+                    if let Some(avatar) = &profile.avatar
+                        && let Some(bytes) = home_assets.files.get(avatar)
+                    {
+                        p.asset_store.files.insert(avatar.clone(), bytes.clone());
+                    }
+                }
+            }
         }
         image(r, canon, &mut p.asset_store, &mut w.meta.cover, output)?;
         w.config.publication = Some(w.meta.clone());

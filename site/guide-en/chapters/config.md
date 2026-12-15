@@ -83,7 +83,7 @@ Defaults apply first, followed by root settings, work settings and CLI overrides
 | `math.font` | string | `tex` | MathJax defaults to tex in v1, newcm in v2 |
 | `math.strict` | boolean | `true` | Strict KaTeX checks |
 | `math.macros` | table | `{}` | ASCII letters as keys, TeX strings as values |
-| `theme.name` | string | `default` | default, academic (alias), github, newsprint, night, pixyll, whitey |
+| `theme.name` | string | `default` | `default` (sole built-in theme, with light/dark and sans/serif toggles) |
 | `bibliography.sources` | string[] | `[]` | Paths to .bib files |
 | `bibliography.style` | string | `gb-t-7714-2015-numeric` | Also apa, ieee or a local standalone .csl path |
 | `bibliography.scope` | string | `book` | book or chapter |

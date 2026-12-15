@@ -41,7 +41,7 @@ warning = true
 cache = true
 inputs = []
 [theme]
-name = "default"            # default | github | newsprint | night | pixyll | whitey
+name = "default"            # 唯一内置主题（ADR 0046）
 [graph]
 max_local_nodes = 300
 ```
@@ -71,7 +71,7 @@ source = "notes/integral.ipynb"
 
 ## M7–M10 多作品出版
 
-schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（academic 为兼容别名）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖。作品级 math、theme、bibliography 和书籍的 numbering 覆盖各表直接字段，macros、counters 各自整体替换同名字段，再应用内置计数器默认值。作品不得设置输出或 Notebook 策略。
+schema_version=2 的 [project].kind 取 project/book/blog，title 必填。独立根使用同级 book.toml 或 blog.toml，网站通过 [[books]] 的 id、path 及 [blog].path 注册。清单内资源相对清单，图片正文路径仍相对源。[[parts]] 与 [[chapters]] 互斥，[[appendices]] 使用 Section 字段。文章为 [[articles]]，单篇根默认直接发布正文，blog.collection=true 强制列表。v2 默认 theme.name=default（唯一内置默认主题，见 ADR 0046）、math.font=newcm，tex 可选。项目→作品→CLI 覆盖。作品级 math、theme、bibliography 和书籍的 numbering 覆盖各表直接字段，macros、counters 各自整体替换同名字段，再应用内置计数器默认值。作品不得设置输出或 Notebook 策略。
 
 v2 根清单可选 `[appearance]`、`[profile]` 与 `[footer]`。`[profile]` 需非空 `name`，可选 `bio`、`avatar` 和 `[[profile.links]]`（非空 `label`，`url` 仅限 `https://`、`http://`、`mailto:`），只用于站点与博客，`kind = "book"` 报 E0002。`[footer]` 需非空 `text`，以纯文本输出在全部 v2 页面。`[book]` 可选 `date`、`updated`，与文章 `date` 同为 `YYYY-MM-DD`，`updated` 不得早于 `date`。见 [ADR 0031](../adr/0031-work-metadata-profile.md)。
 

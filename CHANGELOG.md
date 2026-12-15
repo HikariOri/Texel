@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M32a
+
+移除旧 Typora 内置主题（`github` / `newsprint` / `night` / `pixyll` / `whitey`）与 `academic` 别名，收拢为唯一默认旗舰主题 `default`：浅色采用学术墨蓝强调色，暗黑采用 NexT 纯深炭灰画布，顶栏支持无衬线 / 衬线字体切换与明暗切换；按页面形态统一打造个人首页（扁平通透 + 非对称 Hero）、博客文章（NexT 双栏卡片 + 目录/概览切换 + 滚动百分比回顶）与书籍阅读（mdBook 可折叠/拖宽章节树 + 上下章导航）三套壳层。详情见 [M32a 报告](docs/milestones/m32a/REPORT.md)。
+
 ## Unreleased · M31
 
 新增 Callout 提示块双语法支持：兼容 Obsidian / GitHub 风格 `> [!type][+|-]` 引用块语法与可嵌套 Texel 自定义块的 `::: callout` 容器语法，内置 11 种语义类型与中/日/英默认标题，未知类型或非法折叠属性报 `E0103`。输出零 JS 原生 `<aside>` / `<details>` 语义 HTML、静态 SVG 图标与浅/深色主题变量，完整接入公式、静态数学预编译、交叉引用、文献、图谱与 `texel format`。详情见 [M31 报告](docs/milestones/m31/REPORT.md)。

@@ -6,9 +6,9 @@
 
 Copy the entire output directory. `index.html` is the entry point. The reader uses `graph.html`, `references.html` when present, `assets/` and the JSON files `graph.json`, `search.json`, `symbols.json`, `resolved.json`, `ir.json` and `manifest.json`. A v1 book has part and chapter directories and one page per section in `pages/`. V2 books use `chapters/ID.html#SECTION`. A multi-work site groups content in `books/` and `articles/`. Use relative links when hosting under a subdirectory.
 
-## Choose a theme
+## Default theme, dark mode and font toggle
 
-Set `theme.name` or override with `--theme`. The academic serif default also accepts `academic`. Choose `github` for sans serif, `newsprint` for warm paper, `night` for a dark start, `pixyll` for contrasting heading and body faces, or `whitey` for generous margins. Light and dark controls follow the system until changed, then remember the choice locally. Code highlighting runs at build time. Tables, diagrams and math follow the palette.
+Texel ships a single built-in theme named `default` (set via `theme.name` or `--theme`). Light mode pairs clean white/light-gray surfaces with an academic ink-blue accent; dark mode uses pure deep charcoal surfaces. Homepages use a flat editorial layout, blog posts use a two-column card layout with a Contents/Overview sidebar switch and scroll-percentage back-to-top button, and books use a collapsible, resizable chapter tree sidebar with chapter-to-chapter navigation. Light/dark mode follows the system until changed (`texel-theme`), and readers can switch between sans-serif and serif body fonts (`texel-font`). Code highlighting runs at build time, and tables, callouts, diagrams and math follow the palette.
 
 ## Copy code
 

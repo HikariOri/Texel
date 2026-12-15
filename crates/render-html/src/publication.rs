@@ -68,14 +68,113 @@ pub(super) fn details(w: &mut HtmlWriter, m: &Publication, zh: bool) {
     img(w, &m.cover, "tx-cover");
     metadata(w, m, zh);
 }
-/// Writes the optional v2 footer, then closes the document.
+/// Writes the optional v2 footer, floating back-to-top button, then closes the document.
 pub(super) fn close_page(w: &mut HtmlWriter, c: &Config) {
     if let Some(text) = c.publication.as_ref().and_then(|m| m.footer.as_ref()) {
         w.raw("<footer class=\"tx-footer\"><p>");
         w.text(text);
         w.raw("</p></footer>\n");
     }
-    w.raw("</body>\n</html>\n");
+    let zh = c.project.language.starts_with("zh");
+    let ja = c.project.language.starts_with("ja");
+    let label = if zh {
+        "回到顶部"
+    } else if ja {
+        "トップへ戻る"
+    } else {
+        "Back to top"
+    };
+    w.raw("<button type=\"button\" class=\"tx-back-to-top\" aria-label=\"");
+    w.attr_val(label);
+    w.raw("\" hidden><span class=\"tx-btt-arrow\" aria-hidden=\"true\">↑</span><span class=\"tx-btt-pct\">0%</span></button>\n</body>\n</html>\n");
+}
+pub(super) fn sidebar_overview(w: &mut HtmlWriter, c: &Config, zh: bool) {
+    let ja = c.project.language.starts_with("ja");
+    w.raw("<div class=\"tx-sidebar-overview\">");
+    if let Some(m) = &c.publication {
+        if let Some(p) = &m.profile {
+            img(w, &p.avatar, "tx-avatar");
+            w.raw("<p class=\"tx-profile-name\">");
+            w.text(&p.name);
+            w.raw("</p>");
+            if !p.bio.is_empty() {
+                w.raw("<p class=\"tx-profile-bio\">");
+                w.text(&p.bio);
+                w.raw("</p>");
+            }
+        } else {
+            w.raw("<p class=\"tx-profile-name\">");
+            w.text(&c.project.title);
+            w.raw("</p>");
+            if !m.description.is_empty() {
+                w.raw("<p class=\"tx-profile-bio\">");
+                w.text(&m.description);
+                w.raw("</p>");
+            }
+        }
+        if let Some(stats) = m.site_stats {
+            w.raw("<dl class=\"tx-site-stats\">");
+            for (count, label) in [
+                (
+                    stats.books,
+                    if zh {
+                        "书籍"
+                    } else if ja {
+                        "書籍"
+                    } else {
+                        "Books"
+                    },
+                ),
+                (
+                    stats.articles,
+                    if zh {
+                        "文章"
+                    } else if ja {
+                        "記事"
+                    } else {
+                        "Posts"
+                    },
+                ),
+                (
+                    stats.tags,
+                    if zh {
+                        "标签"
+                    } else if ja {
+                        "タグ"
+                    } else {
+                        "Tags"
+                    },
+                ),
+            ] {
+                if count > 0 {
+                    w.raw("<div><dt>");
+                    w.text(label);
+                    w.raw("</dt><dd>");
+                    w.text(&count.to_string());
+                    w.raw("</dd></div>");
+                }
+            }
+            w.raw("</dl>");
+        }
+        if let Some(p) = &m.profile
+            && !p.links.is_empty()
+        {
+            w.raw("<ul class=\"tx-links\">");
+            for link in &p.links {
+                w.raw("<li><a rel=\"me noopener\" href=\"");
+                w.attr_val(&link.url);
+                w.raw("\">");
+                w.text(&link.label);
+                w.raw("</a></li>");
+            }
+            w.raw("</ul>");
+        }
+    } else {
+        w.raw("<p class=\"tx-profile-name\">");
+        w.text(&c.project.title);
+        w.raw("</p>");
+    }
+    w.raw("</div>");
 }
 fn profile(w: &mut HtmlWriter, p: &Profile) {
     w.raw("<section class=\"tx-profile\">");
@@ -129,7 +228,7 @@ pub(super) fn landing(
             None,
         ))
     })?;
-    let mut arts = assets::static_assets(&c.theme.name, false);
+    let mut arts = assets::static_assets(false);
     let math = MathPageMeta {
         font: c.math.font,
         icon: home.appearance.favicon.as_deref(),
@@ -146,11 +245,13 @@ pub(super) fn landing(
         ".",
         Some(math),
         false,
+        "tx-shell-home",
     );
-    w.raw("<main class=\"tx-home\"><nav class=\"tx-nav\"><span>");
+    w.raw("<header class=\"tx-topbar\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-brand\">");
     img(&mut w, &home.appearance.logo, "tx-logo");
+    w.raw("<a class=\"tx-brand-title\" href=\"index.html\">");
     w.text(&home.title);
-    w.raw("</span>");
+    w.raw("</a></span>");
     let books = if zh { "书籍" } else { "Books" };
     let articles = if home.blog_title.is_empty() {
         if zh { "文章" } else { "Articles" }
@@ -158,6 +259,7 @@ pub(super) fn landing(
         home.blog_title.as_str()
     };
     let groups = [(false, "books", books), (true, "articles", articles)];
+    w.raw("<span class=\"tx-nav-links\">");
     for (article, id, label) in groups {
         if works.iter().any(|x| x.article == article) {
             w.raw("<a href=\"#");
@@ -167,17 +269,19 @@ pub(super) fn landing(
             w.raw("</a>");
         }
     }
+    w.raw("</span>");
     write_nav_tools(&mut w, ".", None, zh);
-    w.raw("</nav>");
+    w.raw("</nav></header>\n<main class=\"tx-home\">");
     img(&mut w, &home.appearance.banner, "tx-banner");
-    w.raw("<h1>");
+    w.raw("<header class=\"tx-home-hero\"><h1>");
     w.text(&home.title);
     w.raw("</h1>");
     if !home.description.is_empty() {
-        w.raw("<p>");
+        w.raw("<p class=\"tx-home-desc\">");
         w.text(&home.description);
         w.raw("</p>");
     }
+    w.raw("</header>");
     if let Some(p) = &home.profile {
         profile(&mut w, p);
     }
@@ -185,7 +289,7 @@ pub(super) fn landing(
         if !works.iter().any(|x| x.article == article) {
             continue;
         }
-        w.raw("<h2 id=\"");
+        w.raw("<section class=\"tx-home-section\"><h2 id=\"");
         w.attr_val(id);
         w.raw("\">");
         w.text(label);
@@ -193,7 +297,7 @@ pub(super) fn landing(
         w.attr_val(id);
         w.raw("\">");
         for m in works.iter().filter(|x| x.article == article) {
-            w.raw("<li><a class=\"tx-entry\" href=\"");
+            w.raw("<li class=\"tx-home-item\"><a class=\"tx-entry\" href=\"");
             w.attr_val(&m.prefix);
             w.raw("index.html\">");
             if let Some(cover) = &m.cover {
@@ -208,7 +312,7 @@ pub(super) fn landing(
             metadata(&mut w, m, zh);
             w.raw("</li>");
         }
-        w.raw("</ul>");
+        w.raw("</ul></section>");
     }
     w.raw("</main>\n");
     close_page(&mut w, c);

@@ -103,7 +103,7 @@ texel build [--project PATH] [--book ID | --blog ID ... | --all-blogs] [--output
 | `--output DIR` | 上述四条命令仅 v2 可用。项目根内相对路径，覆盖[所选目标的输出目录](09-publication.md#交叉引用与导出) |
 | `--renderer ENGINE` | `mathjax` 或 `katex`，覆盖作品与项目设置 |
 | `--math-mode MODE` | `dynamic` 在浏览器从 CDN 加载引擎。`static` 在构建时用本地 Node 预排版。离线阅读选[静态 MathJax](07-output-themes.md) |
-| `--theme NAME` | `default`、`academic`、`github`、`newsprint`、`night`、`pixyll`、`whitey` |
+| `--theme NAME` | `default`（唯一内置默认主题） |
 | `--execute` | 仅 `check`、`build`。执行所选作品中已信任的 Notebook。默认读保存的输出 |
 | `--no-cache` | `check`、`build`、`watch` 跳过增量复用，需要执行时跳过执行缓存 |
 

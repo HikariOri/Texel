@@ -76,7 +76,7 @@ Shell / Bash 命令代码块：
 
 ```bash
 texel check --project examples/textbook
-texel build --project examples/textbook --renderer mathjax --math-mode static --theme github
+texel build --project examples/textbook --renderer mathjax --math-mode static --theme default
 ```
 
 TOML / JSON 配置代码块：
@@ -155,7 +155,7 @@ $$E = mc^2$$
 从指定序号（`5.`）开始的有序列表：
 
 5. 第五步：切换到 `--math-mode static` 生成零 JS 依赖的静态公式。
-6. 第六步：通过 `--theme night` 或 `--theme newsprint` 切换主题。
+6. 第六步：通过顶栏按钮切换浅色/深色主题与无衬线/衬线字体。
 
 ### 混合嵌套与宽松列表 {#sec-md-loose-lists}
 

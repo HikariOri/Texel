@@ -16,20 +16,14 @@ dist/html/
 
 `graph.json`、`search.json`、`symbols.json` 是公开的机器可读产物；`manifest.json` 列出所有文件。相同输入得到字节级相同的输出。可直接用文件系统打开（`file://`），或放到任意静态服务器。
 
-## light / dark 主题
+## 默认主题、明暗模式与字体切换
 
-- 默认跟随系统 `prefers-color-scheme`。
-- 导航栏的主题按钮可手动切换，选择保存在浏览器 `localStorage`（键 `texel-theme`）。
-- 公式、代码、表格、图谱都随主题变化；没有 JavaScript 时仍按系统偏好显示。
+- 当前内置唯一默认主题 `default`（通过 `texel.toml` 的 `[theme].name` 或命令行 `--theme` 指定；未列出的主题名报 `E0001` / `E0002`）。
+- 浅色模式采用纯白/极浅灰底配学术墨蓝强调色，暗黑模式采用纯深炭灰画布与雾面炭灰卡片；默认跟随系统 `prefers-color-scheme`，顶栏主题按钮可手动切换并保存在 `localStorage`（键 `texel-theme`）。
+- 顶栏字体按钮支持在无衬线（默认）与衬线正文间实时切换并持久化（键 `texel-font`）。
+- 首页采用扁平通透的个人站点布局，博客文章采用双栏卡片配目录/概览侧栏切换与滚动百分比回顶按钮，书籍页采用可折叠、可拖动调宽的左侧章节目录树与上下章导航。
+- 公式、代码、表格、Callout 与图谱都随明暗主题自动适配；没有 JavaScript 时仍按系统偏好显示。
 - 数学环境按语义族区分颜色（概念设定青绿、核心定理蓝、例题方法翠绿、算法紫、习题琥珀橙、猜想与反例玫瑰红、证明/解答/注中性灰），并与知识图谱节点配色保持一致。
-- 内置主题（通过 `texel.toml` 的 `[theme].name` 或命令行 `--theme` 指定，均完整支持 light/dark 切换与图谱配色）：
-  - `default`：默认学术衬线主题；
-  - `github`：Typora 风格清爽无衬线文档主题；
-  - `newsprint`：Typora 风格暖米纸学术报刊衬线主题；
-  - `night`：Typora 风格深石板暗色主题（默认暗色启动，仍可手动切换浅色）；
-  - `pixyll`：Typora 风格衬线正文 + 无衬线标题编辑主题；
-  - `whitey`：Typora 风格极简留白书卷主题。
-- 未列出的自定义主题配置会报 `E0001`。
 
 ## 数学渲染
 
@@ -68,4 +62,4 @@ texel build --project examples/textbook --renderer mathjax --math-mode static
 
 **v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
 
-v2 沿用 v1 的 default 单栏样式和通栏三线表，已有 academic 配置自动沿用 default。表头默认与内容左对齐，数字列可用 `---:` 靠右，居中列用 `:---:`。
+v2 与 v1 共享唯一默认主题 `default` 与三线表排版。表头默认与内容左对齐，数字列可用 `---:` 靠右，居中列用 `:---:`。

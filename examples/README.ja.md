@@ -30,7 +30,7 @@ texel build --project examples/minimal-blog
 texel check --project examples/textbook
 texel build --project examples/textbook
 texel build --project examples/textbook --renderer mathjax --output dist/mathjax
-texel build --project examples/textbook --theme newsprint --output dist/newsprint
+texel build --project examples/textbook --theme default --output dist/default
 texel build --project examples/textbook --renderer mathjax --math-mode static --output dist/static
 texel watch --project examples/textbook --once
 texel graph --project examples/textbook --focus thm-ftc --depth 2

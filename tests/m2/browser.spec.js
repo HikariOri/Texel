@@ -116,13 +116,13 @@ test('M2 multi-page TOC, cross-file forward refs, outline, and KaTeX work offlin
 
     // Global TOC -> Part TOC -> Chapter TOC -> Section page
     await page.goto(`${srv.baseUrl}/index.html`);
-    await expect(page.locator('a[href="parts/part-calculus.html"]')).toHaveCount(1);
-    await expect(page.locator('a[href="parts/part-algebra.html"]')).toHaveCount(1);
-    await page.locator('a[href="parts/part-calculus.html"]').click();
-    await expect(page.locator('a[href="../chapters/ch-analysis.html"]')).toHaveCount(1);
-    await expect(page.locator('a[href="../chapters/ch-linear.html"]')).toHaveCount(0);
-    await page.locator('a[href="../chapters/ch-analysis.html"]').click();
-    await page.locator('a[href="../pages/sec-limit.html"]').click();
+    await expect(page.locator('main .tx-toc a[href="parts/part-calculus.html"]')).toHaveCount(1);
+    await expect(page.locator('main .tx-toc a[href="parts/part-algebra.html"]')).toHaveCount(1);
+    await page.locator('main .tx-toc a[href="parts/part-calculus.html"]').click();
+    await expect(page.locator('main .tx-toc a[href="../chapters/ch-analysis.html"]')).toHaveCount(1);
+    await expect(page.locator('main .tx-toc a[href="../chapters/ch-linear.html"]')).toHaveCount(0);
+    await page.locator('main .tx-toc a[href="../chapters/ch-analysis.html"]').click();
+    await page.locator('main .tx-toc a[href="../pages/sec-limit.html"]').click();
 
     await expect(page.locator('body')).toHaveAttribute('data-math-ready', 'true');
     await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');

@@ -83,7 +83,7 @@ $$ {#eq-limit}
 | `math.font` | 文字列 | `tex` | MathJax の既定値は v1 が tex、v2 が newcm |
 | `math.strict` | 真偽値 | `true` | KaTeX の厳格な検査 |
 | `math.macros` | 表 | `{}` | キーは英字、値は TeX 文字列 |
-| `theme.name` | 文字列 | `default` | default、別名 academic、github、newsprint、night、pixyll、whitey |
+| `theme.name` | 文字列 | `default` | `default`（単一の組み込みテーマ。明暗・書体切替に対応） |
 | `bibliography.sources` | 文字列配列 | `[]` | .bib ファイルのパス |
 | `bibliography.style` | 文字列 | `gb-t-7714-2015-numeric` | apa、ieee、単独で使えるローカル .csl も可 |
 | `bibliography.scope` | 文字列 | `book` | 書籍全体は book、章単位は chapter |

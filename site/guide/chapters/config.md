@@ -79,7 +79,7 @@ eps = "\\varepsilon"
 sources = ["references.bib"]
 
 [theme]
-name = "default"            # default | github | newsprint | night | pixyll | whitey
+name = "default"            # 唯一内置主题（浅/深切换 + 无衬线/衬线字体切换）
 
 [graph]
 max_local_nodes = 300       # 局部知识图谱默认节点上限

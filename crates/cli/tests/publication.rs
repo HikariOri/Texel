@@ -184,8 +184,9 @@ fn newcm_with_v1_theme() {
     );
     assert!(f.read("post/texel.toml").contains("name = \"default\""));
     let default_css = f.read("post/dist/html/assets/theme.css");
-    f.run("build --project post --theme academic", true);
+    f.run("build --project post --theme default", true);
     assert_eq!(default_css, f.read("post/dist/html/assets/theme.css"));
+    f.run("build --project post --theme academic", false);
 }
 
 #[test]

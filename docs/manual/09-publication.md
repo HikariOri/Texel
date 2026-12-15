@@ -88,7 +88,7 @@ mode = "dynamic"
 
 首页和作品页显示同一组信息：副标题；作者、日期和“更新于”日期合为一行；标签；简介或摘要。未填写的字段不占位。首页的书籍分组按站点语言显示“书籍”或 Books，文章分组使用 `blog.title`。`[profile]` 在首页标题与简介之后展示站长姓名、介绍、头像和外部链接，只用于站点和博客。`[footer]` 的文字出现在每个页面底部，独立书也可使用。字段约束见[配置参考](02-project.md#根配置-texeltoml)。
 
-作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题与 v1 一致，academic 是 default 的兼容别名。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式和静态 KaTeX 需要浏览器访问锁定 CDN，详见[渲染依赖](07-output-themes.md#数学渲染)。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
+作品本地源、封面、文献路径相对其清单。项目公共文献在根 [bibliography] 设置，书籍可用 [bibliography] 覆盖，文章可用 [articles.bibliography] 覆盖。在每个作品中独立计算文献编号，正文仍用 `[@key]`。主题、数学设置可在书籍和单篇文章下覆盖，最后应用 CLI 参数。默认主题为唯一内置主题 `default`（支持浅/深切换与无衬线/衬线字体切换）。MathJax 可用 newcm 或 tex，KaTeX 字体不变。动态公式和静态 KaTeX 需要浏览器访问锁定 CDN，详见[渲染依赖](07-output-themes.md#数学渲染)。离线数学阅读使用已备好 Node 和依赖的环境运行 `texel build --renderer mathjax --math-mode static`。
 
 ## 一章一页
 

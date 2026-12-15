@@ -312,16 +312,8 @@ fn default_renderer() -> String {
 fn yes() -> bool {
     true
 }
-/// Accepted theme names, including the `academic` alias.
-pub const BUILTIN_THEMES: &[&str] = &[
-    "default",
-    "github",
-    "newsprint",
-    "night",
-    "pixyll",
-    "whitey",
-    "academic",
-];
+/// Accepted built-in theme names.
+pub const BUILTIN_THEMES: &[&str] = &["default"];
 
 /// Check an exact, case-sensitive theme name against [`BUILTIN_THEMES`].
 pub fn is_supported_theme(name: &str) -> bool {
@@ -1222,6 +1214,16 @@ pub struct Footer {
     /// Escaped as text when rendered.
     pub text: String,
 }
+/// Aggregate work counts displayed in collection sidebars.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct SiteStats {
+    /// Published books in the site.
+    pub books: usize,
+    /// Published blog articles in the site.
+    pub articles: usize,
+    /// Distinct tags across published works.
+    pub tags: usize,
+}
 /// Runtime context for rendering one v2 work and its links to other works.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Publication {
@@ -1257,8 +1259,10 @@ pub struct Publication {
     pub appearance: Appearance,
     /// Heading of the article group on the home page (the blog title).
     pub blog_title: String,
-    /// Owner information for a collection home page.
+    /// Owner information for a collection home page and article sidebars.
     pub profile: Option<Profile>,
+    /// Aggregate site counts when rendered as part of a collection.
+    pub site_stats: Option<SiteStats>,
     /// Optional plain-text footer.
     pub footer: Option<String>,
 }

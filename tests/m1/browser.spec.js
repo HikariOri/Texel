@@ -75,7 +75,7 @@ test('M1 offline published HTML renders default MathJax, macros, and navigation 
     await expect(page.locator('.tx-env-proof')).toHaveAttribute('data-numbered', 'false');
     await expect(page.locator('#eq-sample')).toHaveAttribute('data-numbered', 'true');
 
-    await page.locator('a[href="../index.html"]').click();
+    await page.locator('.tx-breadcrumb a[href="../index.html"]').click();
     await expect(page).toHaveURL(`${srv.baseUrl}/index.html`);
     expect(external).toEqual([]);
     expect(failed).toEqual([]);

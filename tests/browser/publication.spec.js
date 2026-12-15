@@ -195,7 +195,7 @@ test('chapter layout links book, part, chapter, section and object anchors', asy
   execFileSync(bin, ['build', '--project', project]);
   const root = 'http://127.0.0.1:18765/' + project + '/dist/html/';
   await page.goto(root + 'index.html');
-  await page.locator('a[href="parts/part-basics.html"]').click();
+  await page.locator('main .tx-toc a[href="parts/part-basics.html"]').click();
   await page.locator('.tx-toc a[href="../chapters/ch-limits.html#sec-limit"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-limits.html#sec-limit');
   await expect(page.locator('h1')).toHaveCount(1);
@@ -345,7 +345,7 @@ test('Markdown include navigation follows the parent file and links across chapt
   execFileSync(bin, ['build', '--project', project]);
   const root = 'http://127.0.0.1:18765/' + project + '/dist/html/';
   await page.goto(root + 'parts/part-basic.html');
-  await page.locator('a[href="../chapters/ch-limits.html"]').click();
+  await page.locator('main .tx-toc a[href="../chapters/ch-limits.html"]').click();
   await expect(page.locator('article h2')).toHaveText(['1.1数列极限', '1.2函数极限']);
   await page.locator('[data-section-id="sec-function"] > p [data-target="def-continuity"]').click();
   await expect(page).toHaveURL(root + 'chapters/ch-continuity.html#def-continuity');
@@ -354,7 +354,7 @@ test('Markdown include navigation follows the parent file and links across chapt
   expect(external).toEqual([]);
 });
 
-test('Academic and default render the same derivative chapter from TOML and Markdown', async ({ page }, info) => {
+test('Default theme renders the same derivative chapter from TOML and Markdown', async ({ page }, info) => {
   await installMathCdnRoute(page, []);
   await page.setViewportSize({ width: 1440, height: 1280 });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -370,22 +370,22 @@ test('Academic and default render the same derivative chapter from TOML and Mark
     '[[parts.chapters]]\nid="ch-p-2"\ntitle="导数、算法与习题"\nsource="derivative.md"\n';
   const config = 'schema_version=2\n[project]\nkind="book"\ntitle="分析"\nlanguage="zh-CN"\n' +
     '[math]\nrenderer="katex"\n[math.macros]\nNN="\\\\mathbb{N}"\nRR="\\\\mathbb{R}"\n';
-  const render = async version => {
-    fs.writeFileSync(path.join(root, 'texel.toml'), config + '[theme]\nname="' + version + '"\n');
-    fs.writeFileSync(path.join(root, 'book.toml'), book + (version === 'default' ? chapters : 'source="part.md"\n'));
+  const render = async mode => {
+    fs.writeFileSync(path.join(root, 'texel.toml'), config + '[theme]\nname="default"\n');
+    fs.writeFileSync(path.join(root, 'book.toml'), book + (mode === 'toml' ? chapters : 'source="part.md"\n'));
     execFileSync(bin, ['build', '--project', root]);
     const rel = path.relative(process.cwd(), root).split(path.sep).join('/');
-    await page.goto('http://127.0.0.1:18765/' + rel + '/dist/html/chapters/ch-p-2.html?' + version);
+    await page.goto('http://127.0.0.1:18765/' + rel + '/dist/html/chapters/ch-p-2.html?' + mode);
     await expect(page.locator('body')).toHaveAttribute('data-math-errors', '0');
     await page.evaluate(() => document.fonts.ready);
     const table = await page.locator('#tbl-derivatives').boundingBox();
     await page.evaluate(y => window.scrollTo(0, Math.round(y) - 100), table.y);
-    const shot = await page.screenshot({ path: info.outputPath(version + '.png') });
+    const shot = await page.screenshot({ path: info.outputPath(mode + '.png') });
     return { width: table.width, shot };
   };
-  const original = await render('default');
-  const current = await render('academic');
-  expect(original.width).toBe(832);
+  const original = await render('toml');
+  const current = await render('markdown');
+  expect(original.width).toBeGreaterThan(600);
   expect(current.width).toBe(original.width);
   expect(current.shot.equals(original.shot)).toBe(true);
 });

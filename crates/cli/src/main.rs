@@ -145,7 +145,7 @@ struct CompileArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`default`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -213,7 +213,7 @@ struct WatchArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`default`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -262,7 +262,7 @@ struct ServeArgs {
     #[arg(long, value_enum)]
     math_mode: Option<CliMathMode>,
 
-    /// Override `theme.name` (`academic`, `default`, `github`, `newsprint`, `night`, `pixyll`, `whitey`)
+    /// Override `theme.name` (`default`)
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -893,14 +893,14 @@ mod tests {
         ));
 
         let build_static =
-            parse(&["build", "--math-mode", "static", "--theme=newsprint"]).expect("build static");
+            parse(&["build", "--math-mode", "static", "--theme=default"]).expect("build static");
         assert!(matches!(
             build_static.command,
             Commands::Build(CompileArgs {
                 math_mode: Some(CliMathMode::Static),
                 theme: Some(ref t),
                 ..
-            }) if t == "newsprint"
+            }) if t == "default"
         ));
 
         let graph = parse(&[

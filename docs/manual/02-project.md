@@ -97,7 +97,7 @@ ID 以小写英文字母开头，只含小写英文字母、数字、下划线�
 | `math.font` | 字符串 | MathJax 字体，v1 默认 `tex`，v2 默认 `newcm`。KaTeX 使用自身字体 |
 | `math.strict` | 布尔 | `true`，控制 KaTeX 的严格检查，不保证 `check` 能发现所有排版错误 |
 | `math.macros` | 字符串表 | 默认空。键仅含 ASCII 字母，不写反斜杠，值为 TeX 展开内容 |
-| `theme.name` | 字符串 | `default`，`academic` 为其别名。另有 `github`、`newsprint`、`night`、`pixyll`、`whitey` |
+| `theme.name` | 字符串 | `default`（唯一内置默认主题，内置浅/深切换与无衬线/衬线字体切换） |
 | `bibliography.sources` | 路径字符串数组 | `[]`，列出 `.bib` 文件 |
 | `bibliography.style` | 字符串 | 默认 `gb-t-7714-2015-numeric`，可选 `apa`、`ieee` 或本地独立 `.csl` 路径 |
 | `bibliography.scope` | 字符串 | 默认 `book`，全书统一。`chapter` 分章处理文献 |
