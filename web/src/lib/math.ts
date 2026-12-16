@@ -99,6 +99,7 @@ let mathJaxReadyPromise: Promise<void> | null = null;
 
 function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
   if (mathJaxReadyPromise) return mathJaxReadyPromise;
+  const localSrc = document.body.dataset.mathjaxSrc?.trim() || '';
   const mjBase = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3';
   const fontName = document.body.dataset.mathFont === 'newcm' ? 'mathjax-newcm' : 'mathjax-tex';
   const mjFontBase =
@@ -110,24 +111,37 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
     mjMacros[key] = rawMacros[key];
   });
 
+  const localDir = localSrc ? localSrc.replace(/\/[^/]*$/, '') : '';
   window.MathJax = {
-    loader: {
-      load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg', 'ui/menu'],
-      paths: {
-        mathjax: mjBase,
-        [fontName]: mjFontBase,
-      },
-    },
-    output: { font: fontName },
+    ...(localSrc
+      ? {
+          loader: {
+            paths: {
+              mathjax: localDir,
+              'mathjax-tex': localDir,
+            },
+          },
+          output: { font: 'mathjax-tex' },
+        }
+      : {
+          loader: {
+            load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg', 'ui/menu'],
+            paths: {
+              mathjax: mjBase,
+              [fontName]: mjFontBase,
+            },
+          },
+          output: { font: fontName },
+        }),
     tex: {
-      packages: ['base', 'ams', 'newcommand', 'configmacros'],
+      ...(localSrc ? {} : { packages: ['base', 'ams', 'newcommand', 'configmacros'] }),
       tags: 'none',
       macros: mjMacros,
       inlineMath: [['\\(', '\\)']],
       displayMath: [['\\[', '\\]']],
     },
     options: {
-      enableMenu: true,
+      enableMenu: !localSrc,
       ignoreHtmlClass: '.*',
       processHtmlClass: 'tx-math',
       menuOptions: {
@@ -158,7 +172,7 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
     },
   };
 
-  mathJaxReadyPromise = loadScript(`${mjBase}/startup.js`).then(() => window.MathJax?.startup?.promise);
+  mathJaxReadyPromise = loadScript(localSrc || `${mjBase}/startup.js`).then(() => window.MathJax?.startup?.promise);
   return mathJaxReadyPromise;
 }
 

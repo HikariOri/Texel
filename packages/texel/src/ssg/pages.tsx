@@ -1,0 +1,996 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { I18nContext } from '../i18n.js';
+import type {
+  AboutIrV3,
+  BacklinkItemV3,
+  BlogWorkIrV3,
+  BookWorkIrV3,
+  ChapterIrV3,
+  PartIrV3,
+  ResolvedTexelConfig,
+  SiteIrV3,
+  TocItemV3,
+} from '../types.js';
+import { BacklinksSection, BibliographyList, RenderBlocks, type RenderCtx } from './blocks.js';
+import type { HighlightMap } from './highlight.js';
+import type { MathPrecompileMap } from './math.js';
+import type { SiteRouter } from './router.js';
+
+export interface PageRenderEnv {
+  siteIr: SiteIrV3;
+  router: SiteRouter;
+  config: ResolvedTexelConfig;
+  i18n: I18nContext;
+  math: MathPrecompileMap;
+  highlights: HighlightMap;
+  logoAssetRel?: string;
+  bannerAssetRel?: string;
+  avatarAssetRel?: string;
+}
+
+const STRICT_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'";
+
+function buildTokenOverrideCss(tokens: Record<string, string>): string | null {
+  const safePairs: string[] = [];
+  for (const [k, v] of Object.entries(tokens)) {
+    const cleanKey = k.startsWith('--') ? k : `--tx-${k}`;
+    if (/^--[a-zA-Z0-9-]+$/.test(cleanKey) && !/[;<>{}]/.test(v)) {
+      safePairs.push(`${cleanKey}: ${v};`);
+    }
+  }
+  return safePairs.length > 0 ? `:root { ${safePairs.join(' ')} }` : null;
+}
+
+function buildNavItems(env: PageRenderEnv): { label: string; toHtml: string; activeKey: string }[] {
+  if (Array.isArray(env.config.site.nav)) {
+    return env.config.site.nav.map((item, i) => ({
+      label: item.label,
+      toHtml: item.href,
+      activeKey: `custom-${i}`,
+    }));
+  }
+  const hasBooks = env.siteIr.works.some((w) => w.kind === 'book');
+  const hasBlogs = env.siteIr.works.some((w) => w.kind === 'blog');
+  const items: { label: string; toHtml: string; activeKey: string }[] = [
+    { label: env.i18n.tUi('home'), toHtml: 'index.html', activeKey: 'home' },
+  ];
+  if (hasBooks) items.push({ label: env.i18n.tUi('books'), toHtml: 'books/index.html', activeKey: 'books' });
+  if (hasBlogs) {
+    items.push({ label: env.i18n.tUi('blog'), toHtml: 'blog/index.html', activeKey: 'blog' });
+    items.push({ label: env.i18n.tUi('archives'), toHtml: 'blog/archives/index.html', activeKey: 'archives' });
+  }
+  if (env.siteIr.tags.length > 0) {
+    items.push({ label: env.i18n.tUi('tags'), toHtml: 'tags/index.html', activeKey: 'tags' });
+  }
+  if (env.siteIr.about) {
+    items.push({ label: env.i18n.tUi('about'), toHtml: 'about/index.html', activeKey: 'about' });
+  }
+  return items;
+}
+
+function PageShell({
+  env,
+  currentHtmlPath,
+  title,
+  shellClass,
+  activeNav,
+  hasSidebar,
+  graphFocus,
+  includeGraphScripts,
+  children,
+}: {
+  env: PageRenderEnv;
+  currentHtmlPath: string;
+  title: string;
+  shellClass: string;
+  activeNav: string;
+  hasSidebar?: boolean;
+  graphFocus?: string;
+  includeGraphScripts?: boolean;
+  children: React.ReactNode;
+}) {
+  const { router, config, i18n, math } = env;
+  const rootPrefix = router.rootPrefix(currentHtmlPath);
+  const navItems = buildNavItems(env);
+  const graphHref =
+    router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
+  const tokenCss = buildTokenOverrideCss(config.theme.tokens);
+
+  const needsKatexCss = math.hasMath && config.math.renderer === 'katex';
+  const needsKatexDynamicJs = needsKatexCss && config.math.mode === 'dynamic';
+  const needsMathJaxLocalJs = math.hasMath && config.math.renderer === 'mathjax' && config.math.mode === 'dynamic';
+
+  const bodyDataset: Record<string, string | undefined> = {
+    'data-root-prefix': rootPrefix,
+    'data-math-renderer': config.math.renderer,
+    'data-math-mode': config.math.mode,
+    'data-math-font': config.math.font,
+    'data-math-strict': String(config.math.strict),
+    'data-math-macros': JSON.stringify(config.math.macros),
+    'data-mathjax-src': needsMathJaxLocalJs
+      ? router.assetHref(currentHtmlPath, 'assets/mathjax/tex-svg.js')
+      : undefined,
+  };
+
+  return (
+    <html lang={i18n.locale} data-theme={config.theme.colorScheme === 'system' ? undefined : config.theme.colorScheme} data-font={config.theme.fontFamily}>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP} />
+        <title>{title}</title>
+        <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
+        <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
+        <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
+        {needsKatexCss ? (
+          <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/katex/katex.min.css')} />
+        ) : null}
+        {tokenCss ? <style dangerouslySetInnerHTML={{ __html: tokenCss }} /> : null}
+      </head>
+      <body className={shellClass} {...bodyDataset}>
+        <header className="tx-topbar">
+          <div className="tx-reading-progress" aria-hidden="true" />
+          <nav className="tx-nav tx-topbar-inner" aria-label="Primary">
+            <div className="tx-topbar-left">
+              {hasSidebar ? (
+                <button
+                  type="button"
+                  className="tx-sidebar-toggle"
+                  aria-label="Toggle chapter sidebar"
+                  aria-expanded="true"
+                >
+                  ☰
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="tx-nav-menu-toggle"
+                aria-label="Toggle navigation menu"
+                aria-expanded="false"
+              >
+                ☰
+              </button>
+              <a className="tx-brand" href={router.relativeHref(currentHtmlPath, 'index.html')}>
+                {env.logoAssetRel ? (
+                  <img
+                    className="tx-logo"
+                    src={router.assetHref(currentHtmlPath, env.logoAssetRel)}
+                    alt=""
+                  />
+                ) : null}
+                <span className="tx-brand-title">{config.site.title}</span>
+              </a>
+              <div className="tx-nav-links">
+                {navItems.map((item) => {
+                  const isExternal = item.toHtml.startsWith('http://') || item.toHtml.startsWith('https://');
+                  const href = isExternal ? item.toHtml : router.relativeHref(currentHtmlPath, item.toHtml);
+                  return (
+                    <a
+                      key={item.activeKey}
+                      href={href}
+                      className={activeNav === item.activeKey ? 'is-active' : undefined}
+                      target={isExternal ? '_blank' : undefined}
+                      rel={isExternal ? 'noopener noreferrer' : undefined}
+                    >
+                      {item.label}
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="tx-nav-tools">
+              <button type="button" className="tx-search-trigger" aria-label={i18n.tUi('search')}>
+                <span>{i18n.tUi('search')}</span>
+                <kbd className="tx-kbd">/</kbd>
+              </button>
+              <a className="tx-graph-link" href={graphHref} title={i18n.tUi('graph')} aria-label={i18n.tUi('graph')}>
+                <span className="tx-sr-only">{i18n.tUi('graph')}</span>
+                ◎
+              </a>
+              <button type="button" className="tx-font-toggle" aria-label={i18n.tUi('serifFont')}>
+                T
+              </button>
+              <button type="button" className="tx-theme-toggle" aria-label={i18n.tUi('darkMode')}>
+                <span className="tx-icon-moon" aria-hidden="true">☾</span>
+                <span className="tx-icon-sun" aria-hidden="true">☀</span>
+              </button>
+            </div>
+          </nav>
+        </header>
+        <div className="tx-nav-backdrop" hidden />
+
+        {children}
+
+        {config.site.footer ? (
+          <footer className="tx-footer">
+            <p>{config.site.footer}</p>
+          </footer>
+        ) : null}
+
+        {needsKatexDynamicJs ? (
+          <script defer src={router.assetHref(currentHtmlPath, 'assets/katex/katex.min.js')} />
+        ) : null}
+        {needsKatexCss ? (
+          <script defer src={router.assetHref(currentHtmlPath, 'assets/katex/copy-tex.min.js')} />
+        ) : null}
+        <script defer src={router.assetHref(currentHtmlPath, 'search-data.js')} />
+        {includeGraphScripts ? (
+          <>
+            <script defer src={router.assetHref(currentHtmlPath, 'graph-data.js')} />
+            <script defer src={router.assetHref(currentHtmlPath, 'assets/graph-canvas.js')} />
+            <script defer src={router.assetHref(currentHtmlPath, 'assets/graph.js')} />
+          </>
+        ) : null}
+        <script defer src={router.assetHref(currentHtmlPath, 'assets/texel.js')} />
+      </body>
+    </html>
+  );
+}
+
+export function renderHtmlDocument(element: React.ReactElement): string {
+  return `<!DOCTYPE html>\n${renderToStaticMarkup(element)}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Unified Single-Column Pages (Home, Bookshelf, Blog Feed, Archives, Tags, About)
+// ---------------------------------------------------------------------------
+
+export function renderHomePage(env: PageRenderEnv): string {
+  const { siteIr, config, router, i18n } = env;
+  const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
+  const blogs = siteIr.works.filter((w): w is BlogWorkIrV3 => w.kind === 'blog');
+
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath="index.html"
+      title={config.site.title}
+      shellClass="tx-shell-home"
+      activeNav="home"
+    >
+      <main className="tx-home">
+        {env.bannerAssetRel ? (
+          <div className="tx-home-banner">
+            <img src={router.assetHref('index.html', env.bannerAssetRel)} alt="" />
+          </div>
+        ) : null}
+        <header className="tx-home-hero">
+          <h1>{config.site.title}</h1>
+          {config.site.subtitle ? <p className="tx-home-subtitle">{config.site.subtitle}</p> : null}
+        </header>
+
+        {config.site.profile ? (
+          <section className="tx-profile">
+            {env.avatarAssetRel ? (
+              <img
+                className="tx-profile-avatar"
+                src={router.assetHref('index.html', env.avatarAssetRel)}
+                alt={config.site.profile.name}
+              />
+            ) : null}
+            <div className="tx-profile-body">
+              <div className="tx-profile-name">{config.site.profile.name}</div>
+              {config.site.profile.bio ? <p className="tx-profile-bio">{config.site.profile.bio}</p> : null}
+              {config.site.profile.links && config.site.profile.links.length > 0 ? (
+                <div className="tx-profile-links">
+                  {config.site.profile.links.map((l, i) => (
+                    <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
+                      {l.label}
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="tx-home-cards">
+          {books.length > 0 ? (
+            <a className="tx-home-card" href="books/index.html">
+              <strong>{i18n.tUi('books')}</strong>
+              <span>{books.length}</span>
+            </a>
+          ) : null}
+          {blogs.length > 0 ? (
+            <a className="tx-home-card" href="blog/index.html">
+              <strong>{i18n.tUi('blog')}</strong>
+              <span>{blogs.length}</span>
+            </a>
+          ) : null}
+          {siteIr.about ? (
+            <a className="tx-home-card" href="about/index.html">
+              <strong>{i18n.tUi('about')}</strong>
+              <span>→</span>
+            </a>
+          ) : null}
+          <a className="tx-home-card" href="graph.html">
+            <strong>{i18n.tUi('graph')}</strong>
+            <span>→</span>
+          </a>
+        </section>
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderBookshelfPage(env: PageRenderEnv): string {
+  const books = env.siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
+  const current = 'books/index.html';
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${env.i18n.tUi('books')} · ${env.config.site.title}`}
+      shellClass="tx-shell-home"
+      activeNav="books"
+    >
+      <main className="tx-home">
+        <h1>{env.i18n.tUi('books')}</h1>
+        <div className="tx-work-list">
+          {books.map((b) => (
+            <article key={b.id} className="tx-work-item">
+              <h2>
+                <a href={env.router.relativeHref(current, `books/${b.slug}/index.html`)}>{b.meta.title}</a>
+              </h2>
+              {b.meta.subtitle ? <p className="tx-work-subtitle">{b.meta.subtitle}</p> : null}
+              <div className="tx-meta-line">
+                {b.meta.author ? <span>{b.meta.author}</span> : null}
+                {b.meta.date ? <time>{b.meta.date}</time> : null}
+              </div>
+              {b.meta.tags.length > 0 ? (
+                <ul className="tx-tag-list">
+                  {b.meta.tags.map((t) => (
+                    <li key={t} className="tx-tag">{t}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {b.meta.summary ? <p>{b.meta.summary}</p> : null}
+            </article>
+          ))}
+        </div>
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderBlogFeedPage(env: PageRenderEnv): string {
+  const blogs = [...env.siteIr.works.filter((w): w is BlogWorkIrV3 => w.kind === 'blog')].sort((a, b) =>
+    (b.meta.date ?? '').localeCompare(a.meta.date ?? ''),
+  );
+  const current = 'blog/index.html';
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${env.i18n.tUi('blog')} · ${env.config.site.title}`}
+      shellClass="tx-shell-home"
+      activeNav="blog"
+    >
+      <main className="tx-home">
+        <h1>{env.i18n.tUi('blog')}</h1>
+        <div className="tx-work-list">
+          {blogs.map((post) => (
+            <article key={post.id} className="tx-work-item">
+              <h2>
+                <a href={env.router.relativeHref(current, `blog/${post.slug}/index.html`)}>
+                  {post.meta.title}
+                </a>
+              </h2>
+              <div className="tx-meta-line">
+                {post.meta.author ? <span>{post.meta.author}</span> : null}
+                {post.meta.date ? <time>{post.meta.date}</time> : null}
+                <span>{post.word_count} · {post.reading_minutes} min</span>
+              </div>
+              {post.meta.summary ? <p>{post.meta.summary}</p> : null}
+            </article>
+          ))}
+        </div>
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): string {
+  const current = `blog/${post.slug}/index.html`;
+  const ctx: RenderCtx = {
+    currentHtmlPath: current,
+    currentWorkId: post.id,
+    router: env.router,
+    config: env.config,
+    i18n: env.i18n,
+    math: env.math,
+    highlights: env.highlights,
+    bibliography: post.bibliography,
+    bibTargetHtmlPath: current,
+  };
+  const backlinks = collectPageBacklinks(env.siteIr, post.id, 'blog');
+  const hasExplicitBib = post.blocks.some((b) => b.kind === 'bibliography_slot');
+
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${post.meta.title} · ${env.config.site.title}`}
+      shellClass="tx-shell-post"
+      activeNav="blog"
+      graphFocus={`${post.id}::blog`}
+    >
+      <main className="tx-post-main">
+        <article className="tx-post-card">
+          <header className="tx-post-header">
+            <h1>{post.meta.title}</h1>
+            <div className="tx-meta-line">
+              {post.meta.author ? <span>{post.meta.author}</span> : null}
+              {post.meta.date ? <time>{post.meta.date}</time> : null}
+              {post.meta.updated ? <time>{post.meta.updated}</time> : null}
+              <span>{post.word_count} · {post.reading_minutes} min</span>
+            </div>
+            {post.meta.tags.length > 0 ? (
+              <ul className="tx-tag-list">
+                {post.meta.tags.map((t) => (
+                  <li key={t} className="tx-tag">{t}</li>
+                ))}
+              </ul>
+            ) : null}
+          </header>
+
+          {post.toc.length > 0 ? (
+            <details className="tx-article-toc">
+              <summary>{env.i18n.tUi('toc')}</summary>
+              <ul>
+                {post.toc.map((t) => (
+                  <li key={t.anchor} data-level={t.level}>
+                    <a href={`#${t.anchor}`}>
+                      {t.number ? `${t.number} ` : ''}
+                      {t.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          <div className="tx-prose">
+            <RenderBlocks blocks={post.blocks} ctx={ctx} />
+          </div>
+
+          {!hasExplicitBib && post.bibliography.length > 0 ? (
+            <BibliographyList entries={post.bibliography} title={env.i18n.tUi('references')} />
+          ) : null}
+          <BacklinksSection items={backlinks} ctx={ctx} />
+        </article>
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderArchivesPage(env: PageRenderEnv): string {
+  const blogs = [...env.siteIr.works.filter((w): w is BlogWorkIrV3 => w.kind === 'blog')].sort((a, b) =>
+    (b.meta.date ?? '').localeCompare(a.meta.date ?? ''),
+  );
+  const byYear = new Map<string, BlogWorkIrV3[]>();
+  for (const p of blogs) {
+    const year = p.meta.date ? p.meta.date.slice(0, 4) : 'Undated';
+    if (!byYear.has(year)) byYear.set(year, []);
+    byYear.get(year)!.push(p);
+  }
+  const current = 'blog/archives/index.html';
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${env.i18n.tUi('archives')} · ${env.config.site.title}`}
+      shellClass="tx-shell-home"
+      activeNav="archives"
+    >
+      <main className="tx-home">
+        <h1>{env.i18n.tUi('archives')}</h1>
+        {Array.from(byYear.entries()).map(([year, posts]) => (
+          <section key={year} className="tx-archive-group">
+            <h2>{year}</h2>
+            <ul className="tx-archive-list">
+              {posts.map((p) => (
+                <li key={p.id}>
+                  <time>{p.meta.date ? p.meta.date.slice(5) : '—'}</time>
+                  <a href={env.router.relativeHref(current, `blog/${p.slug}/index.html`)}>
+                    {p.meta.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderTagsPage(env: PageRenderEnv): string {
+  const current = 'tags/index.html';
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${env.i18n.tUi('tags')} · ${env.config.site.title}`}
+      shellClass="tx-shell-home"
+      activeNav="tags"
+    >
+      <main className="tx-home">
+        <h1>{env.i18n.tUi('tags')}</h1>
+        <div className="tx-tag-cloud">
+          {env.siteIr.tags.map((entry) => (
+            <a key={entry.slug} className="tx-tag-pill" href={`#${entry.slug}`}>
+              {entry.tag} <span>{entry.targets.length}</span>
+            </a>
+          ))}
+        </div>
+        {env.siteIr.tags.map((entry) => (
+          <section key={entry.slug} id={entry.slug} className="tx-tag-section">
+            <h2>{entry.tag}</h2>
+            <ul>
+              {entry.targets.map((t, idx) => {
+                const dest = env.router.pagePath(t.work_id, t.page_id);
+                return (
+                  <li key={idx}>
+                    <a href={env.router.relativeHref(current, dest)}>{t.title}</a>
+                    {t.book_title ? <span className="tx-muted"> · {t.book_title}</span> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </main>
+    </PageShell>,
+  );
+}
+
+export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
+  const current = 'about/index.html';
+  const displayTitle = about.title ?? env.i18n.tUi('about');
+  const ctx: RenderCtx = {
+    currentHtmlPath: current,
+    currentWorkId: 'about',
+    router: env.router,
+    config: env.config,
+    i18n: env.i18n,
+    math: env.math,
+    highlights: env.highlights,
+    bibliography: about.bibliography,
+    bibTargetHtmlPath: current,
+  };
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${displayTitle} · ${env.config.site.title}`}
+      shellClass="tx-shell-home"
+      activeNav="about"
+    >
+      <main className="tx-home">
+        <article className="tx-prose">
+          <h1>{displayTitle}</h1>
+          <RenderBlocks blocks={about.blocks} ctx={ctx} />
+          <BibliographyList entries={about.bibliography} title={env.i18n.tUi('references')} />
+        </article>
+      </main>
+    </PageShell>,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Book Reader Shell (Collapsible Left Sidebar + 45rem Prose + Right Outline)
+// ---------------------------------------------------------------------------
+
+function BookSidebar({
+  env,
+  book,
+  currentHtmlPath,
+  activeChapterId,
+}: {
+  env: PageRenderEnv;
+  book: BookWorkIrV3;
+  currentHtmlPath: string;
+  activeChapterId?: string;
+}) {
+  const bookIndex = `books/${book.slug}/index.html`;
+  return (
+    <>
+      <aside id="tx-book-sidebar" className="tx-book-sidebar" aria-label="Book navigation">
+        <div className="tx-sidebar-inner">
+          <a className="tx-sidebar-title" href={env.router.relativeHref(currentHtmlPath, bookIndex)}>
+            {book.meta.title}
+          </a>
+          <ul className="tx-sidebar-tree">
+          {book.has_parts
+            ? book.parts.map((part) => (
+                <li key={part.id} className="tx-sidebar-part">
+                  <a
+                    className="tx-sidebar-part-link"
+                    href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
+                  >
+                    {part.number ? `${part.number} ` : ''}
+                    {part.title}
+                  </a>
+                  <ul>
+                    {part.chapters.map((ch) => (
+                      <li key={ch.id}>
+                        <a
+                          className={activeChapterId === ch.id ? 'is-active' : undefined}
+                          href={env.router.relativeHref(
+                            currentHtmlPath,
+                            `books/${book.slug}/chapters/${ch.id}.html`,
+                          )}
+                        >
+                          {ch.number ? `${ch.number} ` : ''}
+                          {ch.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))
+            : book.chapters.map((ch) => (
+                <li key={ch.id}>
+                  <a
+                    className={activeChapterId === ch.id ? 'is-active' : undefined}
+                    href={env.router.relativeHref(
+                      currentHtmlPath,
+                      `books/${book.slug}/chapters/${ch.id}.html`,
+                    )}
+                  >
+                    {ch.number ? `${ch.number} ` : ''}
+                    {ch.title}
+                  </a>
+                </li>
+              ))}
+          {book.appendices.map((app) => (
+            <li key={app.id}>
+              <a
+                className={activeChapterId === app.id ? 'is-active' : undefined}
+                href={env.router.relativeHref(
+                  currentHtmlPath,
+                  `books/${book.slug}/chapters/${app.id}.html`,
+                )}
+              >
+                {app.number ? `${app.number} ` : ''}
+                {app.title}
+              </a>
+            </li>
+          ))}
+          {book.bibliography.length > 0 ? (
+            <li>
+              <a href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/references.html`)}>
+                {env.i18n.tUi('references')}
+              </a>
+            </li>
+          ) : null}
+        </ul>
+      </div>
+        <div className="tx-sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabIndex={0} />
+      </aside>
+      <div className="tx-sidebar-backdrop" hidden />
+    </>
+  );
+}
+
+export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): string {
+  const current = `books/${book.slug}/index.html`;
+  const ctx: RenderCtx = {
+    currentHtmlPath: current,
+    currentWorkId: book.id,
+    router: env.router,
+    config: env.config,
+    i18n: env.i18n,
+    math: env.math,
+    highlights: env.highlights,
+    bibliography: book.bibliography,
+    bibTargetHtmlPath: `books/${book.slug}/references.html`,
+  };
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${book.meta.title} · ${env.config.site.title}`}
+      shellClass="tx-shell-book"
+      activeNav="books"
+      hasSidebar={true}
+    >
+      <div className="tx-book-shell">
+        <BookSidebar env={env} book={book} currentHtmlPath={current} />
+        <main className="tx-book-main">
+          <article className="tx-prose">
+            <h1>{book.meta.title}</h1>
+            {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
+            <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
+          </article>
+        </main>
+      </div>
+    </PageShell>,
+  );
+}
+
+export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part: PartIrV3): string {
+  const current = `books/${book.slug}/parts/${part.id}.html`;
+  const ctx: RenderCtx = {
+    currentHtmlPath: current,
+    currentWorkId: book.id,
+    router: env.router,
+    config: env.config,
+    i18n: env.i18n,
+    math: env.math,
+    highlights: env.highlights,
+    bibliography: book.bibliography,
+    bibTargetHtmlPath: `books/${book.slug}/references.html`,
+  };
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${part.title} · ${book.meta.title}`}
+      shellClass="tx-shell-book"
+      activeNav="books"
+      hasSidebar={true}
+      graphFocus={`${book.id}::${part.id}`}
+    >
+      <div className="tx-book-shell">
+        <BookSidebar env={env} book={book} currentHtmlPath={current} />
+        <main className="tx-book-main">
+          <article className="tx-prose">
+            <h1>
+              {part.number ? `${part.number} ` : ''}
+              {part.title}
+            </h1>
+            <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
+            <ul className="tx-toc">
+              {part.chapters.map((ch) => (
+                <li key={ch.id}>
+                  <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
+                    {ch.number ? `${ch.number} ` : ''}
+                    {ch.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </article>
+        </main>
+      </div>
+    </PageShell>,
+  );
+}
+
+export function renderBookChapterPage(
+  env: PageRenderEnv,
+  book: BookWorkIrV3,
+  chapter: ChapterIrV3,
+  prev: ChapterIrV3 | null,
+  next: ChapterIrV3 | null,
+): string {
+  const current = `books/${book.slug}/chapters/${chapter.id}.html`;
+  const bibTarget =
+    chapter.bibliography.length > 0 ? current : `books/${book.slug}/references.html`;
+  const ctx: RenderCtx = {
+    currentHtmlPath: current,
+    currentWorkId: book.id,
+    router: env.router,
+    config: env.config,
+    i18n: env.i18n,
+    math: env.math,
+    highlights: env.highlights,
+    bibliography: chapter.bibliography.length > 0 ? chapter.bibliography : book.bibliography,
+    bibTargetHtmlPath: bibTarget,
+  };
+  const backlinks = collectPageBacklinks(env.siteIr, book.id, chapter.id);
+
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${chapter.title} · ${book.meta.title}`}
+      shellClass="tx-shell-book"
+      activeNav="books"
+      hasSidebar={true}
+      graphFocus={`${book.id}::${chapter.id}`}
+    >
+      <div className="tx-book-shell">
+        <BookSidebar env={env} book={book} currentHtmlPath={current} activeChapterId={chapter.id} />
+        <main className="tx-book-main">
+          <article className="tx-prose">
+            <h1 id={chapter.id}>
+              {chapter.number ? `${chapter.number} ` : ''}
+              {chapter.title}
+            </h1>
+            {chapter.tags.length > 0 ? (
+              <ul className="tx-tag-list">
+                {chapter.tags.map((t) => (
+                  <li key={t} className="tx-tag">{t}</li>
+                ))}
+              </ul>
+            ) : null}
+
+            <RenderBlocks blocks={chapter.intro_blocks} ctx={ctx} />
+
+            {chapter.sections.map((sec) => (
+              <section key={sec.id} id={sec.id} data-section-id={sec.id}>
+                <h2>
+                  {sec.number ? <span className="tx-heading-num">{sec.number} </span> : null}
+                  {sec.title}
+                </h2>
+                <RenderBlocks blocks={sec.blocks} ctx={ctx} />
+              </section>
+            ))}
+
+            {chapter.bibliography.length > 0 ? (
+              <BibliographyList entries={chapter.bibliography} title={env.i18n.tUi('references')} />
+            ) : null}
+            <BacklinksSection items={backlinks} ctx={ctx} />
+          </article>
+
+          {prev || next ? (
+            <nav className="tx-pager" aria-label="Chapter pagination">
+              {prev ? (
+                <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${prev.id}.html`)}>
+                  <span className="tx-pager-arrow">←</span>
+                  <span>{prev.title}</span>
+                </a>
+              ) : (
+                <span />
+              )}
+              {next ? (
+                <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${next.id}.html`)}>
+                  <span>{next.title}</span>
+                  <span className="tx-pager-arrow">→</span>
+                </a>
+              ) : (
+                <span />
+              )}
+            </nav>
+          ) : null}
+        </main>
+
+        {chapter.toc.length > 0 ? (
+          <aside className="tx-book-aside" aria-label={env.i18n.tUi('outline')}>
+            <nav className="tx-outline">
+              <div className="tx-outline-title">{env.i18n.tUi('outline')}</div>
+              <ul>
+                {chapter.toc.map((item: TocItemV3) => (
+                  <li key={item.anchor} data-level={item.level}>
+                    <a href={`#${item.anchor}`}>
+                      {item.number ? `${item.number} ` : ''}
+                      {item.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </aside>
+        ) : null}
+      </div>
+    </PageShell>,
+  );
+}
+
+export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3): string {
+  const current = `books/${book.slug}/references.html`;
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath={current}
+      title={`${env.i18n.tUi('references')} · ${book.meta.title}`}
+      shellClass="tx-shell-book"
+      activeNav="books"
+      hasSidebar={true}
+    >
+      <div className="tx-book-shell">
+        <BookSidebar env={env} book={book} currentHtmlPath={current} />
+        <main className="tx-book-main">
+          <article className="tx-prose">
+            <h1>{env.i18n.tUi('references')}</h1>
+            <BibliographyList entries={book.bibliography} title={book.meta.title} />
+          </article>
+        </main>
+      </div>
+    </PageShell>,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Knowledge Graph Page
+// ---------------------------------------------------------------------------
+
+export function renderGraphPage(env: PageRenderEnv): string {
+  const { i18n, config } = env;
+  return renderHtmlDocument(
+    <PageShell
+      env={env}
+      currentHtmlPath="graph.html"
+      title={`${i18n.tUi('graph')} · ${config.site.title}`}
+      shellClass="tx-shell-graph"
+      activeNav="graph"
+      includeGraphScripts={true}
+    >
+      <main className="tx-graph-main">
+        <h1>{i18n.tUi('graph')}</h1>
+        <div className="tx-graph-toolbar">
+          <label>
+            Mode
+            <select id="tx-graph-mode">
+              <option value="local">Local</option>
+              <option value="global">Global</option>
+            </select>
+          </label>
+          <label>
+            Focus
+            <select id="tx-graph-focus" />
+          </label>
+          <label>
+            Depth
+            <select id="tx-graph-depth" defaultValue="2">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+          <label>
+            Kind
+            <select id="tx-graph-kind" defaultValue="all">
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label>
+            Relation
+            <select id="tx-graph-relation" defaultValue="all">
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label>
+            Part
+            <select id="tx-graph-part" defaultValue="all">
+              <option value="all">All</option>
+            </select>
+          </label>
+          <label>
+            Filter
+            <input id="tx-graph-search" type="search" placeholder="ID / title..." />
+          </label>
+          <label>
+            <input id="tx-graph-contains" type="checkbox" /> contains
+          </label>
+          <button type="button" id="tx-graph-zoom-in">+</button>
+          <button type="button" id="tx-graph-zoom-out">-</button>
+          <button type="button" id="tx-graph-fit">Fit</button>
+        </div>
+        <p id="tx-graph-status" className="tx-graph-status" aria-live="polite" />
+        <div className="tx-graph-layout">
+          <div id="tx-graph-canvas" className="tx-graph-canvas" />
+          <aside className="tx-graph-sidebar">
+            <section id="tx-graph-preview" className="tx-graph-panel" />
+            <section className="tx-graph-panel">
+              <ul id="tx-graph-list" className="tx-graph-list" />
+            </section>
+          </aside>
+        </div>
+      </main>
+    </PageShell>,
+  );
+}
+
+function collectPageBacklinks(siteIr: SiteIrV3, workId: string, pageId: string): BacklinkItemV3[] {
+  const collected: BacklinkItemV3[] = [];
+  const seen = new Set<string>();
+  for (const [targetId, items] of Object.entries(siteIr.backlinks)) {
+    const sym = siteIr.symbols[targetId];
+    if (!sym || sym.work_id !== workId || sym.page_id !== pageId) continue;
+    for (const item of items) {
+      const k = `${item.work_id}::${item.page_id}::${item.source_id}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        collected.push(item);
+      }
+    }
+  }
+  return collected;
+}

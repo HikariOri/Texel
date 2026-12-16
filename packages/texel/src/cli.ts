@@ -8,6 +8,7 @@ import { ConfigError, extractEngineConfig, loadConfig } from './config.js';
 import { invokeEngine } from './engine.js';
 import { createI18n, formatDiagnosticTerminal, resolveLocale } from './i18n.js';
 import { createBlog, createBook, createChapter, createPart } from './new.js';
+import { buildSite } from './ssg/build.js';
 import type { EngineDiagnosticV3, GraphV3 } from './types.js';
 import { IR_V3_SCHEMA_VERSION } from './types.js';
 
@@ -74,6 +75,86 @@ newCmd
   .action((slug: string, opts: { title?: string; dryRun: boolean; project: string }) => {
     runAuthorAction(() => createBlog(path.resolve(opts.project), slug, opts));
   });
+
+// ---------------------------------------------------------------------------
+// `texel build`
+// ---------------------------------------------------------------------------
+program
+  .command('build')
+  .description('Compile Markdown/Frontmatter/Notebooks via texel-engine and render static HTML site with React 19 SSG')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--output <dir>', 'Output directory (overrides texel.config.ts outDir)')
+  .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
+  .option('--no-cache', 'Bypass incremental engine & math caches')
+  .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--json', 'Emit machine-readable JSON diagnostics and build summary', false)
+  .option('--locale <locale>', 'Override UI and diagnostic language (zh-CN, en, ja, or custom)')
+  .action(
+    async (opts: {
+      project: string;
+      output?: string;
+      execute: boolean;
+      cache: boolean;
+      includeDrafts: boolean;
+      json: boolean;
+      locale?: string;
+    }) => {
+      const projectRoot = path.resolve(opts.project);
+      let loaded;
+      try {
+        loaded = await loadConfig(projectRoot);
+      } catch (err) {
+        handleConfigFailure(err, projectRoot, opts.json, opts.locale);
+        return;
+      }
+
+      const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
+      const i18n = createI18n(locale, loaded.config.i18n.locales);
+
+      const res = await buildSite(projectRoot, {
+        outDir: opts.output,
+        execute: opts.execute,
+        noCache: !opts.cache,
+        includeDrafts: opts.includeDrafts,
+        locale: opts.locale,
+      });
+
+      if (opts.json) {
+        const rendered = res.diagnostics.diagnostics.map((d) => ({
+          ...d,
+          message: i18n.tDiagnostic(d.key, d.params, d.fallback_message),
+        }));
+        console.log(
+          JSON.stringify(
+            {
+              schema_version: IR_V3_SCHEMA_VERSION,
+              ok: res.ok,
+              outDir: res.outDir,
+              pages: res.pageCount,
+              assets: res.assetCount,
+              mathRenderer: res.mathRenderer,
+              mathMode: res.mathMode,
+              diagnostics: rendered,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        for (const diag of res.diagnostics.diagnostics) {
+          console.error(formatDiagnosticTerminal(diag, projectRoot, i18n));
+        }
+        if (res.ok) {
+          console.log(
+            pc.green(
+              `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer}/${res.mathMode} -> ${res.outDir})`,
+            ),
+          );
+        }
+      }
+      process.exitCode = res.exitCode;
+    },
+  );
 
 // ---------------------------------------------------------------------------
 // `texel check`

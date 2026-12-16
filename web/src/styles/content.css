@@ -237,7 +237,27 @@ details.tx-callout[open] > summary .tx-callout-fold-indicator {
 .tx-callout-body > :first-child { margin-top: 0; }
 .tx-callout-body > :last-child { margin-bottom: 0; }
 
-/* Code Blocks & Syntax Highlighting */
+/* Code Blocks & Syntax Highlighting (Shiki dual-theme CSS variables) */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+  background-color: transparent !important;
+}
+:root[data-theme="dark"] .shiki,
+:root[data-theme="dark"] .shiki span {
+  color: var(--shiki-dark);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .shiki,
+  :root:not([data-theme]) .shiki span {
+    color: var(--shiki-dark);
+  }
+}
+
+.tx-small-caps {
+  font-variant: small-caps;
+}
+
 code {
   font-family: var(--tx-font-mono);
   font-size: 0.88em;

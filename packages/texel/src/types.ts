@@ -390,3 +390,262 @@ export interface AssetsManifestV3 {
   schema_version: number;
   assets: Record<string, AssetManifestEntryV3>;
 }
+
+// ---------------------------------------------------------------------------
+// Complete SiteIrV3 / BlockIrV3 / InlineIrV3 structures
+// ---------------------------------------------------------------------------
+
+export interface WorkMetaV3 {
+  title: string;
+  subtitle?: string | null;
+  author?: string | null;
+  date?: string | null;
+  updated?: string | null;
+  tags: string[];
+  summary?: string | null;
+  cover_asset_id?: string | null;
+  draft: boolean;
+}
+
+export interface TocItemV3 {
+  anchor: string;
+  level: number;
+  number?: string | null;
+  title: string;
+}
+
+export interface TagTargetV3 {
+  kind: string;
+  work_id: string;
+  page_id: string;
+  title: string;
+  book_title?: string | null;
+  date?: string | null;
+}
+
+export interface TagIndexEntryV3 {
+  tag: string;
+  slug: string;
+  targets: TagTargetV3[];
+}
+
+export interface SymbolEntryV3 {
+  id: string;
+  work_id: string;
+  local_id: string;
+  page_id: string;
+  anchor: string;
+  kind: string;
+  title?: string | null;
+  number?: string | null;
+}
+
+export interface PreviewIrV3 {
+  id: string;
+  kind: string;
+  number?: string | null;
+  title?: string | null;
+  work_id: string;
+  page_id: string;
+  anchor: string;
+  blocks: BlockIrV3[];
+}
+
+export type AttrValueV3 = string | boolean | number;
+
+export interface RelationEdgeV3 {
+  kind: string;
+  target: string;
+}
+
+export interface BlockMetaV3 {
+  key: string;
+  id?: string | null;
+  anchor: string;
+  number?: string | null;
+  numbered: boolean;
+  title?: InlineIrV3[] | null;
+  span: SourceSpan;
+  attrs?: Record<string, AttrValueV3>;
+  relations?: RelationEdgeV3[];
+}
+
+export interface VideoEmbedV3 {
+  kind: string;
+  poster_asset_id?: string | null;
+}
+
+export interface SubFigureV3 {
+  meta: BlockMetaV3;
+  asset_id: string;
+  alt: string;
+  caption: InlineIrV3[];
+}
+
+export interface ListItemV3 {
+  checked?: boolean | null;
+  blocks: BlockIrV3[];
+}
+
+export type SanitizedOutputV3 =
+  | { kind: 'text'; stream: string; text: string }
+  | { kind: 'asset_image'; asset_id: string; mime: string }
+  | { kind: 'sanitized_html'; html: string };
+
+export type Alignment = 'none' | 'left' | 'center' | 'right';
+
+export type BlockIrV3 =
+  | { kind: 'paragraph'; inlines: InlineIrV3[] }
+  | { kind: 'heading'; meta: BlockMetaV3; level: number; inlines: InlineIrV3[] }
+  | { kind: 'environment'; meta: BlockMetaV3; env: string; body: BlockIrV3[] }
+  | {
+      kind: 'callout';
+      meta: BlockMetaV3;
+      callout_kind: string;
+      fold: 'none' | 'open' | 'closed';
+      title: InlineIrV3[];
+      body: BlockIrV3[];
+    }
+  | { kind: 'equation'; meta: BlockMetaV3; tex: string }
+  | {
+      kind: 'table';
+      meta: BlockMetaV3;
+      caption: InlineIrV3[];
+      alignments: Alignment[];
+      header: InlineIrV3[][];
+      rows: InlineIrV3[][][];
+    }
+  | {
+      kind: 'figure';
+      meta: BlockMetaV3;
+      asset_id: string;
+      alt: string;
+      caption: InlineIrV3[];
+      embed?: VideoEmbedV3 | null;
+    }
+  | {
+      kind: 'figure_group';
+      meta: BlockMetaV3;
+      caption: InlineIrV3[];
+      columns: string;
+      areas?: string[][] | null;
+      gap_px?: number | null;
+      figures: SubFigureV3[];
+    }
+  | { kind: 'code'; meta: BlockMetaV3; language?: string | null; code: string; from_notebook: boolean }
+  | { kind: 'output'; meta: BlockMetaV3; outputs: SanitizedOutputV3[] }
+  | { kind: 'list'; ordered: boolean; start: number; items: ListItemV3[] }
+  | { kind: 'quote'; body: BlockIrV3[] }
+  | { kind: 'footnote'; id: string; body: BlockIrV3[] }
+  | { kind: 'bibliography_slot' }
+  | { kind: 'thematic_break' };
+
+export interface ResolvedRefItemV3 {
+  target_id: string;
+  target_work: string;
+  target_page: string;
+  target_anchor: string;
+  target_kind: string;
+  number?: string | null;
+  title?: string | null;
+  availability: 'linked' | 'preview_only';
+}
+
+export type InlineIrV3 =
+  | { kind: 'text'; value: string }
+  | { kind: 'emphasis'; children: InlineIrV3[] }
+  | { kind: 'strong'; children: InlineIrV3[] }
+  | { kind: 'strikethrough'; children: InlineIrV3[] }
+  | { kind: 'code'; value: string }
+  | { kind: 'math'; tex: string; span: SourceSpan }
+  | { kind: 'soft_break' }
+  | { kind: 'hard_break' }
+  | { kind: 'link'; href: string; external: boolean; title?: string | null; children: InlineIrV3[] }
+  | { kind: 'inline_image'; asset_id: string; alt: string }
+  | { kind: 'footnote_ref'; id: string }
+  | { kind: 'ref'; items: ResolvedRefItemV3[]; format: string; custom_text?: string | null }
+  | { kind: 'citation'; keys: string[]; anchors: string[]; rendered: StyledSpanV3[] };
+
+export interface SectionIrV3 {
+  id: string;
+  title: string;
+  number?: string | null;
+  level: number;
+  blocks: BlockIrV3[];
+}
+
+export interface ChapterIrV3 {
+  id: string;
+  slug: string;
+  title: string;
+  number?: string | null;
+  source: string;
+  source_kind: 'markdown' | 'notebook';
+  tags: string[];
+  summary?: string | null;
+  word_count: number;
+  reading_minutes: number;
+  intro_blocks: BlockIrV3[];
+  sections: SectionIrV3[];
+  toc: TocItemV3[];
+  bibliography: BibliographyEntryV3[];
+}
+
+export interface PartIrV3 {
+  id: string;
+  slug: string;
+  title: string;
+  number?: string | null;
+  intro_blocks: BlockIrV3[];
+  chapters: ChapterIrV3[];
+}
+
+export interface BookWorkIrV3 {
+  kind: 'book';
+  id: string;
+  slug: string;
+  meta: WorkMetaV3;
+  intro_blocks: BlockIrV3[];
+  has_parts: boolean;
+  parts: PartIrV3[];
+  chapters: ChapterIrV3[];
+  appendices: ChapterIrV3[];
+  bibliography: BibliographyEntryV3[];
+}
+
+export interface BlogWorkIrV3 {
+  kind: 'blog';
+  id: string;
+  slug: string;
+  meta: WorkMetaV3;
+  source: string;
+  word_count: number;
+  reading_minutes: number;
+  toc: TocItemV3[];
+  blocks: BlockIrV3[];
+  bibliography: BibliographyEntryV3[];
+}
+
+export type WorkIrV3 = BookWorkIrV3 | BlogWorkIrV3;
+
+export interface AboutIrV3 {
+  title?: string | null;
+  source: string;
+  word_count: number;
+  reading_minutes: number;
+  toc: TocItemV3[];
+  blocks: BlockIrV3[];
+  bibliography: BibliographyEntryV3[];
+}
+
+export interface SiteIrV3 {
+  schema_version: number;
+  engine_version: string;
+  config_hash: string;
+  works: WorkIrV3[];
+  about?: AboutIrV3 | null;
+  tags: TagIndexEntryV3[];
+  symbols: Record<string, SymbolEntryV3>;
+  backlinks: Record<string, BacklinkItemV3[]>;
+  previews: Record<string, PreviewIrV3>;
+}

@@ -2,6 +2,8 @@ export { defineConfig, loadConfig, validateAndNormalizeConfig, extractEngineConf
 export { createI18n, resolveLocale, formatDiagnosticTerminal } from './i18n.js';
 export { resolveEngineBinary, invokeEngine } from './engine.js';
 export { createBlog, createBook, createPart, createChapter } from './new.js';
+export { buildSite, type BuildOptions, type BuildResult } from './ssg/build.js';
+export { SiteRouter } from './ssg/router.js';
 export type {
   TexelUserConfig,
   ResolvedTexelConfig,

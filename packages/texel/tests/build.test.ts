@@ -1,0 +1,455 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { buildSite } from '../dist/ssg/build.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLI_PATH = path.resolve(__dirname, '../dist/cli.js');
+const REPO_ROOT = path.resolve(__dirname, '../../..');
+const ENGINE_BIN = path.join(
+  REPO_ROOT,
+  'target',
+  'debug',
+  process.platform === 'win32' ? 'texel-engine.exe' : 'texel-engine',
+);
+
+function collectHtmlFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (cur: string) => {
+    for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+      const full = path.join(cur, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.html')) out.push(full);
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+function writeSampleV2Project(
+  root: string,
+  configOverride: {
+    locale?: string;
+    mathRenderer?: 'mathjax' | 'katex';
+    mathMode?: 'static' | 'dynamic';
+    tableStyle?: 'three-line' | 'normal';
+    tokens?: Record<string, string>;
+  } = {},
+): void {
+  const locale = configOverride.locale ?? 'zh-CN';
+  const renderer = configOverride.mathRenderer ?? 'mathjax';
+  const mode = configOverride.mathMode ?? 'static';
+  const tableStyle = configOverride.tableStyle ?? 'three-line';
+  const tokens = configOverride.tokens ?? { accent: '#0f766e' };
+
+  fs.mkdirSync(path.join(root, 'books', 'analysis', 'part1', 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'books', 'linear-algebra'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'blogs', 'why-v2'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'bib'), { recursive: true });
+
+  fs.writeFileSync(
+    path.join(root, 'texel.config.ts'),
+    `export default {
+  site: {
+    title: 'Texel v2 SSG Test',
+    subtitle: 'Pure Rust Engine + React 19 SSG',
+    author: 'Tester',
+    output: 'dist',
+    footer: 'Built with Texel v2',
+  },
+  theme: {
+    colorScheme: 'system',
+    fontFamily: 'sans',
+    table: { style: '${tableStyle}' },
+    code: { theme: { light: 'github-light', dark: 'github-dark' } },
+    tokens: ${JSON.stringify(tokens)},
+  },
+  i18n: { defaultLocale: '${locale}' },
+  math: {
+    renderer: '${renderer}',
+    mode: '${mode}',
+    macros: { '\\\\RR': '\\\\mathbb{R}' },
+  },
+  bibliography: { sources: ['bib/refs.bib'] },
+};\n`,
+    'utf8',
+  );
+
+  // Bibliography
+  fs.writeFileSync(
+    path.join(root, 'bib', 'refs.bib'),
+    `@book{rudin1976,
+  author = {Walter Rudin},
+  title = {Principles of Mathematical Analysis},
+  publisher = {McGraw-Hill},
+  year = {1976},
+}
+`,
+    'utf8',
+  );
+
+  // Sample SVG asset inside part1/assets/
+  fs.writeFileSync(
+    path.join(root, 'books', 'analysis', 'part1', 'assets', 'curve.svg'),
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" width="120" height="60">
+  <path d="M 10 50 Q 60 5 110 50" stroke="#0f766e" stroke-width="3" fill="none" />
+</svg>\n`,
+    'utf8',
+  );
+
+  // Book 1 (with parts)
+  fs.writeFileSync(
+    path.join(root, 'books', 'analysis', 'index.md'),
+    `---
+title: 数学分析讲义
+subtitle: 极限与连续
+parts:
+  - part1
+---
+
+本书介绍实数与极限的基本理论。
+`,
+    'utf8',
+  );
+
+  fs.writeFileSync(
+    path.join(root, 'books', 'analysis', 'part1', 'index.md'),
+    `---
+title: 基础篇
+chapters:
+  - ch01-limits.md
+---
+
+第一部分讨论实数完备性与数列极限。
+`,
+    'utf8',
+  );
+
+  fs.writeFileSync(
+    path.join(root, 'books', 'analysis', 'part1', 'ch01-limits.md'),
+    `---
+title: 数列极限
+tags:
+  - analysis
+  - limits
+---
+
+# 数列极限
+
+## 柯西准则
+
+::: definition {#def-cauchy title="柯西列"}
+设 $\\{x_n\\} \\subset \\RR$。若对任意 $\\varepsilon > 0$，存在 $N$ 使 $m,n > N$ 时 $|x_m - x_n| < \\varepsilon$，则称其为柯西列 [@rudin1976]。
+:::
+
+::: theorem {#thm-complete title="完备性定理"}
+实数集 $\\RR$ 中每个柯西列都收敛，见 @def-cauchy。
+:::
+
+$$
+\\lim_{n \\to \\infty} \\left(1 + \\frac{1}{n}\\right)^n = e
+$$ {#eq-euler}
+
+::: table {#tab-default caption="默认样式表格"}
+| 符号 | 含义 |
+| :--- | ---: |
+| $e$ | 自然对数底 |
+| $\\pi$ | 圆周率 |
+:::
+
+::: table {#tab-override style="${tableStyle === 'three-line' ? 'normal' : 'three-line'}" caption="单表覆盖样式"}
+| 方法 | 阶数 |
+| :---: | :---: |
+| Euler | 1 |
+| RK4 | 4 |
+:::
+
+![光滑曲线](assets/curve.svg){#fig-curve}
+
+\`\`\`rust
+fn euler_limit(n: f64) -> f64 {
+    (1.0 + 1.0 / n).powf(n)
+}
+\`\`\`
+
+> [!note]+ 备注
+> 此处展示了本地 Shiki 高亮与公式渲染，参见 @eq-euler。
+`,
+    'utf8',
+  );
+
+  // Book 2 (flat chapters, no parts)
+  fs.writeFileSync(
+    path.join(root, 'books', 'linear-algebra', 'index.md'),
+    `---
+title: 线性代数
+chapters:
+  - ch01-vectors.md
+---
+
+无 Part 的扁平书籍示例。
+`,
+    'utf8',
+  );
+
+  fs.writeFileSync(
+    path.join(root, 'books', 'linear-algebra', 'ch01-vectors.md'),
+    `# 向量空间
+
+## 基与维数
+
+跨书引用分析中的完备性定理：@{book:analysis:thm-complete}。
+`,
+    'utf8',
+  );
+
+  // Blog article (single column)
+  fs.writeFileSync(
+    path.join(root, 'blogs', 'why-v2', 'index.md'),
+    `---
+title: 为什么选择 Texel v2
+date: 2026-12-16
+tags:
+  - architecture
+  - analysis
+summary: Rust 纯数据引擎与 React 19 SSG 的边界分离。
+---
+
+# 为什么选择 Texel v2
+
+## 架构要点
+
+文章引用了 @{book:analysis:thm-complete} 以及公式 $E = mc^2$ [@rudin1976]。
+
+## 总结
+
+全站统一单栏阅读体验。
+`,
+    'utf8',
+  );
+
+  // About page
+  fs.writeFileSync(
+    path.join(root, 'about.md'),
+    `# 关于本站
+
+这是 Texel v2 集成测试站点。
+`,
+    'utf8',
+  );
+}
+
+test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax', () => {
+  test('builds full multi-work site with static MathJax, Shiki dual-theme, table overrides, tokens, and ZERO external CDN URLs', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-static-mj-'));
+    const prevEnv = process.env.TEXEL_ENGINE_BIN;
+    process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
+    try {
+      writeSampleV2Project(tmp, {
+        locale: 'zh-CN',
+        mathRenderer: 'mathjax',
+        mathMode: 'static',
+        tableStyle: 'three-line',
+        tokens: { accent: '#0f766e' },
+      });
+
+      const res = await buildSite(tmp);
+      assert.equal(res.ok, true, JSON.stringify(res.diagnostics));
+      assert.equal(res.exitCode, 0);
+      assert.equal(res.mathRenderer, 'mathjax');
+      assert.equal(res.mathMode, 'static');
+      assert.ok(res.pageCount >= 12, `expected >= 12 HTML pages, got ${res.pageCount}`);
+
+      const distDir = path.join(tmp, 'dist');
+      const htmlFiles = collectHtmlFiles(distDir);
+      assert.equal(htmlFiles.length, res.pageCount);
+
+      // Verify ZERO external CDN references across ALL emitted HTML files & strict 'self' CSP
+      for (const file of htmlFiles) {
+        const html = fs.readFileSync(file, 'utf8');
+        assert.ok(!html.includes('cdn.jsdelivr.net'), `CDN URL leaked in ${file}`);
+        assert.ok(!html.includes('unpkg.com'), `unpkg URL leaked in ${file}`);
+        assert.match(html, /default-src (?:&#x27;|')self(?:&#x27;|')/, `missing strict CSP in ${file}`);
+        assert.ok(html.includes('--tx-accent: #0f766e;'), `missing custom token CSS in ${file}`);
+      }
+
+      // Verify chapter page contents
+      const chDir = path.join(distDir, 'books', 'analysis', 'chapters');
+      const chFiles = fs.readdirSync(chDir).filter((f) => f.endsWith('.html'));
+      assert.equal(chFiles.length, 1, `expected 1 chapter HTML, got ${chFiles.join(', ')}`);
+      const chHtml = fs.readFileSync(path.join(chDir, chFiles[0]), 'utf8');
+      // 1. Static MathJax SVG embedded directly, with macro \RR expanded
+      assert.ok(chHtml.includes('data-static-math="true"'), 'missing static math marker');
+      assert.ok(chHtml.includes('<svg'), 'missing static MathJax SVG');
+      assert.ok(!chHtml.includes('assets/mathjax/tex-svg.js'), 'static MathJax should not load runtime bundle');
+      // 2. Shiki dual-theme highlight spans
+      assert.ok(chHtml.includes('class="shiki'), 'missing Shiki highlighted block');
+      assert.ok(chHtml.includes('--shiki-dark:'), 'missing Shiki dark theme CSS variable');
+      // 3. Frontend table styling: default three-line + per-table normal override
+      assert.ok(chHtml.includes('class="tx-table tx-table-three-line"'), 'missing global three-line table');
+      assert.ok(chHtml.includes('class="tx-table tx-table-normal"'), 'missing per-table normal override');
+      // 4. Frontend i18n labels (zh-CN)
+      assert.ok(chHtml.includes('定义 1.1'), 'missing zh-CN Definition label');
+      assert.ok(chHtml.includes('定理 1.1'), 'missing zh-CN Theorem label');
+      assert.ok(chHtml.includes('表 1.1'), 'missing zh-CN Table caption label');
+      // 5. Book sidebar ID + right outline
+      assert.ok(chHtml.includes('id="tx-book-sidebar"'), 'missing book sidebar ID');
+      assert.ok(chHtml.includes('class="tx-book-aside"'), 'missing book right aside');
+
+      // Verify blog article is pure single-column with inline collapsible TOC
+      const blogHtml = fs.readFileSync(path.join(distDir, 'blog', 'why-v2', 'index.html'), 'utf8');
+      assert.ok(blogHtml.includes('tx-article-toc'), 'missing inline collapsible blog TOC');
+      assert.ok(!blogHtml.includes('id="tx-book-sidebar"'), 'blog must not have book sidebar');
+      assert.ok(blogHtml.includes('class="tx-bibliography"'), 'missing bibliography section on blog article');
+      assert.match(blogHtml, /rudin/i, 'missing CSL bibliography author on blog article');
+      assert.ok(blogHtml.includes('Principles of Mathematical Analysis'), 'missing CSL bibliography title on blog article');
+
+      // Verify search-data.js & graph-data.js & graph.html bindings
+      const searchJs = fs.readFileSync(path.join(distDir, 'search-data.js'), 'utf8');
+      assert.ok(searchJs.includes('window.TEXEL_SEARCH ='), 'missing TEXEL_SEARCH');
+      assert.ok(searchJs.includes('window.TEXEL_PREVIEWS ='), 'missing TEXEL_PREVIEWS');
+      assert.ok(searchJs.includes('bib:rudin1976'), 'missing bib preview entry');
+      const graphJs = fs.readFileSync(path.join(distDir, 'graph-data.js'), 'utf8');
+      assert.ok(graphJs.includes('window.TEXEL_GRAPH ='), 'missing TEXEL_GRAPH');
+      const graphHtml = fs.readFileSync(path.join(distDir, 'graph.html'), 'utf8');
+      assert.ok(graphHtml.includes('id="tx-graph-relation"'));
+      assert.ok(graphHtml.includes('id="tx-graph-part"'));
+      assert.ok(graphHtml.includes('id="tx-graph-search"'));
+    } finally {
+      if (prevEnv === undefined) delete process.env.TEXEL_ENGINE_BIN;
+      else process.env.TEXEL_ENGINE_BIN = prevEnv;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('supports static KaTeX and dynamic local KaTeX/MathJax with zero CDN and English i18n', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-math-modes-'));
+    const prevEnv = process.env.TEXEL_ENGINE_BIN;
+    process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
+    try {
+      // 1. Static KaTeX + English locale + normal default table
+      writeSampleV2Project(tmp, {
+        locale: 'en',
+        mathRenderer: 'katex',
+        mathMode: 'static',
+        tableStyle: 'normal',
+      });
+      const readFirstChapter = (dir: string): string => {
+        const cDir = path.join(dir, 'books', 'analysis', 'chapters');
+        const files = fs.readdirSync(cDir).filter((f) => f.endsWith('.html'));
+        assert.equal(files.length, 1);
+        return fs.readFileSync(path.join(cDir, files[0]), 'utf8');
+      };
+
+      const resKatexStatic = await buildSite(tmp, { outDir: 'dist-katex-static' });
+      assert.equal(resKatexStatic.ok, true);
+      const ksDir = path.join(tmp, 'dist-katex-static');
+      const ksCh = readFirstChapter(ksDir);
+      assert.ok(ksCh.includes('class="katex"'), 'missing static KaTeX markup');
+      assert.ok(ksCh.includes('assets/katex/katex.min.css'), 'missing local katex.min.css link');
+      assert.ok(fs.existsSync(path.join(ksDir, 'assets', 'katex', 'katex.min.css')));
+      assert.ok(
+        fs.readdirSync(path.join(ksDir, 'assets', 'katex', 'fonts')).some((f) => f.endsWith('.woff2')),
+        'missing local KaTeX woff2 fonts',
+      );
+      assert.ok(ksCh.includes('Definition 1.1'), 'missing en Definition label');
+      assert.ok(!ksCh.includes('cdn.jsdelivr.net'));
+
+      // 2. Dynamic local KaTeX
+      writeSampleV2Project(tmp, {
+        locale: 'en',
+        mathRenderer: 'katex',
+        mathMode: 'dynamic',
+        tableStyle: 'three-line',
+      });
+      const resKatexDyn = await buildSite(tmp, { outDir: 'dist-katex-dyn' });
+      assert.equal(resKatexDyn.ok, true);
+      const kdDir = path.join(tmp, 'dist-katex-dyn');
+      const kdCh = readFirstChapter(kdDir);
+      assert.ok(kdCh.includes('assets/katex/katex.min.js'), 'missing local katex.min.js');
+      assert.ok(fs.existsSync(path.join(kdDir, 'assets', 'katex', 'katex.min.js')));
+      assert.ok(kdCh.includes('data-tex="'), 'missing dynamic data-tex attribute');
+      assert.ok(!kdCh.includes('cdn.jsdelivr.net'));
+
+      // 3. Dynamic local MathJax
+      writeSampleV2Project(tmp, {
+        locale: 'ja',
+        mathRenderer: 'mathjax',
+        mathMode: 'dynamic',
+      });
+      const resMjDyn = await buildSite(tmp, { outDir: 'dist-mj-dyn' });
+      assert.equal(resMjDyn.ok, true);
+      const mdDir = path.join(tmp, 'dist-mj-dyn');
+      const mdCh = readFirstChapter(mdDir);
+      assert.ok(mdCh.includes('data-mathjax-src="../../../assets/mathjax/tex-svg.js"'), 'missing local mathjax src');
+      assert.ok(fs.existsSync(path.join(mdDir, 'assets', 'mathjax', 'tex-svg.js')));
+      assert.ok(mdCh.includes('定義 1.1'), 'missing ja Definition label');
+      assert.ok(!mdCh.includes('cdn.jsdelivr.net'));
+    } finally {
+      if (prevEnv === undefined) delete process.env.TEXEL_ENGINE_BIN;
+      else process.env.TEXEL_ENGINE_BIN = prevEnv;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('CLI `texel build --json` works and preserves existing output atomically when compilation fails', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-atomic-'));
+    try {
+      writeSampleV2Project(tmp);
+      const outJson = execFileSync(
+        process.execPath,
+        [CLI_PATH, 'build', '--project', tmp, '--json'],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, TEXEL_ENGINE_BIN: ENGINE_BIN },
+        },
+      );
+      const parsed = JSON.parse(outJson);
+      assert.equal(parsed.ok, true);
+      assert.ok(parsed.pages >= 12);
+
+      const sentinel = path.join(tmp, 'dist', 'index.html');
+      const goodHtml = fs.readFileSync(sentinel, 'utf8');
+
+      // Introduce an E0105 blog title mismatch error
+      fs.writeFileSync(
+        path.join(tmp, 'blogs', 'why-v2', 'index.md'),
+        `---
+title: Frontmatter Title
+date: 2026-12-16
+---
+
+# Different H1 Title
+`,
+        'utf8',
+      );
+
+      let failed = false;
+      try {
+        execFileSync(process.execPath, [CLI_PATH, 'build', '--project', tmp, '--json'], {
+          encoding: 'utf8',
+          env: { ...process.env, TEXEL_ENGINE_BIN: ENGINE_BIN },
+        });
+      } catch (err: unknown) {
+        failed = true;
+        const e = err as { status?: number; stdout?: string };
+        assert.notEqual(e.status, 0);
+        const failJson = JSON.parse(e.stdout || '{}');
+        assert.equal(failJson.ok, false);
+        assert.ok(
+          failJson.diagnostics.some((d: { code: string }) => d.code === 'E0105'),
+          'expected E0105 diagnostic',
+        );
+      }
+      assert.equal(failed, true, 'expected failing build to exit non-zero');
+      // Previous good site must be untouched!
+      assert.equal(fs.readFileSync(sentinel, 'utf8'), goodHtml);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

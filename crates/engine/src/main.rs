@@ -201,6 +201,17 @@ fn emit_cli_result(ok: bool, report: &DiagnosticsReportV3, json_mode: bool) {
 }
 
 fn main() -> ExitCode {
+    let handle = std::thread::Builder::new()
+        .name("texel-engine".into())
+        .stack_size(16 * 1024 * 1024)
+        .spawn(run_cli);
+    match handle {
+        Ok(h) => h.join().unwrap_or(ExitCode::from(2)),
+        Err(_) => run_cli(),
+    }
+}
+
+fn run_cli() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
         Commands::Compile {

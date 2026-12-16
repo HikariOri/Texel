@@ -1,0 +1,388 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { extractEngineConfig, loadConfig } from '../config.js';
+import { invokeEngine } from '../engine.js';
+import { createI18n, resolveLocale } from '../i18n.js';
+import type {
+  AssetsManifestV3,
+  BookWorkIrV3,
+  ChapterIrV3,
+  DiagnosticsReportV3,
+  GraphV3,
+  ResolvedTexelConfig,
+  SearchIndexV3,
+  SiteIrV3,
+} from '../types.js';
+import { RenderBlocks, StyledSpans, type RenderCtx } from './blocks.js';
+import { prepareCodeHighlights } from './highlight.js';
+import { emitLocalMathAssets, prepareMath } from './math.js';
+import {
+  renderAboutPage,
+  renderArchivesPage,
+  renderBlogArticlePage,
+  renderBlogFeedPage,
+  renderBookChapterPage,
+  renderBookHomePage,
+  renderBookPartPage,
+  renderBookReferencesPage,
+  renderBookshelfPage,
+  renderGraphPage,
+  renderHomePage,
+  renderTagsPage,
+  type PageRenderEnv,
+} from './pages.js';
+import { SiteRouter } from './router.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PKG_ASSETS_DIR = path.resolve(__dirname, '../../assets');
+
+export interface BuildOptions {
+  outDir?: string;
+  execute?: boolean;
+  noCache?: boolean;
+  includeDrafts?: boolean;
+  locale?: string;
+}
+
+export interface BuildResult {
+  ok: boolean;
+  exitCode: number;
+  outDir: string;
+  pageCount: number;
+  assetCount: number;
+  mathRenderer: ResolvedTexelConfig['math']['renderer'];
+  mathMode: ResolvedTexelConfig['math']['mode'];
+  diagnostics: DiagnosticsReportV3;
+  locale: string;
+}
+
+/**
+ * Full Texel v2 two-stage SSG build:
+ * Stage 1: Rust `texel-engine compile` -> `.texel/ir/` pure JSON IR v3 + sanitized assets
+ * Stage 2: Node + React 19 SSG + Shiki + pnpm local KaTeX/MathJax -> atomic `site.output`
+ */
+export async function buildSite(
+  projectRoot: string,
+  opts: BuildOptions = {},
+): Promise<BuildResult> {
+  const absRoot = path.resolve(projectRoot);
+  const loaded = await loadConfig(absRoot);
+  const config: ResolvedTexelConfig = {
+    ...loaded.config,
+    site: {
+      ...loaded.config.site,
+      output: opts.outDir ?? loaded.config.site.output,
+    },
+    includeDrafts: loaded.config.includeDrafts || Boolean(opts.includeDrafts),
+  };
+
+  const locale = resolveLocale(opts.locale, config.i18n.defaultLocale);
+  const i18n = createI18n(locale, config.i18n.locales);
+  const outDir = path.resolve(absRoot, config.site.output);
+  const irDir = path.join(absRoot, '.texel', 'ir');
+
+  // Stage 1: Invoke pure-data Rust engine
+  const engineCfg = extractEngineConfig(config);
+  const engineArgs = ['compile', '--project', absRoot, '--out-ir', irDir, '--config-stdin', '--json'];
+  if (opts.execute) engineArgs.push('--execute');
+  if (opts.noCache) engineArgs.push('--no-cache');
+
+  const eng = await invokeEngine(engineArgs, engineCfg);
+  if (!eng.ok) {
+    return {
+      ok: false,
+      exitCode: eng.exitCode,
+      outDir,
+      pageCount: 0,
+      assetCount: 0,
+      mathRenderer: config.math.renderer,
+      mathMode: config.math.mode,
+      diagnostics: eng.diagnostics,
+      locale,
+    };
+  }
+
+  // Load pure IR v3 JSON artifacts
+  const siteIr: SiteIrV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'site-ir.json'), 'utf8'));
+  const graphIr: GraphV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'graph.json'), 'utf8'));
+  const searchIr: SearchIndexV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'search.json'), 'utf8'));
+  const assetsManifest: AssetsManifestV3 = JSON.parse(
+    fs.readFileSync(path.join(irDir, 'assets-manifest.json'), 'utf8'),
+  );
+
+  // Stage 2a: Pre-render local math & Shiki dual-theme code highlights in parallel
+  const [math, highlights] = await Promise.all([
+    prepareMath(siteIr, config, absRoot, Boolean(opts.noCache)),
+    prepareCodeHighlights(siteIr, config),
+  ]);
+
+  const router = new SiteRouter(siteIr);
+
+  // Prepare atomic staging directory beside `outDir`
+  const outParent = path.dirname(outDir);
+  fs.mkdirSync(outParent, { recursive: true });
+  const stagingDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-staging-${process.pid}`);
+  const backupDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-backup-${process.pid}`);
+  fs.rmSync(stagingDir, { recursive: true, force: true });
+  fs.rmSync(backupDir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(stagingDir, 'assets'), { recursive: true });
+
+  try {
+    // Copy static UI assets (theme.css, theme.js, texel.js, graph.js, graph-canvas.js, favicon.svg)
+    for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
+      fs.copyFileSync(path.join(PKG_ASSETS_DIR, file), path.join(stagingDir, 'assets', file));
+    }
+
+    // Copy content-hashed media & sanitized SVG assets from `.texel/ir/assets/`
+    for (const entry of Object.values(assetsManifest.assets)) {
+      const src = path.join(irDir, entry.path);
+      const dst = path.join(stagingDir, entry.path);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+    }
+
+    // Copy optional branding assets (logo, banner, profile avatar) into content-hashed `assets/`
+    const logoAssetRel = copySiteMediaAsset(absRoot, config.site.logo, stagingDir);
+    const bannerAssetRel = copySiteMediaAsset(absRoot, config.site.banner, stagingDir);
+    const avatarAssetRel = copySiteMediaAsset(absRoot, config.site.profile?.avatar, stagingDir);
+
+    // Emit local KaTeX / MathJax assets (ZERO external CDN!)
+    emitLocalMathAssets(stagingDir, config, math.hasMath);
+
+    const env: PageRenderEnv = {
+      siteIr,
+      router,
+      config,
+      i18n,
+      math,
+      highlights,
+      logoAssetRel,
+      bannerAssetRel,
+      avatarAssetRel,
+    };
+
+    // Emit `search-data.js` (including pre-rendered rich previews for SearchPalette & HoverPreview!)
+    emitSearchAndPreviewData(stagingDir, env, searchIr);
+
+    // Emit `graph-data.js` & `graph.json` with resolved root-relative `href`s for Knowledge Graph UI
+    emitGraphData(stagingDir, router, graphIr);
+
+    // Render all SSG HTML routes via React 19 `renderToStaticMarkup`
+    const pages: [string, string][] = [];
+    pages.push(['index.html', renderHomePage(env)]);
+    pages.push(['graph.html', renderGraphPage(env)]);
+
+    const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
+    const blogs = siteIr.works.filter((w) => w.kind === 'blog');
+
+    if (books.length > 0) {
+      pages.push(['books/index.html', renderBookshelfPage(env)]);
+      for (const book of books) {
+        pages.push([`books/${book.slug}/index.html`, renderBookHomePage(env, book)]);
+        if (book.bibliography.length > 0) {
+          pages.push([`books/${book.slug}/references.html`, renderBookReferencesPage(env, book)]);
+        }
+        const orderedChapters: ChapterIrV3[] = [];
+        if (book.has_parts) {
+          for (const part of book.parts) {
+            pages.push([`books/${book.slug}/parts/${part.id}.html`, renderBookPartPage(env, book, part)]);
+            orderedChapters.push(...part.chapters);
+          }
+        } else {
+          orderedChapters.push(...book.chapters);
+        }
+        orderedChapters.push(...book.appendices);
+
+        for (let i = 0; i < orderedChapters.length; i++) {
+          const ch = orderedChapters[i];
+          const prev = i > 0 ? orderedChapters[i - 1] : null;
+          const next = i + 1 < orderedChapters.length ? orderedChapters[i + 1] : null;
+          pages.push([
+            `books/${book.slug}/chapters/${ch.id}.html`,
+            renderBookChapterPage(env, book, ch, prev, next),
+          ]);
+        }
+      }
+    }
+
+    if (blogs.length > 0) {
+      pages.push(['blog/index.html', renderBlogFeedPage(env)]);
+      pages.push(['blog/archives/index.html', renderArchivesPage(env)]);
+      for (const post of blogs) {
+        pages.push([`blog/${post.slug}/index.html`, renderBlogArticlePage(env, post)]);
+      }
+    }
+
+    if (siteIr.tags.length > 0) {
+      pages.push(['tags/index.html', renderTagsPage(env)]);
+    }
+
+    if (siteIr.about) {
+      pages.push(['about/index.html', renderAboutPage(env, siteIr.about)]);
+    }
+
+    for (const [relPath, html] of pages) {
+      const full = path.join(stagingDir, relPath);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, html, 'utf8');
+    }
+
+    // Atomic swap staging -> outDir (preserving previous output on error)
+    const hadPrev = fs.existsSync(outDir);
+    if (hadPrev) {
+      fs.renameSync(outDir, backupDir);
+    }
+    try {
+      fs.renameSync(stagingDir, outDir);
+    } catch (err) {
+      if (hadPrev) fs.renameSync(backupDir, outDir);
+      throw err;
+    }
+    if (hadPrev) {
+      fs.rmSync(backupDir, { recursive: true, force: true });
+    }
+
+    return {
+      ok: true,
+      exitCode: 0,
+      outDir,
+      pageCount: pages.length,
+      assetCount: Object.keys(assetsManifest.assets).length,
+      mathRenderer: config.math.renderer,
+      mathMode: config.math.mode,
+      diagnostics: eng.diagnostics,
+      locale,
+    };
+  } catch (err) {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+function copySiteMediaAsset(
+  absRoot: string,
+  relPath: string | undefined,
+  stagingDir: string,
+): string | undefined {
+  if (!relPath) return undefined;
+  const full = path.resolve(absRoot, relPath);
+  if (!fs.existsSync(full)) return undefined;
+  const bytes = fs.readFileSync(full);
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const ext = path.extname(full).replace(/^\./, '').toLowerCase() || 'bin';
+  const outRel = `assets/${hash}.${ext}`;
+  fs.writeFileSync(path.join(stagingDir, outRel), bytes);
+  return outRel;
+}
+
+function emitSearchAndPreviewData(
+  stagingDir: string,
+  env: PageRenderEnv,
+  searchIr: SearchIndexV3,
+): void {
+  const { router, i18n, siteIr } = env;
+  const items = searchIr.items.map((it) => {
+    const pageHtml = router.pagePath(it.work_id, it.page_id);
+    const href = it.anchor && it.anchor !== 'top' ? `${pageHtml}#${it.anchor}` : pageHtml;
+    return {
+      id: it.id,
+      kind: it.kind,
+      kind_label: i18n.tKind(it.kind),
+      number: it.number ?? '',
+      title: it.title,
+      context: it.context ?? '',
+      preview: it.text.slice(0, 240),
+      text: it.text,
+      href,
+    };
+  });
+
+  const previews: Record<string, string> = {};
+  for (const [id, prev] of Object.entries(siteIr.previews)) {
+    const ctx: RenderCtx = {
+      currentHtmlPath: 'index.html',
+      currentWorkId: prev.work_id,
+      router,
+      config: env.config,
+      i18n,
+      math: env.math,
+      highlights: env.highlights,
+    };
+    previews[id] = renderToStaticMarkup(React.createElement(RenderBlocks, { blocks: prev.blocks, ctx }));
+  }
+
+  // Enrich search items and previews with bibliography entries so HoverPreview works on `a.tx-cite`.
+  const existingIds = new Set(items.map((it) => it.id));
+  const addBibEntries = (
+    entries: { key: string; anchor: string; spans: { text: string }[] }[],
+    pageHtml: string,
+    context: string,
+  ) => {
+    for (const entry of entries) {
+      const bibId = `bib:${entry.key}`;
+      const plain = entry.spans.map((s) => s.text).join('');
+      if (!existingIds.has(bibId)) {
+        existingIds.add(bibId);
+        items.push({
+          id: bibId,
+          kind: 'bibliography',
+          kind_label: i18n.tUi('references'),
+          number: entry.key,
+          title: entry.key,
+          context,
+          preview: plain.slice(0, 240),
+          text: plain,
+          href: `${pageHtml}#${entry.anchor}`,
+        });
+      }
+      if (!previews[bibId]) {
+        previews[bibId] = renderToStaticMarkup(
+          React.createElement('p', null, React.createElement(StyledSpans, { spans: entry.spans })),
+        );
+      }
+    }
+  };
+  for (const work of siteIr.works) {
+    if (work.kind === 'book') {
+      addBibEntries(work.bibliography, `books/${work.slug}/references.html`, work.meta.title);
+    } else {
+      addBibEntries(work.bibliography, `blog/${work.slug}/index.html`, work.meta.title);
+    }
+  }
+  if (siteIr.about) {
+    addBibEntries(siteIr.about.bibliography, 'about/index.html', siteIr.about.title ?? i18n.tUi('about'));
+  }
+
+  const js =
+    `window.TEXEL_SEARCH = ${JSON.stringify({ schema_version: 3, items })};\n` +
+    `window.TEXEL_PREVIEWS = ${JSON.stringify(previews)};\n`;
+  fs.writeFileSync(path.join(stagingDir, 'search-data.js'), js, 'utf8');
+}
+
+function emitGraphData(stagingDir: string, router: SiteRouter, graphIr: GraphV3): void {
+  const enriched = {
+    schema_version: graphIr.schema_version,
+    max_local_nodes: graphIr.max_local_nodes,
+    nodes: graphIr.nodes.map((n) => {
+      const pageHtml = router.pagePath(n.work_id, n.page_id);
+      return {
+        ...n,
+        href: n.anchor && n.anchor !== 'top' ? `${pageHtml}#${n.anchor}` : pageHtml,
+        part: n.group.part ?? null,
+        chapter: n.group.chapter ?? null,
+      };
+    }),
+    edges: graphIr.edges,
+    backlinks: graphIr.backlinks,
+  };
+  fs.writeFileSync(path.join(stagingDir, 'graph.json'), JSON.stringify(enriched, null, 2), 'utf8');
+  fs.writeFileSync(
+    path.join(stagingDir, 'graph-data.js'),
+    `window.TEXEL_GRAPH = ${JSON.stringify(enriched)};\n`,
+    'utf8',
+  );
+}

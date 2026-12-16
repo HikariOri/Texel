@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M37
+
+落地 Texel v2 React 19 SSG 静态站点渲染管线（`texel build`）：在 `packages/texel` 消费 Rust 纯数据引擎产出的 IR v3（`site-ir.json` / `graph.json` / `search.json` / `assets-manifest.json`），使用 React 19 预渲染全部 12 类静态页面与严格 `'self'` CSP；接入 `shiki@3.23.0` 构建期双主题代码高亮，以及通过 `pnpm` 本地引入的 `katex@0.19.1` 与 `mathjax@4.1.3` + `@mathjax/mathjax-tex-font@4.1.3`（支持 `static` 预编译缓存与 `dynamic` 本地自包含运行包，全组合 100% 离线零 CDN）；全量表格样式（`theme.table.style` + 单表覆写）、配色 token 与三语前端 i18n 完全归属前端，接入 Radix 搜索、Floating UI 悬停预览、灯箱与知识图谱交互岛并通过原子 staging 发布与 Playwright 离线浏览器 E2E 验收。详情见 [M37 报告](docs/milestones/m37/REPORT.md)。
+
 ## Unreleased · M36
 
 落地 Texel v2 Node.js CLI 主包（`packages/texel` + 根 `pnpm-workspace.yaml`）：新增强类型 `texel.config.ts` 加载与 `defineConfig()` 校验（严格分离前端样式配置与引擎编译配置）、全前端 i18n 模块（内置 `zh-CN` / `en` / `ja` 与自定义语言扩展，同时覆盖 UI 文案、数学标签与 Rust 结构化诊断的彩色源码片段翻译）、`texel-engine` 跨平台子进程调用桥接，以及完整对外 npm/pnpm 命令（`texel new book/part/chapter/blog`、`check`、`graph`、`format`、`trust`）。详情见 [M36 报告](docs/milestones/m36/REPORT.md)。

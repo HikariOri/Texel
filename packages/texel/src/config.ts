@@ -242,7 +242,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       mode,
       font,
       strict: user.math?.strict ?? true,
-      macros: user.math?.macros ?? {},
+      macros: normalizeMathMacros(user.math?.macros ?? {}),
     },
     numbering: user.numbering ?? {},
     environments: user.environments ?? {},
@@ -386,6 +386,15 @@ function closestKey(needle: string, allowed: readonly string[]): string | null {
     }
   }
   return tied ? null : (best?.[0] ?? null);
+}
+
+function normalizeMathMacros(raw: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const bare = k.replace(/^\\+/, '');
+    if (bare) out[bare] = v;
+  }
+  return out;
 }
 
 function editDistance(a: string, b: string): number {
