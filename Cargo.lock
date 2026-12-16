@@ -809,6 +809,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "texel-engine"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde",
+ "serde_json",
+ "texel-compiler",
+ "texel-core",
+]
+
+[[package]]
 name = "texel-parser"
 version = "0.1.0"
 dependencies = [

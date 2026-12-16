@@ -6,6 +6,8 @@
 
 /// Configuration loading, validation and per-work settings.
 pub mod config;
+/// Pure-data IR v3 and engine configuration contracts for Texel v2.
+pub mod ir_v3;
 mod locale;
 /// Source syntax, diagnostics, semantic data and output contracts.
 pub mod model;

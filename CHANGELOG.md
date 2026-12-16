@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M35
+
+落地 Texel v2 首个里程碑（[ADR 0050](docs/adr/0050-v2-rust-engine-and-node-ssg.md)）：新建零 HTML 依赖的纯数据 Rust 编译引擎二进制 `crates/engine`（`texel-engine`，支持 `compile` / `check` / `format` / `trust` 与 `--config-stdin`）；在 `texel-core` 定义 IR v3 数据契约（`site-ir.json`、`graph.json`、`search.json`、`diagnostics.json`、`assets-manifest.json`）；在 `texel-parser` 实现零外部依赖、保留精确 UTF-8 字节偏移的 YAML Frontmatter 解析器；在 `texel-compiler` 实现 `blogs/<slug>/index.md`、有/无 Part 的 `books/<slug>/index.md`、原子单文件章（`*.md`/`*.ipynb`）与 `about` 目录发现、标题一致性校验（`E0105`）、`parts`/`chapters` 互斥校验、Hayagriva CSL 结构化 `StyledSpanV3` 输出与原子 staging 发布。详情见 [M35 报告](docs/milestones/m35/REPORT.md)。
+
 ## Unreleased · M34
 
 新建独立前端工程 `web/`（`pnpm 10` 管理，引入最新 Vite 8 + React 19.3 + TypeScript 7 + Tailwind CSS 4.3 + `@tailwindcss/typography` + `@radix-ui/react-dialog` + `fuse.js` + `@floating-ui/dom` + `lucide-react` + `katex`），编译为确定性 IIFE/CSS 产物嵌入 Rust 单二进制，并推倒重构全站 UI/UX（极简现代单栏 + 书籍阅读风格）：采用三层 Zinc + Cobalt Token（浅色纯白 `#ffffff` + `#2563eb`；深色深中性炭 `#0c0c0e` + `#60a5fa`）；站点全页（含书籍与图谱）共享唯一 `76rem` 极简顶栏与持久化导航（移动端单行 56px + 折叠抽屉）；彻底移除博客双栏卡片，首页/书架/博客列表/博客文章/归档/标签/关于全部统一为 `45rem` 居中纯净单栏（文章内置可折叠目录）；仅书籍正文保留可折叠/调宽章节目录树与宽屏右侧吸顶目录；搜索命令面板、悬停预览卡、灯箱与回顶进度胶囊全面升级为 React 19 交互岛组件；图谱默认聚焦连通节点并优化 Canvas 标签可读性。详情见 [M34 报告](docs/milestones/m34/REPORT.md)。

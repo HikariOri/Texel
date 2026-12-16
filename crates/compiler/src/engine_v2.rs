@@ -1,0 +1,3904 @@
+//! Pure-data Texel v2 compilation engine (`ADR 0050`).
+//!
+//! Discovers content from Markdown + YAML Frontmatter (`blogs/<slug>/index.md`,
+//! `books/<slug>/index.md` with or without `parts`, atomic single-file chapters
+//! `*.md`/`*.ipynb`, and optional `about/index.md` or `about.md`), validates heading
+//! hierarchy and title consistency, reuses semantic lowering, numbering, cross-work
+//! reference resolution, Hayagriva CSL (`StyledSpanV3`), Notebook sanitization, and
+//! knowledge graph construction, and atomically emits deterministic JSON IR v3 files
+//! and content-hashed assets with ZERO HTML/CSS/JS output.
+
+use crate::assets::AssetStore;
+use crate::bib::{BibV3Resolution, resolve_bibliography_v3};
+use crate::chapters::SectionSlice;
+use crate::fs_safe::{
+    check_root_dir, is_symlink_or_reparse, paths_overlap, read_safe_utf8, resolve_no_symlink,
+    sha256_hex,
+};
+use crate::lower::{extract_id, lower_section, plain_inline_text};
+use crate::notebook::compile_notebook_section;
+use crate::resolve::{collect, resolve_indexed};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use texel_core::ir_v3::*;
+use texel_core::*;
+use texel_parser::frontmatter::{
+    DocumentParseResult, ParsedFrontmatter, SpannedScalar, parse_with_frontmatter,
+};
+
+const POST_SECTION_ID: &str = "sec-texel-post";
+
+const BLOG_KEYS: &[&str] = &[
+    "title",
+    "id",
+    "date",
+    "updated",
+    "author",
+    "tags",
+    "summary",
+    "cover",
+    "draft",
+    "bibliography",
+];
+
+const BOOK_KEYS: &[&str] = &[
+    "title",
+    "id",
+    "subtitle",
+    "author",
+    "date",
+    "updated",
+    "tags",
+    "summary",
+    "cover",
+    "parts",
+    "chapters",
+    "appendices",
+    "bibliography",
+    "draft",
+];
+
+const PART_KEYS: &[&str] = &["title", "id", "chapters"];
+
+const CHAPTER_KEYS: &[&str] = &["title", "id", "tags", "summary", "draft"];
+
+const ABOUT_KEYS: &[&str] = &["title", "bibliography", "draft"];
+
+/// Request passed to [`run_engine`] to check or compile a Texel v2 project into pure JSON IR v3.
+#[derive(Clone, Debug)]
+pub struct EngineCompileRequest {
+    /// Root directory of the project (`blogs/`, `books/`, `about/`).
+    pub project_root: PathBuf,
+    /// When `Some`, atomically emits `site-ir.json`, `graph.json`, `search.json`,
+    /// `diagnostics.json`, `assets-manifest.json`, and `assets/` on success.
+    pub out_ir: Option<PathBuf>,
+    /// Compiler configuration extracted from `texel.config.ts` (or defaults).
+    pub config: EngineConfig,
+    /// Allow executing explicitly trusted Jupyter notebooks.
+    pub execute: bool,
+    /// Bypass incremental caches.
+    pub no_cache: bool,
+}
+
+/// Structured result of [`run_engine`].
+#[derive(Clone, Debug)]
+pub struct EngineCompileReport {
+    /// `true` when zero errors occurred (warnings are allowed).
+    pub ok: bool,
+    /// `true` when failure was caused by CLI/config/path error (exit code 2).
+    pub config_error: bool,
+    /// All structured diagnostics emitted during compilation.
+    pub diagnostics: DiagnosticsReportV3,
+    /// Compiled `site-ir.json` payload when `ok == true`.
+    pub site_ir: Option<SiteIrV3>,
+    /// Compiled `graph.json` payload when `ok == true`.
+    pub graph: Option<GraphV3>,
+    /// Compiled `search.json` payload when `ok == true`.
+    pub search: Option<SearchIndexV3>,
+    /// Compiled `assets-manifest.json` payload when `ok == true`.
+    pub assets_manifest: Option<AssetsManifestV3>,
+}
+
+/// Run the Texel v2 pure-data compilation pipeline.
+pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
+    let mut diags: Vec<EngineDiagnosticV3> = Vec::new();
+    let canon_root = match check_root_dir(&req.project_root) {
+        Ok(c) => c,
+        Err(d) => {
+            diags.push(from_core_diag(&d, "invalid_project_root", BTreeMap::new()));
+            return fail_report(true, diags);
+        }
+    };
+
+    // Validate output IR directory does not overlap source roots.
+    if let Some(out_dir) = &req.out_ir
+        && let Err(d) = validate_out_ir_dir(&req.project_root, &canon_root, out_dir)
+    {
+        diags.push(*d);
+        return fail_report(true, diags);
+    }
+
+    let base_config = build_internal_config(&req.config);
+    let config_hash = compute_config_hash(&req.config);
+    let mut assets = AssetStore::default();
+    let mut works_staged: Vec<StagedWork> = Vec::new();
+    let mut seen_work_ids: BTreeMap<String, String> = BTreeMap::new();
+
+    // 1. Discover books (`books/<slug>/index.md`)
+    let books_dir = req.project_root.join("books");
+    if books_dir.exists() {
+        match list_child_dirs_safe(&req.project_root, &canon_root, "books") {
+            Ok(slugs) => {
+                for slug in slugs {
+                    if let Some(staged) = discover_book(
+                        &req.project_root,
+                        &canon_root,
+                        &slug,
+                        &req.config,
+                        &base_config,
+                        req.execute,
+                        req.no_cache,
+                        &mut assets,
+                        &mut diags,
+                    ) {
+                        register_work_id(
+                            &staged.id,
+                            &format!("books/{slug}/index.md"),
+                            &mut seen_work_ids,
+                            &mut diags,
+                        );
+                        works_staged.push(staged);
+                    }
+                }
+            }
+            Err(d) => diags.push(*d),
+        }
+    }
+
+    // 2. Discover blogs (`blogs/<slug>/index.md`)
+    let blogs_dir = req.project_root.join("blogs");
+    if blogs_dir.exists() {
+        match list_child_dirs_safe(&req.project_root, &canon_root, "blogs") {
+            Ok(slugs) => {
+                for slug in slugs {
+                    if let Some(staged) = discover_blog(
+                        &req.project_root,
+                        &canon_root,
+                        &slug,
+                        &req.config,
+                        &base_config,
+                        &mut assets,
+                        &mut diags,
+                    ) {
+                        register_work_id(
+                            &staged.id,
+                            &format!("blogs/{slug}/index.md"),
+                            &mut seen_work_ids,
+                            &mut diags,
+                        );
+                        works_staged.push(staged);
+                    }
+                }
+            }
+            Err(d) => diags.push(*d),
+        }
+    }
+
+    // 3. Discover optional about page (`about/index.md` OR `about.md`, mutually exclusive)
+    let about_staged = discover_about(
+        &req.project_root,
+        &canon_root,
+        &req.config,
+        &base_config,
+        &mut assets,
+        &mut diags,
+    );
+
+    if has_errors(&diags) {
+        let cfg_err = diags.iter().any(|d| d.code == "E0002" || d.code == "E0003");
+        return fail_report(cfg_err, diags);
+    }
+
+    // 4. Pass 1: collect symbols & numbers per work to construct cross-work qualified symbol table.
+    let mut external_symbols: BTreeMap<String, Symbol> = BTreeMap::new();
+    let mut work_indices = Vec::with_capacity(works_staged.len());
+    for work in &works_staged {
+        let idx = collect(&work.book_ir, &work.config);
+        for sym in idx.symbols.values() {
+            let mut ext = sym.clone();
+            ext.id = format!("{}::{}", work.id, sym.id);
+            external_symbols.insert(ext.id.clone(), ext);
+        }
+        work_indices.push(idx);
+    }
+    let about_index = about_staged
+        .as_ref()
+        .map(|a| collect(&a.book_ir, &a.config));
+    if let (Some(about), Some(idx)) = (&about_staged, &about_index) {
+        for sym in idx.symbols.values() {
+            let mut ext = sym.clone();
+            ext.id = format!("{}::{}", about.id, sym.id);
+            external_symbols.insert(ext.id.clone(), ext);
+        }
+    }
+
+    // 5. Pass 2: resolve references, citations (structured StyledSpanV3), and graph edges per work.
+    let mut resolved_works: Vec<(StagedWork, ResolvedBook, BibV3Resolution)> = Vec::new();
+    for (work, idx) in works_staged.into_iter().zip(work_indices) {
+        let mut ext_for_work = external_symbols.clone();
+        // Remove self-qualified entries from external map? Keep them so `work::id` works too!
+        ext_for_work.retain(|_, _| true);
+        let bib_v3 = resolve_bibliography_v3(
+            &work.book_ir,
+            &work.bib_sources,
+            req.config.bibliography.style.as_deref(),
+            req.config.bibliography.locale.as_deref(),
+            work.bib_scope,
+            &req.project_root,
+            &canon_root,
+        );
+        for d in &bib_v3.diagnostics {
+            diags.push(from_core_diag(
+                d,
+                diag_key_for_code(&d.code),
+                BTreeMap::new(),
+            ));
+        }
+        // Clear bib sources on internal config so v1 resolve_indexed doesn't duplicate E0401/E0402.
+        let mut resolve_cfg = work.config.clone();
+        resolve_cfg.bibliography.sources.clear();
+        let (resolved, res_diags) = resolve_indexed(
+            work.book_ir.clone(),
+            &resolve_cfg,
+            &req.project_root,
+            &canon_root,
+            idx,
+            &ext_for_work,
+        );
+        for d in &res_diags {
+            // Skip E0401 from cleared bib_sources; bib_v3 already validated all citations.
+            if d.code == "E0401" || d.code == "E0402" {
+                continue;
+            }
+            diags.push(from_core_diag(
+                d,
+                diag_key_for_code(&d.code),
+                BTreeMap::new(),
+            ));
+        }
+        resolved_works.push((work, resolved, bib_v3));
+    }
+
+    let resolved_about = if let (Some(about), Some(idx)) = (about_staged, about_index) {
+        let bib_v3 = resolve_bibliography_v3(
+            &about.book_ir,
+            &about.bib_sources,
+            req.config.bibliography.style.as_deref(),
+            req.config.bibliography.locale.as_deref(),
+            about.bib_scope,
+            &req.project_root,
+            &canon_root,
+        );
+        for d in &bib_v3.diagnostics {
+            diags.push(from_core_diag(
+                d,
+                diag_key_for_code(&d.code),
+                BTreeMap::new(),
+            ));
+        }
+        let mut resolve_cfg = about.config.clone();
+        resolve_cfg.bibliography.sources.clear();
+        let (resolved, res_diags) = resolve_indexed(
+            about.book_ir.clone(),
+            &resolve_cfg,
+            &req.project_root,
+            &canon_root,
+            idx,
+            &external_symbols,
+        );
+        for d in &res_diags {
+            if d.code == "E0401" || d.code == "E0402" {
+                continue;
+            }
+            diags.push(from_core_diag(
+                d,
+                diag_key_for_code(&d.code),
+                BTreeMap::new(),
+            ));
+        }
+        Some((about, resolved, bib_v3))
+    } else {
+        None
+    };
+
+    sort_diagnostics(&mut diags);
+    if has_errors(&diags) {
+        let cfg_err = diags
+            .iter()
+            .any(|d| d.severity == Severity::Error && (d.code == "E0002" || d.code == "E0003"));
+        return fail_report(cfg_err, diags);
+    }
+
+    // 6. Build pure IR v3, GraphV3, SearchIndexV3, AssetsManifestV3 (ZERO HTML, ZERO `.html` hrefs).
+    let (site_ir, graph, search) = assemble_v3_artifacts(
+        &config_hash,
+        req.config.graph.max_local_nodes,
+        &resolved_works,
+        resolved_about.as_ref(),
+    );
+    let assets_manifest = build_assets_manifest(&assets);
+    let diag_report = DiagnosticsReportV3 {
+        schema_version: IR_V3_SCHEMA_VERSION,
+        diagnostics: diags,
+    };
+
+    // 7. Atomic emit into `out_ir` if requested.
+    if let Some(out_dir) = &req.out_ir
+        && let Err(err_diag) = emit_ir_atomically(
+            out_dir,
+            &site_ir,
+            &graph,
+            &search,
+            &diag_report,
+            &assets_manifest,
+            &assets,
+        )
+    {
+        let mut failed_diags = diag_report.diagnostics;
+        failed_diags.push(*err_diag);
+        sort_diagnostics(&mut failed_diags);
+        return fail_report(true, failed_diags);
+    }
+
+    EngineCompileReport {
+        ok: true,
+        config_error: false,
+        diagnostics: diag_report,
+        site_ir: Some(site_ir),
+        graph: Some(graph),
+        search: Some(search),
+        assets_manifest: Some(assets_manifest),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Internal staging structs
+// ---------------------------------------------------------------------------
+
+enum StagedWorkKind {
+    Book {
+        has_parts: bool,
+        intro_blocks: Vec<BlockIr>,
+        part_intros: BTreeMap<String, Vec<BlockIr>>,
+        part_slugs: BTreeMap<String, String>,
+        chapter_meta: BTreeMap<String, ChapterExtra>,
+        appendix_ids: BTreeSet<String>,
+    },
+    Blog {
+        source: String,
+    },
+    About {
+        source: String,
+        explicit_title: Option<String>,
+    },
+}
+
+struct ChapterExtra {
+    slug: String,
+    source: String,
+    source_kind: SourceKindV3,
+    tags: Vec<String>,
+    summary: Option<String>,
+}
+
+struct StagedWork {
+    id: String,
+    slug: String,
+    meta: WorkMetaV3,
+    kind: StagedWorkKind,
+    book_ir: BookIr,
+    config: Config,
+    bib_sources: Vec<String>,
+    bib_scope: BibliographyScope,
+}
+
+// ---------------------------------------------------------------------------
+// Discovery: Books, Blogs, About, Atomic Chapters
+// ---------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn discover_book(
+    project_root: &Path,
+    canon_root: &Path,
+    slug: &str,
+    engine_cfg: &EngineConfig,
+    base_config: &Config,
+    execute: bool,
+    no_cache: bool,
+    assets: &mut AssetStore,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<StagedWork> {
+    let book_dir_rel = format!("books/{slug}");
+    let index_rel = format!("{book_dir_rel}/index.md");
+    let raw = match read_safe_utf8(project_root, canon_root, &index_rel) {
+        Ok(s) => s,
+        Err(d) => {
+            diags.push(from_core_diag(&d, "missing_book_index", BTreeMap::new()));
+            return None;
+        }
+    };
+    let source = SourceFile::new(&index_rel, raw);
+    let doc = parse_with_frontmatter(&source, &base_config.environments);
+    push_parse_diags(&doc, diags);
+    let Some(fm) = doc.frontmatter.as_ref() else {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "missing_frontmatter",
+            BTreeMap::from([("file".into(), index_rel.clone())]),
+            format!("Book index `{index_rel}` must start with YAML frontmatter"),
+            Some(loc(&source, 0, 0)),
+            Vec::new(),
+        ));
+        return None;
+    };
+
+    check_unknown_keys(fm, BOOK_KEYS, &source, diags);
+    let mut fm_diags = Vec::new();
+    let title = match fm.get_string("title", &source, &mut fm_diags) {
+        Some(t) if !t.value.trim().is_empty() => t,
+        Some(t) => {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "empty_frontmatter_field",
+                BTreeMap::from([("field".into(), "title".into())]),
+                "Book frontmatter `title` cannot be empty".into(),
+                Some(loc(&source, t.span.start, t.span.end)),
+                Vec::new(),
+            ));
+            return None;
+        }
+        None => {
+            push_core_diags(&fm_diags, diags);
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "missing_frontmatter_field",
+                BTreeMap::from([("field".into(), "title".into())]),
+                format!("Book `{index_rel}` is missing required frontmatter field `title`"),
+                Some(loc(&source, fm.block_span.start, fm.block_span.end)),
+                Vec::new(),
+            ));
+            return None;
+        }
+    };
+
+    let draft = fm
+        .get_bool("draft", &source, &mut fm_diags)
+        .unwrap_or(false);
+    if draft && !engine_cfg.include_drafts {
+        push_core_diags(&fm_diags, diags);
+        return None;
+    }
+
+    let work_id = match fm.get_string("id", &source, &mut fm_diags) {
+        Some(s) => validate_id_scalar(&s, &source, diags)?,
+        None => validate_slug_id(slug, &source, diags)?,
+    };
+    let subtitle = fm
+        .get_string("subtitle", &source, &mut fm_diags)
+        .map(|s| s.value);
+    let author = fm
+        .get_string("author", &source, &mut fm_diags)
+        .map(|s| s.value);
+    let date = fm.get_string("date", &source, &mut fm_diags);
+    let updated = fm.get_string("updated", &source, &mut fm_diags);
+    validate_dates(date.as_ref(), updated.as_ref(), &source, diags);
+    let tags = extract_tags(fm, &source, &mut fm_diags, diags);
+    let summary = fm
+        .get_string("summary", &source, &mut fm_diags)
+        .map(|s| s.value);
+    let cover_asset_id = fm
+        .get_string("cover", &source, &mut fm_diags)
+        .and_then(|c| {
+            match assets.load_image(project_root, canon_root, &index_rel, &c.value, &c.span) {
+                Ok(id) => Some(id),
+                Err(d) => {
+                    diags.push(from_core_diag(&d, "invalid_asset", BTreeMap::new()));
+                    None
+                }
+            }
+        });
+
+    let bib_sources = extract_bib_sources(
+        fm,
+        &book_dir_rel,
+        &engine_cfg.bibliography.sources,
+        &source,
+        &mut fm_diags,
+    );
+    let parts_opt = fm.get_string_list("parts", false, &source, &mut fm_diags);
+    let chapters_opt = fm.get_string_list("chapters", false, &source, &mut fm_diags);
+    let appendices_opt = fm.get_string_list("appendices", false, &source, &mut fm_diags);
+    push_core_diags(&fm_diags, diags);
+
+    // Optional leading `#` H1 in book index.md must match frontmatter `title` if present.
+    let intro_ast = check_optional_index_h1(&doc.parsed.ast.blocks, &title, &source, diags);
+    reject_includes(intro_ast, &source, diags);
+
+    // Check strict mutual exclusion between `parts` and `chapters`.
+    let has_parts = match (&parts_opt, &chapters_opt) {
+        (Some(_), Some(_)) => {
+            let p_span = fm.entries["parts"].key_span.clone();
+            let c_span = fm.entries["chapters"].key_span.clone();
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "parts_chapters_conflict",
+                BTreeMap::from([("book".into(), work_id.clone())]),
+                format!(
+                    "Book `{work_id}` cannot declare both `parts` and `chapters` in `{index_rel}`"
+                ),
+                Some(loc(&source, c_span.start, c_span.end)),
+                vec![RelatedLocationV3 {
+                    key: "parts_declared_here".into(),
+                    params: BTreeMap::new(),
+                    fallback_message: "`parts` was declared here".into(),
+                    location: loc(&source, p_span.start, p_span.end),
+                }],
+            ));
+            return None;
+        }
+        (None, None) => {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "missing_book_structure",
+                BTreeMap::from([("book".into(), work_id.clone())]),
+                format!(
+                    "Book `{work_id}` must declare either `parts` or `chapters` in `{index_rel}`"
+                ),
+                Some(loc(&source, fm.block_span.start, fm.block_span.end)),
+                Vec::new(),
+            ));
+            return None;
+        }
+        (Some((items, span)), None) => {
+            if items.is_empty() {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "empty_list",
+                    BTreeMap::from([("field".into(), "parts".into())]),
+                    format!("Book `{work_id}` `parts` list cannot be empty"),
+                    Some(loc(&source, span.start, span.end)),
+                    Vec::new(),
+                ));
+                return None;
+            }
+            true
+        }
+        (None, Some((items, span))) => {
+            if items.is_empty() {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "empty_list",
+                    BTreeMap::from([("field".into(), "chapters".into())]),
+                    format!("Book `{work_id}` `chapters` list cannot be empty"),
+                    Some(loc(&source, span.start, span.end)),
+                    Vec::new(),
+                ));
+                return None;
+            }
+            false
+        }
+    };
+
+    let mut book_config = base_config.clone();
+    book_config.project.title = title.value.clone();
+    book_config.bibliography.sources = bib_sources.clone();
+    book_config.publication = Some(Publication {
+        id: work_id.clone(),
+        title: title.value.clone(),
+        subtitle: subtitle.clone().unwrap_or_default(),
+        description: summary.clone().unwrap_or_default(),
+        tags: tags.clone(),
+        authors: author.iter().cloned().collect(),
+        date: date.as_ref().map(|d| d.value.clone()),
+        updated: updated.as_ref().map(|u| u.value.clone()),
+        article: false,
+        about: false,
+        prefix: format!("books/{slug}"),
+        ..Publication::default()
+    });
+
+    // Lower book intro blocks (if any)
+    let intro_sec = Section {
+        id: format!("auto-book-intro-{work_id}"),
+        title: title.value.clone(),
+        source: index_rel.clone(),
+    };
+    let (intro_lowered, intro_diags) = lower_section(
+        SectionSlice {
+            input: intro_sec,
+            heading: None,
+            body: intro_ast,
+        },
+        &book_config,
+        project_root,
+        canon_root,
+        assets,
+    );
+    push_core_diags(&intro_diags, diags);
+
+    let mut parts_ir: Vec<PartIr> = Vec::new();
+    let mut part_intros: BTreeMap<String, Vec<BlockIr>> = BTreeMap::new();
+    let mut part_slugs: BTreeMap<String, String> = BTreeMap::new();
+    let mut chapter_meta: BTreeMap<String, ChapterExtra> = BTreeMap::new();
+    let mut seen_chapter_files: BTreeSet<String> = BTreeSet::new();
+
+    if has_parts {
+        let (part_items, _) = parts_opt.unwrap();
+        let mut seen_parts: BTreeSet<String> = BTreeSet::new();
+        for p_item in part_items {
+            let p_slug = p_item.value.trim();
+            if !is_single_segment(p_slug) {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "invalid_part_entry",
+                    BTreeMap::from([("part".into(), p_item.value.clone())]),
+                    format!(
+                        "Part entry `{}` must be a single directory name",
+                        p_item.value
+                    ),
+                    Some(loc(&source, p_item.span.start, p_item.span.end)),
+                    Vec::new(),
+                ));
+                continue;
+            }
+            if !seen_parts.insert(p_slug.to_ascii_lowercase()) {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "duplicate_part_entry",
+                    BTreeMap::from([("part".into(), p_slug.to_owned())]),
+                    format!("Duplicate part `{p_slug}` in `{index_rel}`"),
+                    Some(loc(&source, p_item.span.start, p_item.span.end)),
+                    Vec::new(),
+                ));
+                continue;
+            }
+            let part_dir_rel = format!("{book_dir_rel}/{p_slug}");
+            let part_idx_rel = format!("{part_dir_rel}/index.md");
+            let part_raw = match read_safe_utf8(project_root, canon_root, &part_idx_rel) {
+                Ok(s) => s,
+                Err(d) => {
+                    diags.push(from_core_diag(&d, "missing_part_index", BTreeMap::new()));
+                    continue;
+                }
+            };
+            let part_src = SourceFile::new(&part_idx_rel, part_raw);
+            let part_doc = parse_with_frontmatter(&part_src, &book_config.environments);
+            push_parse_diags(&part_doc, diags);
+            let Some(pfm) = part_doc.frontmatter.as_ref() else {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "missing_frontmatter",
+                    BTreeMap::from([("file".into(), part_idx_rel.clone())]),
+                    format!("Part index `{part_idx_rel}` must start with YAML frontmatter"),
+                    Some(loc(&part_src, 0, 0)),
+                    Vec::new(),
+                ));
+                continue;
+            };
+            check_unknown_keys(pfm, PART_KEYS, &part_src, diags);
+            let mut pfm_diags = Vec::new();
+            let part_title = match pfm.get_string("title", &part_src, &mut pfm_diags) {
+                Some(t) if !t.value.trim().is_empty() => t,
+                _ => {
+                    push_core_diags(&pfm_diags, diags);
+                    diags.push(make_diag(
+                        "E0002",
+                        Severity::Error,
+                        "missing_frontmatter_field",
+                        BTreeMap::from([("field".into(), "title".into())]),
+                        format!("Part `{part_idx_rel}` is missing required `title`"),
+                        Some(loc(&part_src, pfm.block_span.start, pfm.block_span.end)),
+                        Vec::new(),
+                    ));
+                    continue;
+                }
+            };
+            let part_id = match pfm.get_string("id", &part_src, &mut pfm_diags) {
+                Some(s) => match validate_id_scalar(&s, &part_src, diags) {
+                    Some(id) => id,
+                    None => continue,
+                },
+                None => format!("part-{}", sanitize_id_part(p_slug)),
+            };
+            let part_chapters = pfm.get_string_list("chapters", false, &part_src, &mut pfm_diags);
+            push_core_diags(&pfm_diags, diags);
+
+            let part_intro_ast =
+                check_optional_index_h1(&part_doc.parsed.ast.blocks, &part_title, &part_src, diags);
+            reject_includes(part_intro_ast, &part_src, diags);
+            let (part_intro_lowered, pi_diags) = lower_section(
+                SectionSlice {
+                    input: Section {
+                        id: format!("auto-part-intro-{part_id}"),
+                        title: part_title.value.clone(),
+                        source: part_idx_rel.clone(),
+                    },
+                    heading: None,
+                    body: part_intro_ast,
+                },
+                &book_config,
+                project_root,
+                canon_root,
+                assets,
+            );
+            push_core_diags(&pi_diags, diags);
+            part_intros.insert(part_id.clone(), part_intro_lowered.blocks);
+            part_slugs.insert(part_id.clone(), p_slug.to_owned());
+
+            let Some((ch_items, ch_span)) = part_chapters else {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "missing_frontmatter_field",
+                    BTreeMap::from([("field".into(), "chapters".into())]),
+                    format!("Part `{part_idx_rel}` must declare `chapters`"),
+                    Some(loc(&part_src, pfm.block_span.start, pfm.block_span.end)),
+                    Vec::new(),
+                ));
+                continue;
+            };
+            if ch_items.is_empty() {
+                diags.push(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "empty_list",
+                    BTreeMap::from([("field".into(), "chapters".into())]),
+                    format!("Part `{part_idx_rel}` `chapters` list cannot be empty"),
+                    Some(loc(&part_src, ch_span.start, ch_span.end)),
+                    Vec::new(),
+                ));
+                continue;
+            }
+
+            let mut chapters_ir = Vec::new();
+            for ch_item in ch_items {
+                if let Some((ch_ir, extra)) = load_atomic_chapter(
+                    project_root,
+                    canon_root,
+                    &part_dir_rel,
+                    &ch_item,
+                    &part_src,
+                    engine_cfg,
+                    &book_config,
+                    execute,
+                    no_cache,
+                    &mut seen_chapter_files,
+                    assets,
+                    diags,
+                ) {
+                    chapter_meta.insert(ch_ir.id.clone(), extra);
+                    chapters_ir.push(ch_ir);
+                }
+            }
+            parts_ir.push(PartIr {
+                id: part_id,
+                title: part_title.value,
+                chapters: chapters_ir,
+            });
+        }
+    } else {
+        let (ch_items, _) = chapters_opt.unwrap();
+        let mut chapters_ir = Vec::new();
+        for ch_item in ch_items {
+            if let Some((ch_ir, extra)) = load_atomic_chapter(
+                project_root,
+                canon_root,
+                &book_dir_rel,
+                &ch_item,
+                &source,
+                engine_cfg,
+                &book_config,
+                execute,
+                no_cache,
+                &mut seen_chapter_files,
+                assets,
+                diags,
+            ) {
+                chapter_meta.insert(ch_ir.id.clone(), extra);
+                chapters_ir.push(ch_ir);
+            }
+        }
+        parts_ir.push(PartIr {
+            id: BODY_PART.to_owned(),
+            title: title.value.clone(),
+            chapters: chapters_ir,
+        });
+    }
+
+    // Optional appendices
+    let mut appendix_ids = BTreeSet::new();
+    if let Some((app_items, _)) = appendices_opt
+        && !app_items.is_empty()
+    {
+        let mut app_chapters = Vec::new();
+        for app_item in app_items {
+            if let Some((ch_ir, extra)) = load_atomic_chapter(
+                project_root,
+                canon_root,
+                &book_dir_rel,
+                &app_item,
+                &source,
+                engine_cfg,
+                &book_config,
+                execute,
+                no_cache,
+                &mut seen_chapter_files,
+                assets,
+                diags,
+            ) {
+                appendix_ids.insert(ch_ir.id.clone());
+                chapter_meta.insert(ch_ir.id.clone(), extra);
+                app_chapters.push(ch_ir);
+            }
+        }
+        if !app_chapters.is_empty() {
+            parts_ir.push(PartIr {
+                id: BACK_PART.to_owned(),
+                title: "Appendices".to_owned(),
+                chapters: app_chapters,
+            });
+        }
+    }
+
+    Some(StagedWork {
+        id: work_id,
+        slug: slug.to_owned(),
+        meta: WorkMetaV3 {
+            title: title.value,
+            subtitle,
+            author,
+            date: date.map(|d| d.value),
+            updated: updated.map(|u| u.value),
+            tags,
+            summary,
+            cover_asset_id,
+            draft,
+        },
+        kind: StagedWorkKind::Book {
+            has_parts,
+            intro_blocks: intro_lowered.blocks,
+            part_intros,
+            part_slugs,
+            chapter_meta,
+            appendix_ids,
+        },
+        book_ir: BookIr {
+            schema_version: 2,
+            parts: parts_ir,
+        },
+        config: book_config,
+        bib_sources,
+        bib_scope: engine_cfg.bibliography.scope,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn load_atomic_chapter(
+    project_root: &Path,
+    canon_root: &Path,
+    parent_dir_rel: &str,
+    entry: &SpannedScalar,
+    manifest_src: &SourceFile,
+    engine_cfg: &EngineConfig,
+    book_config: &Config,
+    execute: bool,
+    no_cache: bool,
+    seen_files: &mut BTreeSet<String>,
+    assets: &mut AssetStore,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<(ChapterIr, ChapterExtra)> {
+    let fname = entry.value.trim();
+    if !is_single_segment(fname) || !(fname.ends_with(".md") || fname.ends_with(".ipynb")) {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "invalid_chapter_file",
+            BTreeMap::from([("file".into(), entry.value.clone())]),
+            format!(
+                "Chapter `{}` must be a single `.md` or `.ipynb` file in the same directory",
+                entry.value
+            ),
+            Some(loc(manifest_src, entry.span.start, entry.span.end)),
+            Vec::new(),
+        ));
+        return None;
+    }
+    let ch_rel = format!("{parent_dir_rel}/{fname}");
+    if !seen_files.insert(ch_rel.to_ascii_lowercase()) {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "duplicate_chapter_file",
+            BTreeMap::from([("file".into(), ch_rel.clone())]),
+            format!("Chapter file `{ch_rel}` is referenced more than once"),
+            Some(loc(manifest_src, entry.span.start, entry.span.end)),
+            Vec::new(),
+        ));
+        return None;
+    }
+    let raw = match read_safe_utf8(project_root, canon_root, &ch_rel) {
+        Ok(s) => s,
+        Err(d) => {
+            diags.push(from_core_diag(&d, "missing_chapter_file", BTreeMap::new()));
+            return None;
+        }
+    };
+
+    let stem = fname
+        .strip_suffix(".md")
+        .or_else(|| fname.strip_suffix(".ipynb"))
+        .unwrap_or(fname);
+
+    if fname.ends_with(".ipynb") {
+        let ch_id = format!("ch-{}", sanitize_id_part(stem));
+        let peek_title = peek_notebook_h1(&raw).unwrap_or_else(|| stem.to_owned());
+        let sec_input = Section {
+            id: format!("sec-{ch_id}-1"),
+            title: peek_title.clone(),
+            source: ch_rel.clone(),
+        };
+        let (sec_ir, nb_diags) = compile_notebook_section(
+            &sec_input,
+            &raw,
+            book_config,
+            project_root,
+            canon_root,
+            execute,
+            no_cache,
+            assets,
+            false,
+        );
+        push_core_diags(&nb_diags, diags);
+        let mut ch_title = peek_title;
+        let mut body_blocks = sec_ir.blocks;
+        if let Some(first) = body_blocks.first()
+            && let BlockKind::Heading {
+                level: 1, children, ..
+            } = &first.value
+        {
+            let h1_text = plain_inline_text(children).trim().to_owned();
+            if !h1_text.is_empty() {
+                ch_title = h1_text;
+                body_blocks.remove(0);
+            }
+        }
+        let sections = split_lowered_nb_sections(&ch_id, &ch_rel, &ch_title, body_blocks);
+        return Some((
+            ChapterIr {
+                id: ch_id,
+                title: ch_title,
+                tags: Vec::new(),
+                sections,
+            },
+            ChapterExtra {
+                slug: stem.to_owned(),
+                source: ch_rel,
+                source_kind: SourceKindV3::Notebook,
+                tags: Vec::new(),
+                summary: None,
+            },
+        ));
+    }
+
+    // Markdown atomic chapter
+    let src = SourceFile::new(&ch_rel, raw);
+    let doc = parse_with_frontmatter(&src, &book_config.environments);
+    push_parse_diags(&doc, diags);
+    let mut fm_diags = Vec::new();
+    let mut fm_title: Option<SpannedScalar> = None;
+    let mut explicit_id: Option<String> = None;
+    let mut tags: Vec<String> = Vec::new();
+    let mut summary: Option<String> = None;
+
+    if let Some(fm) = doc.frontmatter.as_ref() {
+        check_unknown_keys(fm, CHAPTER_KEYS, &src, diags);
+        if fm.get_bool("draft", &src, &mut fm_diags).unwrap_or(false) && !engine_cfg.include_drafts
+        {
+            push_core_diags(&fm_diags, diags);
+            return None;
+        }
+        fm_title = fm.get_string("title", &src, &mut fm_diags);
+        if let Some(id_sc) = fm.get_string("id", &src, &mut fm_diags) {
+            explicit_id = validate_id_scalar(&id_sc, &src, diags);
+        }
+        tags = extract_tags(fm, &src, &mut fm_diags, diags);
+        summary = fm
+            .get_string("summary", &src, &mut fm_diags)
+            .map(|s| s.value);
+    }
+    push_core_diags(&fm_diags, diags);
+
+    let nodes = &doc.parsed.ast.blocks;
+    reject_includes(nodes, &src, diags);
+
+    // Chapter MUST start with a top-level `#` H1.
+    let (h1_text, h1_attrs, h1_span) = match nodes.first() {
+        Some(AstNode {
+            span,
+            value:
+                Block::Heading {
+                    level: 1,
+                    children,
+                    attrs,
+                },
+        }) => {
+            let text = plain_inline_text(children).trim().to_owned();
+            if text.is_empty() {
+                diags.push(make_diag(
+                    "E0105",
+                    Severity::Error,
+                    "empty_chapter_h1",
+                    BTreeMap::from([("file".into(), ch_rel.clone())]),
+                    format!("Chapter `{ch_rel}` H1 heading cannot be empty"),
+                    Some(loc(&src, span.start, span.end)),
+                    Vec::new(),
+                ));
+                return None;
+            }
+            (text, attrs.as_slice(), span.clone())
+        }
+        _ => {
+            diags.push(make_diag(
+                "E0105",
+                Severity::Error,
+                "missing_chapter_h1",
+                BTreeMap::from([("file".into(), ch_rel.clone())]),
+                format!("Chapter `{ch_rel}` must start with a level-1 `#` heading"),
+                Some(loc(&src, doc.body_start, doc.body_start)),
+                Vec::new(),
+            ));
+            return None;
+        }
+    };
+
+    // Optional frontmatter `title` MUST match `#` H1 if supplied.
+    if let Some(ft) = &fm_title
+        && ft.value.trim() != h1_text
+    {
+        diags.push(make_diag(
+            "E0105",
+            Severity::Error,
+            "title_mismatch",
+            BTreeMap::from([
+                ("frontmatter_title".into(), ft.value.trim().to_owned()),
+                ("heading_title".into(), h1_text.clone()),
+            ]),
+            format!(
+                "Chapter H1 `{h1_text}` does not match frontmatter title `{}`",
+                ft.value.trim()
+            ),
+            Some(loc(&src, h1_span.start, h1_span.end)),
+            vec![RelatedLocationV3 {
+                key: "frontmatter_title_declared_here".into(),
+                params: BTreeMap::from([("title".into(), ft.value.trim().to_owned())]),
+                fallback_message: format!("Frontmatter title `{}` declared here", ft.value.trim()),
+                location: loc(&src, ft.span.start, ft.span.end),
+            }],
+        ));
+    }
+
+    let h1_id = extract_id(h1_attrs).map(|(id, _)| id);
+    let ch_id = explicit_id
+        .or(h1_id)
+        .unwrap_or_else(|| format!("ch-{}", sanitize_id_part(stem)));
+
+    // Partition remaining blocks at top-level `##` H2 (forbid a second top-level `#` H1).
+    let rest = &nodes[1..];
+    let mut sections_ir: Vec<SectionIr> = Vec::new();
+    let mut intro_start = 0usize;
+    let mut cur_id = format!("auto-intro-{ch_id}");
+    let mut cur_title = h1_text.clone();
+    let mut cur_heading: Option<&SourceSpan> = None;
+    let mut sec_ordinal = 0usize;
+
+    for (idx, node) in rest.iter().enumerate() {
+        match &node.value {
+            Block::Heading { level: 1, .. } => {
+                diags.push(make_diag(
+                    "E0105",
+                    Severity::Error,
+                    "duplicate_chapter_h1",
+                    BTreeMap::from([("file".into(), ch_rel.clone())]),
+                    format!("Chapter `{ch_rel}` cannot contain a second level-1 `#` heading"),
+                    Some(loc(&src, node.span.start, node.span.end)),
+                    Vec::new(),
+                ));
+            }
+            Block::Heading {
+                level: 2,
+                children,
+                attrs,
+            } => {
+                // Flush previous slice (intro only if non-empty, section always).
+                let body = &rest[intro_start..idx];
+                if !cur_id.starts_with("auto-intro-") || !body.is_empty() {
+                    let (sec, l_diags) = lower_section(
+                        SectionSlice {
+                            input: Section {
+                                id: cur_id.clone(),
+                                title: cur_title.clone(),
+                                source: ch_rel.clone(),
+                            },
+                            heading: cur_heading,
+                            body,
+                        },
+                        book_config,
+                        project_root,
+                        canon_root,
+                        assets,
+                    );
+                    push_core_diags(&l_diags, diags);
+                    sections_ir.push(sec);
+                }
+                sec_ordinal += 1;
+                let sec_title = plain_inline_text(children).trim().to_owned();
+                let sec_id = extract_id(attrs)
+                    .map(|(id, _)| id)
+                    .unwrap_or_else(|| format!("sec-{ch_id}-{sec_ordinal}"));
+                cur_id = sec_id;
+                cur_title = sec_title;
+                cur_heading = Some(&node.span);
+                intro_start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = &rest[intro_start..];
+    if !cur_id.starts_with("auto-intro-") || !tail.is_empty() || sections_ir.is_empty() {
+        let (sec, l_diags) = lower_section(
+            SectionSlice {
+                input: Section {
+                    id: cur_id,
+                    title: cur_title,
+                    source: ch_rel.clone(),
+                },
+                heading: cur_heading,
+                body: tail,
+            },
+            book_config,
+            project_root,
+            canon_root,
+            assets,
+        );
+        push_core_diags(&l_diags, diags);
+        sections_ir.push(sec);
+    }
+
+    Some((
+        ChapterIr {
+            id: ch_id,
+            title: h1_text,
+            tags: tags.clone(),
+            sections: sections_ir,
+        },
+        ChapterExtra {
+            slug: stem.to_owned(),
+            source: ch_rel,
+            source_kind: SourceKindV3::Markdown,
+            tags,
+            summary,
+        },
+    ))
+}
+
+fn discover_blog(
+    project_root: &Path,
+    canon_root: &Path,
+    slug: &str,
+    engine_cfg: &EngineConfig,
+    base_config: &Config,
+    assets: &mut AssetStore,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<StagedWork> {
+    let blog_dir_rel = format!("blogs/{slug}");
+    let index_rel = format!("{blog_dir_rel}/index.md");
+    let raw = match read_safe_utf8(project_root, canon_root, &index_rel) {
+        Ok(s) => s,
+        Err(d) => {
+            diags.push(from_core_diag(&d, "missing_blog_index", BTreeMap::new()));
+            return None;
+        }
+    };
+    let src = SourceFile::new(&index_rel, raw);
+    let doc = parse_with_frontmatter(&src, &base_config.environments);
+    push_parse_diags(&doc, diags);
+    let Some(fm) = doc.frontmatter.as_ref() else {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "missing_frontmatter",
+            BTreeMap::from([("file".into(), index_rel.clone())]),
+            format!("Blog post `{index_rel}` must start with YAML frontmatter"),
+            Some(loc(&src, 0, 0)),
+            Vec::new(),
+        ));
+        return None;
+    };
+    check_unknown_keys(fm, BLOG_KEYS, &src, diags);
+    let mut fm_diags = Vec::new();
+    let title = match fm.get_string("title", &src, &mut fm_diags) {
+        Some(t) if !t.value.trim().is_empty() => t,
+        _ => {
+            push_core_diags(&fm_diags, diags);
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "missing_frontmatter_field",
+                BTreeMap::from([("field".into(), "title".into())]),
+                format!("Blog post `{index_rel}` is missing required `title`"),
+                Some(loc(&src, fm.block_span.start, fm.block_span.end)),
+                Vec::new(),
+            ));
+            return None;
+        }
+    };
+    let draft = fm.get_bool("draft", &src, &mut fm_diags).unwrap_or(false);
+    if draft && !engine_cfg.include_drafts {
+        push_core_diags(&fm_diags, diags);
+        return None;
+    }
+
+    let work_id = match fm.get_string("id", &src, &mut fm_diags) {
+        Some(s) => validate_id_scalar(&s, &src, diags)?,
+        None => validate_slug_id(slug, &src, diags)?,
+    };
+    let author = fm
+        .get_string("author", &src, &mut fm_diags)
+        .map(|s| s.value);
+    let date = fm.get_string("date", &src, &mut fm_diags);
+    let updated = fm.get_string("updated", &src, &mut fm_diags);
+    validate_dates(date.as_ref(), updated.as_ref(), &src, diags);
+    let tags = extract_tags(fm, &src, &mut fm_diags, diags);
+    let summary = fm
+        .get_string("summary", &src, &mut fm_diags)
+        .map(|s| s.value);
+    let cover_asset_id = fm.get_string("cover", &src, &mut fm_diags).and_then(|c| {
+        match assets.load_image(project_root, canon_root, &index_rel, &c.value, &c.span) {
+            Ok(id) => Some(id),
+            Err(d) => {
+                diags.push(from_core_diag(&d, "invalid_asset", BTreeMap::new()));
+                None
+            }
+        }
+    });
+    let bib_sources = extract_bib_sources(
+        fm,
+        &blog_dir_rel,
+        &engine_cfg.bibliography.sources,
+        &src,
+        &mut fm_diags,
+    );
+    push_core_diags(&fm_diags, diags);
+
+    let nodes = &doc.parsed.ast.blocks;
+    reject_includes(nodes, &src, diags);
+
+    // Blog MUST start with `#` H1 matching Frontmatter `title` exactly!
+    let body_nodes = match nodes.first() {
+        Some(AstNode {
+            span,
+            value: Block::Heading {
+                level: 1, children, ..
+            },
+        }) => {
+            let h1_text = plain_inline_text(children).trim().to_owned();
+            if h1_text != title.value.trim() {
+                diags.push(make_diag(
+                    "E0105",
+                    Severity::Error,
+                    "title_mismatch",
+                    BTreeMap::from([
+                        ("frontmatter_title".into(), title.value.trim().to_owned()),
+                        ("heading_title".into(), h1_text.clone()),
+                    ]),
+                    format!(
+                        "Blog H1 `{h1_text}` does not match frontmatter title `{}`",
+                        title.value.trim()
+                    ),
+                    Some(loc(&src, span.start, span.end)),
+                    vec![RelatedLocationV3 {
+                        key: "frontmatter_title_declared_here".into(),
+                        params: BTreeMap::from([("title".into(), title.value.trim().to_owned())]),
+                        fallback_message: format!(
+                            "Frontmatter title `{}` declared here",
+                            title.value.trim()
+                        ),
+                        location: loc(&src, title.span.start, title.span.end),
+                    }],
+                ));
+            }
+            &nodes[1..]
+        }
+        _ => {
+            diags.push(make_diag(
+                "E0105",
+                Severity::Error,
+                "missing_blog_h1",
+                BTreeMap::from([
+                    ("file".into(), index_rel.clone()),
+                    ("frontmatter_title".into(), title.value.trim().to_owned()),
+                ]),
+                format!(
+                    "Blog post `{index_rel}` must start with `# {}` matching its frontmatter title",
+                    title.value.trim()
+                ),
+                Some(loc(&src, doc.body_start, doc.body_start)),
+                vec![RelatedLocationV3 {
+                    key: "frontmatter_title_declared_here".into(),
+                    params: BTreeMap::from([("title".into(), title.value.trim().to_owned())]),
+                    fallback_message: format!(
+                        "Frontmatter title `{}` declared here",
+                        title.value.trim()
+                    ),
+                    location: loc(&src, title.span.start, title.span.end),
+                }],
+            ));
+            nodes.as_slice()
+        }
+    };
+
+    let mut post_config = base_config.clone();
+    post_config.project.title = title.value.clone();
+    post_config.bibliography.sources = bib_sources.clone();
+    post_config.publication = Some(Publication {
+        id: work_id.clone(),
+        title: title.value.clone(),
+        description: summary.clone().unwrap_or_default(),
+        tags: tags.clone(),
+        authors: author.iter().cloned().collect(),
+        date: date.as_ref().map(|d| d.value.clone()),
+        updated: updated.as_ref().map(|u| u.value.clone()),
+        article: true,
+        about: false,
+        prefix: format!("blogs/{slug}"),
+        ..Publication::default()
+    });
+
+    let (sec_ir, l_diags) = lower_section(
+        SectionSlice {
+            input: Section {
+                id: POST_SECTION_ID.to_owned(),
+                title: title.value.clone(),
+                source: index_rel.clone(),
+            },
+            heading: None,
+            body: body_nodes,
+        },
+        &post_config,
+        project_root,
+        canon_root,
+        assets,
+    );
+    push_core_diags(&l_diags, diags);
+
+    Some(StagedWork {
+        id: work_id,
+        slug: slug.to_owned(),
+        meta: WorkMetaV3 {
+            title: title.value.clone(),
+            subtitle: None,
+            author,
+            date: date.map(|d| d.value),
+            updated: updated.map(|u| u.value),
+            tags,
+            summary,
+            cover_asset_id,
+            draft,
+        },
+        kind: StagedWorkKind::Blog { source: index_rel },
+        book_ir: BookIr {
+            schema_version: 2,
+            parts: vec![PartIr {
+                id: POST_PART.to_owned(),
+                title: title.value.clone(),
+                chapters: vec![ChapterIr {
+                    id: "ch-texel-post".to_owned(),
+                    title: title.value,
+                    tags: Vec::new(),
+                    sections: vec![sec_ir],
+                }],
+            }],
+        },
+        config: post_config,
+        bib_sources,
+        bib_scope: BibliographyScope::Book,
+    })
+}
+
+fn discover_about(
+    project_root: &Path,
+    canon_root: &Path,
+    engine_cfg: &EngineConfig,
+    base_config: &Config,
+    assets: &mut AssetStore,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<StagedWork> {
+    let about_dir_index = project_root.join("about").join("index.md");
+    let about_root_file = project_root.join("about.md");
+    let rel = match (about_dir_index.exists(), about_root_file.exists()) {
+        (true, true) => {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "duplicate_about_source",
+                BTreeMap::new(),
+                "Found both `about/index.md` and `about.md`; keep only one".into(),
+                None,
+                Vec::new(),
+            ));
+            return None;
+        }
+        (true, false) => "about/index.md",
+        (false, true) => "about.md",
+        (false, false) => return None,
+    };
+
+    let raw = match read_safe_utf8(project_root, canon_root, rel) {
+        Ok(s) => s,
+        Err(d) => {
+            diags.push(from_core_diag(&d, "invalid_about_source", BTreeMap::new()));
+            return None;
+        }
+    };
+    let src = SourceFile::new(rel, raw);
+    let doc = parse_with_frontmatter(&src, &base_config.environments);
+    push_parse_diags(&doc, diags);
+    let mut fm_diags = Vec::new();
+    let mut fm_title: Option<SpannedScalar> = None;
+    let mut bib_sources = engine_cfg.bibliography.sources.clone();
+    if let Some(fm) = doc.frontmatter.as_ref() {
+        check_unknown_keys(fm, ABOUT_KEYS, &src, diags);
+        if fm.get_bool("draft", &src, &mut fm_diags).unwrap_or(false) && !engine_cfg.include_drafts
+        {
+            push_core_diags(&fm_diags, diags);
+            return None;
+        }
+        fm_title = fm.get_string("title", &src, &mut fm_diags);
+        let parent = if rel == "about/index.md" { "about" } else { "" };
+        bib_sources = extract_bib_sources(
+            fm,
+            parent,
+            &engine_cfg.bibliography.sources,
+            &src,
+            &mut fm_diags,
+        );
+    }
+    push_core_diags(&fm_diags, diags);
+
+    let nodes = &doc.parsed.ast.blocks;
+    reject_includes(nodes, &src, diags);
+
+    let (explicit_title, body_nodes) = match (&fm_title, nodes.first()) {
+        (
+            Some(ft),
+            Some(AstNode {
+                span,
+                value: Block::Heading {
+                    level: 1, children, ..
+                },
+            }),
+        ) => {
+            let h1 = plain_inline_text(children).trim().to_owned();
+            if h1 != ft.value.trim() {
+                diags.push(make_diag(
+                    "E0105",
+                    Severity::Error,
+                    "title_mismatch",
+                    BTreeMap::from([
+                        ("frontmatter_title".into(), ft.value.trim().to_owned()),
+                        ("heading_title".into(), h1.clone()),
+                    ]),
+                    format!(
+                        "About H1 `{h1}` does not match frontmatter title `{}`",
+                        ft.value.trim()
+                    ),
+                    Some(loc(&src, span.start, span.end)),
+                    vec![RelatedLocationV3 {
+                        key: "frontmatter_title_declared_here".into(),
+                        params: BTreeMap::from([("title".into(), ft.value.trim().to_owned())]),
+                        fallback_message: format!(
+                            "Frontmatter title `{}` declared here",
+                            ft.value.trim()
+                        ),
+                        location: loc(&src, ft.span.start, ft.span.end),
+                    }],
+                ));
+            }
+            (Some(ft.value.trim().to_owned()), &nodes[1..])
+        }
+        (Some(ft), _) => (Some(ft.value.trim().to_owned()), nodes.as_slice()),
+        (
+            None,
+            Some(AstNode {
+                value: Block::Heading {
+                    level: 1, children, ..
+                },
+                ..
+            }),
+        ) => {
+            let h1 = plain_inline_text(children).trim().to_owned();
+            (if h1.is_empty() { None } else { Some(h1) }, &nodes[1..])
+        }
+        (None, _) => (None, nodes.as_slice()),
+    };
+
+    let display_title = explicit_title.clone().unwrap_or_else(|| "About".to_owned());
+    let mut about_cfg = base_config.clone();
+    about_cfg.project.title = display_title.clone();
+    about_cfg.bibliography.sources = bib_sources.clone();
+    about_cfg.publication = Some(Publication {
+        id: "about".to_owned(),
+        title: display_title.clone(),
+        article: false,
+        about: true,
+        prefix: "about".to_owned(),
+        ..Publication::default()
+    });
+
+    let (sec_ir, l_diags) = lower_section(
+        SectionSlice {
+            input: Section {
+                id: POST_SECTION_ID.to_owned(),
+                title: display_title.clone(),
+                source: rel.to_owned(),
+            },
+            heading: None,
+            body: body_nodes,
+        },
+        &about_cfg,
+        project_root,
+        canon_root,
+        assets,
+    );
+    push_core_diags(&l_diags, diags);
+
+    Some(StagedWork {
+        id: "about".to_owned(),
+        slug: "about".to_owned(),
+        meta: WorkMetaV3 {
+            title: display_title.clone(),
+            ..WorkMetaV3::default()
+        },
+        kind: StagedWorkKind::About {
+            source: rel.to_owned(),
+            explicit_title,
+        },
+        book_ir: BookIr {
+            schema_version: 2,
+            parts: vec![PartIr {
+                id: POST_PART.to_owned(),
+                title: display_title.clone(),
+                chapters: vec![ChapterIr {
+                    id: "ch-texel-about".to_owned(),
+                    title: display_title,
+                    tags: Vec::new(),
+                    sections: vec![sec_ir],
+                }],
+            }],
+        },
+        config: about_cfg,
+        bib_sources,
+        bib_scope: BibliographyScope::Book,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Assemble Pure IR v3, GraphV3, SearchIndexV3
+// ---------------------------------------------------------------------------
+
+fn assemble_v3_artifacts(
+    config_hash: &str,
+    max_local_nodes: usize,
+    resolved_works: &[(StagedWork, ResolvedBook, BibV3Resolution)],
+    resolved_about: Option<&(StagedWork, ResolvedBook, BibV3Resolution)>,
+) -> (SiteIrV3, GraphV3, SearchIndexV3) {
+    // 1. Build global logical symbol lookup table (qualified ID -> SymbolEntryV3).
+    let mut global_symbols: BTreeMap<String, SymbolEntryV3> = BTreeMap::new();
+    let mut local_to_qualified: BTreeMap<(String, String), SymbolEntryV3> = BTreeMap::new();
+
+    for (work, resolved, _) in resolved_works.iter().chain(resolved_about) {
+        let page_map = build_section_page_map(work);
+        for sym in resolved.symbols.values() {
+            if sym.id.contains("::") {
+                continue;
+            }
+            let page_id = resolve_logical_page(work, sym, &page_map);
+            let anchor = sym.id.clone();
+            let qid = format!("{}::{}", work.id, sym.id);
+            let entry = SymbolEntryV3 {
+                id: qid.clone(),
+                work_id: work.id.clone(),
+                local_id: sym.id.clone(),
+                page_id,
+                anchor,
+                kind: sym.kind.clone(),
+                title: sym.title.clone(),
+                number: sym.number.clone(),
+            };
+            global_symbols.insert(qid, entry.clone());
+            local_to_qualified.insert((work.id.clone(), sym.id.clone()), entry);
+        }
+    }
+
+    // 2. Convert every work and about page into IR v3, collecting backlinks, previews, tags, graph, search.
+    let mut works_v3: Vec<WorkIrV3> = Vec::with_capacity(resolved_works.len());
+    let mut tag_map: BTreeMap<String, Vec<TagTargetV3>> = BTreeMap::new();
+    let mut backlinks: BTreeMap<String, Vec<BacklinkItemV3>> = BTreeMap::new();
+    let mut previews: BTreeMap<String, PreviewIrV3> = BTreeMap::new();
+    let mut graph_nodes: BTreeMap<String, GraphNodeV3> = BTreeMap::new();
+    let mut graph_edges: BTreeMap<(String, String, String), usize> = BTreeMap::new();
+    let mut search_items: Vec<SearchItemV3> = Vec::new();
+
+    for (work, resolved, bib_v3) in resolved_works {
+        let ctx = ConvertCtx {
+            work_id: &work.id,
+            numbers: &resolved.numbers,
+            refs_by_occ: resolved
+                .refs
+                .iter()
+                .map(|r| (r.occurrence.as_str(), r))
+                .collect(),
+            bib_v3,
+            global_symbols: &global_symbols,
+            local_to_qualified: &local_to_qualified,
+        };
+
+        match &work.kind {
+            StagedWorkKind::Book {
+                has_parts,
+                intro_blocks,
+                part_intros,
+                part_slugs,
+                chapter_meta,
+                appendix_ids,
+            } => {
+                for tag in &work.meta.tags {
+                    tag_map.entry(tag.clone()).or_default().push(TagTargetV3 {
+                        kind: "book".into(),
+                        work_id: work.id.clone(),
+                        page_id: "index".into(),
+                        title: work.meta.title.clone(),
+                        book_title: None,
+                        date: work.meta.date.clone(),
+                    });
+                }
+
+                let intro_v3 = convert_blocks(
+                    intro_blocks,
+                    &format!("auto-book-intro-{}", work.id),
+                    &ctx,
+                    &mut previews,
+                    &work.id,
+                    "index",
+                );
+
+                let mut parts_v3 = Vec::new();
+                let mut flat_chapters_v3 = Vec::new();
+                let mut appendices_v3 = Vec::new();
+
+                for part in &resolved.book.parts {
+                    let is_appendix_part = part.id == BACK_PART;
+                    let part_num = resolved.numbers.get(&format!("part:{}", part.id)).cloned();
+                    let mut chs_v3 = Vec::new();
+
+                    for ch in &part.chapters {
+                        let extra = chapter_meta.get(&ch.id);
+                        let ch_num = resolved.numbers.get(&format!("ch:{}", ch.id)).cloned();
+                        let (ch_v3, ch_search) = convert_chapter(
+                            ch,
+                            ch_num,
+                            extra,
+                            &work.id,
+                            &work.meta.title,
+                            bib_v3,
+                            &ctx,
+                            &mut previews,
+                            &mut backlinks,
+                        );
+                        for tag in &ch_v3.tags {
+                            tag_map.entry(tag.clone()).or_default().push(TagTargetV3 {
+                                kind: "chapter".into(),
+                                work_id: work.id.clone(),
+                                page_id: ch_v3.id.clone(),
+                                title: ch_v3.title.clone(),
+                                book_title: Some(work.meta.title.clone()),
+                                date: work.meta.date.clone(),
+                            });
+                        }
+                        search_items.extend(ch_search);
+                        if is_appendix_part || appendix_ids.contains(&ch.id) {
+                            appendices_v3.push(ch_v3);
+                        } else {
+                            chs_v3.push(ch_v3);
+                        }
+                    }
+
+                    if *has_parts && !is_appendix_part {
+                        let p_intro = part_intros
+                            .get(&part.id)
+                            .map(|blks| {
+                                convert_blocks(
+                                    blks,
+                                    &format!("auto-part-intro-{}", part.id),
+                                    &ctx,
+                                    &mut previews,
+                                    &work.id,
+                                    &part.id,
+                                )
+                            })
+                            .unwrap_or_default();
+                        parts_v3.push(PartIrV3 {
+                            id: part.id.clone(),
+                            slug: part_slugs
+                                .get(&part.id)
+                                .cloned()
+                                .unwrap_or_else(|| part.id.clone()),
+                            title: part.title.clone(),
+                            number: part_num,
+                            intro_blocks: p_intro,
+                            chapters: chs_v3,
+                        });
+                    } else if !is_appendix_part {
+                        flat_chapters_v3.extend(chs_v3);
+                    }
+                }
+
+                // Register bibliography previews & search items
+                register_bib_previews_and_graph(
+                    &work.id,
+                    "references",
+                    &bib_v3.book_entries,
+                    &mut previews,
+                    &mut graph_nodes,
+                    &mut search_items,
+                );
+                for (ch_id, entries) in &bib_v3.chapter_entries {
+                    register_bib_previews_and_graph(
+                        &work.id,
+                        ch_id,
+                        entries,
+                        &mut previews,
+                        &mut graph_nodes,
+                        &mut search_items,
+                    );
+                }
+
+                works_v3.push(WorkIrV3::Book(BookWorkIrV3 {
+                    id: work.id.clone(),
+                    slug: work.slug.clone(),
+                    meta: work.meta.clone(),
+                    intro_blocks: intro_v3,
+                    has_parts: *has_parts,
+                    parts: parts_v3,
+                    chapters: flat_chapters_v3,
+                    appendices: appendices_v3,
+                    bibliography: bib_v3.book_entries.clone(),
+                }));
+            }
+            StagedWorkKind::Blog { source } => {
+                for tag in &work.meta.tags {
+                    tag_map.entry(tag.clone()).or_default().push(TagTargetV3 {
+                        kind: "blog".into(),
+                        work_id: work.id.clone(),
+                        page_id: "blog".into(),
+                        title: work.meta.title.clone(),
+                        book_title: None,
+                        date: work.meta.date.clone(),
+                    });
+                }
+                let sec = &resolved.book.parts[0].chapters[0].sections[0];
+                let blocks_v3 =
+                    convert_blocks(&sec.blocks, &sec.id, &ctx, &mut previews, &work.id, "blog");
+                collect_block_backlinks(
+                    &sec.blocks,
+                    &sec.id,
+                    &work.id,
+                    "blog",
+                    &work.meta.title,
+                    &ctx,
+                    &mut backlinks,
+                );
+                let toc = extract_toc_from_blocks(&blocks_v3);
+                let (wc, mins) = count_words_in_blocks(&blocks_v3);
+                let plain = plain_text_of_v3_blocks(&blocks_v3);
+                search_items.push(SearchItemV3 {
+                    id: format!("{}::blog", work.id),
+                    work_id: work.id.clone(),
+                    page_id: "blog".into(),
+                    anchor: "top".into(),
+                    kind: "blog".into(),
+                    number: None,
+                    title: work.meta.title.clone(),
+                    text: plain,
+                    context: None,
+                    tags: work.meta.tags.clone(),
+                });
+                register_bib_previews_and_graph(
+                    &work.id,
+                    "blog",
+                    &bib_v3.book_entries,
+                    &mut previews,
+                    &mut graph_nodes,
+                    &mut search_items,
+                );
+                works_v3.push(WorkIrV3::Blog(BlogWorkIrV3 {
+                    id: work.id.clone(),
+                    slug: work.slug.clone(),
+                    meta: work.meta.clone(),
+                    source: source.clone(),
+                    word_count: wc,
+                    reading_minutes: mins,
+                    toc,
+                    blocks: blocks_v3,
+                    bibliography: bib_v3.book_entries.clone(),
+                }));
+            }
+            StagedWorkKind::About { .. } => {}
+        }
+
+        // Merge work graph nodes and edges into global GraphV3 (logical IDs, ZERO `.html` hrefs).
+        merge_work_graph(
+            work,
+            resolved,
+            &global_symbols,
+            &mut graph_nodes,
+            &mut graph_edges,
+        );
+    }
+
+    // Convert optional About page
+    let about_v3 = resolved_about.map(|(about, resolved, bib_v3)| {
+        let ctx = ConvertCtx {
+            work_id: &about.id,
+            numbers: &resolved.numbers,
+            refs_by_occ: resolved
+                .refs
+                .iter()
+                .map(|r| (r.occurrence.as_str(), r))
+                .collect(),
+            bib_v3,
+            global_symbols: &global_symbols,
+            local_to_qualified: &local_to_qualified,
+        };
+        let sec = &resolved.book.parts[0].chapters[0].sections[0];
+        let blocks_v3 = convert_blocks(
+            &sec.blocks,
+            &sec.id,
+            &ctx,
+            &mut previews,
+            &about.id,
+            "about",
+        );
+        collect_block_backlinks(
+            &sec.blocks,
+            &sec.id,
+            &about.id,
+            "about",
+            &about.meta.title,
+            &ctx,
+            &mut backlinks,
+        );
+        let toc = extract_toc_from_blocks(&blocks_v3);
+        let (wc, mins) = count_words_in_blocks(&blocks_v3);
+        merge_work_graph(
+            about,
+            resolved,
+            &global_symbols,
+            &mut graph_nodes,
+            &mut graph_edges,
+        );
+        let (source, explicit_title) = match &about.kind {
+            StagedWorkKind::About {
+                source,
+                explicit_title,
+            } => (source.clone(), explicit_title.clone()),
+            _ => ("about/index.md".into(), None),
+        };
+        AboutIrV3 {
+            title: explicit_title,
+            source,
+            word_count: wc,
+            reading_minutes: mins,
+            toc,
+            blocks: blocks_v3,
+            bibliography: bib_v3.book_entries.clone(),
+        }
+    });
+
+    // Compute in/out degrees (excluding `contains`) on GraphV3 nodes.
+    let mut in_deg: BTreeMap<String, usize> = BTreeMap::new();
+    let mut out_deg: BTreeMap<String, usize> = BTreeMap::new();
+    let mut edges_v3: Vec<GraphEdgeV3> = Vec::with_capacity(graph_edges.len());
+    for ((from, to, kind), count) in graph_edges {
+        if kind != "contains" {
+            *out_deg.entry(from.clone()).or_default() += 1;
+            *in_deg.entry(to.clone()).or_default() += 1;
+        }
+        edges_v3.push(GraphEdgeV3 {
+            from,
+            to,
+            kind,
+            count,
+        });
+    }
+    let nodes_v3: Vec<GraphNodeV3> = graph_nodes
+        .into_values()
+        .map(|mut n| {
+            n.in_degree = in_deg.get(&n.id).copied().unwrap_or(0);
+            n.out_degree = out_deg.get(&n.id).copied().unwrap_or(0);
+            n
+        })
+        .collect();
+
+    // Sort search items deterministically by id.
+    search_items.sort_by(|a, b| a.id.cmp(&b.id));
+    search_items.dedup_by(|a, b| a.id == b.id);
+
+    // Sort backlinks deterministically.
+    for items in backlinks.values_mut() {
+        items.sort_by(|a, b| {
+            a.work_id
+                .cmp(&b.work_id)
+                .then(a.page_id.cmp(&b.page_id))
+                .then(a.source_id.cmp(&b.source_id))
+        });
+    }
+
+    // Build deterministic tag index.
+    let tags: Vec<TagIndexEntryV3> = tag_map
+        .into_iter()
+        .map(|(tag, mut targets)| {
+            targets.sort_by(|a, b| {
+                a.work_id
+                    .cmp(&b.work_id)
+                    .then(a.page_id.cmp(&b.page_id))
+                    .then(a.title.cmp(&b.title))
+            });
+            let slug = format!("tag-{}", &sha256_hex(tag.as_bytes())[..8]);
+            TagIndexEntryV3 { tag, slug, targets }
+        })
+        .collect();
+
+    let site_ir = SiteIrV3 {
+        schema_version: IR_V3_SCHEMA_VERSION,
+        engine_version: env!("CARGO_PKG_VERSION").to_owned(),
+        config_hash: config_hash.to_owned(),
+        works: works_v3,
+        about: about_v3,
+        tags,
+        symbols: global_symbols,
+        backlinks: backlinks.clone(),
+        previews,
+    };
+    let graph = GraphV3 {
+        schema_version: IR_V3_SCHEMA_VERSION,
+        max_local_nodes,
+        nodes: nodes_v3,
+        edges: edges_v3,
+        backlinks,
+    };
+    let search = SearchIndexV3 {
+        schema_version: IR_V3_SCHEMA_VERSION,
+        items: search_items,
+    };
+    (site_ir, graph, search)
+}
+
+struct ConvertCtx<'a> {
+    work_id: &'a str,
+    numbers: &'a BTreeMap<String, String>,
+    refs_by_occ: BTreeMap<&'a str, &'a ResolvedRef>,
+    bib_v3: &'a BibV3Resolution,
+    global_symbols: &'a BTreeMap<String, SymbolEntryV3>,
+    local_to_qualified: &'a BTreeMap<(String, String), SymbolEntryV3>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn convert_chapter(
+    ch: &ChapterIr,
+    ch_num: Option<String>,
+    extra: Option<&ChapterExtra>,
+    work_id: &str,
+    book_title: &str,
+    bib_v3: &BibV3Resolution,
+    ctx: &ConvertCtx<'_>,
+    previews: &mut BTreeMap<String, PreviewIrV3>,
+    backlinks: &mut BTreeMap<String, Vec<BacklinkItemV3>>,
+) -> (ChapterIrV3, Vec<SearchItemV3>) {
+    let mut intro_blocks = Vec::new();
+    let mut sections_v3 = Vec::new();
+    let mut toc = Vec::new();
+    let mut search_items = Vec::new();
+    let mut all_text_parts = Vec::new();
+
+    for sec in &ch.sections {
+        let blocks_v3 = convert_blocks(&sec.blocks, &sec.id, ctx, previews, work_id, &ch.id);
+        collect_block_backlinks(
+            &sec.blocks,
+            &sec.id,
+            work_id,
+            &ch.id,
+            &sec.title,
+            ctx,
+            backlinks,
+        );
+        let sec_plain = plain_text_of_v3_blocks(&blocks_v3);
+        if !sec_plain.is_empty() {
+            all_text_parts.push(sec_plain.clone());
+        }
+
+        if sec.is_intro() {
+            intro_blocks.extend(blocks_v3);
+        } else {
+            let sec_num = ctx.numbers.get(&format!("sec:{}", sec.id)).cloned();
+            toc.push(TocItemV3 {
+                anchor: sec.id.clone(),
+                level: 2,
+                number: sec_num.clone(),
+                title: sec.title.clone(),
+            });
+            for sub in extract_toc_from_blocks(&blocks_v3) {
+                if sub.level >= 3 && sub.level <= 4 {
+                    toc.push(sub);
+                }
+            }
+            search_items.push(SearchItemV3 {
+                id: format!("{work_id}::{}", sec.id),
+                work_id: work_id.to_owned(),
+                page_id: ch.id.clone(),
+                anchor: sec.id.clone(),
+                kind: "section".into(),
+                number: sec_num.clone(),
+                title: sec.title.clone(),
+                text: sec_plain,
+                context: Some(format!("{book_title} / {}", ch.title)),
+                tags: extra.map(|e| e.tags.clone()).unwrap_or_default(),
+            });
+            sections_v3.push(SectionIrV3 {
+                id: sec.id.clone(),
+                title: sec.title.clone(),
+                number: sec_num,
+                level: 2,
+                blocks: blocks_v3,
+            });
+        }
+    }
+
+    // Also add chapter search entry.
+    let chapter_plain = all_text_parts.join("\n");
+    let (wc, mins) = count_words_str(&chapter_plain);
+    search_items.push(SearchItemV3 {
+        id: format!("{work_id}::{}", ch.id),
+        work_id: work_id.to_owned(),
+        page_id: ch.id.clone(),
+        anchor: ch.id.clone(),
+        kind: "chapter".into(),
+        number: ch_num.clone(),
+        title: ch.title.clone(),
+        text: chapter_plain,
+        context: Some(book_title.to_owned()),
+        tags: extra.map(|e| e.tags.clone()).unwrap_or_default(),
+    });
+
+    // Add explicit block symbols in this chapter to search index.
+    for sec in &sections_v3 {
+        collect_block_search_items(
+            &sec.blocks,
+            work_id,
+            &ch.id,
+            &format!("{book_title} / {}", ch.title),
+            &mut search_items,
+        );
+    }
+
+    let ch_v3 = ChapterIrV3 {
+        id: ch.id.clone(),
+        slug: extra
+            .map(|e| e.slug.clone())
+            .unwrap_or_else(|| ch.id.clone()),
+        title: ch.title.clone(),
+        number: ch_num,
+        source: extra.map(|e| e.source.clone()).unwrap_or_else(|| {
+            ch.sections
+                .first()
+                .map(|s| s.source.clone())
+                .unwrap_or_default()
+        }),
+        source_kind: extra
+            .map(|e| e.source_kind.clone())
+            .unwrap_or(SourceKindV3::Markdown),
+        tags: extra
+            .map(|e| e.tags.clone())
+            .unwrap_or_else(|| ch.tags.clone()),
+        summary: extra.and_then(|e| e.summary.clone()),
+        word_count: wc,
+        reading_minutes: mins,
+        intro_blocks,
+        sections: sections_v3,
+        toc,
+        bibliography: bib_v3
+            .chapter_entries
+            .get(&ch.id)
+            .cloned()
+            .unwrap_or_default(),
+    };
+    (ch_v3, search_items)
+}
+
+fn convert_blocks(
+    blocks: &[BlockIr],
+    section_id: &str,
+    ctx: &ConvertCtx<'_>,
+    previews: &mut BTreeMap<String, PreviewIrV3>,
+    work_id: &str,
+    page_id: &str,
+) -> Vec<BlockIrV3> {
+    let mut ref_ord = 0usize;
+    let mut cite_ord = 0usize;
+    convert_blocks_inner(
+        blocks,
+        section_id,
+        &mut ref_ord,
+        &mut cite_ord,
+        ctx,
+        previews,
+        work_id,
+        page_id,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn convert_blocks_inner(
+    blocks: &[BlockIr],
+    section_id: &str,
+    ref_ord: &mut usize,
+    cite_ord: &mut usize,
+    ctx: &ConvertCtx<'_>,
+    previews: &mut BTreeMap<String, PreviewIrV3>,
+    work_id: &str,
+    page_id: &str,
+) -> Vec<BlockIrV3> {
+    let mut out = Vec::with_capacity(blocks.len());
+    for blk in blocks {
+        let converted = convert_single_block(
+            blk, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+        );
+        if let Some(id) = &blk.meta.id {
+            let qid = format!("{work_id}::{id}");
+            let number = ctx.numbers.get(&blk.meta.key).cloned();
+            let kind = block_kind_name(&blk.value);
+            previews.insert(
+                qid.clone(),
+                PreviewIrV3 {
+                    id: qid,
+                    kind: kind.to_owned(),
+                    number,
+                    title: blk.meta.title.clone(),
+                    work_id: work_id.to_owned(),
+                    page_id: page_id.to_owned(),
+                    anchor: id.clone(),
+                    blocks: vec![converted.clone()],
+                },
+            );
+        }
+        out.push(converted);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn convert_single_block(
+    blk: &BlockIr,
+    section_id: &str,
+    ref_ord: &mut usize,
+    cite_ord: &mut usize,
+    ctx: &ConvertCtx<'_>,
+    previews: &mut BTreeMap<String, PreviewIrV3>,
+    work_id: &str,
+    page_id: &str,
+) -> BlockIrV3 {
+    let mut meta = convert_meta(&blk.meta, ctx);
+    match &blk.value {
+        BlockKind::Paragraph { children } => BlockIrV3::Paragraph {
+            inlines: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+        },
+        BlockKind::Heading { level, children } => BlockIrV3::Heading {
+            meta,
+            level: *level,
+            inlines: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+        },
+        BlockKind::Environment { env, body } => BlockIrV3::Environment {
+            meta,
+            env: env.clone(),
+            body: convert_blocks_inner(
+                body, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+            ),
+        },
+        BlockKind::Callout {
+            callout_kind,
+            title,
+            fold,
+            children,
+        } => BlockIrV3::Callout {
+            meta,
+            callout_kind: *callout_kind,
+            fold: *fold,
+            title: convert_inlines(title, section_id, ref_ord, cite_ord, ctx),
+            body: convert_blocks_inner(
+                children, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+            ),
+        },
+        BlockKind::Equation { tex } => BlockIrV3::Equation {
+            meta,
+            tex: tex.clone(),
+        },
+        BlockKind::Table {
+            caption,
+            align,
+            header,
+            rows,
+            style,
+        } => {
+            if let Some(st) = style {
+                meta.attrs
+                    .insert("style".into(), AttrValueV3::String(st.as_str().to_owned()));
+            }
+            BlockIrV3::Table {
+                meta,
+                caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
+                alignments: align.clone(),
+                header: header
+                    .iter()
+                    .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
+                    .collect(),
+                rows: rows
+                    .iter()
+                    .map(|r| {
+                        r.iter()
+                            .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
+                            .collect()
+                    })
+                    .collect(),
+            }
+        }
+        BlockKind::Figure {
+            embed,
+            asset,
+            alt,
+            caption,
+            layout,
+        } => {
+            if let Some(w) = layout.width {
+                meta.attrs
+                    .insert("width".into(), AttrValueV3::String(format!("{w}%")));
+            }
+            if let Some(al) = layout.align {
+                let s = match al {
+                    FigureAlign::Left => "left",
+                    FigureAlign::Center => "center",
+                    FigureAlign::Right => "right",
+                };
+                meta.attrs
+                    .insert("align".into(), AttrValueV3::String(s.to_owned()));
+            }
+            let embed_v3 = embed.as_ref().map(|e| match e {
+                Embed::Video { poster } => VideoEmbedV3 {
+                    kind: "video".into(),
+                    poster_asset_id: poster.as_deref().map(strip_assets_prefix),
+                },
+            });
+            BlockIrV3::Figure {
+                meta,
+                asset_id: strip_assets_prefix(asset),
+                alt: alt.clone(),
+                caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
+                embed: embed_v3,
+            }
+        }
+        BlockKind::FigureGroup {
+            caption,
+            layout,
+            figures,
+        } => BlockIrV3::FigureGroup {
+            meta,
+            caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
+            columns: layout.columns.join(" "),
+            areas: layout.areas.clone(),
+            gap_px: Some(u32::from(layout.gap_px)),
+            figures: figures
+                .iter()
+                .map(|f| {
+                    let mut fm = convert_meta(&f.meta, ctx);
+                    if let Some(area) = &f.layout.area {
+                        fm.attrs
+                            .insert("area".into(), AttrValueV3::String(area.clone()));
+                    }
+                    SubFigureV3 {
+                        meta: fm,
+                        asset_id: strip_assets_prefix(&f.asset),
+                        alt: f.alt.clone(),
+                        caption: convert_inlines(&f.caption, section_id, ref_ord, cite_ord, ctx),
+                    }
+                })
+                .collect(),
+        },
+        BlockKind::Code { language, text } => BlockIrV3::Code {
+            meta,
+            language: if language.is_empty() {
+                None
+            } else {
+                Some(language.clone())
+            },
+            code: text.clone(),
+            from_notebook: blk.meta.span.cell.is_some(),
+        },
+        BlockKind::Output { stream, text } => {
+            let stream_name = match stream {
+                OutputKind::Stream => "stdout",
+                OutputKind::Stderr => "stderr",
+                OutputKind::Text => "plain",
+                OutputKind::Raw => "raw",
+            };
+            BlockIrV3::Output {
+                meta,
+                outputs: vec![SanitizedOutputV3::Text {
+                    stream: stream_name.into(),
+                    text: text.clone(),
+                }],
+            }
+        }
+        BlockKind::List { start, items } => BlockIrV3::List {
+            ordered: start.is_some(),
+            start: start.unwrap_or(1),
+            items: items
+                .iter()
+                .map(|item_blocks| ListItemV3 {
+                    checked: None,
+                    blocks: convert_blocks_inner(
+                        item_blocks,
+                        section_id,
+                        ref_ord,
+                        cite_ord,
+                        ctx,
+                        previews,
+                        work_id,
+                        page_id,
+                    ),
+                })
+                .collect(),
+        },
+        BlockKind::Quote { children } => BlockIrV3::Quote {
+            body: convert_blocks_inner(
+                children, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+            ),
+        },
+        BlockKind::Footnote { name, children } => BlockIrV3::Footnote {
+            id: name.clone(),
+            body: convert_blocks_inner(
+                children, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+            ),
+        },
+        BlockKind::Bibliography => BlockIrV3::BibliographySlot,
+        BlockKind::ThematicBreak => BlockIrV3::ThematicBreak,
+    }
+}
+
+fn convert_meta(m: &Meta, ctx: &ConvertCtx<'_>) -> BlockMetaV3 {
+    let anchor =
+        m.id.clone()
+            .unwrap_or_else(|| format!("auto-{}", m.key.replace(':', "-")));
+    let mut attrs = BTreeMap::new();
+    for (k, v) in &m.custom_attrs {
+        let av = match v {
+            AttrValue::String(s) => AttrValueV3::String(s.clone()),
+            AttrValue::Bool(b) => AttrValueV3::Bool(*b),
+            AttrValue::Int(i) => AttrValueV3::Int(*i),
+        };
+        attrs.insert(k.clone(), av);
+    }
+    let relations = m
+        .relations
+        .iter()
+        .map(|r| {
+            let target = if r.target.contains("::") {
+                r.target.clone()
+            } else {
+                format!("{}::{}", ctx.work_id, r.target)
+            };
+            RelationEdgeV3 {
+                kind: r.kind.clone(),
+                target,
+            }
+        })
+        .collect();
+    BlockMetaV3 {
+        key: m.key.clone(),
+        id: m.id.clone(),
+        anchor,
+        number: ctx.numbers.get(&m.key).cloned(),
+        numbered: m.numbered,
+        title: m
+            .title
+            .as_ref()
+            .map(|t| vec![InlineIrV3::Text { value: t.clone() }]),
+        span: m.span.clone(),
+        attrs,
+        relations,
+    }
+}
+
+fn convert_inlines(
+    inlines: &[Inline],
+    section_id: &str,
+    ref_ord: &mut usize,
+    cite_ord: &mut usize,
+    ctx: &ConvertCtx<'_>,
+) -> Vec<InlineIrV3> {
+    let mut out = Vec::with_capacity(inlines.len());
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } => out.push(InlineIrV3::Text {
+                value: text.clone(),
+            }),
+            InlineKind::Code { text } => out.push(InlineIrV3::Code {
+                value: text.clone(),
+            }),
+            InlineKind::Math { tex } => out.push(InlineIrV3::Math {
+                tex: tex.clone(),
+                span: inline.span.clone(),
+            }),
+            InlineKind::Emphasis { children } => out.push(InlineIrV3::Emphasis {
+                children: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+            }),
+            InlineKind::Strong { children } => out.push(InlineIrV3::Strong {
+                children: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+            }),
+            InlineKind::Strike { children } => out.push(InlineIrV3::Strikethrough {
+                children: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+            }),
+            InlineKind::Link {
+                destination,
+                title,
+                children,
+            } => {
+                let external = destination.starts_with("http://")
+                    || destination.starts_with("https://")
+                    || destination.starts_with("mailto:");
+                out.push(InlineIrV3::Link {
+                    href: destination.clone(),
+                    external,
+                    title: if title.is_empty() {
+                        None
+                    } else {
+                        Some(title.clone())
+                    },
+                    children: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
+                });
+            }
+            InlineKind::Image {
+                destination,
+                children,
+                ..
+            } => out.push(InlineIrV3::InlineImage {
+                asset_id: strip_assets_prefix(destination),
+                alt: plain_inline_text(children),
+            }),
+            InlineKind::FootnoteRef { name } => {
+                out.push(InlineIrV3::FootnoteRef { id: name.clone() })
+            }
+            InlineKind::SoftBreak => out.push(InlineIrV3::SoftBreak),
+            InlineKind::HardBreak => out.push(InlineIrV3::HardBreak),
+            InlineKind::TaskMarker { .. } => {}
+            InlineKind::Reference { raw } => {
+                let occ = format!("{section_id}:ref:{}", *ref_ord);
+                *ref_ord += 1;
+                let parsed = texel_parser::refs::parse_reference(raw, &inline.span).ok();
+                let format_str = parsed
+                    .as_ref()
+                    .map(|p| match p.format {
+                        RefFormat::Default => "default",
+                        RefFormat::Number => "number",
+                    })
+                    .unwrap_or("default")
+                    .to_owned();
+                let custom_text = parsed.as_ref().and_then(|p| p.text.clone());
+
+                let mut items = Vec::new();
+                if let Some(resolved_ref) = ctx.refs_by_occ.get(occ.as_str()) {
+                    for item in &resolved_ref.items {
+                        let sym_entry = ctx.global_symbols.get(&item.target).or_else(|| {
+                            ctx.local_to_qualified
+                                .get(&(ctx.work_id.to_owned(), item.target.clone()))
+                        });
+                        if let Some(sym) = sym_entry {
+                            items.push(ResolvedRefItemV3 {
+                                target_id: sym.id.clone(),
+                                target_work: sym.work_id.clone(),
+                                target_page: sym.page_id.clone(),
+                                target_anchor: sym.anchor.clone(),
+                                target_kind: sym.kind.clone(),
+                                number: sym.number.clone(),
+                                title: sym.title.clone(),
+                                availability: match item.availability {
+                                    Availability::Published => "linked".into(),
+                                    Availability::PreviewOnly => "preview_only".into(),
+                                },
+                            });
+                        }
+                    }
+                }
+                out.push(InlineIrV3::Ref {
+                    items,
+                    format: format_str,
+                    custom_text,
+                });
+            }
+            InlineKind::Citation { .. } => {
+                let occ = format!("{section_id}:cite:{}", *cite_ord);
+                *cite_ord += 1;
+                if let Some(cite) = ctx.bib_v3.citations.get(&occ) {
+                    out.push(InlineIrV3::Citation {
+                        keys: cite.keys.clone(),
+                        anchors: cite.anchors.clone(),
+                        rendered: cite.spans.clone(),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+fn collect_block_backlinks(
+    blocks: &[BlockIr],
+    section_id: &str,
+    work_id: &str,
+    page_id: &str,
+    source_title: &str,
+    ctx: &ConvertCtx<'_>,
+    backlinks: &mut BTreeMap<String, Vec<BacklinkItemV3>>,
+) {
+    let mut ref_ord = 0usize;
+    let mut cite_ord = 0usize;
+    let mut dummy_previews = BTreeMap::new();
+    for blk in blocks {
+        let start_ref = ref_ord;
+        let v3 = convert_single_block(
+            blk,
+            section_id,
+            &mut ref_ord,
+            &mut cite_ord,
+            ctx,
+            &mut dummy_previews,
+            work_id,
+            page_id,
+        );
+        for idx in start_ref..ref_ord {
+            let occ = format!("{section_id}:ref:{idx}");
+            if let Some(r) = ctx.refs_by_occ.get(occ.as_str()) {
+                for item in &r.items {
+                    let qtarget = if item.target.contains("::") {
+                        item.target.clone()
+                    } else {
+                        format!("{work_id}::{}", item.target)
+                    };
+                    let source_anchor =
+                        blk.meta.id.clone().unwrap_or_else(|| section_id.to_owned());
+                    let source_id = format!("{work_id}::{source_anchor}");
+                    let list = backlinks.entry(qtarget).or_default();
+                    if !list
+                        .iter()
+                        .any(|b| b.source_id == source_id && b.page_id == page_id)
+                    {
+                        list.push(BacklinkItemV3 {
+                            source_id,
+                            work_id: work_id.to_owned(),
+                            page_id: page_id.to_owned(),
+                            anchor: source_anchor,
+                            source_title: Some(source_title.to_owned()),
+                            excerpt: vec![v3.clone()],
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn merge_work_graph(
+    work: &StagedWork,
+    resolved: &ResolvedBook,
+    global_symbols: &BTreeMap<String, SymbolEntryV3>,
+    nodes: &mut BTreeMap<String, GraphNodeV3>,
+    edges: &mut BTreeMap<(String, String, String), usize>,
+) {
+    for n in &resolved.graph.nodes {
+        let qid = if n.id.contains("::") || n.id.starts_with("bib:") {
+            n.id.clone()
+        } else {
+            format!("{}::{}", work.id, n.id)
+        };
+        if let Some(sym) = global_symbols.get(&qid) {
+            nodes.entry(qid.clone()).or_insert_with(|| GraphNodeV3 {
+                id: qid,
+                work_id: sym.work_id.clone(),
+                page_id: sym.page_id.clone(),
+                anchor: sym.anchor.clone(),
+                kind: sym.kind.clone(),
+                title: sym.title.clone(),
+                number: sym.number.clone(),
+                group: GraphGroupV3 {
+                    part: n
+                        .part
+                        .as_ref()
+                        .filter(|p| p.as_str() != BODY_PART && p.as_str() != POST_PART)
+                        .cloned(),
+                    chapter: n
+                        .chapter
+                        .as_ref()
+                        .filter(|c| c.as_str() != "ch-texel-post" && c.as_str() != "ch-texel-about")
+                        .cloned(),
+                },
+                in_degree: 0,
+                out_degree: 0,
+            });
+        }
+    }
+    for e in &resolved.graph.edges {
+        let from = qualify_graph_id(&work.id, &e.from);
+        let to = qualify_graph_id(&work.id, &e.to);
+        if nodes.contains_key(&from) && nodes.contains_key(&to) {
+            *edges.entry((from, to, e.kind.clone())).or_default() += e.count;
+        }
+    }
+}
+
+fn qualify_graph_id(work_id: &str, id: &str) -> String {
+    if id.contains("::") || id.starts_with("bib:") {
+        id.to_owned()
+    } else {
+        format!("{work_id}::{id}")
+    }
+}
+
+fn register_bib_previews_and_graph(
+    work_id: &str,
+    page_id: &str,
+    entries: &[BibliographyEntryV3],
+    previews: &mut BTreeMap<String, PreviewIrV3>,
+    graph_nodes: &mut BTreeMap<String, GraphNodeV3>,
+    search_items: &mut Vec<SearchItemV3>,
+) {
+    for entry in entries {
+        let bib_id = format!("bib:{}", entry.key);
+        previews
+            .entry(bib_id.clone())
+            .or_insert_with(|| PreviewIrV3 {
+                id: bib_id.clone(),
+                kind: "bibliography".into(),
+                number: None,
+                title: Some(entry.key.clone()),
+                work_id: work_id.to_owned(),
+                page_id: page_id.to_owned(),
+                anchor: entry.anchor.clone(),
+                blocks: vec![BlockIrV3::Paragraph {
+                    inlines: vec![InlineIrV3::Text {
+                        value: entry.plain_text.clone(),
+                    }],
+                }],
+            });
+        graph_nodes
+            .entry(bib_id.clone())
+            .or_insert_with(|| GraphNodeV3 {
+                id: bib_id.clone(),
+                work_id: work_id.to_owned(),
+                page_id: page_id.to_owned(),
+                anchor: entry.anchor.clone(),
+                kind: "bibliography".into(),
+                title: Some(entry.plain_text.clone()),
+                number: None,
+                group: GraphGroupV3::default(),
+                in_degree: 0,
+                out_degree: 0,
+            });
+        search_items.push(SearchItemV3 {
+            id: bib_id,
+            work_id: work_id.to_owned(),
+            page_id: page_id.to_owned(),
+            anchor: entry.anchor.clone(),
+            kind: "bibliography".into(),
+            number: None,
+            title: entry.key.clone(),
+            text: entry.plain_text.clone(),
+            context: None,
+            tags: Vec::new(),
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Atomic Staging Emit & Assets Manifest
+// ---------------------------------------------------------------------------
+
+fn build_assets_manifest(assets: &AssetStore) -> AssetsManifestV3 {
+    let mut map = BTreeMap::new();
+    for (id, bytes) in &assets.files {
+        let ext = id.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        let sha256 = id.split('.').next().unwrap_or("").to_owned();
+        let mime = mime_for_ext(&ext).to_owned();
+        map.insert(
+            id.clone(),
+            AssetManifestEntryV3 {
+                id: id.clone(),
+                path: format!("assets/{id}"),
+                sha256,
+                ext,
+                mime,
+                bytes: bytes.len(),
+            },
+        );
+    }
+    AssetsManifestV3 {
+        schema_version: IR_V3_SCHEMA_VERSION,
+        assets: map,
+    }
+}
+
+fn emit_ir_atomically(
+    out_dir: &Path,
+    site_ir: &SiteIrV3,
+    graph: &GraphV3,
+    search: &SearchIndexV3,
+    diagnostics: &DiagnosticsReportV3,
+    assets_manifest: &AssetsManifestV3,
+    assets: &AssetStore,
+) -> Result<(), Box<EngineDiagnosticV3>> {
+    let parent = out_dir.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| Box::new(io_err("create_out_parent_failed", &e)))?;
+    let name = out_dir.file_name().and_then(|n| n.to_str()).unwrap_or("ir");
+    let pid = std::process::id();
+    let staging = parent.join(format!(".{name}.texel-staging-{pid}"));
+    let backup = parent.join(format!(".{name}.texel-backup-{pid}"));
+    let _ = fs::remove_dir_all(&staging);
+    let _ = fs::remove_dir_all(&backup);
+    fs::create_dir_all(&staging).map_err(|e| Box::new(io_err("create_staging_failed", &e)))?;
+
+    let write_json = |fname: &str, bytes: Vec<u8>| -> Result<(), Box<EngineDiagnosticV3>> {
+        fs::write(staging.join(fname), bytes).map_err(|e| Box::new(io_err("write_ir_failed", &e)))
+    };
+    write_json(
+        "site-ir.json",
+        serde_json::to_vec_pretty(site_ir).map_err(|e| Box::new(ser_err(&e)))?,
+    )?;
+    write_json(
+        "graph.json",
+        serde_json::to_vec_pretty(graph).map_err(|e| Box::new(ser_err(&e)))?,
+    )?;
+    write_json(
+        "search.json",
+        serde_json::to_vec_pretty(search).map_err(|e| Box::new(ser_err(&e)))?,
+    )?;
+    write_json(
+        "diagnostics.json",
+        serde_json::to_vec_pretty(diagnostics).map_err(|e| Box::new(ser_err(&e)))?,
+    )?;
+    write_json(
+        "assets-manifest.json",
+        serde_json::to_vec_pretty(assets_manifest).map_err(|e| Box::new(ser_err(&e)))?,
+    )?;
+
+    if !assets.files.is_empty() {
+        let assets_dir = staging.join("assets");
+        fs::create_dir_all(&assets_dir)
+            .map_err(|e| Box::new(io_err("create_assets_dir_failed", &e)))?;
+        for (id, bytes) in &assets.files {
+            fs::write(assets_dir.join(id), bytes)
+                .map_err(|e| Box::new(io_err("write_asset_failed", &e)))?;
+        }
+    }
+
+    // Atomic swap with rollback protection.
+    let had_prev = out_dir.exists();
+    if had_prev && let Err(e) = fs::rename(out_dir, &backup) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(Box::new(io_err("backup_out_dir_failed", &e)));
+    }
+    if let Err(e) = fs::rename(&staging, out_dir) {
+        if had_prev {
+            let _ = fs::rename(&backup, out_dir);
+        }
+        let _ = fs::remove_dir_all(&staging);
+        return Err(Box::new(io_err("publish_out_dir_failed", &e)));
+    }
+    if had_prev {
+        let _ = fs::remove_dir_all(&backup);
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Helpers: validation, diagnostics, word count, TOC, text extraction
+// ---------------------------------------------------------------------------
+
+fn validate_out_ir_dir(
+    project_root: &Path,
+    canon_root: &Path,
+    out_dir: &Path,
+) -> Result<(), Box<EngineDiagnosticV3>> {
+    if let Ok(meta) = fs::symlink_metadata(out_dir)
+        && is_symlink_or_reparse(&meta)
+    {
+        return Err(Box::new(make_diag(
+            "E0003",
+            Severity::Error,
+            "symlink_output_dir",
+            BTreeMap::new(),
+            "Output IR directory cannot be a symbolic link or reparse point".into(),
+            None,
+            Vec::new(),
+        )));
+    }
+    let abs_out = if out_dir.is_absolute() {
+        out_dir.to_path_buf()
+    } else {
+        project_root.join(out_dir)
+    };
+    let rel_out = abs_out
+        .strip_prefix(project_root)
+        .or_else(|_| abs_out.strip_prefix(canon_root))
+        .ok()
+        .map(|p| {
+            p.components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/")
+        });
+    if let Some(rel) = rel_out {
+        for p in ["blogs", "books", "about", "about.md"] {
+            if canon_root.join(p).exists() && paths_overlap(&rel, p) {
+                return Err(Box::new(make_diag(
+                    "E0003",
+                    Severity::Error,
+                    "output_overlaps_source",
+                    BTreeMap::from([("source".into(), p.to_owned())]),
+                    format!("Output IR directory overlaps protected source path `{p}`"),
+                    None,
+                    Vec::new(),
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn list_child_dirs_safe(
+    project_root: &Path,
+    _canon_root: &Path,
+    rel_dir: &str,
+) -> Result<Vec<String>, Box<EngineDiagnosticV3>> {
+    let resolved = resolve_no_symlink(project_root, rel_dir)
+        .map_err(|d| Box::new(from_core_diag(&d, "invalid_source_dir", BTreeMap::new())))?;
+    let mut slugs = Vec::new();
+    let mut seen_lower = BTreeSet::new();
+    let rd = fs::read_dir(&resolved).map_err(|e| Box::new(io_err("read_dir_failed", &e)))?;
+    for entry in rd {
+        let entry = entry.map_err(|e| Box::new(io_err("read_dir_failed", &e)))?;
+        let path = entry.path();
+        if let Ok(meta) = fs::symlink_metadata(&path)
+            && is_symlink_or_reparse(&meta)
+        {
+            return Err(Box::new(make_diag(
+                "E0002",
+                Severity::Error,
+                "symlink_not_allowed",
+                BTreeMap::from([(
+                    "path".into(),
+                    format!("{rel_dir}/{}", entry.file_name().to_string_lossy()),
+                )]),
+                format!("Symbolic link or junction is not allowed under `{rel_dir}`"),
+                None,
+                Vec::new(),
+            )));
+        }
+        if path.is_dir() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            if !seen_lower.insert(name.to_ascii_lowercase()) {
+                return Err(Box::new(make_diag(
+                    "E0002",
+                    Severity::Error,
+                    "case_collision",
+                    BTreeMap::from([("name".into(), name.clone())]),
+                    format!("Case-colliding directory `{name}` under `{rel_dir}`"),
+                    None,
+                    Vec::new(),
+                )));
+            }
+            slugs.push(name);
+        }
+    }
+    slugs.sort();
+    Ok(slugs)
+}
+
+fn check_unknown_keys(
+    fm: &ParsedFrontmatter,
+    allowed: &[&str],
+    source: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) {
+    for (key, entry) in &fm.entries {
+        if !allowed.contains(&key.as_str()) {
+            let mut params = BTreeMap::from([("field".into(), key.clone())]);
+            let suggestion = closest_key(key, allowed);
+            let msg = if let Some(cand) = suggestion {
+                params.insert("suggestion".into(), cand.to_owned());
+                format!("Unknown frontmatter field `{key}`; did you mean `{cand}`?")
+            } else {
+                format!("Unknown frontmatter field `{key}`")
+            };
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "unknown_frontmatter_key",
+                params,
+                msg,
+                Some(loc(source, entry.key_span.start, entry.key_span.end)),
+                Vec::new(),
+            ));
+        }
+    }
+}
+
+fn closest_key<'a>(needle: &str, allowed: &[&'a str]) -> Option<&'a str> {
+    let n = needle.to_ascii_lowercase();
+    let max_dist = if n.len() <= 3 { 1 } else { 2 };
+    let mut best: Option<(&str, usize)> = None;
+    let mut tied = false;
+    for &cand in allowed {
+        let d = edit_distance(&n, &cand.to_ascii_lowercase());
+        if d <= max_dist {
+            match best {
+                None => best = Some((cand, d)),
+                Some((_, bd)) if d < bd => {
+                    best = Some((cand, d));
+                    tied = false;
+                }
+                Some((_, bd)) if d == bd => tied = true,
+                _ => {}
+            }
+        }
+    }
+    if tied { None } else { best.map(|(c, _)| c) }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut dp: Vec<usize> = (0..=b.len()).collect();
+    for (i, &ca) in a.iter().enumerate() {
+        let mut prev = dp[0];
+        dp[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != cb);
+            let cur = dp[j + 1];
+            dp[j + 1] = (dp[j + 1] + 1).min(dp[j] + 1).min(prev + cost);
+            prev = cur;
+        }
+    }
+    dp[b.len()]
+}
+
+fn check_optional_index_h1<'a>(
+    nodes: &'a [AstNode],
+    title: &SpannedScalar,
+    src: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> &'a [AstNode] {
+    if let Some(AstNode {
+        span,
+        value: Block::Heading {
+            level: 1, children, ..
+        },
+    }) = nodes.first()
+    {
+        let h1 = plain_inline_text(children).trim().to_owned();
+        if h1 != title.value.trim() {
+            diags.push(make_diag(
+                "E0105",
+                Severity::Error,
+                "title_mismatch",
+                BTreeMap::from([
+                    ("frontmatter_title".into(), title.value.trim().to_owned()),
+                    ("heading_title".into(), h1.clone()),
+                ]),
+                format!(
+                    "H1 heading `{h1}` does not match frontmatter title `{}`",
+                    title.value.trim()
+                ),
+                Some(loc(src, span.start, span.end)),
+                vec![RelatedLocationV3 {
+                    key: "frontmatter_title_declared_here".into(),
+                    params: BTreeMap::from([("title".into(), title.value.trim().to_owned())]),
+                    fallback_message: format!(
+                        "Frontmatter title `{}` declared here",
+                        title.value.trim()
+                    ),
+                    location: loc(src, title.span.start, title.span.end),
+                }],
+            ));
+        }
+        return &nodes[1..];
+    }
+    nodes
+}
+
+fn reject_includes(nodes: &[AstNode], src: &SourceFile, diags: &mut Vec<EngineDiagnosticV3>) {
+    for node in nodes {
+        if let Block::Include { path } = &node.value {
+            diags.push(make_diag(
+                "E0106",
+                Severity::Error,
+                "include_removed_in_v2",
+                BTreeMap::from([("path".into(), path.clone())]),
+                format!(
+                    "`\\include{{{path}}}` is removed in Texel v2; declare chapters in frontmatter"
+                ),
+                Some(loc(src, node.span.start, node.span.end)),
+                Vec::new(),
+            ));
+        }
+    }
+}
+
+fn register_work_id(
+    id: &str,
+    source_rel: &str,
+    seen: &mut BTreeMap<String, String>,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) {
+    if let Some(prev) = seen.insert(id.to_owned(), source_rel.to_owned()) {
+        diags.push(make_diag(
+            "E0202",
+            Severity::Error,
+            "duplicate_work_id",
+            BTreeMap::from([
+                ("id".into(), id.to_owned()),
+                ("first".into(), prev.clone()),
+                ("second".into(), source_rel.to_owned()),
+            ]),
+            format!("Duplicate work ID `{id}` in `{source_rel}` (already declared in `{prev}`)"),
+            Some(SourceLocationV3 {
+                file: source_rel.to_owned(),
+                start: 0,
+                end: 0,
+                position: Some(Position { line: 1, column: 1 }),
+                cell: None,
+            }),
+            Vec::new(),
+        ));
+    }
+}
+
+fn validate_id_scalar(
+    scalar: &SpannedScalar,
+    src: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<String> {
+    let v = scalar.value.trim();
+    if is_valid_id(v) {
+        Some(v.to_owned())
+    } else {
+        diags.push(make_diag(
+            "E0206",
+            Severity::Error,
+            "invalid_id",
+            BTreeMap::from([("id".into(), v.to_owned())]),
+            format!("Invalid identifier `{v}` (use lowercase ASCII letters, digits, `_`, `-`)"),
+            Some(loc(src, scalar.span.start, scalar.span.end)),
+            Vec::new(),
+        ));
+        None
+    }
+}
+
+fn validate_slug_id(
+    slug: &str,
+    src: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<String> {
+    if is_valid_id(slug) {
+        Some(slug.to_owned())
+    } else {
+        diags.push(make_diag(
+            "E0206",
+            Severity::Error,
+            "invalid_id",
+            BTreeMap::from([("id".into(), slug.to_owned())]),
+            format!("Directory slug `{slug}` is not a valid ID; add an explicit frontmatter `id`"),
+            Some(loc(src, 0, 0)),
+            Vec::new(),
+        ));
+        None
+    }
+}
+
+fn is_valid_id(s: &str) -> bool {
+    let mut bytes = s.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    first.is_ascii_lowercase()
+        && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        && !s.starts_with("auto-")
+}
+
+fn sanitize_id_part(s: &str) -> String {
+    let mut out = String::new();
+    for ch in s.chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+        } else if ch == '-' || ch == '_' {
+            out.push(ch);
+        } else {
+            out.push('-');
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        "item".into()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn is_single_segment(s: &str) -> bool {
+    !s.is_empty() && !s.contains('/') && !s.contains('\\') && s != "." && s != ".."
+}
+
+fn validate_dates(
+    date: Option<&SpannedScalar>,
+    updated: Option<&SpannedScalar>,
+    src: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) {
+    let mut valid_date = None;
+    if let Some(d) = date {
+        if is_valid_ymd(&d.value) {
+            valid_date = Some(d.value.as_str());
+        } else {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "invalid_date",
+                BTreeMap::from([("value".into(), d.value.clone())]),
+                format!("Invalid date `{}`; expected YYYY-MM-DD", d.value),
+                Some(loc(src, d.span.start, d.span.end)),
+                Vec::new(),
+            ));
+        }
+    }
+    if let Some(u) = updated {
+        if !is_valid_ymd(&u.value) {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "invalid_date",
+                BTreeMap::from([("value".into(), u.value.clone())]),
+                format!("Invalid updated date `{}`; expected YYYY-MM-DD", u.value),
+                Some(loc(src, u.span.start, u.span.end)),
+                Vec::new(),
+            ));
+        } else if let Some(d) = valid_date
+            && u.value.as_str() < d
+        {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "updated_before_date",
+                BTreeMap::from([
+                    ("updated".into(), u.value.clone()),
+                    ("date".into(), d.to_owned()),
+                ]),
+                format!(
+                    "`updated` ({}) cannot be earlier than `date` ({d})",
+                    u.value
+                ),
+                Some(loc(src, u.span.start, u.span.end)),
+                Vec::new(),
+            ));
+        }
+    }
+}
+
+fn is_valid_ymd(s: &str) -> bool {
+    if s.len() != 10 {
+        return false;
+    }
+    s.parse::<toml::value::Datetime>()
+        .is_ok_and(|dt| dt.date.is_some() && dt.time.is_none() && dt.offset.is_none())
+}
+
+fn extract_tags(
+    fm: &ParsedFrontmatter,
+    src: &SourceFile,
+    fm_diags: &mut Vec<Diagnostic>,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Vec<String> {
+    let Some((items, _)) = fm.get_string_list("tags", false, src, fm_diags) else {
+        return Vec::new();
+    };
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for item in items {
+        let t = item.value.trim();
+        if t.is_empty() {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "empty_tag",
+                BTreeMap::new(),
+                "Tags cannot contain blank entries".into(),
+                Some(loc(src, item.span.start, item.span.end)),
+                Vec::new(),
+            ));
+        } else if seen.insert(t.to_owned()) {
+            out.push(t.to_owned());
+        }
+    }
+    out
+}
+
+fn extract_bib_sources(
+    fm: &ParsedFrontmatter,
+    parent_dir_rel: &str,
+    global_sources: &[String],
+    src: &SourceFile,
+    fm_diags: &mut Vec<Diagnostic>,
+) -> Vec<String> {
+    match fm.get_string_list("bibliography", true, src, fm_diags) {
+        Some((items, _)) => items
+            .into_iter()
+            .map(|it| {
+                let p = it.value.trim();
+                if parent_dir_rel.is_empty() {
+                    p.to_owned()
+                } else {
+                    format!("{parent_dir_rel}/{p}")
+                }
+            })
+            .collect(),
+        None => global_sources.to_vec(),
+    }
+}
+
+fn peek_notebook_h1(raw_json: &str) -> Option<String> {
+    let val: serde_json::Value = serde_json::from_str(raw_json).ok()?;
+    let cells = val.get("cells")?.as_array()?;
+    for cell in cells {
+        if cell.get("cell_type").and_then(|v| v.as_str()) != Some("markdown") {
+            continue;
+        }
+        let src = match cell.get("source") {
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(serde_json::Value::Array(arr)) => {
+                arr.iter().filter_map(|v| v.as_str()).collect::<String>()
+            }
+            _ => continue,
+        };
+        for line in src.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(rest) = trimmed.strip_prefix("# ") {
+                let title = rest.trim();
+                if !title.is_empty() {
+                    return Some(title.to_owned());
+                }
+            }
+            return None;
+        }
+    }
+    None
+}
+
+fn split_lowered_nb_sections(
+    ch_id: &str,
+    ch_rel: &str,
+    ch_title: &str,
+    blocks: Vec<BlockIr>,
+) -> Vec<SectionIr> {
+    let mut sections = Vec::new();
+    let mut cur_id = format!("auto-intro-{ch_id}");
+    let mut cur_title = ch_title.to_owned();
+    let mut cur_blocks = Vec::new();
+    let mut ord = 0usize;
+
+    for blk in blocks {
+        if let BlockKind::Heading {
+            level: 2, children, ..
+        } = &blk.value
+        {
+            if !cur_id.starts_with("auto-intro-") || !cur_blocks.is_empty() {
+                sections.push(SectionIr {
+                    id: cur_id,
+                    title: cur_title,
+                    source: ch_rel.to_owned(),
+                    heading_span: None,
+                    blocks: std::mem::take(&mut cur_blocks),
+                });
+            }
+            ord += 1;
+            cur_id = blk
+                .meta
+                .id
+                .clone()
+                .unwrap_or_else(|| format!("sec-{ch_id}-{ord}"));
+            cur_title = plain_inline_text(children).trim().to_owned();
+        } else {
+            cur_blocks.push(blk);
+        }
+    }
+    if !cur_id.starts_with("auto-intro-") || !cur_blocks.is_empty() || sections.is_empty() {
+        sections.push(SectionIr {
+            id: cur_id,
+            title: cur_title,
+            source: ch_rel.to_owned(),
+            heading_span: None,
+            blocks: cur_blocks,
+        });
+    }
+    sections
+}
+
+fn build_internal_config(ec: &EngineConfig) -> Config {
+    let mut cfg = parse_config("schema_version = 1\n[project]\ntitle = \"Texel\"\n")
+        .expect("built-in default config");
+    cfg.math.strict = ec.math.strict;
+    cfg.math.macros = ec.math.macros.clone();
+    cfg.numbering = ec.numbering.clone();
+    cfg.bibliography.sources = ec.bibliography.sources.clone();
+    cfg.bibliography.style = ec.bibliography.style.clone();
+    cfg.bibliography.scope = ec.bibliography.scope;
+    cfg.notebook = ec.notebook.clone();
+    cfg.graph.max_local_nodes = ec.graph.max_local_nodes;
+    for (name, spec) in &ec.environments {
+        cfg.environments.insert(
+            name.clone(),
+            EnvironmentConfig {
+                title: name.clone(),
+                numbered: Some(spec.numbered),
+                counter: spec.counter.clone(),
+                style: None,
+                attributes: spec.attributes.clone(),
+            },
+        );
+    }
+    cfg
+}
+
+fn compute_config_hash(ec: &EngineConfig) -> String {
+    let bytes = serde_json::to_vec(ec).unwrap_or_default();
+    sha256_hex(&bytes)
+}
+
+fn build_section_page_map(work: &StagedWork) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    match &work.kind {
+        StagedWorkKind::Book { .. } => {
+            for part in &work.book_ir.parts {
+                for ch in &part.chapters {
+                    for sec in &ch.sections {
+                        map.insert(sec.id.clone(), ch.id.clone());
+                    }
+                }
+            }
+        }
+        StagedWorkKind::Blog { .. } => {
+            map.insert(POST_SECTION_ID.to_owned(), "blog".to_owned());
+        }
+        StagedWorkKind::About { .. } => {
+            map.insert(POST_SECTION_ID.to_owned(), "about".to_owned());
+        }
+    }
+    map
+}
+
+fn resolve_logical_page(
+    work: &StagedWork,
+    sym: &Symbol,
+    page_map: &BTreeMap<String, String>,
+) -> String {
+    match &work.kind {
+        StagedWorkKind::Blog { .. } => "blog".to_owned(),
+        StagedWorkKind::About { .. } => "about".to_owned(),
+        StagedWorkKind::Book { .. } => match sym.kind.as_str() {
+            "part" => sym.id.clone(),
+            "chapter" => sym.id.clone(),
+            _ => sym
+                .section
+                .as_deref()
+                .and_then(|s| page_map.get(s))
+                .cloned()
+                .unwrap_or_else(|| "index".to_owned()),
+        },
+    }
+}
+
+fn block_kind_name(kind: &BlockKind) -> &str {
+    match kind {
+        BlockKind::Environment { env, .. } => env.as_str(),
+        BlockKind::Equation { .. } => "equation",
+        BlockKind::Figure { .. } => "figure",
+        BlockKind::FigureGroup { .. } => "figure_group",
+        BlockKind::Table { .. } => "table",
+        BlockKind::Callout { .. } => "callout",
+        BlockKind::Heading { .. } => "heading",
+        BlockKind::Code { .. } => "code",
+        _ => "block",
+    }
+}
+
+fn strip_assets_prefix(s: &str) -> String {
+    s.strip_prefix("assets/").unwrap_or(s).to_owned()
+}
+
+fn mime_for_ext(ext: &str) -> &'static str {
+    match ext {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        _ => "application/octet-stream",
+    }
+}
+
+fn extract_toc_from_blocks(blocks: &[BlockIrV3]) -> Vec<TocItemV3> {
+    let mut out = Vec::new();
+    for blk in blocks {
+        if let BlockIrV3::Heading {
+            meta,
+            level,
+            inlines,
+        } = blk
+            && (2..=4).contains(level)
+        {
+            out.push(TocItemV3 {
+                anchor: meta.anchor.clone(),
+                level: *level,
+                number: meta.number.clone(),
+                title: plain_text_of_v3_inlines(inlines),
+            });
+        }
+    }
+    out
+}
+
+fn collect_block_search_items(
+    blocks: &[BlockIrV3],
+    work_id: &str,
+    page_id: &str,
+    context: &str,
+    out: &mut Vec<SearchItemV3>,
+) {
+    for blk in blocks {
+        match blk {
+            BlockIrV3::Environment { meta, env, body } => {
+                if let Some(id) = &meta.id {
+                    out.push(SearchItemV3 {
+                        id: format!("{work_id}::{id}"),
+                        work_id: work_id.to_owned(),
+                        page_id: page_id.to_owned(),
+                        anchor: meta.anchor.clone(),
+                        kind: env.clone(),
+                        number: meta.number.clone(),
+                        title: meta
+                            .title
+                            .as_deref()
+                            .map(plain_text_of_v3_inlines)
+                            .unwrap_or_else(|| id.clone()),
+                        text: plain_text_of_v3_blocks(body),
+                        context: Some(context.to_owned()),
+                        tags: Vec::new(),
+                    });
+                }
+                collect_block_search_items(body, work_id, page_id, context, out);
+            }
+            BlockIrV3::Equation { meta, tex } => {
+                if let Some(id) = &meta.id {
+                    out.push(SearchItemV3 {
+                        id: format!("{work_id}::{id}"),
+                        work_id: work_id.to_owned(),
+                        page_id: page_id.to_owned(),
+                        anchor: meta.anchor.clone(),
+                        kind: "equation".into(),
+                        number: meta.number.clone(),
+                        title: meta
+                            .title
+                            .as_deref()
+                            .map(plain_text_of_v3_inlines)
+                            .unwrap_or_else(|| id.clone()),
+                        text: tex.clone(),
+                        context: Some(context.to_owned()),
+                        tags: Vec::new(),
+                    });
+                }
+            }
+            BlockIrV3::Table { meta, caption, .. } => {
+                if let Some(id) = &meta.id {
+                    out.push(SearchItemV3 {
+                        id: format!("{work_id}::{id}"),
+                        work_id: work_id.to_owned(),
+                        page_id: page_id.to_owned(),
+                        anchor: meta.anchor.clone(),
+                        kind: "table".into(),
+                        number: meta.number.clone(),
+                        title: plain_text_of_v3_inlines(caption),
+                        text: plain_text_of_v3_inlines(caption),
+                        context: Some(context.to_owned()),
+                        tags: Vec::new(),
+                    });
+                }
+            }
+            BlockIrV3::Figure {
+                meta, caption, alt, ..
+            } => {
+                if let Some(id) = &meta.id {
+                    let cap = plain_text_of_v3_inlines(caption);
+                    out.push(SearchItemV3 {
+                        id: format!("{work_id}::{id}"),
+                        work_id: work_id.to_owned(),
+                        page_id: page_id.to_owned(),
+                        anchor: meta.anchor.clone(),
+                        kind: "figure".into(),
+                        number: meta.number.clone(),
+                        title: if cap.is_empty() {
+                            alt.clone()
+                        } else {
+                            cap.clone()
+                        },
+                        text: if cap.is_empty() { alt.clone() } else { cap },
+                        context: Some(context.to_owned()),
+                        tags: Vec::new(),
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn plain_text_of_v3_blocks(blocks: &[BlockIrV3]) -> String {
+    let mut parts = Vec::new();
+    for blk in blocks {
+        match blk {
+            BlockIrV3::Paragraph { inlines } | BlockIrV3::Heading { inlines, .. } => {
+                parts.push(plain_text_of_v3_inlines(inlines));
+            }
+            BlockIrV3::Environment { body, .. }
+            | BlockIrV3::Callout { body, .. }
+            | BlockIrV3::Quote { body }
+            | BlockIrV3::Footnote { body, .. } => {
+                parts.push(plain_text_of_v3_blocks(body));
+            }
+            BlockIrV3::List { items, .. } => {
+                for it in items {
+                    parts.push(plain_text_of_v3_blocks(&it.blocks));
+                }
+            }
+            BlockIrV3::Table {
+                caption,
+                header,
+                rows,
+                ..
+            } => {
+                parts.push(plain_text_of_v3_inlines(caption));
+                for c in header {
+                    parts.push(plain_text_of_v3_inlines(c));
+                }
+                for r in rows {
+                    for c in r {
+                        parts.push(plain_text_of_v3_inlines(c));
+                    }
+                }
+            }
+            BlockIrV3::Equation { tex, .. } => parts.push(tex.clone()),
+            BlockIrV3::Code { code, .. } => parts.push(code.clone()),
+            BlockIrV3::Figure { caption, alt, .. } => {
+                let c = plain_text_of_v3_inlines(caption);
+                parts.push(if c.is_empty() { alt.clone() } else { c });
+            }
+            BlockIrV3::FigureGroup { caption, .. } => parts.push(plain_text_of_v3_inlines(caption)),
+            BlockIrV3::Output { .. } | BlockIrV3::BibliographySlot | BlockIrV3::ThematicBreak => {}
+        }
+    }
+    parts
+        .into_iter()
+        .filter(|s| !s.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn plain_text_of_v3_inlines(inlines: &[InlineIrV3]) -> String {
+    let mut out = String::new();
+    for i in inlines {
+        match i {
+            InlineIrV3::Text { value } | InlineIrV3::Code { value } => out.push_str(value),
+            InlineIrV3::Math { tex, .. } => out.push_str(tex),
+            InlineIrV3::Emphasis { children }
+            | InlineIrV3::Strong { children }
+            | InlineIrV3::Strikethrough { children }
+            | InlineIrV3::Link { children, .. } => {
+                out.push_str(&plain_text_of_v3_inlines(children));
+            }
+            InlineIrV3::SoftBreak | InlineIrV3::HardBreak => out.push(' '),
+            InlineIrV3::Ref {
+                items, custom_text, ..
+            } => {
+                if let Some(t) = custom_text {
+                    out.push_str(t);
+                } else {
+                    for (idx, it) in items.iter().enumerate() {
+                        if idx > 0 {
+                            out.push_str(", ");
+                        }
+                        if let Some(n) = &it.number {
+                            out.push_str(n);
+                        } else if let Some(t) = &it.title {
+                            out.push_str(t);
+                        } else {
+                            out.push_str(&it.target_id);
+                        }
+                    }
+                }
+            }
+            InlineIrV3::Citation { rendered, .. } => {
+                for s in rendered {
+                    out.push_str(&s.text);
+                }
+            }
+            InlineIrV3::InlineImage { alt, .. } => out.push_str(alt),
+            InlineIrV3::FootnoteRef { .. } => {}
+        }
+    }
+    out
+}
+
+fn count_words_in_blocks(blocks: &[BlockIrV3]) -> (usize, usize) {
+    count_words_str(&plain_text_of_v3_blocks(blocks))
+}
+
+fn count_words_str(text: &str) -> (usize, usize) {
+    let mut cjk = 0usize;
+    let mut latin = 0usize;
+    let mut in_word = false;
+    for ch in text.chars() {
+        if is_cjk(ch) {
+            cjk += 1;
+            in_word = false;
+        } else if ch.is_alphanumeric() {
+            if !in_word {
+                latin += 1;
+                in_word = true;
+            }
+        } else {
+            in_word = false;
+        }
+    }
+    let words = cjk + latin;
+    let minutes = (words / 220).max(1);
+    (words, minutes)
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF
+    )
+}
+
+fn loc(src: &SourceFile, start: usize, end: usize) -> SourceLocationV3 {
+    SourceLocationV3 {
+        file: src.id.clone(),
+        start,
+        end,
+        position: src.position(start),
+        cell: None,
+    }
+}
+
+fn make_diag(
+    code: &str,
+    severity: Severity,
+    key: &str,
+    params: BTreeMap<String, String>,
+    fallback_message: String,
+    primary: Option<SourceLocationV3>,
+    related: Vec<RelatedLocationV3>,
+) -> EngineDiagnosticV3 {
+    EngineDiagnosticV3 {
+        code: code.to_owned(),
+        severity,
+        key: key.to_owned(),
+        params,
+        fallback_message,
+        primary,
+        related,
+    }
+}
+
+fn from_core_diag(
+    d: &Diagnostic,
+    key: &str,
+    params: BTreeMap<String, String>,
+) -> EngineDiagnosticV3 {
+    let primary = d.primary.as_ref().map(|sp| SourceLocationV3 {
+        file: sp.source.clone(),
+        start: sp.start,
+        end: sp.end,
+        position: d.position.clone(),
+        cell: sp.cell.clone(),
+    });
+    let related = d
+        .related
+        .iter()
+        .enumerate()
+        .map(|(i, sp)| RelatedLocationV3 {
+            key: "related_location".into(),
+            params: BTreeMap::new(),
+            fallback_message: "Related location".into(),
+            location: SourceLocationV3 {
+                file: sp.source.clone(),
+                start: sp.start,
+                end: sp.end,
+                position: d.related_positions.get(i).cloned(),
+                cell: sp.cell.clone(),
+            },
+        })
+        .collect();
+    EngineDiagnosticV3 {
+        code: d.code.clone(),
+        severity: d.severity.clone(),
+        key: key.to_owned(),
+        params,
+        fallback_message: d.message.clone(),
+        primary,
+        related,
+    }
+}
+
+fn diag_key_for_code(code: &str) -> &'static str {
+    match code {
+        "E0002" => "config_error",
+        "E0003" => "io_error",
+        "E0101" => "unclosed_block",
+        "E0102" => "duplicate_attribute",
+        "E0103" => "invalid_attribute",
+        "E0104" => "unsupported_nesting",
+        "E0105" => "heading_mismatch",
+        "E0106" => "invalid_structure",
+        "E0201" => "unresolved_reference",
+        "E0202" => "duplicate_id",
+        "E0204" => "invalid_proof_target",
+        "E0205" => "unnumbered_ref_format",
+        "E0206" => "invalid_id",
+        "E0301" => "invalid_counter",
+        "E0401" => "missing_bibliography_key",
+        "E0402" => "duplicate_bibliography_key",
+        "E0501" => "untrusted_notebook",
+        "E0502" => "notebook_execution_failed",
+        "E0505" => "notebook_output_too_large",
+        "E0701" => "invalid_layout",
+        "E0702" => "invalid_asset",
+        "W0203" => "id_prefix_warning",
+        "W0601" => "dependency_cycle",
+        _ => "diagnostic",
+    }
+}
+
+fn push_parse_diags(doc: &DocumentParseResult, out: &mut Vec<EngineDiagnosticV3>) {
+    for d in &doc.parsed.diagnostics {
+        out.push(from_core_diag(
+            d,
+            diag_key_for_code(&d.code),
+            BTreeMap::new(),
+        ));
+    }
+}
+
+fn push_core_diags(diags: &[Diagnostic], out: &mut Vec<EngineDiagnosticV3>) {
+    for d in diags {
+        out.push(from_core_diag(
+            d,
+            diag_key_for_code(&d.code),
+            BTreeMap::new(),
+        ));
+    }
+}
+
+fn has_errors(diags: &[EngineDiagnosticV3]) -> bool {
+    diags.iter().any(|d| d.severity == Severity::Error)
+}
+
+fn sort_diagnostics(diags: &mut [EngineDiagnosticV3]) {
+    diags.sort_by(|a, b| {
+        let a_file = a.primary.as_ref().map(|p| p.file.as_str()).unwrap_or("");
+        let b_file = b.primary.as_ref().map(|p| p.file.as_str()).unwrap_or("");
+        let a_start = a.primary.as_ref().map(|p| p.start).unwrap_or(0);
+        let b_start = b.primary.as_ref().map(|p| p.start).unwrap_or(0);
+        a_file
+            .cmp(b_file)
+            .then(a_start.cmp(&b_start))
+            .then(a.code.cmp(&b.code))
+    });
+}
+
+fn fail_report(
+    config_error: bool,
+    mut diagnostics: Vec<EngineDiagnosticV3>,
+) -> EngineCompileReport {
+    sort_diagnostics(&mut diagnostics);
+    EngineCompileReport {
+        ok: false,
+        config_error,
+        diagnostics: DiagnosticsReportV3 {
+            schema_version: IR_V3_SCHEMA_VERSION,
+            diagnostics,
+        },
+        site_ir: None,
+        graph: None,
+        search: None,
+        assets_manifest: None,
+    }
+}
+
+fn io_err(key: &str, e: &std::io::Error) -> EngineDiagnosticV3 {
+    make_diag(
+        "E0003",
+        Severity::Error,
+        key,
+        BTreeMap::new(),
+        format!("I/O error: {e}"),
+        None,
+        Vec::new(),
+    )
+}
+
+fn ser_err(e: &serde_json::Error) -> EngineDiagnosticV3 {
+    make_diag(
+        "E0003",
+        Severity::Error,
+        "serialize_ir_failed",
+        BTreeMap::new(),
+        format!("Failed to serialize JSON IR: {e}"),
+        None,
+        Vec::new(),
+    )
+}

@@ -3,14 +3,17 @@
 use crate::fs_safe::{read_safe_utf8, sha256_hex};
 use hayagriva::archive::{self, ArchivedStyle};
 use hayagriva::citationberg::taxonomy::Locator;
-use hayagriva::citationberg::{IndependentStyle, Style};
+use hayagriva::citationberg::{
+    FontStyle, FontVariant, FontWeight, IndependentStyle, LocaleCode, Style, VerticalAlign,
+};
 use hayagriva::io::from_biblatex_str;
 use hayagriva::{
     BibliographyDriver, BibliographyRequest, BufWriteFormat, CitationItem, CitationRequest,
-    Library, LocatorPayload, SpecificLocator,
+    ElemChild, ElemChildren, Formatted, Library, LocatorPayload, SpecificLocator,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use texel_core::ir_v3::{BibliographyEntryV3, StyledSpanV3};
 use texel_core::tr;
 use texel_core::*;
 use texel_parser::citations::{ParsedCitationItem, ParsedLocatorKind, parse_citation};
@@ -256,6 +259,271 @@ pub fn resolve_bibliography(
 pub fn bib_anchor(key: &str) -> String {
     let hash = sha256_hex(key.as_bytes());
     format!("bib-{}", &hash[..12])
+}
+
+/// Resolved citation keys, bibliography anchors, and structured CSL spans.
+pub(crate) struct CitationV3Data {
+    pub keys: Vec<String>,
+    pub anchors: Vec<String>,
+    pub spans: Vec<StyledSpanV3>,
+}
+
+/// Structured v3 bibliography resolution result (zero HTML strings).
+pub(crate) struct BibV3Resolution {
+    /// Map from occurrence key -> resolved citation data.
+    pub citations: BTreeMap<String, CitationV3Data>,
+    /// Book-level bibliography entries (when scope == book).
+    pub book_entries: Vec<BibliographyEntryV3>,
+    /// Per-chapter bibliography entries (when scope == chapter).
+    pub chapter_entries: BTreeMap<String, Vec<BibliographyEntryV3>>,
+    /// Any BibTeX / CSL diagnostics.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Resolve citations and bibliographies for a v2 work into structured `StyledSpanV3` payloads.
+pub(crate) fn resolve_bibliography_v3(
+    book: &BookIr,
+    sources: &[String],
+    style_opt: Option<&str>,
+    locale_opt: Option<&str>,
+    scope: BibliographyScope,
+    project_root: &Path,
+    canon_root: &Path,
+) -> BibV3Resolution {
+    let mut diagnostics = Vec::new();
+    let mut explicit_bibs: BTreeMap<String, String> = BTreeMap::new();
+    let mut occurrences: Vec<RawCiteOccurrence> = Vec::new();
+
+    for part in &book.parts {
+        for chapter in &part.chapters {
+            for section in &chapter.sections {
+                let scope_key = match scope {
+                    BibliographyScope::Book => "book".to_owned(),
+                    BibliographyScope::Chapter => chapter.id.clone(),
+                };
+                let mut cite_ordinal = 0usize;
+                collect_section_cites(
+                    &scope_key,
+                    &section.id,
+                    &section.blocks,
+                    &mut explicit_bibs,
+                    &mut cite_ordinal,
+                    &mut occurrences,
+                    &mut diagnostics,
+                );
+            }
+        }
+    }
+
+    if occurrences.is_empty() && sources.is_empty() && explicit_bibs.is_empty() {
+        return BibV3Resolution {
+            citations: BTreeMap::new(),
+            book_entries: Vec::new(),
+            chapter_entries: BTreeMap::new(),
+            diagnostics,
+        };
+    }
+
+    let library = match load_bib_library(project_root, canon_root, sources) {
+        Ok(lib) => lib,
+        Err(mut errs) => {
+            diagnostics.append(&mut errs);
+            return BibV3Resolution {
+                citations: BTreeMap::new(),
+                book_entries: Vec::new(),
+                chapter_entries: BTreeMap::new(),
+                diagnostics,
+            };
+        }
+    };
+
+    if occurrences.is_empty() {
+        return BibV3Resolution {
+            citations: BTreeMap::new(),
+            book_entries: Vec::new(),
+            chapter_entries: BTreeMap::new(),
+            diagnostics,
+        };
+    }
+
+    let (style, locales) = match load_csl_style(project_root, canon_root, style_opt)
+        .and_then(|style| decode_locales(archive::LOCALES).map(|locales| (style, locales)))
+    {
+        Ok(s) => s,
+        Err(diag) => {
+            diagnostics.push(*diag);
+            return BibV3Resolution {
+                citations: BTreeMap::new(),
+                book_entries: Vec::new(),
+                chapter_entries: BTreeMap::new(),
+                diagnostics,
+            };
+        }
+    };
+
+    let mut scope_order: Vec<String> = Vec::new();
+    let mut by_scope: BTreeMap<String, Vec<&RawCiteOccurrence>> = BTreeMap::new();
+    for occ in &occurrences {
+        if !by_scope.contains_key(&occ.scope_key) {
+            scope_order.push(occ.scope_key.clone());
+        }
+        by_scope.entry(occ.scope_key.clone()).or_default().push(occ);
+    }
+
+    let mut citations = BTreeMap::new();
+    let mut book_entries = Vec::new();
+    let mut chapter_entries: BTreeMap<String, Vec<BibliographyEntryV3>> = BTreeMap::new();
+    let locale_code = locale_opt.map(|l| LocaleCode(l.to_owned()));
+
+    for scope_key in scope_order {
+        let scope_occs = &by_scope[&scope_key];
+        let mut driver = BibliographyDriver::new();
+        let mut valid_occs: Vec<(&RawCiteOccurrence, Vec<String>, Vec<String>)> = Vec::new();
+        let mut missing_in_scope = false;
+
+        for occ in scope_occs {
+            let mut hay_items = Vec::with_capacity(occ.items.len());
+            let mut keys = Vec::with_capacity(occ.items.len());
+            let mut anchors = Vec::with_capacity(occ.items.len());
+            let mut occ_ok = true;
+            for item in &occ.items {
+                let Some(entry) = library.get(&item.key) else {
+                    diagnostics.push(Diagnostic::error(
+                        "E0401",
+                        format!("Bibliography entry not found: {}", item.key),
+                        Some(occ.span.clone()),
+                    ));
+                    occ_ok = false;
+                    missing_in_scope = true;
+                    continue;
+                };
+                let locator = item.locator.as_ref().map(|(kind, payload)| {
+                    let loc = match kind {
+                        ParsedLocatorKind::Page => Locator::Page,
+                        ParsedLocatorKind::Chapter => Locator::Chapter,
+                    };
+                    SpecificLocator(loc, LocatorPayload::Str(payload.as_str()))
+                });
+                hay_items.push(CitationItem::with_locator(entry, locator));
+                keys.push(item.key.clone());
+                anchors.push(bib_anchor(&item.key));
+            }
+            if occ_ok {
+                driver.citation(CitationRequest::from_items(hay_items, &style, &locales));
+                valid_occs.push((occ, keys, anchors));
+            }
+        }
+
+        if missing_in_scope || valid_occs.is_empty() {
+            continue;
+        }
+
+        let rendered = driver.finish(BibliographyRequest {
+            style: &style,
+            locale: locale_code.clone(),
+            locale_files: &locales,
+        });
+
+        for ((occ, keys, anchors), formatted) in valid_occs.into_iter().zip(rendered.citations) {
+            let spans = elem_children_to_styled_spans(&formatted.citation);
+            citations.insert(
+                occ.occurrence.clone(),
+                CitationV3Data {
+                    keys,
+                    anchors,
+                    spans,
+                },
+            );
+        }
+
+        if let Some(bib) = rendered.bibliography {
+            let mut entries = Vec::with_capacity(bib.items.len());
+            for item in bib.items {
+                let mut plain_text = String::new();
+                let _ = item
+                    .content
+                    .write_buf(&mut plain_text, BufWriteFormat::Plain);
+                let spans = elem_children_to_styled_spans(&item.content);
+                let key = item.key.clone();
+                let anchor = bib_anchor(&key);
+                entries.push(BibliographyEntryV3 {
+                    key,
+                    anchor,
+                    plain_text,
+                    spans,
+                });
+            }
+            if scope == BibliographyScope::Chapter {
+                chapter_entries.insert(scope_key, entries);
+            } else {
+                book_entries = entries;
+            }
+        }
+    }
+
+    BibV3Resolution {
+        citations,
+        book_entries,
+        chapter_entries,
+        diagnostics,
+    }
+}
+
+fn elem_children_to_styled_spans(children: &ElemChildren) -> Vec<StyledSpanV3> {
+    let mut out = Vec::new();
+    collect_elem_children(children, &mut out);
+    out
+}
+
+fn collect_elem_children(children: &ElemChildren, out: &mut Vec<StyledSpanV3>) {
+    for child in &children.0 {
+        match child {
+            ElemChild::Text(formatted) => push_formatted_span(formatted, None, out),
+            ElemChild::Elem(elem) => collect_elem_children(&elem.children, out),
+            ElemChild::Markup(m) if !m.is_empty() => out.push(StyledSpanV3 {
+                text: m.clone(),
+                ..StyledSpanV3::default()
+            }),
+            ElemChild::Link { text, url } => {
+                let safe_href = is_safe_csl_url(url).then(|| url.clone());
+                push_formatted_span(text, safe_href, out);
+            }
+            ElemChild::Markup(_) | ElemChild::Transparent { .. } => {}
+        }
+    }
+}
+
+fn push_formatted_span(formatted: &Formatted, href: Option<String>, out: &mut Vec<StyledSpanV3>) {
+    if formatted.text.is_empty() {
+        return;
+    }
+    let f = formatted.formatting;
+    let span = StyledSpanV3 {
+        text: formatted.text.clone(),
+        italic: matches!(f.font_style, FontStyle::Italic),
+        bold: matches!(f.font_weight, FontWeight::Bold),
+        small_caps: matches!(f.font_variant, FontVariant::SmallCaps),
+        superscript: matches!(f.vertical_align, VerticalAlign::Sup),
+        subscript: matches!(f.vertical_align, VerticalAlign::Sub),
+        href,
+    };
+    if let Some(last) = out.last_mut()
+        && last.italic == span.italic
+        && last.bold == span.bold
+        && last.small_caps == span.small_caps
+        && last.superscript == span.superscript
+        && last.subscript == span.subscript
+        && last.href == span.href
+    {
+        last.text.push_str(&span.text);
+    } else {
+        out.push(span);
+    }
+}
+
+fn is_safe_csl_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
 }
 
 fn load_bib_library(

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/parser", "crates/compiler", "crates/render-html", "crates/cli"]
+members = ["crates/core", "crates/parser", "crates/compiler", "crates/engine", "crates/render-html", "crates/cli"]
 resolver = "2"
 exclude = ["vendor/citationberg"]
 

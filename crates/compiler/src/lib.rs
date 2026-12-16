@@ -11,6 +11,8 @@ mod assets;
 mod bib;
 mod chapters;
 mod diagnostics;
+/// Pure-data Texel v2 compilation engine (`ADR 0050`).
+pub mod engine_v2;
 pub mod fs_safe;
 mod graph;
 mod incremental;

@@ -5,6 +5,8 @@
 //! decode individual expressions before compiler lookup.
 mod attributes;
 pub mod citations;
+/// Byte-span-preserving YAML Frontmatter parser for Texel v2.
+pub mod frontmatter;
 mod markdown;
 pub mod refs;
 pub mod tex;
