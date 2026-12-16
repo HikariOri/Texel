@@ -254,7 +254,7 @@ pub fn parse_with_custom(
                     || rel_keys.contains(&key.as_str())
             }
             "table" => {
-                ["id", "caption", "numbered"].contains(&key.as_str())
+                ["id", "caption", "numbered", "style"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())
             }
             "figure" => {

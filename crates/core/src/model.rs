@@ -718,7 +718,7 @@ pub enum BlockKind {
         /// Output to display as text.
         text: String,
     },
-    /// Table with optional caption.
+    /// Table with optional caption and style override.
     Table {
         /// Formatted table caption.
         caption: Vec<Inline>,
@@ -728,6 +728,9 @@ pub enum BlockKind {
         header: Vec<Vec<Inline>>,
         /// Body rows containing cells of inline elements.
         rows: Vec<Vec<Vec<Inline>>>,
+        /// Optional per-table visual style override; `None` inherits project/work `[table].style`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        style: Option<crate::TableStyle>,
     },
     /// Insertion point for the current scope's bibliography.
     Bibliography,

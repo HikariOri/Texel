@@ -49,3 +49,7 @@ v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 par
 ## M31　Callout 提示块
 
 `BlockKind::Callout { callout_kind: CalloutKind, title: Vec<Inline>, fold: CalloutFold, children: Vec<BlockIr> }` 统一承载引用块 `> [!type][+|-]` 与 `::: callout` 容器两种语法。`callout_kind` 序列化为规范小写名（`note`/`tip`/`info`/`important`/`warning`/`danger`/`question`/`abstract`/`success`/`example`/`quote`），`fold` 为 `none`/`open`/`closed`；`title` 为空时由渲染器按文档语言回退到默认标题。不可折叠输出 `<aside class="tx-callout tx-callout-<kind>">`，可折叠输出原生 `<details>` 与 `<summary>`。见 [ADR 0045](../adr/0045-callout.md)。
+
+## M33　表格样式配置
+
+`BlockKind::Table` 新增可选字段 `style: Option<TableStyle>`（`TableStyle` 取 `"three-line"` 或 `"normal"`）。未在单表显式指定 `style`（或 Notebook `#| tbl-style`）时保持 `None` 并在 JSON 序列化中省略；渲染期按 `style.unwrap_or(config.table.style)` 生效，并在 `<table>` 输出 `class="tx-table tx-table-<style>"` 与 `data-table-style="<style>"`。见 [ADR 0048](../adr/0048-table-style.md)。

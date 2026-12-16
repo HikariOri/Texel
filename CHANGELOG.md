@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M33
+
+新增表格样式配置：支持在根清单 `texel.toml`（及 v2 的 `book.toml` `[table]`、`blog.toml` `[articles.table]`）通过 `[table] style = "three-line" | "normal"` 统一选择学术三线表（默认）或带完整边框与表头底色的普通表格；同时支持通过 `::: table {style="normal"}` / `style="three-line"`（以及 Notebook 单元格 `#| tbl-style:`）单独覆写某个表格，自动适配浅色/深色主题与增量构建缓存。详情见 [M33 报告](docs/milestones/m33/REPORT.md)。
+
 ## Unreleased · M32b
 
 强化个人网站形态：新增 `[about]` 独立关于页（完整接入 Texel Markdown、数学、Callout、跨作品引用与反链管线）、博客文章 `updated` 更新日期、编译期确定性中英混排字数与预计阅读时间、文章/书籍/书籍单章全量 `tags` 支持（聚合至全站 `tags/index.html` 或独立书 `tags.html`）、纯粹首页与独立 `books/` / `blog/` / `blog/archives/` 分离、书籍章页去重目录，以及智能默认与可选 `[[nav]]` 自定义顶栏导航。详情见 [M32b 报告](docs/milestones/m32b/REPORT.md)。

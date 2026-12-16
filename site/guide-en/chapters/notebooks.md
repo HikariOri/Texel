@@ -27,6 +27,6 @@ texel build --project examples/textbook --execute
 print(6 * 7)
 ```
 
-This displays 42 and hides the code. Leading `#|` directives override `cell.metadata.texel`, then project defaults. Do not repeat keys. The five switches default to true. Use `echo` for source, `output` for results and `warning` for warnings. Hiding warnings leaves errors visible. `eval: false` skips the cell and clears its old outputs in the execution copy. `cache: false` disables caching for the whole notebook. Use `label`, `fig-cap` or `tbl-cap` for a single figure or table.
+This displays 42 and hides the code. Leading `#|` directives override `cell.metadata.texel`, then project defaults. Do not repeat keys. The five switches default to true. Use `echo` for source, `output` for results and `warning` for warnings. Hiding warnings leaves errors visible. `eval: false` skips the cell and clears its old outputs in the execution copy. `cache: false` disables caching for the whole notebook. Use `label`, `fig-cap`, `tbl-cap` or `tbl-style` (`three-line` or `normal`) for a single figure or table.
 
 Declare data files in `notebook.inputs`. Successful executions reuse the code, environment, timeout and input fingerprints. Force a fresh run with `--execute --no-cache`. Each output bundle uses the first supported representation in order of Markdown, SVG, PNG, JPEG, LaTeX, HTML and plain text. Markdown is parsed again. SVG and HTML are sanitized. Interactive widgets and arbitrary JavaScript are unsupported.

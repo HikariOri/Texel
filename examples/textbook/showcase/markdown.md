@@ -231,6 +231,20 @@ $$E = mc^2$$
 
 如 @tbl-md-summary 所示，具名三线表支持显式 ID、表题与跨页富文本悬浮预览。
 
+### 普通边框表格覆写 {#sec-md-normal-table}
+
+在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.toml` 或 `book.toml` 的 `[table]` 中统一配置 `style = "normal"`）：
+
+::: table {#tbl-md-normal caption="普通边框表格样式示例" style="normal"}
+| 配置层级 | 写法 | 适用范围 |
+|:---|:---|:---|
+| 项目统一配置 | `texel.toml` 中 `[table] style = "normal"` | 全站或全书所有未单独指定样式的表格 |
+| 作品级覆写 | `book.toml` 的 `[table]` 或 `blog.toml` 的 `[articles.table]` | 指定单本书或单篇文章 |
+| 单表覆写 | `::: table {style="normal"}` 或 `style="three-line"` | 仅当前表格（支持省略 `#id` 与 `caption`） |
+:::
+
+如 @tbl-md-normal 所示，普通表格同样支持编号、表题、列对齐与浅/深色主题自适应。
+
 ---
 
 ## 图片与多图布局 {#sec-md-figures}

@@ -77,7 +77,7 @@ Appearance, profile and footer are optional v2 tables. Use `[profile]` on a site
 
 ## Inheritance and overrides
 
-Defaults apply first, followed by root settings, work settings and CLI overrides. A v2 book may set `[math]`, `[theme]`, `[bibliography]` and `[numbering]` at the top level of `book.toml`. An article may override the first three under its own `[[articles]]`, for example `[articles.math]`. An override replaces a direct field including the entire `macros` or `counters` map or `sources` list. Built-in counters then supply missing definitions. Notebook policy, graph options and environments belong at the root.
+Defaults apply first, followed by root settings, work settings and CLI overrides. A v2 book may set `[math]`, `[theme]`, `[table]`, `[bibliography]` and `[numbering]` at the top level of `book.toml`. An article may override the first four under its own `[[articles]]`, for example `[articles.math]` or `[articles.table]`. An override replaces a direct field including the entire `macros` or `counters` map or `sources` list. Built-in counters then supply missing definitions. Notebook policy, graph options and environments belong at the root.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
@@ -87,6 +87,7 @@ Defaults apply first, followed by root settings, work settings and CLI overrides
 | `math.strict` | boolean | `true` | Strict KaTeX checks |
 | `math.macros` | table | `{}` | ASCII letters as keys, TeX strings as values |
 | `theme.name` | string | `default` | `default` (sole built-in theme, with light/dark and sans/serif toggles) |
+| `table.style` | string | `three-line` | `three-line` (academic booktabs rules) or `normal` (full grid borders with shaded header); overridable per table via `::: table {style="..."}` |
 | `bibliography.sources` | string[] | `[]` | Paths to .bib files |
 | `bibliography.style` | string | `gb-t-7714-2015-numeric` | Also apa, ieee or a local standalone .csl path |
 | `bibliography.scope` | string | `book` | book or chapter |

@@ -77,7 +77,7 @@ $$ {#eq-limit}
 
 ## 設定の優先順位
 
-既定値、ルート、作品、CLI の順に上書きします。v2 の書籍は `book.toml` の最上位に `[math]`、`[theme]`、`[bibliography]`、`[numbering]` を置けます。記事は先頭の三つを `[[articles]]` の下で `[articles.math]` のように設定します。上書きは直下の項目単位です。`macros`、`counters` の表や `sources` の配列は全体を置き換えます。未指定のカウンターは組み込み定義で補います。Notebook、グラフ、独自環境の設定はルートに置きます。
+既定値、ルート、作品、CLI の順に上書きします。v2 の書籍は `book.toml` の最上位に `[math]`、`[theme]`、`[table]`、`[bibliography]`、`[numbering]` を置けます。記事は先頭の四つを `[[articles]]` の下で `[articles.math]` や `[articles.table]` のように設定します。上書きは直下の項目単位です。`macros`、`counters` の表や `sources` の配列は全体を置き換えます。未指定のカウンターは組み込み定義で補います。Notebook、グラフ、独自環境の設定はルートに置きます。
 
 | 項目 | 型 | 既定値 | 用途 |
 |---|---|---|---|
@@ -87,6 +87,7 @@ $$ {#eq-limit}
 | `math.strict` | 真偽値 | `true` | KaTeX の厳格な検査 |
 | `math.macros` | 表 | `{}` | キーは英字、値は TeX 文字列 |
 | `theme.name` | 文字列 | `default` | `default`（単一の組み込みテーマ。明暗・書体切替に対応） |
+| `table.style` | 文字列 | `three-line` | `three-line`（既定の三線表）または `normal`（枠線とヘッダー背景付きの通常表）。個別の表は `::: table {style="..."}` で上書き可能 |
 | `bibliography.sources` | 文字列配列 | `[]` | .bib ファイルのパス |
 | `bibliography.style` | 文字列 | `gb-t-7714-2015-numeric` | apa、ieee、単独で使えるローカル .csl も可 |
 | `bibliography.scope` | 文字列 | `book` | 書籍全体は book、章単位は chapter |

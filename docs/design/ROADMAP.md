@@ -119,4 +119,8 @@ M26 原定自定义样式规范暂缓，后续调整为先落地首选主题（1
 
 - [x] 27　新增 `[about]` 独立关于页（完整 Markdown/数学/Callout/跨作品引用与反链管线）、博客文章 `updated` 更新日期、编译期确定性中英混排字数与预计阅读时间、文章/书籍/单章 `tags` 支持与全站 `tags/`（及独立书 `tags.html`）聚合页、纯粹首页与独立 `books/` / `blog/` / `blog/archives/` 分离、书籍章页去重目录，以及智能与可选 `[[nav]]` 自定义顶栏导航；同步丰富 `examples/site`、`examples/textbook`、配置规范与三语手册。见 [ADR 0047](../adr/0047-personal-site-pages.md)、[任务清单](../milestones/m32b/TASKS.md)与[验收记录](../milestones/m32b/REPORT.md)。
 
+## M33　表格样式配置（三线表与普通表格）
+
+- [x] 新增项目/作品级 `[table]` 配置（`style = "three-line" | "normal"`，默认 `three-line` 保持兼容，v2 支持 `book.toml` 与 `blog.toml` 作品级覆写）与单表覆写（`::: table {style="normal"|"three-line"}` 及 Notebook `#| tbl-style:`）；补充浅/深色自适应的普通表格边框与表头底色样式、增量渲染缓存失效、三语诊断与规范/手册/示例更新。见 [ADR 0048](../adr/0048-table-style.md)、[任务清单](../milestones/m33/TASKS.md)与[验收记录](../milestones/m33/REPORT.md)。
+
 下一步可推进待办 **06（基于新默认主题提炼自定义样式规范）→ 09（重做/扩展更多主题）**，或按需选择 **26（参考 mdBook 架构与实践）**、**04b（丰富图谱节点内容）**、**29（参考 Juggl 重构图谱评估）**、**25（CLI 命令重构）**与 **07（确定项目 Logo）**。

@@ -34,16 +34,16 @@ $$ {#eq-ftc}
 行内 $...$（开符后、闭符前不可空白；转义美元为文本；不得跨行）；行间独占行 $$ 开始及 $$ 结束，结束可附 {#eq-id title="可选标题" numbered=false}（ID、title 与 numbered=false 可同时存在；title 用于搜索、悬浮预览、反链与图谱，不影响正文公式排版）；未闭合报错。默认全部 display 编号，inline 不编号。支持 aligned/cases/matrix 等两个引擎公共子集；align 单组编号 MVP：用 aligned，禁止 TeX 自带 label/tag/ref 与自动 numbering；多行独立编号后续通过显式 equation-group 扩展。数学文本不做 Markdown 引用扫描。
 ## 引用
 普通语法 @thm-ftc，仅在边界（前非 ASCII 字母数字/_/@，后完整 ID）；邮箱、URL、代码不解析，\@ 为字面量。显式 @ref(thm-ftc, text="自定义")、@ref(eq-ftc, format="number")、@refs(thm-ftc, def-continuity)。文献使用 [@rudin1976, pp. 8-10; @other]，与普通引用独立命名空间。错误目标不静默降级。
-## 三线表
+## 表格（三线表与普通表格）
 普通 GFM table 自动编号；具名表使用容器，恰一个 GFM table，不允许额外正文。
 ```markdown
-::: table {#tbl-derivatives caption="导数"}
+::: table {#tbl-derivatives caption="导数" style="normal"}
 | 函数 | 导数 |
 |---|---|
 | $x^2$ | $2x$ |
 :::
 ```
-caption 在表上；top/bottom 2px、header 1px，无纵线。列对齐遵循 GFM；行宽不一致按 GFM 规则。数学中竖线用 \vert 或 \|（M0 已验证）。数学 TeX 必须从原始 source span 去除定界符取得，不使用 GFM 解码后的事件文本：pulldown-cmark 会将表格中的 \| 解码成 |，但原始 span 保留反斜杠，见 ADR 0002。CSV、合并单元格、多级表头后续。
+表格样式默认取项目/作品配置的 `[table].style`（默认 `three-line` 学术三线表，可选 `normal` 普通边框表格）；单表可在 `::: table` 上附加可选属性 `style="three-line"` 或 `style="normal"`（支持裸标识符，且可不写 `#id` 与 `caption`）单独覆写，非法值报 `E0103`（见 [ADR 0048](../adr/0048-table-style.md)）。caption 在表上；三线表为 top/bottom 2px、header 1px、无纵线，普通表格为完整单元格边框与自适应表头底色。列对齐遵循 GFM；行宽不一致按 GFM 规则。数学中竖线用 \vert 或 \|（M0 已验证）。数学 TeX 必须从原始 source span 去除定界符取得，不使用 GFM 解码后的事件文本：pulldown-cmark 会将表格中的 \| 解码成 |，但原始 span 保留反斜杠，见 ADR 0002。CSV、合并单元格、多级表头后续。
 ## 图片
 单独一行 Markdown image 作为 Figure，alt 用作默认 caption；可尾随 {#fig-area width="80%" align="center" caption="面积"}。正文内 image 不编号；路径相对源文件，必须在根内。默认图题在下。只允许 png/jpg/jpeg/webp/svg/gif（SVG 净化）。
 ```markdown

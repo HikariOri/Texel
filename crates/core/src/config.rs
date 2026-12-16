@@ -33,6 +33,9 @@ pub struct Config {
     /// Reader style selection.
     #[serde(default)]
     pub theme: ThemeConfig,
+    /// Table presentation defaults.
+    #[serde(default)]
+    pub table: TableConfig,
     /// Local graph limits.
     #[serde(default)]
     pub graph: GraphConfig,
@@ -699,6 +702,49 @@ impl Default for ThemeConfig {
     }
 }
 
+/// Visual border style for rendered tables.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TableStyle {
+    /// Academic three-line (booktabs) table with top, bottom, and header rules and no vertical lines.
+    #[default]
+    #[serde(rename = "three-line")]
+    ThreeLine,
+    /// Standard full-grid bordered table with subtle header shading.
+    #[serde(rename = "normal")]
+    Normal,
+}
+
+impl TableStyle {
+    /// Canonical list of supported table style names for diagnostics.
+    pub const VALID_NAMES: &'static str = "three-line, normal";
+
+    /// Parse an exact table style name (`three-line` or `normal`).
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "three-line" => Some(Self::ThreeLine),
+            "normal" => Some(Self::Normal),
+            _ => None,
+        }
+    }
+
+    /// Return the canonical lowercase configuration and attribute spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ThreeLine => "three-line",
+            Self::Normal => "normal",
+        }
+    }
+}
+
+/// Table presentation defaults for a project or work.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableConfig {
+    /// Default visual style applied to tables without a per-table override.
+    #[serde(default)]
+    pub style: TableStyle,
+}
+
 /// Ordered structure used for a single book. See [`parse_book`] for v1 input.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -785,7 +831,26 @@ pub fn parse_config(text: &str) -> DiagResult<Config> {
             ),
         )
     })?;
+    let bad_table_style = value
+        .get("table")
+        .and_then(toml::Value::as_table)
+        .and_then(|t| t.get("style"))
+        .and_then(toml::Value::as_str)
+        .filter(|s| TableStyle::parse(s).is_none())
+        .map(str::to_owned);
     let config: Config = value.try_into().map_err(|_| {
+        if let Some(style) = &bad_table_style {
+            return config_error(
+                "texel.toml",
+                &tr!(
+                    format,
+                    "未知 table.style：{style}（仅支持 {}）",
+                    "Unknown table.style {style} (supported: {})",
+                    "未知の table.style {style} です（対応値：{}）",
+                    TableStyle::VALID_NAMES
+                ),
+            );
+        }
         config_error(
             "texel.toml",
             tr!(
@@ -1356,3 +1421,33 @@ pub const BODY_PART: &str = "part-texel-body";
 pub const BACK_PART: &str = "part-texel-appendices";
 /// Synthetic part wrapping a blog article.
 pub const POST_PART: &str = "part-texel-post";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn table_style_defaults_and_validates() {
+        let default_cfg = parse_config("schema_version = 1\n[project]\ntitle = \"T\"\n").unwrap();
+        assert_eq!(default_cfg.table.style, TableStyle::ThreeLine);
+
+        let normal_cfg = parse_config(
+            "schema_version = 1\n[project]\ntitle = \"T\"\n[table]\nstyle = \"normal\"\n",
+        )
+        .unwrap();
+        assert_eq!(normal_cfg.table.style, TableStyle::Normal);
+
+        let three_cfg = parse_config(
+            "schema_version = 1\n[project]\ntitle = \"T\"\n[table]\nstyle = \"three-line\"\n",
+        )
+        .unwrap();
+        assert_eq!(three_cfg.table.style, TableStyle::ThreeLine);
+
+        let err = parse_config(
+            "schema_version = 1\n[project]\ntitle = \"T\"\n[table]\nstyle = \"fancy\"\n",
+        )
+        .unwrap_err();
+        assert_eq!(err.code, "E0002");
+        assert!(err.message.contains("three-line"), "{}", err.message);
+    }
+}

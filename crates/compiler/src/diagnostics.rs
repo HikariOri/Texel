@@ -21,10 +21,10 @@ impl ManifestKind {
         use ManifestKind::*;
         Some(match (self, path) {
             (ProjectV1, []) => {
-                "schema_version project math numbering bibliography notebook theme graph environments"
+                "schema_version project math numbering bibliography notebook theme table graph environments"
             }
             (ProjectV2, []) => {
-                "schema_version project math numbering bibliography notebook theme graph environments appearance profile footer about nav books blog"
+                "schema_version project math numbering bibliography notebook theme table graph environments appearance profile footer about nav books blog"
             }
             (ProjectV1, ["project"]) => "title language output",
             (ProjectV2, ["project"]) => "title language output kind id description",
@@ -48,7 +48,7 @@ impl ManifestKind {
             (BookV1, ["parts"]) => "id title chapters",
             (BookV1, ["parts", "chapters"]) => "id title sections",
             (BookV2, []) => {
-                "schema_version book parts chapters appendices bibliography math theme numbering"
+                "schema_version book parts chapters appendices bibliography math theme table numbering"
             }
             (BookV2, ["book"]) => "id title subtitle description cover authors date updated tags",
             (BookV2, ["parts"]) => "id title source chapters",
@@ -58,7 +58,7 @@ impl ManifestKind {
             (Blog, []) => "schema_version blog articles",
             (Blog, ["blog"]) => "title collection",
             (Blog, ["articles"]) => {
-                "id title source date updated summary cover tags authors author bibliography math theme"
+                "id title source date updated summary cover tags authors author bibliography math theme table"
             }
             (ProjectV1 | ProjectV2 | BookV2, ["numbering"]) => "part chapter counters",
             (ProjectV1 | ProjectV2 | BookV2, ["numbering", "counters", _]) => {
@@ -68,6 +68,7 @@ impl ManifestKind {
                 "renderer mode strict macros font"
             }
             (ProjectV1 | ProjectV2 | BookV2, ["theme"]) | (Blog, ["articles", "theme"]) => "name",
+            (ProjectV1 | ProjectV2 | BookV2, ["table"]) | (Blog, ["articles", "table"]) => "style",
             (ProjectV1 | ProjectV2 | BookV2, ["bibliography"])
             | (Blog, ["articles", "bibliography"]) => "sources style scope",
             _ => return None,

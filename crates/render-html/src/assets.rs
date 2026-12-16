@@ -21,6 +21,7 @@ const THEME_CSS: &str = r#":root {
   --tx-border: #e5e8ee;
   --tx-border-strong: #d1d6e0;
   --tx-surface: #f6f8fa;
+  --tx-table-head-bg: #f4f6f9;
   --tx-accent: #1d4ed8;
   --tx-accent-hover: #163b9e;
   --tx-accent-soft: #edf3ff;
@@ -124,6 +125,7 @@ const THEME_CSS: &str = r#":root {
   --tx-border: #2c2f36;
   --tx-border-strong: #3a3e47;
   --tx-surface: #1e2024;
+  --tx-table-head-bg: #25282e;
   --tx-accent: #6ea8fe;
   --tx-accent-hover: #93c0ff;
   --tx-accent-soft: rgba(110, 168, 254, 0.13);
@@ -216,6 +218,7 @@ const THEME_CSS: &str = r#":root {
     --tx-border: #2c2f36;
     --tx-border-strong: #3a3e47;
     --tx-surface: #1e2024;
+    --tx-table-head-bg: #25282e;
     --tx-accent: #6ea8fe;
     --tx-accent-hover: #93c0ff;
     --tx-accent-soft: rgba(110, 168, 254, 0.13);
@@ -2172,6 +2175,18 @@ table.tx-table th, table.tx-table td {
 }
 table.tx-table thead th {
   border-bottom: 1px solid var(--tx-fg);
+}
+table.tx-table.tx-table-normal {
+  border: 1px solid var(--tx-border-strong);
+}
+table.tx-table.tx-table-normal th,
+table.tx-table.tx-table-normal td {
+  border: 1px solid var(--tx-border-strong);
+}
+table.tx-table.tx-table-normal thead th {
+  background: var(--tx-table-head-bg);
+  font-weight: 600;
+  border-bottom: 1px solid var(--tx-border-strong);
 }
 .tx-align-left { text-align: left; }
 .tx-align-center { text-align: center; }

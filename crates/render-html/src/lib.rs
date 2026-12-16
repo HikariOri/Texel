@@ -539,7 +539,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         .iter()
         .any(|b| b.inline_section.is_none() && b.target_href == "references.html");
     let payload = serde_json::json!({
-        "schema": 11,
+        "schema": 12,
         "publication": &config.publication,
         "title": &config.project.title,
         "language": &config.project.language,
@@ -550,6 +550,7 @@ fn compute_global_render_hash(config: &Config, resolved: &ResolvedBook) -> Strin
         "strict": config.math.strict,
         "macros": &config.math.macros,
         "theme": &config.theme.name,
+        "table_style": config.table.style.as_str(),
         "environments": &config.environments,
         "uses_bundled_csl": resolved.uses_bundled_csl,
         "book_outline": book_outline,
@@ -2716,9 +2717,15 @@ fn render_block(w: &mut HtmlWriter, block: &BlockIr, ctx: &mut RenderCtx<'_>) {
             align,
             header,
             rows,
+            style,
         } => {
             let number = ctx.numbers.get(&block.meta.key).cloned();
-            w.raw("<table class=\"tx-table\" data-numbered=\"");
+            let effective_style = style.unwrap_or(ctx.config.table.style);
+            w.raw("<table class=\"tx-table tx-table-");
+            w.raw(effective_style.as_str());
+            w.raw("\" data-table-style=\"");
+            w.raw(effective_style.as_str());
+            w.raw("\" data-numbered=\"");
             w.raw(if block.meta.numbered { "true" } else { "false" });
             w.raw("\"");
             if !ctx.preview_mode && (block.meta.id.is_some() || block.meta.numbered) {

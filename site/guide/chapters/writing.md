@@ -105,9 +105,9 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 ::: embed {#fig-wave type="video" src="../../assets/wave.webm" poster="../../assets/cover.png" title="正弦行波" width="80%"}
 :::
 
-## 三线表、单图与多图布局 {#sec-tables-figures}
+## 表格样式、单图与多图布局 {#sec-tables-figures}
 
-Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
+Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；也可以通过项目/作品配置 `[table]` 中的 `style = "three-line" | "normal"` 统一切换，或在单个表格上用 `::: table {style="normal"}` / `style="three-line"` 单独覆写（Notebook 单元格支持 `#| tbl-style:`）。独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
 
 ```markdown
 ::: figure-group {#fig-transforms columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="网格区域布局"}

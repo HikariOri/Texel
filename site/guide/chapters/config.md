@@ -82,11 +82,14 @@ sources = ["references.bib"]
 [theme]
 name = "default"            # 唯一内置主题（浅/深切换 + 无衬线/衬线字体切换）
 
+[table]
+style = "three-line"        # three-line（默认，学术三线表）| normal（普通边框表格）
+
 [graph]
 max_local_nodes = 300       # 局部知识图谱默认节点上限
 ```
 
-`[notebook]` 执行策略、`[graph]` 与 `[environments]` 只能写在站点根。书可在 `book.toml` 顶层覆盖 `[math]`、`[theme]`、`[bibliography]` 与 `[numbering]`，文章可在 `[[articles]]` 下覆盖前三者。命令行选项 `--renderer`、`--math-mode` 与 `--theme` 最后生效，便于在不改动配置文件的情况下快速切换构建目标。
+`[notebook]` 执行策略、`[graph]` 与 `[environments]` 只能写在站点根。书可在 `book.toml` 顶层覆盖 `[math]`、`[theme]`、`[table]`、`[bibliography]` 与 `[numbering]`，文章可在 `[[articles]]` 下覆盖前四者。命令行选项 `--renderer`、`--math-mode` 与 `--theme` 最后生效，便于在不改动配置文件的情况下快速切换构建目标。
 
 ## 公式编号
 

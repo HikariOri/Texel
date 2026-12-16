@@ -77,6 +77,7 @@ struct Article {
     bibliography: Option<Table>,
     math: Option<Table>,
     theme: Option<Table>,
+    table: Option<Table>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -107,6 +108,7 @@ struct Volume {
     bibliography: Option<Table>,
     math: Option<Table>,
     theme: Option<Table>,
+    table: Option<Table>,
     numbering: Option<Table>,
 }
 fn bad(msg: &str) -> Box<Diagnostic> {
@@ -460,11 +462,11 @@ fn work(
     source: &Arc<SourceFile>,
     root: &Table,
     r: &BuildRequest,
-    overrides: [Option<Table>; 4],
+    overrides: [Option<Table>; 5],
 ) -> DiagResult<Work> {
     let manifest = source.id.as_str();
     let mut t = root.clone();
-    for (k, opt) in ["bibliography", "math", "theme", "numbering"]
+    for (k, opt) in ["bibliography", "math", "theme", "table", "numbering"]
         .into_iter()
         .zip(overrides)
     {
@@ -802,7 +804,7 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             &source,
             &t,
             r,
-            [b.bibliography, b.math, b.theme, b.numbering],
+            [b.bibliography, b.math, b.theme, b.table, b.numbering],
         )?;
         volume.outlines = outlines;
         works.push(volume);
@@ -871,7 +873,7 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
                 &source,
                 &t,
                 r,
-                [a.bibliography, a.math, a.theme, None],
+                [a.bibliography, a.math, a.theme, a.table, None],
             )?);
         }
     }
@@ -902,7 +904,7 @@ fn load_site(r: &BuildRequest, canon: &Path, raw: &str) -> DiagResult<Site> {
             &root_source,
             &t,
             r,
-            [None, None, None, None],
+            [None, None, None, None, None],
         )?);
     }
     let mut ids = BTreeSet::new();

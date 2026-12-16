@@ -87,7 +87,7 @@ ID 以小写英文字母开头，只含小写英文字母、数字、下划线�
 ## 覆盖顺序
 
 1. 先应用内置默认值与根 `texel.toml`。
-2. v2 书可在 `book.toml` **顶层**写 `[math]`、`[theme]`、`[bibliography]`、`[numbering]`。文章在相应的 `[[articles]]` 下使用 `[articles.math]`、`[articles.theme]`、`[articles.bibliography]`。没有文章级 `numbering` 表。
+2. v2 书可在 `book.toml` **顶层**写 `[math]`、`[theme]`、`[table]`、`[bibliography]`、`[numbering]`。文章在相应的 `[[articles]]` 下使用 `[articles.math]`、`[articles.theme]`、`[articles.table]`、`[articles.bibliography]`。没有文章级 `numbering` 表。
 3. 作品覆盖同名表的直接字段。嵌套的 `macros` 和 `counters` 表或 `sources` 数组一旦指定，会替换项目提供的对应字段。缺省的计数器仍按内置规则补齐。
 4. 最后应用 `--renderer`、`--math-mode`、`--theme` 和 v2 的 `--output`。Notebook 执行策略、图谱和自定义环境都在项目根设置。
 
@@ -101,6 +101,7 @@ ID 以小写英文字母开头，只含小写英文字母、数字、下划线�
 | `math.strict` | 布尔 | `true`，控制 KaTeX 的严格检查，不保证 `check` 能发现所有排版错误 |
 | `math.macros` | 字符串表 | 默认空。键仅含 ASCII 字母，不写反斜杠，值为 TeX 展开内容 |
 | `theme.name` | 字符串 | `default`（唯一内置默认主题，内置浅/深切换与无衬线/衬线字体切换） |
+| `table.style` | 字符串 | `three-line`（默认，学术三线表），可选 `normal`（带完整单元格边框与表头底色的普通表格）；单表可在 `::: table` 用 `style` 属性覆写 |
 | `bibliography.sources` | 路径字符串数组 | `[]`，列出 `.bib` 文件 |
 | `bibliography.style` | 字符串 | 默认 `gb-t-7714-2015-numeric`，可选 `apa`、`ieee` 或本地独立 `.csl` 路径 |
 | `bibliography.scope` | 字符串 | 默认 `book`，全书统一。`chapter` 分章处理文献 |
