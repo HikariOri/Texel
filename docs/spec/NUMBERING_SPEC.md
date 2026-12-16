@@ -1,26 +1,36 @@
-# Numbering
-编号是展示属性，不充当 ID。按 book.toml 顺序及块深度优先前序遍历；章节全书连续，Part 罗马数字（1→I），Section chapter.section，H2–H6 逐级添加数字。章节切换重置 section；section 切换重置 theorem counter；subsection 不重置 theorem，避免冲突。
+# 编号规范（Texel v2）
+
+> 权威依据：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md) · [配置与组织](CONFIG_SPEC.md)
+
+## 1. 编号遍历与重置规则
+
+- 编号是编译器派生的展示属性，不充当持久化对象 ID。
+- 编号由 Rust 编译引擎按 **Markdown Frontmatter 声明顺序**（书籍 `parts` → Part `chapters` → 单章内顶层 `##` 节顺序，以及块深度优先前序遍历）确定性分配。
+- 默认规则：
+  - 每部作品独立计数；无 Part 时章从 `1` 连续编号；附录按 `A…Z`、`AA…` 编号（内部计数如 `A.1`）。
+  - 博客文章各计数器从 `1` 开始，无合成章节前缀。
+  - Part 默认罗马数字（`I`、`II`…，可在 `texel.config.ts` 配置为 `arabic` 或 `none`）；章全书连续（`global`）或按 Part 重置（`part`）；单章内顶层 `##` 节为 `{chapter}.{section}`，`###`–`######` 逐级附加数字。
+  - 切换章时重置节计数器与章级计数器；切换节时重置节级计数器；子节（`###` 及以下）不重置定理计数器。
+  - 章导言（`#` 之后、首个 `##` 之前）本身无节号，导言内按节计数的对象使用节上下文 `0`，章级计数器跨导言与各节连续。
+
+## 2. 默认计数器表
+
 | counter | scope | format | members |
-|---|---|---|---|
-| theorem | section | {chapter}.{section}.{n} | definition theorem lemma corollary proposition axiom conjecture property identity |
-| equation | chapter | {chapter}.{n} | display math |
-| figure | chapter | {chapter}.{n} | figure/figure-group |
-| table | chapter | {chapter}.{n} | table |
-| example | section | {chapter}.{section}.{n} | example counterexample |
-| exercise | section | {chapter}.{section}.{n} | exercise |
-| algorithm | chapter | {chapter}.{n} | algorithm |
-proof/solution/remark/assumption/notation 默认不编号；用户启用时必须注册 counter。所有未编号对象不消耗计数；未编号 group 子图也无编号，不消耗全局 counter。子图序号 a..z, aa..az（Excel 字母式小写），继承组号，如 2.3(a)，不独立递增 figure。
-配置 counter scope=book|part|chapter|section，format 占位符仅 n/part/chapter/section，所有格式都必须包含 `{n}`。part、chapter 分别还需 `{part}`、`{chapter}`，section 还需同时包含 `{chapter}` 与 `{section}`。遗漏、未知占位符或重复成员报 E0301。参见[公式示例](../manual/02-project.md#公式编号实测)。chapter mode global 固定 v1；Part display roman 或 arabic。
-算法：进入结构记录上下文→递增所属 scope 路径计数→格式化→写 numbers→更新显式 Symbol。图组整体先分配再处理子图；证明内公式正常编号。方程括号由引用和 HTML renderer 添加，number 本身为 1.1。
-示例：chapter1 sec1 定义 1.1.1、定理 1.1.2；sec2 定理 1.2.1、公式 1.1、图组 1.1、子图 1.1(a)、普通图 1.2；chapter2 公式 2.1。重排 section 后编号随遍历变而 ID、链接路径保持稳定。
-检查：插入匿名定理会改变后续号；numbered=false 不占位；多 counter 同标签碰撞报错；跨文档并行结果应等同串行。
+| --- | --- | --- | --- |
+| `theorem` | `section` | `{chapter}.{section}.{n}` | `definition` `theorem` `lemma` `corollary` `proposition` `axiom` `conjecture` `property` `identity` |
+| `equation` | `chapter` | `{chapter}.{n}` | display math |
+| `figure` | `chapter` | `{chapter}.{n}` | `figure` / `figure-group` / video `embed` |
+| `table` | `chapter` | `{chapter}.{n}` | `table` |
+| `example` | `section` | `{chapter}.{section}.{n}` | `example` `counterexample` |
+| `exercise` | `section` | `{chapter}.{section}.{n}` | `exercise` |
+| `algorithm` | `chapter` | `{chapter}.{n}` | `algorithm` |
 
-## M7–M10 多作品出版
+- `proof`、`solution`、`remark`、`assumption`、`notation`、`callout` 默认不编号；用户如需编号必须在 `texel.config.ts` 的 `numbering.counters` 中注册。
+- 所有 `numbered=false` 对象不消耗计数；未编号图组及其子图均不消耗全局 `figure` 计数器。
+- 图组子图序号采用小写字母 `a..z`、`aa..az` 继承组号（如 `2.3(a)`），不独立递增 `figure`。
 
-v2 每作品独立计数。无 Part 时章节从 1 连续编号。文章各计数器从 1 开始，无合成章节前缀。附录按 A…Z、AA…编号，内部计数为 A.1 等。选择集不改变编号。
+## 3. 配置校验与前后端分工
 
-[使用示例](../manual/09-publication.md)
-
-## M11　按章布局
-
-章和节都按父项的声明顺序编号。清单取数组顺序，Markdown 取引入指令或顶层 H2 的出现顺序。首节为 1，节内 H3–H6 逐级附加数字。导言本身无节号，导言内按节计数的对象使用节上下文 0，章级计数器跨导言与各节连续。
+- 在 `texel.config.ts` 的 `numbering.counters` 中配置 `scope`（`book | part | chapter | section`）与 `format`（占位符仅限 `{n}`、`{part}`、`{chapter}`、`{section}`，且必填 `{n}`；`part`/`chapter` 须含对应占位符，`section` 须同时含 `{chapter}` 与 `{section}`）。遗漏、未知占位符或重复成员报 `E0301`。
+- **前后端分工**：Rust 编译引擎仅输出纯编号字符串（如公式输出 `"1.1"`，定理输出 `"1.2.1"`），公式外层括号 `(1.1)` 以及语言化前缀（`定理` / `Theorem` / `表` / `Table`）由前端 React 组件按 i18n 规则格式化。
+- 并行解析多章时，编号归并结果必须与严格串行遍历完全一致。

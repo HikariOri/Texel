@@ -1,22 +1,86 @@
-# Knowledge graph
-节点为显式 ID 的 Symbol、结构和已引用书目（bib:key）；匿名对象归属最近显式 ID ancestor，否则 section。边方向定为 source→target：引用者→被引用对象、依赖者→前置知识、proof→theorem、派生→来源、推广→被推广对象、特例→一般对象、说明→对象、反驳→命题、引用者→文献、父→子。related_to 语义无向，存储时 lexicographic canonical pair。
-自动从 ref occurrences 生成 references；proof of 生成 proves；显式关系属性见 LANGUAGE；不能自动把引用解释为依赖。节点 ID 不用编号。保留边 occurrences（source_id、span）；按 from/to/kind 去重，重复引用计数。contains 仅最近父子，避免全连接。
+# 知识图谱数据与交互规范（Texel v2）
+
+> 权威依据：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md)  
+> 职责边界：**Rust 编译引擎仅产出纯数据 `graph.json`**，不包含任何 HTML 模板或前端 Canvas 脚本；图谱可视化、物理布局、主题配色与 i18n 文案全部由前端 React `<KnowledgeGraph />` 组件负责。
+
+---
+
+## 1. 图谱语义与数据生成（Rust 引擎职责）
+
+1. **节点范围**：
+   - 显式声明 ID 的语义对象（定理、定义、公式、图表、表格、Callout 等）、结构节点（书籍、Part、章、节、博客文章、关于页）以及已引用的书目条目（`bib:<key>`）。
+   - 无 ID 的匿名对象归属最近的显式 ID 祖先，否则归属所在节/章；不作为独立图谱节点。
+   - 多作品站点中节点与边端点采用作品限定 ID（`<work-id>::<object-id>`）；未发布草稿不进入图谱。
+2. **边方向与关系类型**：
+   - 自动由交叉引用生成 `references`（引用者 → 被引用对象）；
+   - 由 `proof {of="..."}` 生成 `proves`（证明 → 命题）；
+   - 由结构包含生成 `contains`（仅直接父 → 子，避免全连接）；
+   - 显式关系属性（`depends_on`、`derives_from`、`generalizes`、`specializes`、`illustrates`、`contradicts`）均保持 source → target；
+   - 无向关系 `related_to` 按字典序规范化端点对去重。
+   - 严禁把普通 `references` 自动推断为 `depends_on`。
+3. **校验与循环检测**：
+   - 未知关系目标报 `E0201` 并阻断发布；
+   - 使用强连通分量（SCC）检测 `depends_on` 依赖环（含自环），报告警告 `W0601`（不阻断发布）；一般 `references` 环合法。
+4. **排序与确定性**：
+   - `nodes` 按 `id` 字典序稳定排序；`edges` 按 `(from, to, kind)` 去重计数并稳定排序；`backlinks` 按目标 ID 与来源位置稳定排序。
+   - 输出中**不包含 `.html` 路径或绝对磁盘路径**，仅提供逻辑定位字段（`work_id`、`page_id`、`anchor`），由前端路由解析为最终链接。
+
+### 1.1 `graph.json` 结构示例（`schema_version = 3`）
+
 ```json
-{"schema_version":1,"nodes":[{"id":"thm-ftc","kind":"theorem","title":"牛顿—莱布尼茨公式","number":"1.2.1","href":"pages/sec-integral.html#thm-ftc"},{"id":"def-continuity","kind":"definition","title":"连续","number":"1.1.1","href":"pages/sec-limit.html#def-continuity"}],"edges":[{"from":"thm-ftc","to":"def-continuity","kind":"depends_on","count":1}]}
+{
+  "schema_version": 3,
+  "max_local_nodes": 300,
+  "nodes": [
+    {
+      "id": "algebra::thm-spectral",
+      "work_id": "algebra",
+      "page_id": "ch-matrices",
+      "anchor": "thm-spectral",
+      "kind": "theorem",
+      "title": "谱定理",
+      "number": "1.1.1",
+      "group": { "part": null, "chapter": "ch-matrices" },
+      "in_degree": 3,
+      "out_degree": 0
+    }
+  ],
+  "edges": [
+    {
+      "from": "svd::sec-decomp",
+      "to": "algebra::thm-spectral",
+      "kind": "references",
+      "count": 1
+    }
+  ],
+  "backlinks": {
+    "algebra::thm-spectral": [
+      {
+        "source_id": "svd::sec-decomp",
+        "work_id": "svd",
+        "page_id": "blog",
+        "anchor": "sec-decomp"
+      }
+    ]
+  }
+}
 ```
-用邻接表或 petgraph；SCC 检查 depends_on，报告 W0601（self-loop 亦计）。一般引用环允许；DAG 路径仅针对显式依赖，不是数学正确性证明。反链查询按 incoming index，默认排除 contains；local graph BFS 双向深度 1–3、max nodes=300，类型过滤与 truncation 标记；全局图按 Part/Chapter 聚类，默认不显示 contains。布局由第一方 Canvas 渲染器管理，位置存当前页面的 UI 状态，不进 IR。单击节点预览，双击打开原段落；键盘可访问节点列表；导出 graph.json。排序稳定 by id/from/to/kind，未知 relation target error。M5 验收示例图含引用+依赖两种边、反链、深度限制、循环警告。
 
-## 交互与主题（ADR 0013）
-M28（[ADR 0042](../adr/0042-native-graph.md)）将本地 Cytoscape 替换为第一方 Canvas：固定初值的力导向布局、节点拖动、空白平移、滚轮锚点缩放、双指缩放、悬停高亮邻居并淡化其余、单击预览、双击跳转；节点/边颜色读取 CSS 变量（--tx-g-*），收到 tx-theme-change 事件后立即重绘。所有资源本地化，不放宽 CSP。
+---
 
-## M7–M10 多作品出版
+## 2. 前端图谱渲染与交互要求（React 前端职责）
 
-集合根节点和边端点加作品 ID 与双冒号限定，引用与显式关系保留原边类型。未选作品不进入发布图谱。交互和布局沿用现有实现。
+前端通过 React 组件 `<KnowledgeGraph />` 消费 `graph.json`（及 `site-ir.json` 中的结构化预览片段）：
 
-[使用示例](../manual/09-publication.md)
-
-## M28 与 M30 布局、物理模拟与显示
-
-全局图按所属章施加分组引力并绘制 Part/Chapter 边界。初始布局采用固定初值与确定性 Barnes-Hut 四叉树（$\theta = 0.8$）斥力计算，固定输入、视口与浏览器下初始坐标可重复；坐标不作为构建产物。筛选期间按模式保留已见节点坐标，刷新页面重置。
-
-M30（[ADR 0044](../adr/0044-graph-physics-controls.md)）在拖动节点或调节力参数时启用带阻尼的实时物理模拟：拖动节点时相连邻居受弹簧与斥力实时拉动，松手后被拖节点保留在释放位置，其余节点阻尼收敛至阈值后自动停止动画循环（静止零占用）。侧边栏提供可折叠的布局参数面板，支持实时调节中心引力、节点斥力、连接拉力、连接距离，切换有向边箭头显示，以及一键重置参数与初始布局。节点半径按可见子图度数平滑缩放，绘制阶段对视口外元素执行裁剪。低倍率隐藏普通标签，高连接度或选中/悬停节点优先显示，长标题省略，完整标题可从列表和预览读取。沿用语义节点色、关系色、箭头及无向关系虚线；预览仍支持既有富文本，画布节点内不排版公式或图片。
+1. **视图与焦点策略**：
+   - 支持全局图（按作品/Part/章聚类，默认隐藏 `contains`）与局部图（BFS 双向深度 1–3，上限默认 `max_local_nodes = 300`，超限时显示截断提示）。
+   - 无显式 `?focus=` 时默认聚焦度数最高的连通非结构节点，避免进入 0 边孤立视图。
+2. **布局与物理交互**：
+   - 采用确定性初始布局 + Barnes-Hut 四叉树（$\theta = 0.8$）斥力计算；坐标仅存前端运行时状态，不进入构建产物。
+   - 支持节点拖动（实时拉动邻居并自动阻尼收敛至静止）、画布平移、指针锚点滚轮缩放与双指触摸缩放。
+   - 提供可折叠布局力参数面板（中心引力、节点斥力、连接拉力、连接距离、箭头开关与一键重置）。
+3. **可读性、主题与无障碍**：
+   - 节点半径按可见子图度数平滑缩放，视口外元素裁剪；Canvas 节点/边标签带背景光晕描边防穿插。
+   - 全部配色读取前端三层 CSS 变量（`--tx-g-*` / `--tx-graph-bg`），切换明/暗主题立即重绘。
+   - 单击节点在侧栏展示结构化富文本预览（支持公式与反链列表），双击或点击按钮跳转原文；同时提供完整键盘可访问的节点列表与筛选器。
+   - 所有控件名称、关系名、类型名均走前端 i18n 字典。

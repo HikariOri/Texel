@@ -1,55 +1,217 @@
-# Semantic and Resolved IR v1
-M5 实现完整多页 `BookIr` 与 `ResolvedBook`（`symbols`/`numbers`/`refs`/`citations`/`bibliographies`/`graph`/`search`），支持 Notebook cells（`span.cell`）、`Output`、`Table`/`Figure`/`FigureGroup`/`Bibliography`、声明式自定义环境属性（`meta.custom_attrs`）、内容哈希 `AssetId` 与离线知识图谱/搜索索引。详见 ADR 0007–0011。
-Semantic IR 消除具体语法差异；IR 所有对象 owned，serde 编码。schema_version=1；JSON snake_case，enum tagged kind，缺失 optional 为 null；外部工具只依赖公开 schema。内部 NodeKey 在单次构建内独一（section id + preorder ordinal），不是持久引用。
-```rust
-struct BookIr { schema_version: u32, parts: Vec<PartIr> }
-struct PartIr { id: SymbolId, title: String, chapters: Vec<ChapterIr> }
-struct ChapterIr { id: SymbolId, title: String, sections: Vec<SectionIr> }
-struct SectionIr { id: SymbolId, title: String, source: SourceId, blocks: Vec<BlockIr> }
-struct Meta { key: NodeKey, id: Option<SymbolId>, span: SourceSpan,
- title: Option<String>, numbered: bool, relations: Vec<Relation> }
-enum BlockIr {
- Paragraph(Vec<InlineIr>), Heading { meta: Meta, level: u8 },
- Environment { meta: Meta, env: String, body: Vec<BlockIr> },
- Equation { meta: Meta, tex: String },
- Figure { meta: Meta, asset: AssetId, alt: String, caption: Vec<InlineIr>, layout: FigureLayout, embed: Option<Embed> },
- FigureGroup { meta: Meta, caption: Vec<InlineIr>, layout: GridLayout, figures: Vec<FigureIr> },
- Table { meta: Meta, caption: Vec<InlineIr>, header: Vec<Cell>, rows: Vec<Vec<Cell>> },
- Code(CodeIr), Output(OutputIr), Bibliography, List(ListIr), Quote(Vec<BlockIr>),
- Footnote(FootnoteIr), ThematicBreak
+# 语义与解析后中间表示规范（IR Spec v3 / Texel v2）
+
+> 权威依据：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md)  
+> 契约边界：本规范定义 **Rust 纯数据编译引擎（`texel-engine`）** 输出给 **Node.js/React SSG 前端** 的全部 JSON 数据结构。Rust 不输出任何页面 HTML、CSS 或前端 JS。
+
+---
+
+## 1. 引擎输出产物清单
+
+每次运行 `texel-engine compile` 成功后，在指定中间目录（默认 `.texel/ir/`）原子写入以下确定性排序的 JSON 文件与内容哈希媒体资产：
+
+| 文件 | 用途 |
+| --- | --- |
+| `site-ir.json` | 完整站点语义树与解析后数据（书籍、博客、关于页、编号、引用、文献、字数/阅读时长） |
+| `graph.json` | 全局与按作品分组的知识图谱节点、边、反链与聚类数据（详见 [GRAPH_SPEC.md](GRAPH_SPEC.md)） |
+| `search.json` | 面向前端模糊搜索（如 Fuse.js）的对象级索引与预览数据 |
+| `diagnostics.json` | 全部结构化诊断（含错误、警告、`key + params` i18n 载荷与源位置） |
+| `assets-manifest.json` | 全部引用的图片、视频、Notebook 净化后静态资源清单（`asset_id → sha256 + ext + mime + 相对路径`） |
+| `assets/<sha256>.<ext>` | 经校验/净化后的内容哈希资源文件（供 Node SSG 直接复制或打包进最终站点） |
+
+**确定性约束**：
+- JSON 字段使用 `snake_case`，枚举采用 `#[serde(tag = "kind")]`（或明确标注的 tagged enum）。
+- 全部 Map 使用 `BTreeMap` 按键字典序输出；所有路径均为项目相对 POSIX 路径；**严禁出现绝对私有路径或 wall-clock 时间戳**。
+- 所有文档间引用均采用**逻辑目标标识符**（`work_id`、`chapter_id`、`section_id`、`anchor_id`），**不包含 `.html` 后缀或固定 URL 路径**——最终 URL 路由完全由前端 SSG 路由器映射。
+
+---
+
+## 2. 核心数据结构（`schema_version = 3`）
+
+### 2.1 `site-ir.json` 顶层结构
+
+```ts
+export interface SiteIr {
+  schema_version: 3;
+  engine_version: string;
+  config_hash: string;                 // 编译相关配置哈希（不含纯前端样式配置）
+  works: WorkIr[];                     // 按确定性顺序排列的全部作品
+  about: AboutIr | null;
+  tags: TagIndexEntry[];               // 全站聚合标签索引（书籍、单章、博客）
+  symbols: Record<string, SymbolEntry>; // 全站限定符号表（key: "work::id" 或单作品 "id"）
+  backlinks: Record<string, BacklinkItem[]>; // 目标逻辑 ID -> 反向链接列表
+  previews: Record<string, PreviewIr>; // 供悬浮预览、搜索与图谱面板使用的结构化 IR 片段
 }
-struct Reference { targets: Vec<SymbolId>, format: RefFormat, text: Option<String>, span: SourceSpan }
-struct Symbol { id: SymbolId, key: NodeKey, kind: String, title: Option<String>,
- section: Option<SymbolId>, span: Option<SourceSpan>, number: Option<String>, href: String }
-struct ResolvedBook { book: BookIr, symbols: BTreeMap<SymbolId,Symbol>,
- numbers: BTreeMap<NodeKey,String>, refs: Vec<ResolvedRef>, citations: Vec<ResolvedCitation>, graph: Graph }
 ```
-InlineIr 同 AST inline 语义，引用规范化成 Reference；citation 与 reference 分离；Math 存原始 TeX。ResolvedRef 按 occurrence key（section + inline preorder）映射 label/href/target；不直接嵌 HTML。图题可含 inline，所有内部引用同等解析。AssetId 内容 sha256 + 扩展名，产物 assets/<hash>.<ext>。路径、布局、枚举在 lowering 时验证。
-无 ID 但编号对象仍有 NodeKey 和 number；为 DOM 分配保留 auto-<section>-<ordinal> 锚点，禁止源 ID 使用 auto- 前缀。图谱仅显式 ID 对象和结构节点。
-示例（简化投影）：
-```json
-{"id":"thm-ftc","kind":"theorem","title":"牛顿—莱布尼茨公式","number":"1.2.1","href":"pages/sec-integral.html#thm-ftc"}
+
+### 2.2 作品、Part、章、节结构
+
+```ts
+export type WorkIr = BookWorkIr | BlogWorkIr;
+
+export interface BookWorkIr {
+  kind: 'book';
+  id: string;
+  slug: string;
+  meta: WorkMeta;
+  intro_blocks: BlockIr[];             // books/<slug>/index.md 正文（可选）
+  has_parts: boolean;                  // true: 形态 A（有 Part）；false: 形态 B（无 Part）
+  parts: PartIr[];                     // 无 Part 时仍用单个隐式容器或直接空 parts + chapters，见下说明
+  chapters: ChapterIr[];               // 无 Part 时直接挂载于此；有 Part 时挂于各 PartIr.chapters
+  appendices: ChapterIr[];
+  bibliography: BibliographyEntry[];   // 已由 Hayagriva 按 CSL 格式化好的结构化文献条目
+}
+
+export interface PartIr {
+  id: string;
+  slug: string;
+  title: string;
+  number: string | null;               // 例如 "I", "II" 或 null
+  intro_blocks: BlockIr[];             // books/<slug>/<part>/index.md 正文（可选）
+  chapters: ChapterIr[];
+}
+
+export interface ChapterIr {
+  id: string;
+  slug: string;
+  title: string;
+  number: string | null;               // 例如 "1", "A"
+  source: string;                      // 项目相对 POSIX 路径，如 "books/analysis/calculus/limits.md"
+  source_kind: 'markdown' | 'notebook';
+  tags: string[];
+  summary: string | null;
+  word_count: number;                  // 编译期确定性中英混排字数
+  reading_minutes: number;             // 预计阅读分钟数
+  intro_blocks: BlockIr[];             // H1 之后、首个 H2 之前的导言块
+  sections: SectionIr[];               // 每个顶层 H2 开启一节
+  toc: TocItem[];                      // 章内目录（H2–H4 逻辑锚点）
+  bibliography: BibliographyEntry[];   // 当 scope = "chapter" 时填充
+}
+
+export interface SectionIr {
+  id: string;
+  title: string;
+  number: string | null;               // 例如 "1.1"
+  level: 2;
+  blocks: BlockIr[];
+}
+
+export interface BlogWorkIr {
+  kind: 'blog';
+  id: string;
+  slug: string;
+  meta: WorkMeta;
+  source: string;                      // "blogs/<slug>/index.md"
+  word_count: number;
+  reading_minutes: number;
+  toc: TocItem[];
+  blocks: BlockIr[];
+  bibliography: BibliographyEntry[];
+}
 ```
-不允许 ResolvedBook 带未解析引用发布；Check 可返回部分模型用于编辑诊断。IR snapshots 必须排序并不含绝对路径/时间。版本升级需 migration 或明确拒绝旧 schema；缓存可丢弃。
 
-## M7–M10 多作品出版
+### 2.3 块级与行内 IR（零 HTML、零样式逻辑）
 
-v2 清单复用每作品 BookIr，扁平章节和文章在内部通过保留 part-texel-body、part-texel-post、part-texel-appendices 适配。文章使用 sec-texel-post。ResolvedRefItem 在未收录时增加 availability = "preview_only"，href 为空；正常跳转省略 availability。集合根 ir.json 是 ProjectIr v2，works 按清单展示顺序保存 id、title、article、prefix，prefix 指向作品目录。集合根 search/graph 使用限定 ID，作品内 IR 保持本地 ID。
+```ts
+export interface BlockMeta {
+  key: string;                         // 本次构建唯一 NodeKey
+  id: string | null;                   // 显式作者 ID（可被引用/入图）
+  anchor: string;                      // 最终页面锚点 ID（有 id 用 id，否则 "auto-..."）
+  number: string | null;               // 编译器分配的编号，如 "1.2.1"
+  numbered: boolean;
+  title: InlineIr[] | null;
+  span: SourceSpan;
+  /**
+   * 透传给前端渲染层的纯展示/扩展元数据（Rust 不包含任何 CSS/HTML 逻辑）。
+   * 例如表格的 `{ style: "normal" }` 或图片的 `{ width: "80%", align: "center" }`。
+   */
+  attrs: Record<string, string | number | boolean>;
+  relations: RelationEdge[];
+}
 
-[使用示例](../manual/09-publication.md)
+export type BlockIr =
+  | { kind: 'paragraph'; inlines: InlineIr[] }
+  | { kind: 'heading'; meta: BlockMeta; level: 2 | 3 | 4 | 5 | 6; inlines: InlineIr[] }
+  | { kind: 'environment'; meta: BlockMeta; env: string; body: BlockIr[] }
+  | { kind: 'callout'; meta: BlockMeta; callout_kind: CalloutKind; fold: 'none' | 'open' | 'closed'; title: InlineIr[]; body: BlockIr[] }
+  | { kind: 'equation'; meta: BlockMeta; tex: string }
+  | { kind: 'table'; meta: BlockMeta; caption: InlineIr[]; alignments: ('none' | 'left' | 'center' | 'right')[]; header: TableCellIr[]; rows: TableCellIr[][] }
+  | { kind: 'figure'; meta: BlockMeta; asset_id: string; alt: string; caption: InlineIr[]; embed: VideoEmbedIr | null }
+  | { kind: 'figure_group'; meta: BlockMeta; caption: InlineIr[]; columns: string; areas: string[][] | null; gap_px: number | null; figures: FigureIr[] }
+  | { kind: 'code'; meta: BlockMeta; language: string | null; code: string; from_notebook: boolean }
+  | { kind: 'output'; meta: BlockMeta; outputs: SanitizedOutputIr[] }
+  | { kind: 'list'; ordered: boolean; start: number; items: ListItemIr[] }
+  | { kind: 'quote'; body: BlockIr[] }
+  | { kind: 'footnote'; id: string; body: BlockIr[] }
+  | { kind: 'bibliography_slot' }
+  | { kind: 'thematic_break' };
+```
 
-## M11　按章布局
+> **关于样式属性透传**：以表格为例，`::: table {style="normal"}` 或 Notebook `#| tbl-style: normal` 在 Rust 侧仅做合法值枚举校验，写入 `block.meta.attrs.style = "normal"`；未写时省略，由前端 `<TableBlock>` 按 `texel.config.ts` 中 `theme.table.style` 回退生效。
 
-整章 AST 按顶层 H2 划分为多个 SectionIr，允许它们共享同一个 source。H1、H2 提升为章和节的结构标题，不重复存入 blocks。SectionIr 增加可选 `heading_span`，源位置沿用整份 Markdown 的 UTF-8 字节偏移。没有对应 Markdown 标题时省略此字段。引入指令在建立章节树时消费，不进入正文 IR。引入的节保留自己的 source 和 heading_span。章导言如有内容，使用 `auto-intro-<章 ID>` 内部节承载，位置取 H1。导言不占正式节号，不单独进入目录、图谱节点和搜索结果，导言文本归属章。
+### 2.4 行内节点、引用与 CSL 文献（结构化而非 HTML 字符串）
 
-## M27　视频描述
+```ts
+export type InlineIr =
+  | { kind: 'text'; value: string }
+  | { kind: 'emphasis'; children: InlineIr[] }
+  | { kind: 'strong'; children: InlineIr[] }
+  | { kind: 'strikethrough'; children: InlineIr[] }
+  | { kind: 'code'; value: string }
+  | { kind: 'math'; tex: string; span: SourceSpan }
+  | { kind: 'soft_break' }
+  | { kind: 'hard_break' }
+  | { kind: 'link'; href: string; external: boolean; title: string | null; children: InlineIr[] }
+  | { kind: 'inline_image'; asset_id: string; alt: string }
+  | { kind: 'footnote_ref'; id: string; number: number }
+  | { kind: 'ref'; items: ResolvedRefItem[]; format: 'default' | 'number' | 'title'; custom_text: string | null }
+  | { kind: 'citation'; keys: string[]; rendered: StyledSpan[] };
 
-独立图的 `embed` 缺省时仍为图片，序列化普通图时省略该字段。视频的 `embed` 为 `{"type":"video","poster":null}` 或带封面资源 ID 的同型对象。`asset` 指向视频，`alt` 保存播放器标题。沿用 figure 符号、编号和链接。使用 Rust 构造 `BlockKind::Figure` 的调用方需补充 `embed` 字段。
+export interface ResolvedRefItem {
+  target_id: string;                   // 逻辑 ID（如 "algebra::thm-spectral"）
+  target_work: string;
+  target_page: string;                 // 逻辑页 ID（如 "ch-matrices" 或 "blog"），由前端解析为相对 URL
+  target_anchor: string;
+  target_kind: string;                 // "theorem" | "equation" | "figure" | "table" | "section" | ...
+  number: string | null;               // 例如 "1.1.1"（标签词 "定理"/"Theorem" 由前端 i18n 拼接！）
+  title: string | null;
+  availability: 'linked' | 'preview_only';
+}
 
-## M31　Callout 提示块
+export interface StyledSpan {
+  text: string;
+  italic?: boolean;
+  bold?: boolean;
+  small_caps?: boolean;
+  superscript?: boolean;
+  subscript?: boolean;
+  href?: string;                       // 经协议校验的安全链接
+}
+```
 
-`BlockKind::Callout { callout_kind: CalloutKind, title: Vec<Inline>, fold: CalloutFold, children: Vec<BlockIr> }` 统一承载引用块 `> [!type][+|-]` 与 `::: callout` 容器两种语法。`callout_kind` 序列化为规范小写名（`note`/`tip`/`info`/`important`/`warning`/`danger`/`question`/`abstract`/`success`/`example`/`quote`），`fold` 为 `none`/`open`/`closed`；`title` 为空时由渲染器按文档语言回退到默认标题。不可折叠输出 `<aside class="tx-callout tx-callout-<kind>">`，可折叠输出原生 `<details>` 与 `<summary>`。见 [ADR 0045](../adr/0045-callout.md)。
+> **关键设计**：`ResolvedRefItem` 仅传 `target_kind`、`number` 与 `title`，**不再由 Rust 拼出硬编码中文/英文的 `"定理 1.1.1"` 字符串**；由前端根据 `i18n` 语言包与 `format` 拼出本地化引用文本（如 `定理 1.1.1` / `Theorem 1.1.1` / `定理 1.1.1`），实现真正的全前端 i18n！
 
-## M33　表格样式配置
+### 2.5 Notebook 输出安全契约（`SanitizedOutputIr`）
 
-`BlockKind::Table` 新增可选字段 `style: Option<TableStyle>`（`TableStyle` 取 `"three-line"` 或 `"normal"`）。未在单表显式指定 `style`（或 Notebook `#| tbl-style`）时保持 `None` 并在 JSON 序列化中省略；渲染期按 `style.unwrap_or(config.table.style)` 生效，并在 `<table>` 输出 `class="tx-table tx-table-<style>"` 与 `data-table-style="<style>"`。见 [ADR 0048](../adr/0048-table-style.md)。
+- 纯文本/错误输出：`{ kind: 'text', text, stream: 'stdout' | 'stderr' | 'error' }`
+- 静态图像（PNG/JPEG/SVG）：均写入内容哈希资产并做 SVG 净化，输出 `{ kind: 'asset_image', asset_id, mime }`
+- 富文本 HTML（`text/html`）：在 Rust 编译期强制经白名单 HTML 净化器过滤（剥离 `<script>`、`<iframe>`、事件处理器与危险协议），标记 `{ kind: 'sanitized_html', html }`；前端仅在专用沙箱容器渲染，禁止直接执行脚本。
+
+---
+
+## 3. 结构化诊断契约（`diagnostics.json`）
+
+为了将 CLI 报错的 i18n 也收口到前端 / Node CLI，Rust 不再内置多语言翻译表，而是输出结构化诊断：
+
+```ts
+export interface EngineDiagnostic {
+  code: string;                        // 如 "E0105", "E0201", "W0601"
+  severity: 'error' | 'warning';
+  key: string;                         // 稳定语义键，如 "title_mismatch", "unknown_callout_kind"
+  params: Record<string, string>;      // 模板参数，如 { frontmatter_title: "...", heading_title: "..." }
+  fallback_message: string;            // 英文兜底说明（供无字典或调试场景使用）
+  primary: SourceLocation | null;      // 文件相对路径、字节区间、1-based 行列号
+  related: RelatedLocation[];          // 关联位置（每项含 key + params + location）
+}
+```
+
+前端 / Node CLI 根据 `i18n.defaultLocale`（或环境变量 `LC_ALL`/`LANG`）查找 `key` 对应模板并代入 `params` 展示，找不到时优雅回退至 `fallback_message`。

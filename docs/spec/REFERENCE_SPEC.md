@@ -1,27 +1,27 @@
-# References & bibliography
-全局 ID single namespace（所有结构、对象），文献 key 独立。ID ASCII lower-case regex ^[a-z][a-z0-9_-]*$；前缀推荐 thm-/def-/eq-/fig-/tbl-/part-/ch-/sec-（建议 `<前缀>-<主题>-<含义>`），不作类型推断依据；错前缀 W0203。auto- 保留。重复 E0202 同时报两个位置并附带基于所在节的改名建议 hint。ref target 可以前向或跨 Part，先收集后解析。URL 为目标页面相对当前页面的链接，IR 保存站点根相对路径，render 阶段计算 ../；不得把编号拼进 href。
-引用默认 “定理 1.2.1”“公式 (1.1)”“图 1.1(a)”“第 1 章”；无编号用类型+标题，若无标题用 ID。format=number 只返回数字（未编号 E0205），text 优先替换显示文本，两参数互斥；refs 按输入顺序显示，各自可点，中文顿号连接。引用自循环允许，显式 depends_on 循环才警告。允许点击、悬浮预览与反链，预览净化、不递归嵌套预览、不执行 notebook。
-```rust
-fn collect_symbols(book: &BookIr) -> (SymbolTable, Vec<Diagnostic>);
-fn resolve_refs(book: &BookIr, symbols: &SymbolTable) -> (Vec<ResolvedRef>, Vec<Diagnostic>);
-```
-E0201 不存在目标（最多 3 个编辑距离候选）；E0202 重复；E0204 of 指向非定理类；E0205 无编号；E0206 无效 ID；W0203 前缀不匹配。数学 TeX ref/label 不是第二套引用机制。
-## 文献
-bib sources 按配置顺序读取，主支持 BibTeX，CSL-JSON 在格式验证后加入，BibLaTeX 扩展字段后续。key 区分大小写；重复 key E0402，缺失 E0401。引用组 [@key, pp. 8-10; @key2]；locator 支持 p./pp./ch.，传给 CSL adapter，不拼接数字文本。引用按正文遍历顺序送 processor，重复 ID 返回同一文献实体；numeric/author-date 完全由 CSL 决定。CSL 文件本地读取，locale 同配置；建议 GB/T 7714 numeric、APA、IEEE 样例，版权和许可随包验证。
-全书 scope：所有引用一次处理，默认 references.html；chapter scope：独立处理每章引用、默认 chapters/ch-x-references.html。显式 bibliography 块每 scope 最多一个，未引用条目默认不输出。书目锚点 bib-<safe key hash>，避免对象 ID 冲突。点击 citation 链到书目；图谱独立 bib:key 节点。禁联网获取 DOI；DOI/URL 仅外部链接。
-测试：跨文件前向、重排、重复 key、同名 symbol/bib、混合 locator、chapter 独立计数、中文作者、HTML escape、反向链接。
+# 引用与参考文献规范（Texel v2）
 
-## M7–M10 多作品出版
+> 权威依据：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md) · [IR 契约](IR_SPEC.md)
 
-同一作品内 ID 唯一，跨作品使用 @ref(work::id)。限定 ID 不存在仍为 E0201。存在但未发布时保留目标编号和净化摘要、公式、出处与必要资源，说明不可跳转原因。使用可聚焦的无 href 元素，独立于搜索数据传递预览。
+## 1. 符号命名空间与对象引用
 
-[使用示例](../manual/09-publication.md)
+- 同一作品内全部结构与语义对象共享单一 ID 命名空间；跨作品引用采用限定名 `<work-id>::<object-id>`（文献 `bib` key 独立命名空间）。
+- ID 规则：ASCII 小写 `^[a-z][a-z0-9_-]*$`；推荐语义前缀 `thm-`/`def-`/`eq-`/`fig-`/`tbl-`/`part-`/`ch-`/`sec-`（不作为类型推断依据，前缀不匹配报 `W0203`）；`auto-` 为系统保留前缀。
+- 支持前向引用与跨章/跨作品引用：Rust 引擎先收集全部符号再统一解析。
+- 诊断码：`E0201` 目标不存在（附最多 3 个近似 ID 候选）、`E0202` ID 重复（同时指向两处位置与改名建议）、`E0204` `proof of` 指向非定理类、`E0205` 对未编号对象使用 `format="number"`、`E0206` 非法 ID。数学 TeX 原生 `\ref`/`\label` 禁止充当引用机制。
 
-跨作品反链与单书反链共用源位置匹配。已发布的来源按引用所在段落生成富文本，图片相对接收页面定位，搜索摘要使用已解析的引用标签。未收录的来源不生成反链。跳转提示结束后清除临时标记，不移除 URL 锚点。
+### 前后端分工（零 HTML、全前端 i18n）
+- **Rust 编译引擎**：在 `site-ir.json` 的 `InlineIr::Ref` 中仅输出逻辑目标（`target_id`、`target_work`、`target_page`、`target_anchor`、`target_kind`、`number`、`title`、`availability`），**不拼装 `.html` 路径，也不硬编码中文/英文展示词**。
+- **React SSG 前端**：
+  - 将逻辑目标映射为相对 URL（并自动处理跨页与页内 `#anchor`）；
+  - 按前端 i18n 字典格式化展示标签（如中文 `定理 1.2.1`、`公式 (1.1)`、`图 1.1(a)`、`第 1 章`，英文 `Theorem 1.2.1` 等）；
+  - `format="number"` 仅渲染纯数字；`text="..."` 优先覆盖显示文本（两者互斥）；`@refs(...)` 按输入顺序逐项可点击并以当前语言分隔符连接；
+  - 悬停预览与反向链接直接消费 `site-ir.json` 中的结构化 `previews` 与 `backlinks`，禁止递归嵌套预览，禁止执行 Notebook。
 
-## M11　按章布局
+## 2. 文献引用与 CSL（Hayagriva）
 
-正文目标统一指向 `chapters/<章 ID>.html`。节链接附加 `#<节 ID>`，正文对象附加自身锚点。章内引用可直接使用片段，跨章引用、反链、搜索、图谱和行内书目使用同一目标路径。跨作品引用保留作品前缀及选择发布规则。旧节路径不生成重定向。
-# M29 内置语言数据
-
-内置 CSL 语言数据解码失败时返回 E0002 并阻止发布。禁止使用不完整的语言集合继续生成引用。见 [ADR 0043](../adr/0043-csl-locales.md)。
+- BibTeX 源按 `texel.config.ts` 或作品 Frontmatter `bibliography` 声明顺序读取（项目根内相对路径，禁止联网拉取 DOI）。
+- 文献 key 区分大小写；重复 key 报 `E0402`，引用缺失 key 报 `E0401`。
+- 引用组语法：`[@key, pp. 8-10; @key2]`；locator（`p.`/`pp.`/`ch.` 等）直接交由 Hayagriva CSL 处理器排版，不手动拼接。
+- 风格与地区：内置支持 `gb-t-7714-2015-numeric`、`apa`、`ieee` 及项目内自定义 `.csl` 文件；`bibliography.locale` 传入 Hayagriva。内置 CSL 语言数据解码失败报 `E0002` 并阻断发布（见 [ADR 0043](../adr/0043-csl-locales.md)）。
+- 作用域：`scope = "book"` 全书统一汇总参考文献；`scope = "chapter"` 每章独立汇总。同一 scope 最多一个显式 `::: bibliography` 块；未引用条目默认不输出。
+- **结构化输出**：Rust 将 CSL 排版结果序列化为 `StyledSpan[]`（含斜体/粗体/上下标/安全链接）写入 `site-ir.json`，绝不向前端透出原始未转义 HTML 字符串；文献在图谱中以独立节点 `bib:<key>` 表示。

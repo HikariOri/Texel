@@ -1,40 +1,34 @@
-# 技术选型与可行性
-## 决策
-Rust stable + Cargo workspace；serde/toml；标准库优先实现 `watch`/`serve`/增量缓存与 CLI；Python nbformat/nbclient/jupyter_client；静态站点使用 KaTeX、MathJax 与第一方 Canvas 图谱脚本。pnpm 锁定本地预排版和浏览器验收依赖。优先使用标准库，不为每一功能添加依赖。
-| 模块 | 选择 | 替代与风险 |
-|---|---|---|
-| Markdown | pulldown-cmark 0.13 系列候选 | offset event 易保留位置；comrak AST 亦可，扩展块须自研；markdown-rs 备选 |
-| 参考文献 | Hayagriva | CSL processor；先确认 BibTeX 导入、页码 locator、中文 GB/T 格式，必要时 citeproc 独立进程 |
-| 数学 | 浏览器 KaTeX/MathJax 适配器 | 动态模式浏览器加载 CDN 资源，静态模式通过 Node 预编译。离线公式使用静态 MathJax |
-| 图谱 | 第一方 Canvas 2D | 客户端有限轮力导向布局，局部图默认上限 300；见 ADR 0042 |
-| 搜索 | 初期 JSON 索引+前端过滤 | 大规模再用 Tantivy，中文分词需评估 |
-| PDF | 延后 Chromium print | Typst backend 会涉及独立布局语义映射，非直接转换 |
-## 文档级验证（2026-12-10）
-以下为官方接口证据，不是实际集成测试。版本号在 M0 spike 后锁定，禁止声称已运行。
-- https://docs.rs/pulldown-cmark/latest/pulldown_cmark/struct.OffsetIter.html ：event 与源范围配对；测试嵌套、数学、UTF-8 下 offset 精度。
-- https://docs.rs/comrak/latest/comrak/fn.parse_document.html ：支持树解析，备选。
-- https://nbclient.readthedocs.io/en/latest/client.html ：Notebook 执行、kernel_name、每 cell timeout；不能代替进程级超时和隔离。
-- https://docs.rs/hayagriva/latest/hayagriva/ ：CSL 格式化及数据库模型；具体格式兼容待测。
-- https://katex.org/docs/api ：render/renderToString；https://katex.org/docs/options.html ：trust、strict；https://katex.org/docs/security ：限制宏扩展。
-- https://docs.mathjax.org/en/stable/web/typeset.html ：异步 typesetPromise；动态预览要等待排版，字体须本地化。
-## M0 门禁（需要执行的实验）
-M0 实验记录见 `docs/milestones/m0/REPORT.md`，选型以 ADR 中的实际结果为准。Hayagriva 原始传递依赖存在 XML 安全公告；使用前必须完成 ADR 0005 所述补丁验证，不能直接采纳原始锁文件。
-| Spike | 成功阈值 | 失败处理 |
-|---|---|---|
-| parser | 20 个 fixture，UTF-8、嵌套 div、代码遮蔽、表格 math 无错位 | 试 comrak；仍失败则修明确语法 |
-| nbclient | 2 cells 共享变量、PNG、Markdown MIME、超时可终止进程 | 修 worker；不执行替代模式继续可用 |
-| CSL | 中文 numeric 与英文 author-date golden、重复引用、locator | 切 citeproc；记录 ADR |
-| render | 两种 renderer 在断网下运行，20 个公式、同锚点编号 | 限制兼容子集，报告 unsupported |
-| graph | 1000 nodes/3000 edges 局部过滤与点击可用 | 虚拟化/局部查询 |
-M0 输出 ADR、锁文件和测试日志。不要硬编码未经验证的最新版本；CI 固定 toolchain 与依赖，审查许可证及安全公告。
+# 技术选型（Texel v2）
 
-## M0 实测选型（2026-12-10）
-pulldown-cmark 0.13.6；Hayagriva 0.10.1 + 本地 citationberg 0.7.0 补丁（quick-xml 0.42.0）；KaTeX 0.19.1；MathJax 4.1.3 + 同版 newcm 本地字体；nbclient 0.11.0 / nbformat 5.11.1 / ipykernel 7.4.0 / jupyter_client 8.10.0。精确传递依赖见锁文件。相关验证记录见 `docs/milestones/m0/REPORT.md`。
+> 权威决策：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md)
 
-## M7–M10 多作品出版
+## 1. 总体技术栈
 
-清单编辑使用 toml_edit 0.25.21（MIT OR Apache-2.0）。静态与动态 MathJax 新增 @mathjax/mathjax-newcm-font 4.1.3（Apache-2.0），沿用已有 pnpm 锁及 CDN 边界。
+Texel v2 采用 **Rust 纯编译引擎 + pnpm / Node.js / TypeScript / React 19 SSG 前端工程** 的双栈组合，各取所长：
+- **Rust**：承担 CPU 密集且要求强类型/零 panic 的解析、语义校验、编号、引用图谱、CSL 文献与安全净化；
+- **Node.js + `pnpm` 生态**：承担配置加载、SSG 渲染、现代 UI/交互组件、公式与代码高亮生态、Vite HMR 开发体验与 npm 多平台分发。
 
-[使用示例](../manual/09-publication.md)
+| 层级 / 模块 | 技术选型 | 说明与理由 |
+| --- | --- | --- |
+| **包管理与 Monorepo** | `pnpm`（v10+ Workspace） | 锁定依赖、磁盘高效、原生支持多平台 `optionalDependencies` 发布 |
+| **Rust 编译引擎** | Rust stable（`core` / `parser` / `compiler` / `engine`） | 零 HTML、零 GUI；强类型 `Result` + UTF-8 字节 span；只输出确定性 JSON IR 与净化资产 |
+| **Markdown 解析** | `pulldown-cmark` 0.13 + 自研保护区/自定义块扫描器 | 精准保留原始字节偏移，避免正则误伤代码块/数学/转义（ADR 0002） |
+| **YAML Frontmatter** | `serde_yaml` / `yaml-rust2`（Rust 侧强类型解析） | 保留 Frontmatter 行号与偏移，支持精准标题冲突定位（`E0105`） |
+| **参考文献（CSL）** | `hayagriva` 0.10 + 本地 `citationberg` 安全补丁（ADR 0005） | 编译期离线格式化 GB/T 7714 / APA / IEEE，向 IR 输出结构化 `StyledSpan[]` |
+| **Notebook 执行** | 外部 Python Worker（`nbformat` / `nbclient` / `jupyter_client`） | 显式 `trust` + `--execute` 才启动；超时强杀 + MIME HTML/SVG 强制净化 |
+| **Node CLI & 配置加载** | Node.js（ESM / TypeScript）+ `jiti`（或 Vite 配置加载器） | 原生执行 `texel.config.ts` / `.js`，类型安全且支持用户扩展 |
+| **SSG & 交互前端** | React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + `@tailwindcss/typography` | 构建期预渲染静态 HTML（SSG）+ 客户端按需交互岛水合 + `texel dev` HMR |
+| **前端交互组件库** | `@radix-ui/react-dialog`、`fuse.js`、`@floating-ui/dom`、`lucide-react`、`clsx` | 无障碍命令面板搜索、加权模糊匹配、防溢出悬浮预览、统一线性图标 |
+| **数学公式渲染** | `katex` 与 `mathjax`（均通过 `pnpm` 本地依赖引入） | 支持 `static`（构建期预编译 + 内容哈希缓存，零外网零 JS）与 `dynamic`（本地打包运行时，告别强制 CDN） |
+| **代码语法高亮** | `shiki`（构建期静态高亮） | 基于 TextMate 语法，支持全语言与亮/暗双主题 CSS 变量，零客户端高亮脚本 |
+| **知识图谱可视化** | 前端 React `<KnowledgeGraph />` + 第一方 Canvas 2D（Barnes-Hut 四叉树） | 消费 Rust `graph.json`，后续可无缝扩展/替换前端布局与渲染器 |
+| **前端 i18n** | 前端轻量强类型字典（内置 `zh-CN` / `en` / `ja`，支持用户配置覆盖与新增语言） | 统一管理站点 UI、数学排版标签与 Rust 结构化诊断翻译 |
+| **跨平台分发** | npm 主包 `texel` + `optionalDependencies` 平台子包 `@texel/engine-<os>-<arch>` | GitHub Actions 矩阵编译 5 平台 Rust 二进制并随主包同步发布 |
+| **自动化验收** | `cargo test` + `vitest` / Node 集成测试 + `pytest`（真实 Python 内核）+ Playwright E2E | Windows / Linux / macOS CI 矩阵验证确定性、无障碍与安全边界 |
 
-M28 已移除 Cytoscape.js；图谱脚本沿用第一方 MIT 许可，没有新增 Node 依赖。历史 spike 记录保留原结果。
+## 2. 历史 M0 实测基线（保留参考）
+
+v1 M0 阶段已完成并通过实测的 Rust 侧核心依赖选型在 v2 中继续沿用：
+- `pulldown-cmark` 0.13.6、`hayagriva` 0.10.1 + 本地 `citationberg` 0.7.0 补丁（`quick-xml` 0.42.0）
+- `nbclient` 0.11.0 / `nbformat` 5.11.1 / `ipykernel` 7.4.0 / `jupyter_client` 8.10.0
+- 验证证据见 `docs/milestones/m0/REPORT.md` 与 `docs/milestones/m29/REPORT.md`。

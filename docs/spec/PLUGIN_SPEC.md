@@ -1,12 +1,55 @@
-# Extension strategy
-v1 声明式环境注册即必需扩展；编译器内置策略接口可替换但不承诺稳定 Rust ABI。第三方可执行插件后续。
-```toml
-[environments.identity]
-title = "恒等式"
-numbered = true
-counter = "theorem"
-style = "identity"
+# 扩展与声明式自定义规范（Texel v2）
+
+> 权威依据：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md) · [配置规范](CONFIG_SPEC.md)
+
+## 1. 声明式自定义环境（语义与样式分离）
+
+在 Texel v2 中，自定义环境的**语义定义**（是否编号、归属计数器、类型化自定义属性）与**展示配置**（多语言标题、前端配色/图标/组件样式）在 `texel.config.ts` 中清晰分离：
+
+```ts
+import { defineConfig } from 'texel';
+
+export default defineConfig({
+  // 1. 语义声明（传给 Rust 编译引擎做解析、校验、编号与入图）
+  environments: {
+    identity: {
+      numbered: true,
+      counter: 'theorem',
+      attributes: {
+        domain: { type: 'string', required: false },
+      },
+    },
+  },
+  // 2. 前端 i18n 标签（由前端渲染，不进 Rust）
+  i18n: {
+    defaultLocale: 'zh-CN',
+    locales: {
+      'zh-CN': { env: { identity: '恒等式' } },
+      en: { env: { identity: 'Identity' } },
+    },
+  },
+  // 3. 前端视觉样式（由前端主题/CSS 变量控制，不进 Rust）
+  theme: {
+    tokens: {
+      // 可自定义环境强调色或覆盖主题样式
+    },
+  },
+});
 ```
-title 本地化显示，style 为安全 CSS class token；counter 必须存在，若环境既在 members 又在自身 counter 声明，两者一致；自定义属性通过 [environments.identity.attributes.name] type="string" 等定义（类型 string/bool/int，required 可选）；不能注入 HTML、JS 或任意 pass。未知环境错误。
-内置 traits: SourceProvider::prepare(SourceRequest)->Prepared; SyntaxExtension::parse(TokenCursor)->AstNode; EnvironmentProvider::schema()->EnvironmentSpec; ExecutionProvider::execute(ExecRequest)->ExecResponse; OutputBackend::emit(ResolvedBook,staging)->Manifest; MathRenderer 见 COMPILER；GraphProvider::relations(BookIr)->Vec<Relation>。所有输出经 schema/路径/ID 验证；扩展不得绕过符号收集。注册名称冲突报错；执行顺序配置显式且稳定；pass 按 phase 约束 read/write，禁止编号后添加可编号对象。
-未来插件 manifest {name,version,api_version,capabilities,entrypoint}; WASM 或独立进程，默认无文件/网络/执行权限；能力由用户授权；超时与资源限制，失败隔离。版本不兼容则拒绝加载。运行时插件、第三方 GUI、远程 registry 均非 v1。测试自定义环境无需改 Rust、未知属性、重复注册、无效 counter。
+
+### 校验约束
+- 自定义环境名与属性名限 ASCII 标识符；属性类型支持 `string` / `boolean` / `number`（可选 `required`）；未知环境或非法属性报 `E0103`。
+- 若指定了 `counter`，该计数器必须已注册；扩展声明不得注入任意 HTML/JS 到 Rust 引擎。
+- 编译器将通过校验的自定义属性原样写入 `BlockIr::Environment.meta.attrs`，供前端 React 组件渲染。
+
+## 2. 主题与前端组件扩展（Node / React 层）
+
+因为所有页面渲染都在 Node.js + React 19 SSG 层完成，未来扩展（M41+）可直接利用标准 TypeScript / React 生态：
+- **Token 覆盖**：在 `texel.config.ts` 的 `theme.tokens` 覆写三层 CSS 变量；
+- **组件覆写**：支持通过配置提供自定义 React 块渲染组件（如自定义 `<TableBlock>`、`<CalloutBlock>`、`<KnowledgeGraph>`）；
+- **独立主题包**：遵循同一 `SiteIr` v3 契约发布 `@texel/theme-*` npm 包。
+
+## 3. 安全边界
+
+- 所有扩展配置与属性均经严格 schema 与路径/URL 协议校验，不得绕过 Rust 符号收集、引用校验或安全净化；
+- 未来若引入外部编译器插件（WASM 或受限子进程），默认零文件/网络权限，版本不兼容即拒绝加载。

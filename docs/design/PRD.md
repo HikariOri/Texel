@@ -1,33 +1,39 @@
-# PRD
-## 目标
-本地优先的数学知识库与独立科学文档编译器；用户直接持有 Markdown、ipynb、BibTeX 和资源文件。CLI 与离线静态 HTML 阅读产物为交付形态。非目标：桌面 GUI 应用、形式化证明验证器、云同步、多人编辑、任意 LaTeX 文档兼容。
-## 需求与追踪
-| ID | 必需功能 | 验收阶段 | 权威规范 |
-|---|---|---|---|
-| R01 | CommonMark/GFM 与可扩展数学语义 | M1 | LANGUAGE_SPEC |
-| R02 | 执行 ipynb、MIME 输出、代码显示开关 | M4 | NOTEBOOK_SPEC |
-| R03 | Part/Chapter/Section、全局及 Part TOC | M2 | CONFIG_SPEC |
-| R04 | 定义定理证明引理等 | M1 | LANGUAGE_SPEC |
-| R05 | 跨文件公式图表环境引用 | M2 | REFERENCE_SPEC |
-| R06 | BibTeX、CSL 引用 | M3 | REFERENCE_SPEC |
-| R07 | 全部结构及语义对象编号 | M2 | NUMBERING_SPEC |
-| R08 | 默认三线表 | M3 | LANGUAGE_SPEC |
-| R09 | 对象级图谱与反链 | M5 | GRAPH_SPEC |
-| R10 | KaTeX/MathJax 可选 | M3 | TECH_STACK |
-| R11 | 独立 CLI、稳定 IR、增量构建、watch/serve 与诊断 | M1–M6 | COMPILER_SPEC |
-| R12 | 多图、子图引用、自定义布局 | M3 | LANGUAGE_SPEC |
-## 工作流
-创建项目→在用户偏好的编辑器或 Jupyter 中编写 Markdown/ipynb→使用 CLI 编译（或 `watch`/`serve` 增量预览）→修复诊断→在浏览器阅读、悬停引用、检索和探索图谱。移动文件只更新书籍配置，不修改对象 ID；重排章节自动更新引用显示。外部笔记默认不执行。
-## 质量要求
-Windows 11 与 Linux CLI 双平台验证；静态 MathJax 支持离线阅读公式。动态模式及静态 KaTeX 允许访问锁定版本的数学 CDN。UTF-8 中文可用；所有源文件只读构建；错误包含文件/单元/位置；构建输出可复现（Notebook 非确定性除外，锁定执行缓存）；键盘可操作及图谱替代列表。性能目标见 TESTING。
-## 优先级
-M1–M3 文档出版 MVP；M4–M5 满足全部语义与离线阅读功能；M6 完成增量构建与 `watch`/`serve`；M7+ LSP、PDF、第三方 WASM、跨语言内核、全文搜索优化等。无商业账户或云服务依赖。
+# PRD（Texel v2）
 
-## 主题（ADR 0013）
-输出 HTML 同时支持 light 与 dark：默认跟随 prefers-color-scheme，导航栏提供切换按钮，选择存入 localStorage（键 texel-theme）；无脚本时回退到媒体查询。公式、代码、图谱均随主题变化。
+> 权威决策：[ADR 0050](../adr/0050-v2-rust-engine-and-node-ssg.md)
 
-## M7–M10 多作品出版
+## 1. 产品目标与定位
 
-R13 多作品与独立书稿、文章根。R14 按清单选择发布并保留限定引用预览。R15 学术排版及 NewCM。验收覆盖作者创建、读者导航、错误诊断与未收录正文隔离。
+Texel 是一个**本地优先的学术笔记、电子书与个人博客静态站点编译器**：
+- **核心价值**：用户直接以纯文本 Markdown（含 YAML Frontmatter）、Jupyter Notebook（`.ipynb`）与 BibTeX 持有全部知识资产，获得学术级自动编号、跨文件/跨作品交叉引用、CSL 参考文献、交互式知识图谱与现代极简静态网站。
+- **交付形态**：通过 npm / pnpm 安装的纯 CLI 工具链（`texel` npm 主包 + 跨平台内置 Rust 编译引擎二进制），输出完全静态的 SSG HTML 站点与本地 HMR 开发预览服务。
+- **明确非目标**：桌面 GUI 客户端、形式化证明验证器、云端托管与多人实时协作、任意 LaTeX 文档完整兼容。
 
-[使用示例](../manual/09-publication.md)
+## 2. 核心功能需求与规范追踪
+
+| ID | 需求 | 权威规范 |
+| --- | --- | --- |
+| R01 | CommonMark/GFM 与可扩展数学语义环境（定理/定义/证明等 18 种内置 + 声明式自定义）及 Callout | [LANGUAGE_SPEC](../spec/LANGUAGE_SPEC.md) |
+| R02 | Jupyter Notebook（`.ipynb`）单章适配、可选受信任执行、MIME 净化与代码/输出开关 | [NOTEBOOK_SPEC](../spec/NOTEBOOK_SPEC.md) |
+| R03 | Markdown + YAML Frontmatter 组织博客（`blogs/<slug>/index.md`）、有/无 Part 书籍（`books/<slug>/`）与关于页；单文件原子章，统一 `#` 为章、`##` 为节 | [CONFIG_SPEC](../spec/CONFIG_SPEC.md) |
+| R04 | 跨文件、跨作品公式/图表/环境/章节自动编号与前向交叉引用 | [NUMBERING_SPEC](../spec/NUMBERING_SPEC.md) · [REFERENCE_SPEC](../spec/REFERENCE_SPEC.md) |
+| R05 | BibTeX 与 CSL 参考文献（GB/T 7714 / APA / IEEE 及自定义 `.csl`） | [REFERENCE_SPEC](../spec/REFERENCE_SPEC.md) |
+| R06 | 表格默认三线表与普通表格双样式（前端全局配置 + 单表元数据覆写） | [CONFIG_SPEC](../spec/CONFIG_SPEC.md) · [LANGUAGE_SPEC](../spec/LANGUAGE_SPEC.md) |
+| R07 | 单图、多图图组（子图引用、网格布局）与本地视频嵌入 | [LANGUAGE_SPEC](../spec/LANGUAGE_SPEC.md) |
+| R08 | 对象级知识图谱数据（Rust 输出 `graph.json`）与前端交互式力导向视图、反链、悬停预览、模糊搜索 | [GRAPH_SPEC](../spec/GRAPH_SPEC.md) |
+| R09 | 全前端样式配置（`texel.config.ts`）、明暗主题、字体切换、全前端 i18n（界面、排版标签与结构化诊断） | [CONFIG_SPEC](../spec/CONFIG_SPEC.md) · [IR_SPEC](../spec/IR_SPEC.md) |
+| R10 | KaTeX / MathJax 双公式引擎（通过 `pnpm` 本地引入，支持静态 SSG 预编译与本地动态打包，无强制 CDN 依赖） | [TECH_STACK](TECH_STACK.md) · [COMPILER_SPEC](../spec/COMPILER_SPEC.md) |
+| R11 | Rust 纯数据引擎（零 HTML）+ React 19 SSG 构建、`texel dev` HMR、增量缓存、自动排版 `texel format` 与 npm 多平台分发 | [COMPILER_SPEC](../spec/COMPILER_SPEC.md) · [ARCHITECTURE](ARCHITECTURE.md) |
+
+## 3. 核心作者工作流（全量 npm / pnpm 命令）
+
+1. 初始化项目：`pnpm create texel my-site`（或 `npm create texel my-site`），生成自带 `package.json` 脚本与 `texel.config.ts` 的项目。
+2. 创建与编写内容：通过 `pnpm texel new book <slug>`、`pnpm texel new part <book>/<part>`、`pnpm texel new chapter ...`、`pnpm texel new blog <slug>`（或手工）创建书籍与文章，在任意编辑器或 Jupyter 中写作（YAML Frontmatter 声明目录顺序与元信息，正文 `#` 为章、`##` 为节），并在 `texel.config.ts` 中调整主题、配色、表格样式与语言。
+3. 实时预览：运行 `pnpm dev`（即 `texel dev`），修改 Markdown 或样式配置后增量重编并热更新浏览器；报错给出精确文件、行列与本地化修复建议。
+4. 发布：运行 `pnpm build`（即 `texel build`）产出纯静态 SSG 站点（`dist/`），可直接部署至任意静态托管平台或本地离线打开。
+
+## 4. 质量与安全要求
+
+- **跨平台**：支持 Windows（x64）、macOS（arm64 / x64）、Linux（x64 / arm64）；UTF-8 中文/英文/日文完整支持。
+- **零破坏与安全**：所有源文件只读（除显式 `texel format --write`）；拒绝路径越界与符号链接；Notebook 默认不执行且强制净化输出；构建失败保留旧产物。
+- **确定性与无障碍**：同输入下 JSON IR 与静态构建输出字节级确定；完整键盘导航、无障碍对话框与图谱键盘列表。
