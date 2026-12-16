@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M34
+
+新建独立前端工程 `web/`（`pnpm 10` 管理，引入最新 Vite 8 + React 19.3 + TypeScript 7 + Tailwind CSS 4.3 + `@tailwindcss/typography` + `@radix-ui/react-dialog` + `fuse.js` + `@floating-ui/dom` + `lucide-react` + `katex`），编译为确定性 IIFE/CSS 产物嵌入 Rust 单二进制，并推倒重构全站 UI/UX（极简现代单栏 + 书籍阅读风格）：采用三层 Zinc + Cobalt Token（浅色纯白 `#ffffff` + `#2563eb`；深色深中性炭 `#0c0c0e` + `#60a5fa`）；站点全页（含书籍与图谱）共享唯一 `76rem` 极简顶栏与持久化导航（移动端单行 56px + 折叠抽屉）；彻底移除博客双栏卡片，首页/书架/博客列表/博客文章/归档/标签/关于全部统一为 `45rem` 居中纯净单栏（文章内置可折叠目录）；仅书籍正文保留可折叠/调宽章节目录树与宽屏右侧吸顶目录；搜索命令面板、悬停预览卡、灯箱与回顶进度胶囊全面升级为 React 19 交互岛组件；图谱默认聚焦连通节点并优化 Canvas 标签可读性。详情见 [M34 报告](docs/milestones/m34/REPORT.md)。
+
 ## Unreleased · M33
 
 新增表格样式配置：支持在根清单 `texel.toml`（及 v2 的 `book.toml` `[table]`、`blog.toml` `[articles.table]`）通过 `[table] style = "three-line" | "normal"` 统一选择学术三线表（默认）或带完整边框与表头底色的普通表格；同时支持通过 `::: table {style="normal"}` / `style="three-line"`（以及 Notebook 单元格 `#| tbl-style:`）单独覆写某个表格，自动适配浅色/深色主题与增量构建缓存。详情见 [M33 报告](docs/milestones/m33/REPORT.md)。

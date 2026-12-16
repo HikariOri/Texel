@@ -194,12 +194,12 @@ test('M32a homepage shell: flat academic-blue light, NexT charcoal dark, and per
   await expect(page.locator('.tx-topbar')).toHaveCSS('position', 'sticky');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tx-accent').trim());
-  expect(accent.toLowerCase()).toBe('#1d4ed8');
+  expect(accent.toLowerCase()).toBe('#2563eb');
 
-  // Switch to dark mode -> pure deep charcoal (#16171a = rgb(22, 23, 26))
+  // Switch to dark mode -> deep zinc (#0c0c0e = rgb(12, 12, 14))
   await page.locator('.tx-theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 23, 26)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(12, 12, 14)');
 
   // Toggle font Sans -> Serif and verify persistence across reload
   await expect(page.locator('html')).toHaveAttribute('data-font', 'sans');
@@ -218,27 +218,22 @@ test('M32a homepage shell: flat academic-blue light, NexT charcoal dark, and per
   expect(external).toEqual([]);
 });
 
-test('M32a blog post shell: NexT two-column cards, TOC/Overview tabs, and back-to-top percentage', async ({ page }) => {
+test('M32a/M34 blog post shell: unified single-column layout, collapsible inline outline, and React back-to-top percentage', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${base}/articles/first/index.html`);
 
   await expect(page.locator('body')).toHaveClass(/tx-shell-post/);
   await expect(page.locator('.tx-post-card')).toBeVisible();
-  await expect(page.locator('.tx-post-sidebar')).toBeVisible();
-  await expect(page.locator('.tx-outline')).toBeVisible();
+  await expect(page.locator('.tx-post-sidebar')).toHaveCount(0);
 
-  // Switch between TOC and Overview tabs
-  const overviewTab = page.locator('.tx-sidebar-tab[data-tab="overview"]');
-  const tocTab = page.locator('.tx-sidebar-tab[data-tab="toc"]');
-  await overviewTab.click();
-  await expect(page.locator('.tx-sidebar-overview')).toBeVisible();
-  await expect(page.locator('.tx-sidebar-overview .tx-profile-name')).toHaveText('林知');
-  await expect(page.locator('.tx-outline')).toBeHidden();
-  await tocTab.click();
-  await expect(page.locator('.tx-outline')).toBeVisible();
+  // Collapsible inline TOC expands cleanly to show page outline
+  const toc = page.locator('details.tx-article-toc');
+  await expect(toc).toBeVisible();
+  await toc.locator('summary').click();
+  await expect(toc.locator('.tx-outline')).toBeVisible();
 
-  // Scroll down -> back-to-top button shows percentage and scrolls back to top
+  // Scroll down -> React back-to-top button shows percentage and scrolls back to top
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const btt = page.locator('.tx-back-to-top');
   await expect(btt).toBeVisible();

@@ -123,4 +123,8 @@ M26 原定自定义样式规范暂缓，后续调整为先落地首选主题（1
 
 - [x] 新增项目/作品级 `[table]` 配置（`style = "three-line" | "normal"`，默认 `three-line` 保持兼容，v2 支持 `book.toml` 与 `blog.toml` 作品级覆写）与单表覆写（`::: table {style="normal"|"three-line"}` 及 Notebook `#| tbl-style:`）；补充浅/深色自适应的普通表格边框与表头底色样式、增量渲染缓存失效、三语诊断与规范/手册/示例更新。见 [ADR 0048](../adr/0048-table-style.md)、[任务清单](../milestones/m33/TASKS.md)与[验收记录](../milestones/m33/REPORT.md)。
 
+## M34　独立 `web/` 前端工程（pnpm + Vite 8 + React 19 + Tailwind 4）与全站极简单栏统一重构
+
+- [x] 保留 Rust 编译器核心并新建独立前端工程 `web/`（`pnpm 10` + Vite 8 + React 19.3 + TypeScript 7 + Tailwind CSS 4.3 + `@tailwindcss/typography` + `@radix-ui/react-dialog` + `fuse.js` + `@floating-ui/dom` + `lucide-react` + `katex`），确定性编译为 IIFE/CSS 嵌入 Rust 单二进制；推倒重构全站 UI（Anthony Fu / Astro Paper / Fumadocs 极简风格）：全站所有页面统一 `76rem` 极简顶栏与三层 Zinc + Cobalt Token，彻底取消博客双栏并将首页/书架/博客/文章/归档/标签/关于全部统一为 `45rem` 居中纯净单栏，仅书籍正文保留可折叠章节目录树与宽屏右侧本页目录。见 [ADR 0049](../adr/0049-editorial-design-system.md)、[任务清单](../milestones/m34/TASKS.md)与[验收记录](../milestones/m34/REPORT.md)。
+
 下一步可推进待办 **06（基于新默认主题提炼自定义样式规范）→ 09（重做/扩展更多主题）**，或按需选择 **26（参考 mdBook 架构与实践）**、**04b（丰富图谱节点内容）**、**29（参考 Juggl 重构图谱评估）**、**25（CLI 命令重构）**与 **07（确定项目 Logo）**。

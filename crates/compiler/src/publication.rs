@@ -1195,7 +1195,7 @@ pub(super) fn run(
                 w.meta.appearance.favicon = Some(icon.clone());
                 p.asset_store.files.insert(icon.clone(), bytes.clone());
             }
-            if w.meta.about
+            if (w.meta.about || w.meta.article || !w.meta.prefix.is_empty())
                 && let Some(logo) = &home.appearance.logo
                 && let Some(bytes) = home_assets.files.get(logo)
             {

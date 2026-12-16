@@ -384,7 +384,7 @@ test('Default flagship theme switches between academic light and charcoal dark m
     await page.click('.tx-theme-toggle');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(darkBg).toBe('rgb(22, 23, 26)');
+    expect(darkBg).toBe('rgb(12, 12, 14)');
   } finally {
     if (srv) await srv.close();
     await fs.rm(tmp, { recursive: true, force: true });

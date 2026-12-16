@@ -309,7 +309,7 @@ test('M5 rich hover previews render math, code blocks, figures, and tables on ex
     await expect(page.locator('input[type="checkbox"][checked]').first()).toBeVisible();
     await expect(page.locator('blockquote blockquote blockquote')).toHaveCount(1);
     await expect(page.locator('article hr').first()).toBeVisible();
-    await expect(page.locator('article table.tx-table')).toHaveCount(2);
+    await expect(page.locator('article table.tx-table')).toHaveCount(3);
     await expect(page.locator('article img.tx-inline-img')).toHaveCount(1);
     await expect(page.locator('article aside.tx-footnote')).toHaveCount(2);
     await expect(page.locator('article br').first()).toBeAttached();

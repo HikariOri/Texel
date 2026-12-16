@@ -1,0 +1,350 @@
+:root {
+  color-scheme: light;
+
+  /* Layer 1: Primitive Zinc & Cobalt Tokens */
+  --tx-p-white: #ffffff;
+  --tx-p-zinc-50: #fafafa;
+  --tx-p-zinc-100: #f4f4f5;
+  --tx-p-zinc-200: #e4e4e7;
+  --tx-p-zinc-300: #d4d4d8;
+  --tx-p-zinc-400: #a1a1aa;
+  --tx-p-zinc-500: #71717a;
+  --tx-p-zinc-600: #52525b;
+  --tx-p-zinc-700: #3f3f46;
+  --tx-p-zinc-800: #27272a;
+  --tx-p-zinc-900: #18181b;
+  --tx-p-zinc-950: #0c0c0e;
+  --tx-p-blue-600: #2563eb;
+  --tx-p-blue-700: #1d4ed8;
+  --tx-p-blue-400: #60a5fa;
+  --tx-p-blue-300: #93c5fd;
+
+  /* Layout, Typography & Motion Tokens */
+  --tx-shell-w: 76rem;
+  --tx-measure: 45rem;
+  --tx-topbar-h: 3.5rem;
+  --tx-sidebar-w: 256px;
+  --tx-radius-sm: 6px;
+  --tx-radius-md: 10px;
+  --tx-radius-lg: 14px;
+  --tx-radius-pill: 9999px;
+  --tx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --tx-dur-fast: 140ms;
+  --tx-dur-base: 220ms;
+  --tx-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --tx-font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, "Times New Roman", serif;
+  --tx-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tx-font-body: var(--tx-font-sans);
+  --tx-leading-body: 1.78;
+
+  /* Layer 2: Semantic Tokens (Light · Minimalist Crisp White) */
+  --tx-bg: var(--tx-p-white);
+  --tx-canvas: var(--tx-p-white);
+  --tx-card: var(--tx-p-white);
+  --tx-surface: var(--tx-p-zinc-100);
+  --tx-surface-subtle: var(--tx-p-zinc-50);
+  --tx-topbar-bg: rgba(255, 255, 255, 0.85);
+  --tx-fg: var(--tx-p-zinc-900);
+  --tx-prose: var(--tx-p-zinc-800);
+  --tx-muted: var(--tx-p-zinc-500);
+  --tx-border: var(--tx-p-zinc-200);
+  --tx-border-subtle: #f0f0f2;
+  --tx-border-strong: var(--tx-p-zinc-300);
+  --tx-table-head-bg: var(--tx-p-zinc-100);
+  --tx-code-bg: var(--tx-p-zinc-50);
+  --tx-graph-bg: var(--tx-p-white);
+  --tx-accent: var(--tx-p-blue-600);
+  --tx-accent-hover: var(--tx-p-blue-700);
+  --tx-accent-soft: rgba(37, 99, 235, 0.08);
+  --tx-chip-border: rgba(37, 99, 235, 0.22);
+  --tx-error-bg: #fef2f2;
+  --tx-error-fg: #991b1b;
+  --tx-error-border: #fecaca;
+  --tx-shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --tx-shadow-float: 0 14px 36px rgba(24, 24, 27, 0.12), 0 2px 8px rgba(24, 24, 27, 0.06);
+  --tx-focus-ring: 0 0 0 2px var(--tx-bg), 0 0 0 4px var(--tx-accent);
+
+  /* Layer 3: Component Semantic Accents */
+  --tx-g-node: #2563eb;
+  --tx-g-def: #0d9488;
+  --tx-g-bib: #7c3aed;
+  --tx-g-struct: #71717a;
+  --tx-g-cluster-bg: #fafafa;
+  --tx-g-cluster-border: #d4d4d8;
+  --tx-g-sel: #e11d48;
+  --tx-g-edge: #a1a1aa;
+  --tx-g-edge-label: #52525b;
+  --tx-g-dep: #e11d48;
+  --tx-g-proof: #16a34a;
+
+  --tx-hl-kw: #be123c;
+  --tx-hl-fn: #6d28d9;
+  --tx-hl-str: #0369a1;
+  --tx-hl-cmt: #71717a;
+  --tx-hl-num: #1d4ed8;
+  --tx-hl-const: #1d4ed8;
+  --tx-hl-type: #b45309;
+  --tx-hl-key: #15803d;
+
+  --tx-env-concept: #0f766e;
+  --tx-env-concept-bg: rgba(15, 118, 110, 0.045);
+  --tx-env-result: #2563eb;
+  --tx-env-result-bg: rgba(37, 99, 235, 0.045);
+  --tx-env-example: #15803d;
+  --tx-env-example-bg: rgba(21, 128, 61, 0.045);
+  --tx-env-algorithm: #6d28d9;
+  --tx-env-algorithm-bg: rgba(109, 40, 217, 0.045);
+  --tx-env-exercise: #b45309;
+  --tx-env-exercise-bg: rgba(180, 83, 9, 0.05);
+  --tx-env-alert: #be123c;
+  --tx-env-alert-bg: rgba(190, 18, 60, 0.045);
+
+  --tx-rel-depends: #e11d48;
+  --tx-rel-depends-bg: rgba(225, 29, 72, 0.08);
+  --tx-rel-proves: #15803d;
+  --tx-rel-proves-bg: rgba(21, 128, 61, 0.08);
+  --tx-rel-illustrates: #0f766e;
+  --tx-rel-illustrates-bg: rgba(15, 118, 110, 0.08);
+  --tx-rel-derives: #6d28d9;
+  --tx-rel-derives-bg: rgba(109, 40, 217, 0.08);
+  --tx-rel-contradicts: #be123c;
+  --tx-rel-contradicts-bg: rgba(190, 18, 60, 0.09);
+  --tx-rel-references: #2563eb;
+  --tx-rel-references-bg: rgba(37, 99, 235, 0.08);
+  --tx-rel-related: #52525b;
+  --tx-rel-related-bg: rgba(82, 82, 91, 0.08);
+
+  --tx-callout-note: #2563eb;
+  --tx-callout-note-bg: rgba(37, 99, 235, 0.045);
+  --tx-callout-tip: #15803d;
+  --tx-callout-tip-bg: rgba(21, 128, 61, 0.05);
+  --tx-callout-info: #0369a1;
+  --tx-callout-info-bg: rgba(3, 105, 161, 0.045);
+  --tx-callout-important: #6d28d9;
+  --tx-callout-important-bg: rgba(109, 40, 217, 0.05);
+  --tx-callout-warning: #b45309;
+  --tx-callout-warning-bg: rgba(180, 83, 9, 0.055);
+  --tx-callout-danger: #be123c;
+  --tx-callout-danger-bg: rgba(190, 18, 60, 0.055);
+  --tx-callout-question: #a16207;
+  --tx-callout-question-bg: rgba(161, 98, 7, 0.05);
+  --tx-callout-abstract: #0f766e;
+  --tx-callout-abstract-bg: rgba(15, 118, 110, 0.05);
+  --tx-callout-success: #15803d;
+  --tx-callout-success-bg: rgba(21, 128, 61, 0.05);
+  --tx-callout-example: #6d28d9;
+  --tx-callout-example-bg: rgba(109, 40, 217, 0.045);
+  --tx-callout-quote: #52525b;
+  --tx-callout-quote-bg: rgba(82, 82, 91, 0.045);
+}
+
+:root[data-font="serif"] {
+  --tx-font-body: var(--tx-font-serif);
+  --tx-leading-body: 1.88;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tx-bg: #0c0c0e;
+  --tx-canvas: #0c0c0e;
+  --tx-card: #141418;
+  --tx-surface: #1a1a1f;
+  --tx-surface-subtle: #121216;
+  --tx-topbar-bg: rgba(12, 12, 14, 0.85);
+  --tx-fg: #f4f4f5;
+  --tx-prose: #d4d4d8;
+  --tx-muted: #8e8e98;
+  --tx-border: #232329;
+  --tx-border-subtle: #1b1b20;
+  --tx-border-strong: #32323b;
+  --tx-table-head-bg: #1a1a1f;
+  --tx-code-bg: #131317;
+  --tx-graph-bg: #121216;
+  --tx-accent: #60a5fa;
+  --tx-accent-hover: #93c5fd;
+  --tx-accent-soft: rgba(96, 165, 250, 0.12);
+  --tx-chip-border: rgba(96, 165, 250, 0.28);
+  --tx-error-bg: #2c1215;
+  --tx-error-fg: #fca5a5;
+  --tx-error-border: #7f1d1d;
+  --tx-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --tx-shadow-float: 0 18px 44px rgba(0, 0, 0, 0.58), 0 2px 8px rgba(0, 0, 0, 0.36);
+
+  --tx-g-node: #60a5fa;
+  --tx-g-def: #2dd4bf;
+  --tx-g-bib: #a78bfa;
+  --tx-g-struct: #8e8e98;
+  --tx-g-cluster-bg: #141418;
+  --tx-g-cluster-border: #32323b;
+  --tx-g-sel: #fb7185;
+  --tx-g-edge: #52525b;
+  --tx-g-edge-label: #a1a1aa;
+  --tx-g-dep: #fb7185;
+  --tx-g-proof: #4ade80;
+
+  --tx-hl-kw: #fda4af;
+  --tx-hl-fn: #c4b5fd;
+  --tx-hl-str: #7dd3fc;
+  --tx-hl-cmt: #71717a;
+  --tx-hl-num: #93c5fd;
+  --tx-hl-const: #93c5fd;
+  --tx-hl-type: #fcd34d;
+  --tx-hl-key: #86efac;
+
+  --tx-env-concept: #2dd4bf;
+  --tx-env-concept-bg: rgba(45, 212, 191, 0.07);
+  --tx-env-result: #60a5fa;
+  --tx-env-result-bg: rgba(96, 165, 250, 0.08);
+  --tx-env-example: #4ade80;
+  --tx-env-example-bg: rgba(74, 222, 128, 0.07);
+  --tx-env-algorithm: #a78bfa;
+  --tx-env-algorithm-bg: rgba(167, 139, 250, 0.08);
+  --tx-env-exercise: #fbbf24;
+  --tx-env-exercise-bg: rgba(251, 191, 36, 0.075);
+  --tx-env-alert: #fb7185;
+  --tx-env-alert-bg: rgba(251, 113, 133, 0.08);
+
+  --tx-rel-depends: #fb7185;
+  --tx-rel-depends-bg: rgba(251, 113, 133, 0.14);
+  --tx-rel-proves: #4ade80;
+  --tx-rel-proves-bg: rgba(74, 222, 128, 0.14);
+  --tx-rel-illustrates: #2dd4bf;
+  --tx-rel-illustrates-bg: rgba(45, 212, 191, 0.14);
+  --tx-rel-derives: #a78bfa;
+  --tx-rel-derives-bg: rgba(167, 139, 250, 0.14);
+  --tx-rel-contradicts: #fb7185;
+  --tx-rel-contradicts-bg: rgba(251, 113, 133, 0.16);
+  --tx-rel-references: #60a5fa;
+  --tx-rel-references-bg: rgba(96, 165, 250, 0.14);
+  --tx-rel-related: #a1a1aa;
+  --tx-rel-related-bg: rgba(161, 161, 170, 0.14);
+
+  --tx-callout-note: #60a5fa;
+  --tx-callout-note-bg: rgba(96, 165, 250, 0.08);
+  --tx-callout-tip: #4ade80;
+  --tx-callout-tip-bg: rgba(74, 222, 128, 0.08);
+  --tx-callout-info: #38bdf8;
+  --tx-callout-info-bg: rgba(56, 189, 248, 0.08);
+  --tx-callout-important: #a78bfa;
+  --tx-callout-important-bg: rgba(167, 139, 250, 0.085);
+  --tx-callout-warning: #fbbf24;
+  --tx-callout-warning-bg: rgba(251, 191, 36, 0.08);
+  --tx-callout-danger: #fb7185;
+  --tx-callout-danger-bg: rgba(251, 113, 133, 0.085);
+  --tx-callout-question: #fde047;
+  --tx-callout-question-bg: rgba(253, 224, 71, 0.08);
+  --tx-callout-abstract: #2dd4bf;
+  --tx-callout-abstract-bg: rgba(45, 212, 191, 0.08);
+  --tx-callout-success: #4ade80;
+  --tx-callout-success-bg: rgba(74, 222, 128, 0.08);
+  --tx-callout-example: #a78bfa;
+  --tx-callout-example-bg: rgba(167, 139, 250, 0.08);
+  --tx-callout-quote: #a1a1aa;
+  --tx-callout-quote-bg: rgba(161, 161, 170, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --tx-bg: #0c0c0e;
+    --tx-canvas: #0c0c0e;
+    --tx-card: #141418;
+    --tx-surface: #1a1a1f;
+    --tx-surface-subtle: #121216;
+    --tx-topbar-bg: rgba(12, 12, 14, 0.85);
+    --tx-fg: #f4f4f5;
+    --tx-prose: #d4d4d8;
+    --tx-muted: #8e8e98;
+    --tx-border: #232329;
+    --tx-border-subtle: #1b1b20;
+    --tx-border-strong: #32323b;
+    --tx-table-head-bg: #1a1a1f;
+    --tx-code-bg: #131317;
+    --tx-graph-bg: #121216;
+    --tx-accent: #60a5fa;
+    --tx-accent-hover: #93c5fd;
+    --tx-accent-soft: rgba(96, 165, 250, 0.12);
+    --tx-chip-border: rgba(96, 165, 250, 0.28);
+    --tx-error-bg: #2c1215;
+    --tx-error-fg: #fca5a5;
+    --tx-error-border: #7f1d1d;
+    --tx-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --tx-shadow-float: 0 18px 44px rgba(0, 0, 0, 0.58), 0 2px 8px rgba(0, 0, 0, 0.36);
+
+    --tx-g-node: #60a5fa;
+    --tx-g-def: #2dd4bf;
+    --tx-g-bib: #a78bfa;
+    --tx-g-struct: #8e8e98;
+    --tx-g-cluster-bg: #141418;
+    --tx-g-cluster-border: #32323b;
+    --tx-g-sel: #fb7185;
+    --tx-g-edge: #52525b;
+    --tx-g-edge-label: #a1a1aa;
+    --tx-g-dep: #fb7185;
+    --tx-g-proof: #4ade80;
+
+    --tx-hl-kw: #fda4af;
+    --tx-hl-fn: #c4b5fd;
+    --tx-hl-str: #7dd3fc;
+    --tx-hl-cmt: #71717a;
+    --tx-hl-num: #93c5fd;
+    --tx-hl-const: #93c5fd;
+    --tx-hl-type: #fcd34d;
+    --tx-hl-key: #86efac;
+
+    --tx-env-concept: #2dd4bf;
+    --tx-env-concept-bg: rgba(45, 212, 191, 0.07);
+    --tx-env-result: #60a5fa;
+    --tx-env-result-bg: rgba(96, 165, 250, 0.08);
+    --tx-env-example: #4ade80;
+    --tx-env-example-bg: rgba(74, 222, 128, 0.07);
+    --tx-env-algorithm: #a78bfa;
+    --tx-env-algorithm-bg: rgba(167, 139, 250, 0.08);
+    --tx-env-exercise: #fbbf24;
+    --tx-env-exercise-bg: rgba(251, 191, 36, 0.075);
+    --tx-env-alert: #fb7185;
+    --tx-env-alert-bg: rgba(251, 113, 133, 0.08);
+
+    --tx-rel-depends: #fb7185;
+    --tx-rel-depends-bg: rgba(251, 113, 133, 0.14);
+    --tx-rel-proves: #4ade80;
+    --tx-rel-proves-bg: rgba(74, 222, 128, 0.14);
+    --tx-rel-illustrates: #2dd4bf;
+    --tx-rel-illustrates-bg: rgba(45, 212, 191, 0.14);
+    --tx-rel-derives: #a78bfa;
+    --tx-rel-derives-bg: rgba(167, 139, 250, 0.14);
+    --tx-rel-contradicts: #fb7185;
+    --tx-rel-contradicts-bg: rgba(251, 113, 133, 0.16);
+    --tx-rel-references: #60a5fa;
+    --tx-rel-references-bg: rgba(96, 165, 250, 0.14);
+    --tx-rel-related: #a1a1aa;
+    --tx-rel-related-bg: rgba(161, 161, 170, 0.14);
+
+    --tx-callout-note: #60a5fa;
+    --tx-callout-note-bg: rgba(96, 165, 250, 0.08);
+    --tx-callout-tip: #4ade80;
+    --tx-callout-tip-bg: rgba(74, 222, 128, 0.08);
+    --tx-callout-info: #38bdf8;
+    --tx-callout-info-bg: rgba(56, 189, 248, 0.08);
+    --tx-callout-important: #a78bfa;
+    --tx-callout-important-bg: rgba(167, 139, 250, 0.085);
+    --tx-callout-warning: #fbbf24;
+    --tx-callout-warning-bg: rgba(251, 191, 36, 0.08);
+    --tx-callout-danger: #fb7185;
+    --tx-callout-danger-bg: rgba(251, 113, 133, 0.085);
+    --tx-callout-question: #fde047;
+    --tx-callout-question-bg: rgba(253, 224, 71, 0.08);
+    --tx-callout-abstract: #2dd4bf;
+    --tx-callout-abstract-bg: rgba(45, 212, 191, 0.08);
+    --tx-callout-success: #4ade80;
+    --tx-callout-success-bg: rgba(74, 222, 128, 0.08);
+    --tx-callout-example: #a78bfa;
+    --tx-callout-example-bg: rgba(167, 139, 250, 0.08);
+    --tx-callout-quote: #a1a1aa;
+    --tx-callout-quote-bg: rgba(161, 161, 170, 0.08);
+  }
+}

@@ -171,133 +171,14 @@ pub(super) fn details(w: &mut HtmlWriter, m: &Publication, lang: &str) {
     metadata(w, m, zh, tags_href.as_deref());
     reading_stats(w, m, lang);
 }
-/// Writes the optional v2 footer, floating back-to-top button, then closes the document.
+/// Writes the optional v2 footer, then closes the document (React islands mount BackToTop).
 pub(super) fn close_page(w: &mut HtmlWriter, c: &Config) {
     if let Some(text) = c.publication.as_ref().and_then(|m| m.footer.as_ref()) {
         w.raw("<footer class=\"tx-footer\"><p>");
         w.text(text);
         w.raw("</p></footer>\n");
     }
-    let zh = c.project.language.starts_with("zh");
-    let ja = c.project.language.starts_with("ja");
-    let label = if zh {
-        "回到顶部"
-    } else if ja {
-        "トップへ戻る"
-    } else {
-        "Back to top"
-    };
-    w.raw("<button type=\"button\" class=\"tx-back-to-top\" aria-label=\"");
-    w.attr_val(label);
-    w.raw("\" hidden><span class=\"tx-btt-arrow\" aria-hidden=\"true\">↑</span><span class=\"tx-btt-pct\">0%</span></button>\n</body>\n</html>\n");
-}
-fn sidebar_overview_with_assets(
-    w: &mut HtmlWriter,
-    c: &Config,
-    zh: bool,
-    assets_prefix: &str,
-    quick_links: &[(&str, &str)],
-) {
-    let ja = c.project.language.starts_with("ja");
-    w.raw("<div class=\"tx-sidebar-overview\">");
-    if let Some(m) = &c.publication {
-        if let Some(p) = &m.profile {
-            img_with_prefix(w, &p.avatar, "tx-avatar", assets_prefix);
-            w.raw("<p class=\"tx-profile-name\">");
-            w.text(&p.name);
-            w.raw("</p>");
-            if !p.bio.is_empty() {
-                w.raw("<p class=\"tx-profile-bio\">");
-                w.text(&p.bio);
-                w.raw("</p>");
-            }
-        } else {
-            w.raw("<p class=\"tx-profile-name\">");
-            w.text(&c.project.title);
-            w.raw("</p>");
-            if !m.description.is_empty() {
-                w.raw("<p class=\"tx-profile-bio\">");
-                w.text(&m.description);
-                w.raw("</p>");
-            }
-        }
-        if let Some(stats) = m.site_stats {
-            w.raw("<dl class=\"tx-site-stats\">");
-            for (count, label) in [
-                (
-                    stats.books,
-                    if zh {
-                        "书籍"
-                    } else if ja {
-                        "書籍"
-                    } else {
-                        "Books"
-                    },
-                ),
-                (
-                    stats.articles,
-                    if zh {
-                        "文章"
-                    } else if ja {
-                        "記事"
-                    } else {
-                        "Posts"
-                    },
-                ),
-                (
-                    stats.tags,
-                    if zh {
-                        "标签"
-                    } else if ja {
-                        "タグ"
-                    } else {
-                        "Tags"
-                    },
-                ),
-            ] {
-                if count > 0 {
-                    w.raw("<div><dt>");
-                    w.text(label);
-                    w.raw("</dt><dd>");
-                    w.text(&count.to_string());
-                    w.raw("</dd></div>");
-                }
-            }
-            w.raw("</dl>");
-        }
-        if !quick_links.is_empty() {
-            w.raw("<nav class=\"tx-sidebar-quicklinks\">");
-            for (href, label) in quick_links {
-                w.raw("<a href=\"");
-                w.attr_val(href);
-                w.raw("\">");
-                w.text(label);
-                w.raw("</a>");
-            }
-            w.raw("</nav>");
-        }
-        if let Some(p) = &m.profile
-            && !p.links.is_empty()
-        {
-            w.raw("<ul class=\"tx-links\">");
-            for link in &p.links {
-                w.raw("<li><a rel=\"me noopener\" href=\"");
-                w.attr_val(&link.url);
-                w.raw("\">");
-                w.text(&link.label);
-                w.raw("</a></li>");
-            }
-            w.raw("</ul>");
-        }
-    } else {
-        w.raw("<p class=\"tx-profile-name\">");
-        w.text(&c.project.title);
-        w.raw("</p>");
-    }
-    w.raw("</div>");
-}
-pub(super) fn sidebar_overview(w: &mut HtmlWriter, c: &Config, zh: bool) {
-    sidebar_overview_with_assets(w, c, zh, "assets/", &[]);
+    w.raw("</body>\n</html>\n");
 }
 fn profile(w: &mut HtmlWriter, p: &Profile) {
     w.raw("<section class=\"tx-profile\">");
@@ -388,6 +269,7 @@ fn write_custom_nav(w: &mut HtmlWriter, items: &[NavItem], current_page: &str) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn write_site_topbar(
     w: &mut HtmlWriter,
     c: &Config,
@@ -395,6 +277,8 @@ pub(super) fn write_site_topbar(
     current_page: &str,
     root_prefix: &str,
     assets_prefix: &str,
+    focus: Option<&str>,
+    include_sidebar_toggle: bool,
     zh: bool,
 ) {
     let ja = c.project.language.starts_with("ja");
@@ -443,8 +327,23 @@ pub(super) fn write_site_topbar(
     } else {
         &meta.title
     };
+    let menu_label = if zh {
+        "导航菜单"
+    } else if ja {
+        "ナビゲーション"
+    } else {
+        "Navigation menu"
+    };
 
-    w.raw("<header class=\"tx-topbar\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-brand\">");
+    w.raw("<header class=\"tx-topbar\"><nav class=\"tx-nav tx-topbar-inner\"><span class=\"tx-topbar-left\">");
+    if include_sidebar_toggle {
+        write_sidebar_toggle_button(w, &c.project.language);
+    }
+    w.raw("<button type=\"button\" class=\"tx-nav-menu-toggle\" aria-expanded=\"false\" aria-label=\"");
+    w.attr_val(menu_label);
+    w.raw("\" title=\"");
+    w.attr_val(menu_label);
+    w.raw("\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"4\" y1=\"7\" x2=\"20\" y2=\"7\"/><line x1=\"4\" y1=\"12\" x2=\"20\" y2=\"12\"/><line x1=\"4\" y1=\"17\" x2=\"20\" y2=\"17\"/></svg></button><span class=\"tx-brand\">");
     img_with_prefix(w, &meta.appearance.logo, "tx-logo", assets_prefix);
     w.raw("<a class=\"tx-brand-title\" href=\"");
     w.attr_val(&home_href);
@@ -461,14 +360,14 @@ pub(super) fn write_site_topbar(
             links.push((
                 sidebar_href(current_page, "books/index.html"),
                 books_label,
-                current_page == "books/index.html",
+                current_page == "books/index.html" || current_page.starts_with("books/"),
             ));
         }
         if meta.has_articles {
             links.push((
                 sidebar_href(current_page, "blog/index.html"),
                 articles_label,
-                current_page == "blog/index.html",
+                current_page == "blog/index.html" || current_page.starts_with("articles/"),
             ));
             links.push((
                 sidebar_href(current_page, "blog/archives/index.html"),
@@ -503,9 +402,9 @@ pub(super) fn write_site_topbar(
         }
     }
 
-    w.raw("</span>");
-    write_nav_tools(w, root_prefix, None, zh);
-    w.raw("</nav></header>\n");
+    w.raw("</span></span>");
+    write_nav_tools(w, root_prefix, focus, zh);
+    w.raw("</nav><div class=\"tx-reading-progress\" aria-hidden=\"true\"></div></header>\n<div class=\"tx-nav-backdrop\" hidden></div>\n");
 }
 
 fn render_books_page(
@@ -535,10 +434,20 @@ fn render_books_page(
         false,
         "tx-shell-home",
     );
-    write_site_topbar(&mut w, c, home, "books/index.html", "..", "../assets/", zh);
-    w.raw("<main class=\"tx-home\"><header class=\"tx-home-hero\"><h1>");
+    write_site_topbar(
+        &mut w,
+        c,
+        home,
+        "books/index.html",
+        "..",
+        "../assets/",
+        None,
+        false,
+        zh,
+    );
+    w.raw("<main class=\"tx-home\"><header class=\"tx-home-hero tx-page-head\"><h1>");
     w.text(heading);
-    w.raw("</h1></header><section class=\"tx-home-section\"><ul class=\"tx-books\">");
+    w.raw("</h1></header><ul class=\"tx-books\">");
     for m in books {
         let entry_href = relative_href("books/index.html", &format!("{}index.html", m.prefix));
         w.raw("<li class=\"tx-home-item\"><a class=\"tx-entry\" href=\"");
@@ -556,7 +465,7 @@ fn render_books_page(
         metadata(&mut w, m, zh, home.has_tags.then_some("../tags/index.html"));
         w.raw("</li>");
     }
-    w.raw("</ul></section></main>\n");
+    w.raw("</ul></main>\n");
     close_page(&mut w, c);
     w.finish()
 }
@@ -604,21 +513,26 @@ fn render_blog_page(
         "..",
         Some(math),
         false,
-        "tx-shell-post",
+        "tx-shell-home",
     );
-    write_site_topbar(&mut w, c, home, "blog/index.html", "..", "../assets/", zh);
-    w.raw("<div class=\"tx-post-layout\">\n<aside class=\"tx-post-sidebar\"><div class=\"tx-post-sidebar-card\">");
-    sidebar_overview_with_assets(
+    write_site_topbar(
         &mut w,
         c,
-        zh,
+        home,
+        "blog/index.html",
+        "..",
         "../assets/",
-        &[
-            ("archives/index.html", archives_label),
-            ("../tags/index.html", tags_label),
-        ],
+        None,
+        false,
+        zh,
     );
-    w.raw("</div></aside>\n<main class=\"tx-post-main\">\n<div class=\"tx-blog-feed\">\n");
+    w.raw("<main class=\"tx-home\">\n<header class=\"tx-home-hero tx-page-head\"><h1>");
+    w.text(heading);
+    w.raw("</h1><nav class=\"tx-page-subnav\"><a href=\"archives/index.html\">");
+    w.text(archives_label);
+    w.raw("</a><a href=\"../tags/index.html\">");
+    w.text(tags_label);
+    w.raw("</a></nav></header>\n<div class=\"tx-blog-feed\">\n");
     for m in articles {
         let entry_href = relative_href("blog/index.html", &format!("{}index.html", m.prefix));
         w.raw("<article class=\"tx-post-card tx-feed-card\"><h2><a class=\"tx-entry\" href=\"");
@@ -662,7 +576,7 @@ fn render_blog_page(
         linked_tags(&mut w, &m.tags, "../tags/index.html");
         w.raw("</article>\n");
     }
-    w.raw("</div>\n</main>\n</div>\n");
+    w.raw("</div>\n</main>\n");
     close_page(&mut w, c);
     w.finish()
 }
@@ -729,7 +643,7 @@ fn render_archives_page(
         "../..",
         Some(math),
         false,
-        "tx-shell-post",
+        "tx-shell-home",
     );
     write_site_topbar(
         &mut w,
@@ -738,22 +652,17 @@ fn render_archives_page(
         "blog/archives/index.html",
         "../..",
         "../../assets/",
+        None,
+        false,
         zh,
     );
-    w.raw("<div class=\"tx-post-layout\">\n<aside class=\"tx-post-sidebar\"><div class=\"tx-post-sidebar-card\">");
-    sidebar_overview_with_assets(
-        &mut w,
-        c,
-        zh,
-        "../../assets/",
-        &[
-            ("../index.html", blog_label),
-            ("../../tags/index.html", tags_label),
-        ],
-    );
-    w.raw("</div></aside>\n<main class=\"tx-post-main\">\n<article class=\"tx-post-card\"><h1>");
+    w.raw("<main class=\"tx-home\">\n<header class=\"tx-home-hero tx-page-head\"><h1>");
     w.text(heading);
-    w.raw("</h1>\n");
+    w.raw("</h1><nav class=\"tx-page-subnav\"><a href=\"../index.html\">");
+    w.text(blog_label);
+    w.raw("</a><a href=\"../../tags/index.html\">");
+    w.text(tags_label);
+    w.raw("</a></nav></header>\n");
 
     let write_group = |w: &mut HtmlWriter, label: &str, items: &[&Publication]| {
         w.raw("<section class=\"tx-archive-group\"><h2 class=\"tx-archive-year\">");
@@ -799,7 +708,7 @@ fn render_archives_page(
         write_group(&mut w, undated_label, &undated);
     }
 
-    w.raw("</article>\n</main>\n</div>\n");
+    w.raw("</main>\n");
     close_page(&mut w, c);
     w.finish()
 }
@@ -930,14 +839,34 @@ fn render_tags_page(
         "..",
         Some(math),
         false,
-        "tx-shell-post",
+        "tx-shell-home",
     );
-    write_site_topbar(&mut w, c, home, "tags/index.html", "..", "../assets/", zh);
-    w.raw("<div class=\"tx-post-layout\">\n<aside class=\"tx-post-sidebar\"><div class=\"tx-post-sidebar-card\">");
-    sidebar_overview_with_assets(&mut w, c, zh, "../assets/", &side_links);
-    w.raw("</div></aside>\n<main class=\"tx-post-main\">\n<article class=\"tx-post-card\"><h1>");
+    write_site_topbar(
+        &mut w,
+        c,
+        home,
+        "tags/index.html",
+        "..",
+        "../assets/",
+        None,
+        false,
+        zh,
+    );
+    w.raw("<main class=\"tx-home\">\n<header class=\"tx-home-hero tx-page-head\"><h1>");
     w.text(heading);
-    w.raw("</h1>\n");
+    w.raw("</h1>");
+    if !side_links.is_empty() {
+        w.raw("<nav class=\"tx-page-subnav\">");
+        for (href, label) in &side_links {
+            w.raw("<a href=\"");
+            w.attr_val(href);
+            w.raw("\">");
+            w.text(label);
+            w.raw("</a>");
+        }
+        w.raw("</nav>");
+    }
+    w.raw("</header>\n");
 
     if by_tag.is_empty() {
         w.raw("<p class=\"tx-description\">");
@@ -1034,7 +963,7 @@ fn render_tags_page(
         }
     }
 
-    w.raw("</article>\n</main>\n</div>\n");
+    w.raw("</main>\n");
     close_page(&mut w, c);
     w.finish()
 }
@@ -1102,7 +1031,17 @@ pub(super) fn landing(
         false,
         "tx-shell-home",
     );
-    write_site_topbar(&mut w, c, home, "index.html", ".", "assets/", zh);
+    write_site_topbar(
+        &mut w,
+        c,
+        home,
+        "index.html",
+        ".",
+        "assets/",
+        None,
+        false,
+        zh,
+    );
     w.raw("<main class=\"tx-home\">");
     img(&mut w, &home.appearance.banner, "tx-banner");
     w.raw("<header class=\"tx-home-hero\"><h1>");
@@ -1191,7 +1130,10 @@ pub(super) fn landing(
 
     for (path, bytes) in [
         ("index.html", w.finish().into_bytes()),
-        ("graph.html", render_graph_page(c, &math, zh).into_bytes()),
+        (
+            "graph.html",
+            render_graph_page(c, &math, true, zh).into_bytes(),
+        ),
         (
             "assets/graph-data.js",
             js_global_bytes("TEXEL_GRAPH", &serde_json::json!(graph).to_string()),

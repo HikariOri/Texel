@@ -107,7 +107,7 @@
     function color(name) { return colors[name] || colors['--tx-g-node']; }
     function palette() {
       var css = getComputedStyle(document.documentElement);
-      ['--tx-fg', '--tx-g-node', '--tx-g-def', '--tx-g-bib', '--tx-g-proof', '--tx-g-struct',
+      ['--tx-fg', '--tx-graph-bg', '--tx-g-node', '--tx-g-def', '--tx-g-bib', '--tx-g-proof', '--tx-g-struct',
         '--tx-g-sel', '--tx-g-edge', '--tx-g-edge-label', '--tx-g-dep', '--tx-g-cluster-bg',
         '--tx-g-cluster-border', '--tx-env-concept', '--tx-env-result', '--tx-env-example',
         '--tx-env-algorithm', '--tx-env-exercise', '--tx-env-alert', '--tx-rel-depends',
@@ -283,7 +283,7 @@
         if (Math.max(a.x, b.x) < vx1 || Math.min(a.x, b.x) > vx2 ||
             Math.max(a.y, b.y) < vy1 || Math.min(a.y, b.y) > vy2) return;
         var highlighted = !hovered || e.from === hovered || e.to === hovered;
-        ctx.globalAlpha = highlighted ? (hovered ? .92 : .72) : .08;
+        ctx.globalAlpha = highlighted ? (hovered ? .9 : .45) : .08;
         ctx.strokeStyle = ctx.fillStyle = edgeColor(e);
         ctx.lineWidth = (e.kind === 'depends_on' ? 2.4 : 1.5) * (hovered && highlighted ? 1.15 : 1);
         ctx.setLineDash(e.kind === 'related_to' ? [6, 4] : e.kind === 'contradicts' ? [2, 4] : []);
@@ -315,8 +315,15 @@
             ctx.closePath(); ctx.fill();
           }
         }
-        if (scale > .8 && highlighted && a !== b) {
+        var showEdgeLabel = scale > .85 && highlighted && a !== b && (hovered || selected === e.from || selected === e.to || edges.length <= 18);
+        if (showEdgeLabel) {
+          ctx.save();
+          ctx.lineWidth = 3 / scale;
+          ctx.strokeStyle = color('--tx-graph-bg') || '#ffffff';
+          ctx.fillStyle = color('--tx-g-edge-label');
+          ctx.strokeText(e.kind, mx + 3, my - 3);
           ctx.fillText(e.kind, mx + 3, my - 3);
+          ctx.restore();
         }
       });
 
@@ -345,9 +352,16 @@
         }
         var showLabel = scale > .45 || n.id === selected || n.id === hovered || (scale > .25 && n.degree >= 12);
         if (showLabel) {
-          ctx.fillStyle = color('--tx-fg'); ctx.textAlign = 'center';
+          ctx.textAlign = 'center';
           var label = n.title || n.id;
-          ctx.fillText(label.length > 30 ? label.slice(0, 29) + '…' : label, n.x, n.y + r + 14);
+          var shortLabel = label.length > 30 ? label.slice(0, 29) + '…' : label;
+          ctx.save();
+          ctx.lineWidth = 3.5 / scale;
+          ctx.strokeStyle = color('--tx-graph-bg') || '#ffffff';
+          ctx.fillStyle = color('--tx-fg');
+          ctx.strokeText(shortLabel, n.x, n.y + r + 14);
+          ctx.fillText(shortLabel, n.x, n.y + r + 14);
+          ctx.restore();
           ctx.textAlign = 'left';
         }
       });
