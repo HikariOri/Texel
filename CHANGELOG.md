@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M36
+
+落地 Texel v2 Node.js CLI 主包（`packages/texel` + 根 `pnpm-workspace.yaml`）：新增强类型 `texel.config.ts` 加载与 `defineConfig()` 校验（严格分离前端样式配置与引擎编译配置）、全前端 i18n 模块（内置 `zh-CN` / `en` / `ja` 与自定义语言扩展，同时覆盖 UI 文案、数学标签与 Rust 结构化诊断的彩色源码片段翻译）、`texel-engine` 跨平台子进程调用桥接，以及完整对外 npm/pnpm 命令（`texel new book/part/chapter/blog`、`check`、`graph`、`format`、`trust`）。详情见 [M36 报告](docs/milestones/m36/REPORT.md)。
+
 ## Unreleased · M35
 
 落地 Texel v2 首个里程碑（[ADR 0050](docs/adr/0050-v2-rust-engine-and-node-ssg.md)）：新建零 HTML 依赖的纯数据 Rust 编译引擎二进制 `crates/engine`（`texel-engine`，支持 `compile` / `check` / `format` / `trust` 与 `--config-stdin`）；在 `texel-core` 定义 IR v3 数据契约（`site-ir.json`、`graph.json`、`search.json`、`diagnostics.json`、`assets-manifest.json`）；在 `texel-parser` 实现零外部依赖、保留精确 UTF-8 字节偏移的 YAML Frontmatter 解析器；在 `texel-compiler` 实现 `blogs/<slug>/index.md`、有/无 Part 的 `books/<slug>/index.md`、原子单文件章（`*.md`/`*.ipynb`）与 `about` 目录发现、标题一致性校验（`E0105`）、`parts`/`chapters` 互斥校验、Hayagriva CSL 结构化 `StyledSpanV3` 输出与原子 staging 发布。详情见 [M35 报告](docs/milestones/m35/REPORT.md)。

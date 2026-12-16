@@ -1,0 +1,325 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Command } from 'commander';
+import pc from 'picocolors';
+import { ConfigError, extractEngineConfig, loadConfig } from './config.js';
+import { invokeEngine } from './engine.js';
+import { createI18n, formatDiagnosticTerminal, resolveLocale } from './i18n.js';
+import { createBlog, createBook, createChapter, createPart } from './new.js';
+import type { EngineDiagnosticV3, GraphV3 } from './types.js';
+import { IR_V3_SCHEMA_VERSION } from './types.js';
+
+const program = new Command();
+
+program
+  .name('texel')
+  .description('Texel v2 — structured math notes, books, and blog static site compiler')
+  .version('0.2.0-alpha.0');
+
+// ---------------------------------------------------------------------------
+// `texel new <book|part|chapter|blog>`
+// ---------------------------------------------------------------------------
+const newCmd = program
+  .command('new')
+  .description('Scaffold a new book, part, chapter, or blog post using Markdown + Frontmatter');
+
+newCmd
+  .command('book <slug>')
+  .description('Create books/<slug>/index.md (flat chapters by default, or parts with --parts)')
+  .option('--parts', 'Create a book organized with parts (<book>/<part>/index.md)', false)
+  .option('--title <title>', 'Book display title')
+  .option('--dry-run', 'Print planned file changes without writing to disk', false)
+  .option('--project <path>', 'Project root directory', '.')
+  .action((slug: string, opts: { parts: boolean; title?: string; dryRun: boolean; project: string }) => {
+    runAuthorAction(() => createBook(path.resolve(opts.project), slug, opts));
+  });
+
+newCmd
+  .command('part <target>')
+  .description('Create books/<book>/<part>/index.md and append to book frontmatter `parts`')
+  .option('--title <title>', 'Part display title')
+  .option('--dry-run', 'Print planned file changes without writing to disk', false)
+  .option('--project <path>', 'Project root directory', '.')
+  .action((target: string, opts: { title?: string; dryRun: boolean; project: string }) => {
+    const segs = target.replace(/\\/g, '/').split('/').filter(Boolean);
+    if (segs.length !== 2) {
+      console.error(pc.red('error[E0002]: Expected `<book>/<part>` target, e.g. `analysis/calculus`'));
+      process.exitCode = 2;
+      return;
+    }
+    runAuthorAction(() => createPart(path.resolve(opts.project), segs[0], segs[1], opts));
+  });
+
+newCmd
+  .command('chapter <target>')
+  .description('Create an atomic chapter (*.md or --notebook *.ipynb) and register it in parent `chapters`')
+  .option('--notebook', 'Create a Jupyter Notebook (.ipynb) chapter instead of Markdown', false)
+  .option('--title <title>', 'Chapter display title')
+  .option('--dry-run', 'Print planned file changes without writing to disk', false)
+  .option('--project <path>', 'Project root directory', '.')
+  .action(
+    (target: string, opts: { notebook: boolean; title?: string; dryRun: boolean; project: string }) => {
+      runAuthorAction(() => createChapter(path.resolve(opts.project), target, opts));
+    },
+  );
+
+newCmd
+  .command('blog <slug>')
+  .description('Create blogs/<slug>/index.md with matching YAML frontmatter title and `#` heading')
+  .option('--title <title>', 'Article display title')
+  .option('--dry-run', 'Print planned file changes without writing to disk', false)
+  .option('--project <path>', 'Project root directory', '.')
+  .action((slug: string, opts: { title?: string; dryRun: boolean; project: string }) => {
+    runAuthorAction(() => createBlog(path.resolve(opts.project), slug, opts));
+  });
+
+// ---------------------------------------------------------------------------
+// `texel check`
+// ---------------------------------------------------------------------------
+program
+  .command('check')
+  .description('Validate config, frontmatter, structure, references, and bibliography without writing output')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
+  .option('--no-cache', 'Bypass incremental caches')
+  .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--json', 'Emit machine-readable JSON diagnostics', false)
+  .option('--locale <locale>', 'Override diagnostic language (zh-CN, en, ja, or custom)')
+  .action(
+    async (opts: {
+      project: string;
+      execute: boolean;
+      cache: boolean;
+      includeDrafts: boolean;
+      json: boolean;
+      locale?: string;
+    }) => {
+      const projectRoot = path.resolve(opts.project);
+      let loaded;
+      try {
+        loaded = await loadConfig(projectRoot);
+      } catch (err) {
+        handleConfigFailure(err, projectRoot, opts.json, opts.locale);
+        return;
+      }
+
+      const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
+      const i18n = createI18n(locale, loaded.config.i18n.locales);
+      const engineCfg = extractEngineConfig({
+        ...loaded.config,
+        includeDrafts: loaded.config.includeDrafts || opts.includeDrafts,
+      });
+
+      const args = ['check', '--project', projectRoot, '--config-stdin', '--json'];
+      if (opts.execute) args.push('--execute');
+      if (!opts.cache) args.push('--no-cache');
+
+      const res = await invokeEngine(args, engineCfg);
+      emitDiagnostics(res.ok, res.diagnostics.diagnostics, projectRoot, i18n, opts.json);
+      process.exitCode = res.exitCode;
+    },
+  );
+
+// ---------------------------------------------------------------------------
+// `texel graph`
+// ---------------------------------------------------------------------------
+program
+  .command('graph')
+  .description('Compile knowledge graph data (graph.json) or query a local neighborhood subgraph')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--focus <id>', 'Focus qualified node ID for BFS local subgraph')
+  .option('--depth <n>', 'Local BFS neighborhood depth (1-3)', '2')
+  .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--locale <locale>', 'Override diagnostic language')
+  .action(
+    async (opts: {
+      project: string;
+      focus?: string;
+      depth: string;
+      includeDrafts: boolean;
+      locale?: string;
+    }) => {
+      const projectRoot = path.resolve(opts.project);
+      let loaded;
+      try {
+        loaded = await loadConfig(projectRoot);
+      } catch (err) {
+        handleConfigFailure(err, projectRoot, false, opts.locale);
+        return;
+      }
+
+      const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
+      const i18n = createI18n(locale, loaded.config.i18n.locales);
+      const engineCfg = extractEngineConfig({
+        ...loaded.config,
+        includeDrafts: loaded.config.includeDrafts || opts.includeDrafts,
+      });
+
+      const tmpIr = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-graph-'));
+      try {
+        const res = await invokeEngine(
+          ['compile', '--project', projectRoot, '--out-ir', tmpIr, '--config-stdin', '--json'],
+          engineCfg,
+        );
+        if (!res.ok) {
+          emitDiagnostics(false, res.diagnostics.diagnostics, projectRoot, i18n, false);
+          process.exitCode = res.exitCode;
+          return;
+        }
+        const graph: GraphV3 = JSON.parse(fs.readFileSync(path.join(tmpIr, 'graph.json'), 'utf8'));
+        if (opts.focus) {
+          const depth = Math.max(1, Math.min(3, Number.parseInt(opts.depth, 10) || 2));
+          const sub = sliceLocalGraph(graph, opts.focus, depth);
+          console.log(JSON.stringify(sub, null, 2));
+        } else {
+          console.log(JSON.stringify(graph, null, 2));
+        }
+      } finally {
+        fs.rmSync(tmpIr, { recursive: true, force: true });
+      }
+    },
+  );
+
+// ---------------------------------------------------------------------------
+// `texel format <file>` & `texel trust <notebook>`
+// ---------------------------------------------------------------------------
+program
+  .command('format <file>')
+  .description('Preview, check, or apply CJK/Latin spacing formatting to a Markdown file')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--check', 'Check formatting without modifying the file', false)
+  .option('--write', 'Write formatted text back to the file', false)
+  .action(async (file: string, opts: { project: string; check: boolean; write: boolean }) => {
+    const args = ['format', '--project', path.resolve(opts.project), '--file', file];
+    if (opts.check) args.push('--check');
+    if (opts.write) args.push('--write');
+    const res = await invokeEngine(args);
+    if (res.stdout) process.stdout.write(res.stdout);
+    if (res.stderr) process.stderr.write(res.stderr);
+    process.exitCode = res.exitCode;
+  });
+
+program
+  .command('trust <notebook>')
+  .description('Explicitly record trust for a Jupyter notebook path before using `--execute`')
+  .option('--project <path>', 'Project root directory', '.')
+  .action(async (notebook: string, opts: { project: string }) => {
+    const res = await invokeEngine(['trust', '--project', path.resolve(opts.project), notebook]);
+    if (res.stdout) process.stdout.write(res.stdout);
+    if (res.stderr) process.stderr.write(res.stderr);
+    process.exitCode = res.exitCode;
+  });
+
+program.parseAsync(process.argv).catch((err: unknown) => {
+  console.error(pc.red(err instanceof Error ? err.message : String(err)));
+  process.exitCode = 2;
+});
+
+function runAuthorAction(fn: () => { dryRun: boolean; files: { relPath: string; action: string }[] }): void {
+  try {
+    const res = fn();
+    const prefix = res.dryRun ? pc.yellow('[dry-run]') : pc.green('ok');
+    for (const f of res.files) {
+      console.log(`${prefix} ${f.action} ${f.relPath}`);
+    }
+  } catch (err) {
+    console.error(pc.red(`error[E0002]: ${err instanceof Error ? err.message : String(err)}`));
+    process.exitCode = 2;
+  }
+}
+
+function handleConfigFailure(
+  err: unknown,
+  projectRoot: string,
+  jsonMode: boolean,
+  cliLocale?: string,
+): void {
+  const diag: EngineDiagnosticV3 =
+    err instanceof ConfigError
+      ? err.diagnostic
+      : {
+          code: 'E0002',
+          severity: 'error',
+          key: 'config_load_failed',
+          fallback_message: err instanceof Error ? err.message : String(err),
+        };
+  const i18n = createI18n(resolveLocale(cliLocale));
+  emitDiagnostics(false, [diag], projectRoot, i18n, jsonMode);
+  process.exitCode = 2;
+}
+
+function emitDiagnostics(
+  ok: boolean,
+  diagnostics: EngineDiagnosticV3[],
+  projectRoot: string,
+  i18n: ReturnType<typeof createI18n>,
+  jsonMode: boolean,
+): void {
+  if (jsonMode) {
+    const localized = diagnostics.map((d) => ({
+      ...d,
+      message: i18n.tDiagnostic(d.key, d.params, d.fallback_message),
+    }));
+    console.log(
+      JSON.stringify(
+        {
+          schema_version: IR_V3_SCHEMA_VERSION,
+          ok,
+          locale: i18n.locale,
+          diagnostics: localized,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  for (const d of diagnostics) {
+    console.error(formatDiagnosticTerminal(d, projectRoot, i18n));
+  }
+  if (ok) {
+    const warnCount = diagnostics.filter((d) => d.severity === 'warning').length;
+    console.log(pc.green(`check: ok (${warnCount} warnings)`));
+  }
+}
+
+function sliceLocalGraph(graph: GraphV3, focus: string, depth: number): GraphV3 & { truncated: boolean } {
+  const adj = new Map<string, Set<string>>();
+  for (const e of graph.edges) {
+    if (e.kind === 'contains') continue;
+    if (!adj.has(e.from)) adj.set(e.from, new Set());
+    if (!adj.has(e.to)) adj.set(e.to, new Set());
+    adj.get(e.from)!.add(e.to);
+    adj.get(e.to)!.add(e.from);
+  }
+  const visited = new Set<string>();
+  const queue: [string, number][] = [];
+  if (graph.nodes.some((n) => n.id === focus)) {
+    visited.add(focus);
+    queue.push([focus, 0]);
+  }
+  let truncated = false;
+  while (queue.length > 0) {
+    const [cur, d] = queue.shift()!;
+    if (d >= depth) continue;
+    for (const next of adj.get(cur) ?? []) {
+      if (visited.has(next)) continue;
+      if (visited.size >= graph.max_local_nodes) {
+        truncated = true;
+        break;
+      }
+      visited.add(next);
+      queue.push([next, d + 1]);
+    }
+  }
+  return {
+    schema_version: graph.schema_version,
+    max_local_nodes: graph.max_local_nodes,
+    nodes: graph.nodes.filter((n) => visited.has(n.id)),
+    edges: graph.edges.filter((e) => e.kind !== 'contains' && visited.has(e.from) && visited.has(e.to)),
+    backlinks: Object.fromEntries(Object.entries(graph.backlinks).filter(([k]) => visited.has(k))),
+    truncated,
+  };
+}
