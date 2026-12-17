@@ -421,11 +421,6 @@ pub struct AstNode {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Block {
-    /// Chapter or section inclusion directive.
-    Include {
-        /// Literal path relative to the including file.
-        path: String,
-    },
     /// Paragraph of running text.
     Paragraph {
         /// Inline contents in reading order.

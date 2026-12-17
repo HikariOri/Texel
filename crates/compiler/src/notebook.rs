@@ -83,13 +83,7 @@ pub fn trust_notebook(project_root: &Path, notebook_rel: &str) -> DiagResult<()>
             Some(SourceSpan::new(notebook_rel, 0, 0)),
         )));
     }
-    let nb_cfg = read_safe_utf8(project_root, &canon_root, "texel.toml")
-        .ok()
-        .and_then(|raw_cfg| {
-            crate::publication::trust_config(project_root, &canon_root, &raw_cfg).ok()
-        })
-        .map(|c| c.notebook)
-        .unwrap_or_default();
+    let nb_cfg = NotebookConfig::default();
     let raw = read_safe_utf8(project_root, &canon_root, notebook_rel)?;
     let (parsed, diags) = parse_ipynb(notebook_rel, &raw, &nb_cfg);
     if let Some(err) = diags.into_iter().find(|d| d.severity == Severity::Error) {

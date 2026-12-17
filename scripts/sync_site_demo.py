@@ -1,10 +1,8 @@
-"""Copy examples/textbook into site/textbook so the official site shows the same demo book.
+"""Copy examples/textbook/books/notes into site/books/notes so the official site stays in sync.
 
 Usage:
     python scripts/sync_site_demo.py          # copy and delete stale files
     python scripts/sync_site_demo.py --check  # only report differences, exit 1 if any
-
-The project's texel.toml and build outputs (dist, .texel) are not copied.
 """
 import argparse
 from pathlib import Path
@@ -12,7 +10,6 @@ import shutil
 import sys
 
 SKIPPED_DIRS = {"dist", ".texel"}
-SKIPPED_FILES = {"texel.toml"}
 
 
 def sources(root: Path) -> dict[str, Path]:
@@ -21,7 +18,7 @@ def sources(root: Path) -> dict[str, Path]:
         return files
     for path in sorted(root.rglob("*")):
         rel = path.relative_to(root)
-        if path.is_file() and rel.parts[0] not in SKIPPED_DIRS and rel.as_posix() not in SKIPPED_FILES:
+        if path.is_file() and rel.parts[0] not in SKIPPED_DIRS:
             files[rel.as_posix()] = path
     return files
 
@@ -43,19 +40,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="report differences without writing")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1], help="repository root")
     args = parser.parse_args(argv)
-    source, target = args.root / "examples/textbook", args.root / "site/textbook"
-    if not (source / "book.toml").is_file():
-        print(f"error: {source.relative_to(args.root).as_posix()}/book.toml not found", file=sys.stderr)
+    source, target = args.root / "examples/textbook/books/notes", args.root / "site/books/notes"
+    if not (source / "index.md").is_file():
+        print(f"error: {source.relative_to(args.root).as_posix()}/index.md not found", file=sys.stderr)
         return 2
     added, changed, removed = differences(source, target)
     for label, items in (("add", added), ("update", changed), ("remove", removed)):
         for rel in items:
-            print(f"{label} site/textbook/{rel}")
+            print(f"{label} site/books/notes/{rel}")
     if args.check:
         if added or changed or removed:
-            print("site/textbook is out of sync; run python scripts/sync_site_demo.py", file=sys.stderr)
+            print("site/books/notes is out of sync; run python scripts/sync_site_demo.py", file=sys.stderr)
             return 1
-        print("site/textbook is in sync")
+        print("site/books/notes is in sync")
         return 0
     for rel in added + changed:
         destination = target / rel

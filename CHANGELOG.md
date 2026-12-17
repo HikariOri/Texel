@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M39
+
+彻底退场 Texel v1 并完成全仓向 v2 切换：删除 `crates/render-html`、`crates/cli`、8 个 v1 专属编译器模块、`Cargo.toml` 中的 `toml` 依赖、`Block::Include` 与全部 TOML 解析逻辑（`\include` 统一报 `E0106`），使 Rust 工作区真正零 HTML/CSS/JS/TOML；将 `web/scripts/build.mjs` 输出直指 `packages/texel/assets/`；将全部 4 套示例（`minimal-book`、`minimal-blog`、`site`、`textbook`）与 `site/` 官网（53 页）全量迁移为 `texel.config.ts` + Markdown/YAML Frontmatter 结构；同步迁移 Rust / Node / Python / Playwright 测试套件、同步脚本与三语 README/核心手册。详情见 [M39 报告](docs/milestones/m39/REPORT.md)。
+
 ## Unreleased · M38
 
 落地 Texel v2 开发预览与项目脚手架闭环：拆分两阶段渲染 `renderSiteFromIr` 并禁用 `jiti` 缓存支持热重载 `texel.config.ts`；新增回环静态预览服务器 `texel preview`（严格路径防穿越与完整 RFC 9110 HTTP Byte Range `206`/`416` 视频分段支持）；新增实时开发服务器 `texel dev`（防抖监听全目录变更，修改前端样式/主题/i18n 配置直接跳过 Rust `texel-engine` 毫秒级重渲染，修改内容触发增量构建，支持 SSE 自动刷新与编译错误浮层且失败保留上次可用 `dist/`）；新增 `texel init` 与独立零依赖工作区脚手架包 `packages/create-texel`（`pnpm create texel` / `npm create texel`），并通过全量 Node 集成测试与 Playwright 实时热更新浏览器 E2E 验收。详情见 [M38 报告](docs/milestones/m38/REPORT.md)。

@@ -8,7 +8,7 @@ use std::fs;
 use std::io::Cursor;
 use std::path::Path;
 use texel_core::tr;
-use texel_core::{Artifact, DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
+use texel_core::{DiagResult, Diagnostic, SourceSpan, validate_rel_posix_path};
 
 const ALLOWED_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "svg", "gif"];
 
@@ -239,16 +239,6 @@ impl AssetStore {
         let asset_id = format!("{}.{ext}", sha256_hex(&bytes));
         self.files.entry(asset_id.clone()).or_insert(bytes);
         asset_id
-    }
-
-    pub fn into_artifacts(self) -> Vec<Artifact> {
-        self.files
-            .into_iter()
-            .map(|(id, bytes)| Artifact {
-                path: format!("assets/{id}"),
-                bytes,
-            })
-            .collect()
     }
 }
 

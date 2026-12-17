@@ -10,12 +10,11 @@
 
 use crate::assets::AssetStore;
 use crate::bib::{BibV3Resolution, resolve_bibliography_v3};
-use crate::chapters::SectionSlice;
 use crate::fs_safe::{
     check_root_dir, is_symlink_or_reparse, paths_overlap, read_safe_utf8, resolve_no_symlink,
     sha256_hex,
 };
-use crate::lower::{extract_id, lower_section, plain_inline_text};
+use crate::lower::{SectionSlice, extract_id, lower_section, plain_inline_text};
 use crate::notebook::compile_notebook_section;
 use crate::resolve::{collect, resolve_indexed};
 use std::collections::{BTreeMap, BTreeSet};
@@ -3056,22 +3055,8 @@ fn check_optional_index_h1<'a>(
     nodes
 }
 
-fn reject_includes(nodes: &[AstNode], src: &SourceFile, diags: &mut Vec<EngineDiagnosticV3>) {
-    for node in nodes {
-        if let Block::Include { path } = &node.value {
-            diags.push(make_diag(
-                "E0106",
-                Severity::Error,
-                "include_removed_in_v2",
-                BTreeMap::from([("path".into(), path.clone())]),
-                format!(
-                    "`\\include{{{path}}}` is removed in Texel v2; declare chapters in frontmatter"
-                ),
-                Some(loc(src, node.span.start, node.span.end)),
-                Vec::new(),
-            ));
-        }
-    }
+fn reject_includes(_nodes: &[AstNode], _src: &SourceFile, _diags: &mut Vec<EngineDiagnosticV3>) {
+    // `\include` is rejected directly in `texel-parser` with `E0106`.
 }
 
 fn register_work_id(
@@ -3235,11 +3220,36 @@ fn validate_dates(
 }
 
 fn is_valid_ymd(s: &str) -> bool {
-    if s.len() != 10 {
+    let bytes = s.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
         return false;
     }
-    s.parse::<toml::value::Datetime>()
-        .is_ok_and(|dt| dt.date.is_some() && dt.time.is_none() && dt.offset.is_none())
+    let Ok(year) = s[0..4].parse::<u32>() else {
+        return false;
+    };
+    let Ok(month) = s[5..7].parse::<u32>() else {
+        return false;
+    };
+    let Ok(day) = s[8..10].parse::<u32>() else {
+        return false;
+    };
+    if !(1..=12).contains(&month) || day == 0 {
+        return false;
+    }
+    let is_leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap {
+                29
+            } else {
+                28
+            }
+        }
+        _ => return false,
+    };
+    day <= max_day
 }
 
 fn extract_tags(
@@ -3376,8 +3386,23 @@ fn split_lowered_nb_sections(
 }
 
 fn build_internal_config(ec: &EngineConfig) -> Config {
-    let mut cfg = parse_config("schema_version = 1\n[project]\ntitle = \"Texel\"\n")
-        .expect("built-in default config");
+    let mut cfg = Config {
+        publication: None,
+        schema_version: 2,
+        project: ProjectConfig {
+            title: "Texel".into(),
+            language: "zh-CN".into(),
+            output: "dist".into(),
+        },
+        math: MathConfig::default(),
+        numbering: NumberingConfig::default(),
+        bibliography: BibliographyConfig::default(),
+        notebook: NotebookConfig::default(),
+        theme: ThemeConfig::default(),
+        table: TableConfig::default(),
+        graph: GraphConfig::default(),
+        environments: BTreeMap::new(),
+    };
     cfg.math.strict = ec.math.strict;
     cfg.math.macros = ec.math.macros.clone();
     cfg.numbering = ec.numbering.clone();
@@ -3803,7 +3828,7 @@ fn diag_key_for_code(code: &str) -> &'static str {
         "E0103" => "invalid_attribute",
         "E0104" => "unsupported_nesting",
         "E0105" => "heading_mismatch",
-        "E0106" => "invalid_structure",
+        "E0106" => "include_removed_in_v2",
         "E0201" => "unresolved_reference",
         "E0202" => "duplicate_id",
         "E0204" => "invalid_proof_target",

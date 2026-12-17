@@ -1,5 +1,0 @@
-schema_version = 2
-[project]
-kind = "book"
-title = "波形"
-language = "zh-CN"

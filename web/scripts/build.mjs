@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(__dirname, '..');
-const outDir = path.resolve(webRoot, '../crates/render-html/assets/built');
+const outDir = path.resolve(webRoot, '../packages/texel/assets');
 
 await fs.mkdir(outDir, { recursive: true });
 for (const f of ['theme.css', 'theme.js', 'texel.js', 'graph.js', '__css_entry_unused.js']) {
@@ -18,7 +18,7 @@ const sharedDefine = {
   'process.env.NODE_ENV': JSON.stringify('production'),
 };
 
-// 1. Build Tailwind v4 + theme CSS bundle -> crates/render-html/assets/built/theme.css
+// 1. Build Tailwind v4 + theme CSS bundle -> packages/texel/assets/theme.css
 await build({
   configFile: false,
   root: webRoot,

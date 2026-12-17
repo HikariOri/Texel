@@ -540,10 +540,7 @@ fn shift_blocks(blocks: &mut [AstNode], offset: usize) {
                     attr.span.end += offset;
                 }
             }
-            Block::Code { .. }
-            | Block::ThematicBreak
-            | Block::Include { .. }
-            | Block::Invalid { .. } => {}
+            Block::Code { .. } | Block::ThematicBreak | Block::Invalid { .. } => {}
         }
     }
 }

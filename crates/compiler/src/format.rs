@@ -11,7 +11,7 @@ struct Settings {
     environments: BTreeMap<String, EnvironmentConfig>,
 }
 
-/// Format Chinese prose using original UTF-8 offsets and optional project TOML.
+/// Format Chinese prose using original UTF-8 offsets and optional JSON environment config.
 /// Only inserts ASCII spaces. The caller controls file access and persistence.
 ///
 /// ```
@@ -25,18 +25,21 @@ struct Settings {
 ///
 /// # Errors
 /// Rejects invalid environment settings, parser errors and unstable edits.
-pub fn format_markdown(source: &SourceFile, config: Option<&str>) -> DiagResult<String> {
-    let settings: Settings = toml::from_str(config.unwrap_or("")).map_err(|_| {
-        Box::new(Diagnostic::error(
-            "E0002",
-            tr!(
-                "无法读取环境配置",
-                "Invalid environment configuration",
-                "環境設定が無効です"
-            ),
-            None,
-        ))
-    })?;
+pub fn format_markdown(source: &SourceFile, config_json: Option<&str>) -> DiagResult<String> {
+    let settings: Settings = match config_json {
+        Some(raw) if !raw.trim().is_empty() => serde_json::from_str(raw).map_err(|_| {
+            Box::new(Diagnostic::error(
+                "E0002",
+                tr!(
+                    "无法读取环境配置",
+                    "Invalid environment configuration",
+                    "環境設定が無効です"
+                ),
+                None,
+            ))
+        })?,
+        _ => Settings::default(),
+    };
     let plan = |file: &SourceFile| -> DiagResult<BTreeSet<usize>> {
         let parsed = texel_parser::parse_with_envs(file, &settings.environments);
         if let Some(mut d) = parsed.diagnostics.into_iter().next() {

@@ -3,7 +3,7 @@ use texel_parser::{parse, parse_with_envs};
 
 #[test]
 fn t01_ordinary_markdown_code_protection_table_raw_tex_and_html_text() {
-    let raw = include_str!("../../../tests/m1/fixtures/markdown.md");
+    let raw = include_str!("fixtures/markdown.md");
     let source = SourceFile::new("notes/intro.md", raw.into());
     let res = parse(&source);
     assert!(
@@ -53,7 +53,7 @@ fn t01_ordinary_markdown_code_protection_table_raw_tex_and_html_text() {
 
 #[test]
 fn t02_nested_fences_chinese_crlf_and_quoted_brace() {
-    let raw = include_str!("../../../tests/m1/fixtures/nested.md");
+    let raw = include_str!("fixtures/nested.md");
     let source = SourceFile::new("notes/nested.md", raw.into());
     let res = parse(&source);
     assert!(
@@ -89,7 +89,7 @@ fn t02_nested_fences_chinese_crlf_and_quoted_brace() {
 fn t03_unclosed_and_duplicate_attrs_recover_into_invalid() {
     let unclosed = SourceFile::new(
         "notes/unclosed.md",
-        include_str!("../../../tests/m1/fixtures/unclosed.md").into(),
+        include_str!("fixtures/unclosed.md").into(),
     );
     let res = parse(&unclosed);
     assert!(res.diagnostics.iter().any(|d| d.code == "E0101"));
@@ -102,7 +102,7 @@ fn t03_unclosed_and_duplicate_attrs_recover_into_invalid() {
 
     let dup = SourceFile::new(
         "notes/duplicate.md",
-        include_str!("../../../tests/m1/fixtures/duplicate.md").into(),
+        include_str!("fixtures/duplicate.md").into(),
     );
     let res = parse(&dup);
     let d = res

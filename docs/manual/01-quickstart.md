@@ -2,73 +2,41 @@
 
 **简体中文** · [English](en/01-quickstart.md) · [日本語](ja/01-quickstart.md)
 
-## 安装
+## 创建项目
 
-**发行包**：从 Releases 下载 `texel-<版本>-<平台>.zip|tar.gz`，解压后把 `bin/` 加入 `PATH`。包内含：
+使用 `pnpm` 或 `npm` 官方脚手架一键初始化 Texel v2 项目：
 
-```
-bin/texel            可执行文件（内置模板、主题和 图谱渲染器）
-workers/math/        静态公式脚本，需另备 Node.js 和数学依赖
-workers/python/      Notebook 执行 worker（仅 --execute 时需要）
-examples/            四个示例项目
-docs/manual/         本手册
-```
-
-**源码构建**（需要 `rust-toolchain.toml` 指定的 Rust）：
-
-```
-cargo build --release --locked --bin texel
-python scripts/package.py          # 生成 dist/texel-<版本>-<平台>.(zip|tar.gz)
+```bash
+pnpm create texel my-notes
+cd my-notes
+pnpm install
+pnpm dev
 ```
 
-**只安装 CLI**。在完整源码仓库根目录可运行 `cargo install --path crates/cli --locked`。将 Cargo 安装目录下的 `bin/` 加入 `PATH`。本项目暂不提供 crates.io 安装。源码安装只复制可执行文件，示例和 worker 仍在源码目录。
+或在已有空目录中运行 `texel init`。初始化后生成如下纯 v2 目录结构（无 `texel.toml`）：
 
-- 编译 Markdown 或读取 Notebook 已保存的输出只需 CLI。默认公式在阅读时从 CDN 加载。
-- 静态公式需要 Node.js 和数学包。发行包根目录附有 `package.json` 和 `pnpm-lock.yaml`。见[数学渲染依赖](07-output-themes.md#数学渲染)。
-- 执行 Notebook 需要 Python、`workers/python/requirements.lock` 中的依赖和 Jupyter 内核。独立安装时可将 `TEXEL_WORKER_DIR` 指向可信的 `workers/python` 目录。先[审阅代码并授权](04-notebooks.md)，再用 `--execute`。
-
-Texel 不自动下载依赖。发行包中的 `THIRD-PARTY-LICENSES.md` 和 `licenses/` 列出第三方声明与随附许可。
-
-## 创建 v1 笔记
-
-创建 v2 独立书、博客或站点，请从[出版手册](09-publication.md)开始。
-
-```
-texel init my-notes
-```
-
-`init` 只接受新目录或空目录，不会覆盖已有内容，生成：
-
-```
+```text
 my-notes/
-  texel.toml     项目配置
-  book.toml      目录结构（Part / Chapter / Section）
-  notes/intro.md
+  package.json              # 内置 dev / build / preview / check / new:book / new:blog 脚本
+  texel.config.ts           # 强类型站点、主题、表格、公式与 i18n 配置
+  books/notes/
+    index.md                # 书入口（YAML Frontmatter 声明 chapters 或 parts）
+    ch01-intro.md           # 单文件原子章（# 章标题，## 节标题）
+  blogs/hello-texel/
+    index.md                # 博客文章（Frontmatter title 与 # 一级标题一致）
+  about/index.md            # 关于页
 ```
 
-## 检查与构建
+## 创作、构建与预览
 
-```
-texel check --project my-notes     # 只校验，不写输出
-texel build --project my-notes     # 输出到 my-notes/dist/html
-```
+```bash
+pnpm texel new book analysis --parts
+pnpm texel new chapter analysis/part-1/ch01-limits
+pnpm texel new blog hello-math
 
-打开 `my-notes/dist/html/index.html` 即可阅读。导航栏提供图谱、搜索、主题切换。
-
-## 预览与监听
-
-```
-texel watch --project my-notes            # 文件变化时增量重新构建
-texel serve --project my-notes --watch    # 本机预览服务器（仅回环地址）
+pnpm check                  # 仅校验配置、Frontmatter、引用与文献
+pnpm build                  # 编译 IR v3 + React 19 SSG，输出全离线静态站点到 dist/
+pnpm preview                # 回环静态预览（支持视频 Byte Range 分段）
 ```
 
-## 试试示例
-
-```
-texel build --project examples/minimal-book
-texel build --project examples/textbook
-```
-
-`examples/minimal-book` 只有三个文件。`examples/textbook` 演示 v2 书籍的章节编排、Notebook、图谱和语法全览。各示例的用途和命令见[示例目录](../../examples/README.md)。
-
-**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
+> 全部公式（`katex` / `mathjax` 静态预编译与本地动态模式）与 Shiki 双主题高亮均由 `pnpm` 本地依赖提供，**100% 离线零外部 CDN**。

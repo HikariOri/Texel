@@ -20,8 +20,36 @@ const RELATION_KEYS: &[&str] = &[
     "of",
 ];
 
+/// Borrowed slice of AST blocks belonging to a single logical section.
+pub(crate) struct SectionSlice<'a> {
+    pub input: Section,
+    pub heading: Option<&'a SourceSpan>,
+    pub body: &'a [AstNode],
+}
+
+fn title_mismatch(span: &SourceSpan, level: u8, actual: &str, expected: &str) -> Diagnostic {
+    let mut d = Diagnostic::error(
+        "E0105",
+        tr!(
+            format,
+            "H{level} 标题「{actual}」与清单标题「{expected}」不一致",
+            "H{level} heading “{actual}” does not match the manifest title “{expected}”",
+            "H{level} 見出し「{actual}」がマニフェストのタイトル「{expected}」と一致しません"
+        ),
+        Some(span.clone()),
+    );
+    d.reason = Some(DiagnosticReason::TitleMismatch);
+    d.hint = Some(tr!(
+        format,
+        "请将 Markdown 的 H{level} 标题文字改为「{expected}」，或将 Frontmatter 中的 `title` 改为「{actual}」。",
+        "Change the Markdown H{level} heading to “{expected}” or set `title` in frontmatter to “{actual}”.",
+        "Markdown の H{level} 見出しを「{expected}」に変更するか、Frontmatter の `title` を「{actual}」に変更してください。"
+    ));
+    d
+}
+
 pub fn lower_section(
-    slice: crate::chapters::SectionSlice<'_>,
+    slice: SectionSlice<'_>,
     config: &Config,
     project_root: &Path,
     canon_root: &Path,
@@ -201,18 +229,6 @@ impl<'a> LowerCtx<'a> {
     fn lower_block(&mut self, node: &AstNode) -> Option<BlockIr> {
         match &node.value {
             Block::Invalid { .. } => None,
-            Block::Include { .. } => {
-                self.diagnostics.push(Diagnostic::error(
-                    "E0106",
-                    tr!(
-                        "只有书籍的 Part 或章文件可以引入子文件",
-                        "Only book part and chapter files can include other files",
-                        "他のファイルを読み込めるのは書籍の部と章のファイルだけです"
-                    ),
-                    Some(node.span.clone()),
-                ));
-                None
-            }
             Block::Paragraph { children } => {
                 let lowered = self.lower_inlines(children);
                 Some(BlockIr {
@@ -253,7 +269,7 @@ impl<'a> LowerCtx<'a> {
                     } else if !self.config.publication.as_ref().is_some_and(|p| p.about)
                         && heading_text.trim() != self.section_title.trim()
                     {
-                        self.diagnostics.push(crate::diagnostics::title_mismatch(
+                        self.diagnostics.push(title_mismatch(
                             &node.span,
                             1,
                             heading_text.trim(),

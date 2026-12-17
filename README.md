@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Compile structured math notes (Markdown + Jupyter) into a static HTML site — with numbering, cross-references, citations, and an interactive knowledge graph.</b>
+  <b>Compile structured math notes, books, and blogs (Markdown + YAML Frontmatter + Jupyter) into an offline static HTML site — pure-data Rust engine + React 19 SSG.</b>
 </p>
 
 <p align="center">
@@ -12,70 +12,66 @@
 
 ---
 
-## Features
+## Architecture (Texel v2)
 
-- **CLI-only**: `texel create / add / init / check / build / graph / watch / serve / trust`
-- **Markdown & `.ipynb`**: CommonMark + GFM, plus 18 built-in math environments (theorem, definition, proof, etc., with declarative custom environments), equations, three-line tables, figures, and figure groups.
-- **Automatic numbering & references**: All numbering, `@thm-xxx` cross-references, and BibTeX/CSL citations are resolved by the compiler, supporting forward and cross-page references.
-- **Interactive knowledge graph**: Obsidian-style force-directed graph with drag, zoom, hover neighborhood highlighting, click preview, and double-click navigation, alongside backlinks, hover previews, and offline search.
-- **Light / dark themes**: Follows system preference with manual toggle and persistence; equations, code blocks, and the graph canvas update in sync.
-- Dynamic math and static KaTeX use CDN assets. For offline math, prepare Node.js and the locked packages, then run `texel build --renderer mathjax --math-mode static`. The graph renderer stays local.
-- **Security-first**: Never modifies source files, rejects symlinks and path escapes outside the project root, sanitizes HTML/SVG, and never executes notebooks by default (`--execute` requires explicit trust).
+Texel v2 separates compilation from rendering cleanly ([ADR 0050](docs/adr/0050-v2-rust-engine-and-node-ssg.md)):
 
-## Publishing books and articles
-
-Create a site, a standalone book or a blog. Use @ref(algebra::thm-spectral) across works. Excluded targets retain previews without links. [Manual](docs/manual/en/09-publication.md)
-
-```sh
-texel create library --project
-texel add book algebra --project library
-texel add blog svd --project library
-texel create textbook --book
-texel create posts --blog --collection
-texel build --project examples/site
-texel build --project examples/site --blog svd
-```
+- **Rust pure-data engine (`crates/engine` → `texel-engine`)**: Discovers `blogs/<slug>/index.md`, `books/<slug>/index.md` (with `parts` or flat `chapters`), atomic single-file chapters (`*.md`/`*.ipynb`), and `about/index.md`, validates structure and heading consistency (`E0105`), assigns deterministic numbering, resolves cross-work references/backlinks, formats Hayagriva CSL bibliographies into structured spans, sanitizes Notebook HTML/SVG outputs, and emits pure deterministic JSON IR v3 (`site-ir.json`, `graph.json`, `search.json`, `diagnostics.json`). **Zero HTML, CSS, frontend JS, or UI i18n lives in Rust.**
+- **Node.js + React 19 SSG (`packages/texel` & `packages/create-texel`)**: Loads `texel.config.ts`, renders all pages with React 19 SSG + Tailwind CSS v4 + Shiki dual-theme code highlighting + `pnpm`-bundled local `katex` & `mathjax` (static precompilation cache or local dynamic bundles, **100% offline with zero mandatory CDN**), owns all visual styling (`theme.table.style` global + per-table overrides, `theme.tokens`) and all trilingual/custom i18n, and serves `texel dev` (fast style-only hot reload skipping Rust) and `texel preview` (HTTP Byte Range video support).
 
 ## Quick Start
 
-[Installation guide](docs/manual/en/01-quickstart.md) · From the full checkout, `cargo install --path crates/cli --locked` installs just the CLI.
+```bash
+# Scaffold a new Texel v2 project
+pnpm create texel my-notes
+cd my-notes
+pnpm install
+pnpm dev
+
+# Author new books, parts, chapters, or blog posts
+pnpm texel new book analysis --parts
+pnpm texel new chapter analysis/part-1/ch01-limits
+pnpm texel new blog hello-math
+
+# Validate, build, and preview locally
+pnpm check
+pnpm build
+pnpm preview
+```
+
+## Examples & Official Site
 
 ```bash
-# Build from source (or download a release archive from Releases)
-cargo build --release --locked --bin texel
-
-# Create and build a new project
-texel init my-notes
-texel build --project my-notes          # outputs to my-notes/dist/html
-texel serve --project my-notes --watch  # local preview server
-
-# Build the full example book (Markdown, Notebook, includes, figures)
-texel build --project examples/textbook
+# Build all four v2 examples and the official website from the monorepo root
+node packages/texel/dist/cli.js build --project examples/minimal-book
+node packages/texel/dist/cli.js build --project examples/minimal-blog
+node packages/texel/dist/cli.js build --project examples/site
+node packages/texel/dist/cli.js build --project examples/textbook
+node packages/texel/dist/cli.js build --project site
 ```
 
 ## Documentation
 
 | | |
 |---|---|
-| 🌐 [Online Docs & Live Demo](https://hikariori.github.io/Texel/books/guide-en/index.html) | Project introduction, user guide, and full interactive demo built by Texel itself (`site/`) |
-| 📖 [User Manual](docs/manual/en/README.md) | Installation, configuration, syntax, notebooks, graph, CLI reference, diagnostics |
-| 🧪 [Examples](examples/README.en.md) | Minimal book and blog, full textbook, multi-work site, with commands to reproduce each |
-| 📐 [Specifications](docs/spec) | Language / config / IR / graph / notebook / numbering / references / extensions |
+| 📖 [User Manual](docs/manual/en/README.md) | Installation, `texel.config.ts`, Markdown/Frontmatter layout, notebooks, graph, CLI reference |
+| 🧪 [Examples](examples/README.en.md) | Minimal book & blog, full textbook, multi-work site |
+| 📐 [Specifications](docs/spec) | Language / Config / IR v3 / Compiler / Graph / Notebook / Numbering / References |
 | 🏗 [Design Docs](docs/design) | PRD, architecture, tech stack, roadmap, testing |
 | 🧾 [ADRs](docs/adr) & [Milestone Reports](docs/milestones) | Architectural decisions and verification evidence |
-| 🎨 [Logos](docs/assets) | `texel-logo.svg`, `texel-mark.svg` |
 
 ## Repository Layout
 
 ```
-crates/        Rust workspace: core · parser · compiler · render-html · cli
-workers/python Notebook execution worker (external process)
-examples/      Four v2 examples, listed in examples/README.en.md
-site/          Documentation & live demo site (deployed to GitHub Pages by Texel)
-tests/         pytest, Playwright, and fixtures
-docs/          Manual, specifications, design docs, ADRs, milestone reports
-scripts/       package.py (release packaging), audit.py (dependency audit)
-vendor/        Patched third-party dependencies
+crates/            Pure-data Rust workspace: core · parser · compiler · engine
+packages/texel/    Node.js CLI (`texel`), React 19 SSG, Shiki, local KaTeX/MathJax, dev/preview servers
+packages/create-texel/  Zero-dependency project scaffolder (`pnpm create texel`)
+web/               Vite 8 + React 19 + Tailwind CSS v4 client islands (built into packages/texel/assets/)
+workers/python/    Optional Jupyter Notebook execution worker
+examples/          Four Texel v2 examples (`minimal-book`, `minimal-blog`, `site`, `textbook`)
+site/              Texel official documentation & live demo site (Texel v2)
+tests/             Node, Python, and Playwright offline browser E2E suites
+docs/              Specs, manuals, design docs, ADRs, milestone reports
 ```
 
 ## Development
@@ -84,13 +80,14 @@ vendor/        Patched third-party dependencies
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-python -m pytest tests -q          # build texel first and install workers/python/requirements.lock
-pnpm install --frozen-lockfile && pnpm test          # offline browser tests (Playwright)
-python scripts/package.py          # build dist/texel-<version>-<target> release archive
+cargo build --release -p texel-engine --locked
+node web/scripts/build.mjs
+pnpm --filter texel build && pnpm --filter create-texel build
+pnpm --filter texel test
+python -m unittest discover -s tests/m39 -v
+node node_modules/@playwright/test/cli.js test --reporter=list
 ```
-
-Dependencies are locked. Before contributing, please read [AGENTS.md](AGENTS.md) and the [testing guide](docs/design/TESTING.md). See [`.github/workflows`](.github/workflows) for CI; pushing a `v*` tag automatically builds Windows / Linux / macOS release packages.
 
 ## License
 
-First-party code and documentation are licensed under the [MIT License](LICENSE). Third-party dependencies and vendored packages retain their respective licenses; see the [dependency license inventory](docs/milestones/m0/LICENSES.md).
+First-party code and documentation are licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses.

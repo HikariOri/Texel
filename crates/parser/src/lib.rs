@@ -229,28 +229,15 @@ impl Scanner<'_> {
                 && !self.containers.iter().any(|r| r.contains(&range.start))
             {
                 self.flush(&mut result, plain..range.start);
-                let path = line
-                    .trim_end()
-                    .strip_prefix("\\include{")
-                    .and_then(|s| s.strip_suffix('}'))
-                    .filter(|s| !s.is_empty() && !s.contains(['{', '}']));
-                let node = match path {
-                    Some(path) if depth == 0 => AstNode {
-                        span: self.span(range.clone()),
-                        value: Block::Include {
-                            path: path.to_owned(),
-                        },
-                    },
-                    _ => self.invalid(
-                        "E0106",
-                        tr!(
-                            "请在顶层独占一行写 \\include{相对路径.md}",
-                            "Write \\include{relative/path.md} on its own line at the top level",
-                            "トップレベルの独立した行に \\include{相対パス.md} と書いてください"
-                        ),
-                        range.clone(),
+                let node = self.invalid(
+                    "E0106",
+                    tr!(
+                        "Texel v2 已移除 \\include 语法，请在 YAML Frontmatter 的 chapters 列表中组织单文件章",
+                        "`\\include` is removed in Texel v2; declare single-file chapters in YAML frontmatter `chapters`",
+                        "Texel v2 では \\include 構文は廃止されました。YAML Frontmatter の `chapters` で章を宣言してください"
                     ),
-                };
+                    range.clone(),
+                );
                 result.push(node);
                 *i += 1;
                 plain = range.end;

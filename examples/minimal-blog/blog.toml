@@ -1,9 +1,0 @@
-schema_version = 2
-
-[blog]
-title = "欧拉恒等式"
-
-[[articles]]
-id = "euler"
-title = "欧拉恒等式"
-source = "index.md"

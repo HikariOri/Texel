@@ -3,7 +3,7 @@
 我是林知，这里整理我在线性代数与矩阵分析学习过程中的读书笔记与随笔。
 
 > [!note]
-> 本页使用 Texel 完整 Markdown 管线编译，可以直接引用书中的定理（例如 @ref(algebra::thm-spectral)）并书写公式 $A = U\Sigma V^T$。
+> 本页使用 Texel 完整 Markdown 管线编译，可以直接引用书中的定理（例如 @{book:algebra:thm-spectral}）并书写公式 $A = U\Sigma V^T$。
 
 ## 站点结构
 

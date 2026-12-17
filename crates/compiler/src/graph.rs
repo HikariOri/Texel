@@ -810,21 +810,47 @@ fn detect_depends_on_cycles(
 ///
 /// # Example
 ///
-/// Find the parent chapter of a section in the [`crate::init_project`] starter book.
+/// Query a 1-hop neighborhood and backlinks in a [`Graph`].
 ///
 /// ```
-/// # use texel_compiler::{BuildMode, BuildRequest, Compiler, init_project};
-/// # use texel_render_html::HtmlBackend;
-/// # let root = std::env::temp_dir().join(format!("texel-graph-doc-{}", std::process::id()));
-/// # std::fs::create_dir(&root).unwrap();
-/// # init_project(&root).unwrap();
-/// # let request = BuildRequest::simple(root.clone(), BuildMode::Check);
-/// # let report = Compiler::run(&request, &HtmlBackend);
-/// # std::fs::remove_dir_all(root).unwrap();
 /// use texel_compiler::{query_backlinks, query_local_graph};
+/// use texel_core::{Graph, GraphEdge, GraphNode};
 ///
-/// let graph = &report.resolved.unwrap().graph;
-/// let local = query_local_graph(graph, "sec-intro", 1, 10, None, None, true).unwrap();
+/// let graph = Graph {
+///     schema_version: 1,
+///     max_local_nodes: 300,
+///     nodes: vec![
+///         GraphNode {
+///             id: "ch-intro".into(),
+///             kind: "chapter".into(),
+///             title: Some("Intro".into()),
+///             number: Some("1".into()),
+///             href: "ch-intro".into(),
+///             part: None,
+///             chapter: Some("ch-intro".into()),
+///             section: None,
+///         },
+///         GraphNode {
+///             id: "sec-intro".into(),
+///             kind: "section".into(),
+///             title: Some("Basics".into()),
+///             number: Some("1.1".into()),
+///             href: "ch-intro#sec-intro".into(),
+///             part: None,
+///             chapter: Some("ch-intro".into()),
+///             section: Some("sec-intro".into()),
+///         },
+///     ],
+///     edges: vec![GraphEdge {
+///         from: "ch-intro".into(),
+///         to: "sec-intro".into(),
+///         kind: "contains".into(),
+///         count: 1,
+///         occurrences: Vec::new(),
+///     }],
+///     truncated: false,
+/// };
+/// let local = query_local_graph(&graph, "sec-intro", 1, 10, None, None, true).unwrap();
 /// assert!(local.nodes.iter().any(|n| n.id == "ch-intro"));
 /// let links = query_backlinks(&local, "sec-intro", true).unwrap();
 /// assert!(links.iter().any(|b| b.from == "ch-intro" && b.kind == "contains"));

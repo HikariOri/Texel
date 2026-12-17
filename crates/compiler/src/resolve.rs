@@ -10,22 +10,6 @@ use texel_core::tr;
 use texel_core::*;
 use texel_parser::refs::parse_reference;
 
-pub fn resolve_book(
-    book: BookIr,
-    config: &Config,
-    project_root: &Path,
-    canon_root: &Path,
-) -> (ResolvedBook, Vec<Diagnostic>) {
-    let index = collect(&book, config);
-    resolve_indexed(
-        book,
-        config,
-        project_root,
-        canon_root,
-        index,
-        &BTreeMap::new(),
-    )
-}
 pub struct Index {
     pub symbols: BTreeMap<String, Symbol>,
     numbers: BTreeMap<String, String>,
