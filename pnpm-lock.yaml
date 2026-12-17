@@ -21,6 +21,15 @@ importers:
         specifier: 4.1.3
         version: 4.1.3
 
+  packages/create-texel:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.29
+        version: 22.20.8
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/texel:
     dependencies:
       '@mathjax/mathjax-tex-font':

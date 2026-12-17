@@ -60,6 +60,13 @@ export interface BuildResult {
   locale: string;
 }
 
+export interface RenderFromIrOptions {
+  outDir?: string;
+  noCache?: boolean;
+  locale?: string;
+  diagnostics?: DiagnosticsReportV3;
+}
+
 /**
  * Full Texel v2 two-stage SSG build:
  * Stage 1: Rust `texel-engine compile` -> `.texel/ir/` pure JSON IR v3 + sanitized assets
@@ -81,7 +88,6 @@ export async function buildSite(
   };
 
   const locale = resolveLocale(opts.locale, config.i18n.defaultLocale);
-  const i18n = createI18n(locale, config.i18n.locales);
   const outDir = path.resolve(absRoot, config.site.output);
   const irDir = path.join(absRoot, '.texel', 'ir');
 
@@ -106,6 +112,34 @@ export async function buildSite(
     };
   }
 
+  return renderSiteFromIr(absRoot, config, irDir, {
+    outDir,
+    noCache: opts.noCache,
+    locale,
+    diagnostics: eng.diagnostics,
+  });
+}
+
+/**
+ * Stage 2 only: render pure JSON IR v3 from `irDir` into `outDir` using React 19 SSG,
+ * Shiki, and local KaTeX/MathJax. Used directly by `texel dev` when only frontend style /
+ * theme / i18n settings changed in `texel.config.ts` (skipping `texel-engine`).
+ */
+export async function renderSiteFromIr(
+  projectRoot: string,
+  config: ResolvedTexelConfig,
+  irDir: string,
+  opts: RenderFromIrOptions = {},
+): Promise<BuildResult> {
+  const absRoot = path.resolve(projectRoot);
+  const locale = resolveLocale(opts.locale, config.i18n.defaultLocale);
+  const i18n = createI18n(locale, config.i18n.locales);
+  const outDir = path.resolve(absRoot, opts.outDir ?? config.site.output);
+  const diagnostics: DiagnosticsReportV3 = opts.diagnostics ?? {
+    schema_version: 3,
+    diagnostics: [],
+  };
+
   // Load pure IR v3 JSON artifacts
   const siteIr: SiteIrV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'site-ir.json'), 'utf8'));
   const graphIr: GraphV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'graph.json'), 'utf8'));
@@ -125,8 +159,9 @@ export async function buildSite(
   // Prepare atomic staging directory beside `outDir`
   const outParent = path.dirname(outDir);
   fs.mkdirSync(outParent, { recursive: true });
-  const stagingDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-staging-${process.pid}`);
-  const backupDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-backup-${process.pid}`);
+  const stamp = `${process.pid}-${Date.now()}`;
+  const stagingDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-staging-${stamp}`);
+  const backupDir = path.join(outParent, `.${path.basename(outDir)}.texel-ssg-backup-${stamp}`);
   fs.rmSync(stagingDir, { recursive: true, force: true });
   fs.rmSync(backupDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(stagingDir, 'assets'), { recursive: true });
@@ -231,15 +266,17 @@ export async function buildSite(
       fs.writeFileSync(full, html, 'utf8');
     }
 
-    // Atomic swap staging -> outDir (preserving previous output on error)
+    // Atomic swap staging -> outDir (preserving previous output on error, with transient Windows EBUSY retry)
     const hadPrev = fs.existsSync(outDir);
     if (hadPrev) {
-      fs.renameSync(outDir, backupDir);
+      await renameWithRetry(outDir, backupDir);
     }
     try {
-      fs.renameSync(stagingDir, outDir);
+      await renameWithRetry(stagingDir, outDir);
     } catch (err) {
-      if (hadPrev) fs.renameSync(backupDir, outDir);
+      if (hadPrev) {
+        await renameWithRetry(backupDir, outDir).catch(() => {});
+      }
       throw err;
     }
     if (hadPrev) {
@@ -254,12 +291,28 @@ export async function buildSite(
       assetCount: Object.keys(assetsManifest.assets).length,
       mathRenderer: config.math.renderer,
       mathMode: config.math.mode,
-      diagnostics: eng.diagnostics,
+      diagnostics,
       locale,
     };
   } catch (err) {
     fs.rmSync(stagingDir, { recursive: true, force: true });
     throw err;
+  }
+}
+
+async function renameWithRetry(from: string, to: string, maxAttempts = 6): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if ((code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 40 * attempt));
+        continue;
+      }
+      throw err;
+    }
   }
 }
 

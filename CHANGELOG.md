@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M38
+
+落地 Texel v2 开发预览与项目脚手架闭环：拆分两阶段渲染 `renderSiteFromIr` 并禁用 `jiti` 缓存支持热重载 `texel.config.ts`；新增回环静态预览服务器 `texel preview`（严格路径防穿越与完整 RFC 9110 HTTP Byte Range `206`/`416` 视频分段支持）；新增实时开发服务器 `texel dev`（防抖监听全目录变更，修改前端样式/主题/i18n 配置直接跳过 Rust `texel-engine` 毫秒级重渲染，修改内容触发增量构建，支持 SSE 自动刷新与编译错误浮层且失败保留上次可用 `dist/`）；新增 `texel init` 与独立零依赖工作区脚手架包 `packages/create-texel`（`pnpm create texel` / `npm create texel`），并通过全量 Node 集成测试与 Playwright 实时热更新浏览器 E2E 验收。详情见 [M38 报告](docs/milestones/m38/REPORT.md)。
+
 ## Unreleased · M37
 
 落地 Texel v2 React 19 SSG 静态站点渲染管线（`texel build`）：在 `packages/texel` 消费 Rust 纯数据引擎产出的 IR v3（`site-ir.json` / `graph.json` / `search.json` / `assets-manifest.json`），使用 React 19 预渲染全部 12 类静态页面与严格 `'self'` CSP；接入 `shiki@3.23.0` 构建期双主题代码高亮，以及通过 `pnpm` 本地引入的 `katex@0.19.1` 与 `mathjax@4.1.3` + `@mathjax/mathjax-tex-font@4.1.3`（支持 `static` 预编译缓存与 `dynamic` 本地自包含运行包，全组合 100% 离线零 CDN）；全量表格样式（`theme.table.style` + 单表覆写）、配色 token 与三语前端 i18n 完全归属前端，接入 Radix 搜索、Floating UI 悬停预览、灯箱与知识图谱交互岛并通过原子 staging 发布与 Playwright 离线浏览器 E2E 验收。详情见 [M37 报告](docs/milestones/m37/REPORT.md)。

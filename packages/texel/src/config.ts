@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import type {
   EngineConfigPayload,
@@ -74,6 +75,10 @@ export async function loadConfig(projectRoot: string): Promise<LoadedConfigResul
     const jiti = createJiti(import.meta.url, {
       interopDefault: true,
       moduleCache: false,
+      fsCache: false,
+      alias: {
+        texel: fileURLToPath(new URL('./index.js', import.meta.url)),
+      },
     });
     try {
       const mod = await jiti.import(configPath);

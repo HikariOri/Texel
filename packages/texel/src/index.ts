@@ -2,7 +2,26 @@ export { defineConfig, loadConfig, validateAndNormalizeConfig, extractEngineConf
 export { createI18n, resolveLocale, formatDiagnosticTerminal } from './i18n.js';
 export { resolveEngineBinary, invokeEngine } from './engine.js';
 export { createBlog, createBook, createPart, createChapter } from './new.js';
-export { buildSite, type BuildOptions, type BuildResult } from './ssg/build.js';
+export { initProject, type InitProjectOptions, type InitProjectResult } from './init.js';
+export {
+  buildSite,
+  renderSiteFromIr,
+  type BuildOptions,
+  type BuildResult,
+  type RenderFromIrOptions,
+} from './ssg/build.js';
+export {
+  startPreviewServer,
+  parseSingleByteRange,
+  type PreviewServerOptions,
+  type RunningPreviewServer,
+} from './server/preview.js';
+export {
+  startDevServer,
+  type DevServerOptions,
+  type DevBuildEvent,
+  type RunningDevServer,
+} from './server/dev.js';
 export { SiteRouter } from './ssg/router.js';
 export type {
   TexelUserConfig,

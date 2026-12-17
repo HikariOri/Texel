@@ -7,7 +7,10 @@ import pc from 'picocolors';
 import { ConfigError, extractEngineConfig, loadConfig } from './config.js';
 import { invokeEngine } from './engine.js';
 import { createI18n, formatDiagnosticTerminal, resolveLocale } from './i18n.js';
+import { initProject } from './init.js';
 import { createBlog, createBook, createChapter, createPart } from './new.js';
+import { startDevServer } from './server/dev.js';
+import { startPreviewServer } from './server/preview.js';
 import { buildSite } from './ssg/build.js';
 import type { EngineDiagnosticV3, GraphV3 } from './types.js';
 import { IR_V3_SCHEMA_VERSION } from './types.js';
@@ -18,6 +21,26 @@ program
   .name('texel')
   .description('Texel v2 — structured math notes, books, and blog static site compiler')
   .version('0.2.0-alpha.0');
+
+// ---------------------------------------------------------------------------
+// `texel init [dir]`
+// ---------------------------------------------------------------------------
+program
+  .command('init [dir]')
+  .description('Initialize a new Texel v2 project (package.json, texel.config.ts, sample book/blog/about)')
+  .option('--title <title>', 'Site display title')
+  .option('--locale <locale>', 'Default site locale (zh-CN | en | ja)', 'zh-CN')
+  .option('--parts', 'Create a book organized with parts instead of flat chapters', false)
+  .option('--force', 'Allow initializing in a non-empty directory', false)
+  .option('--dry-run', 'Print planned file changes without writing to disk', false)
+  .action(
+    (
+      dir: string | undefined,
+      opts: { title?: string; locale: string; parts: boolean; force: boolean; dryRun: boolean },
+    ) => {
+      runAuthorAction(() => initProject(dir ?? '.', opts));
+    },
+  );
 
 // ---------------------------------------------------------------------------
 // `texel new <book|part|chapter|blog>`
@@ -155,6 +178,98 @@ program
       process.exitCode = res.exitCode;
     },
   );
+
+// ---------------------------------------------------------------------------
+// `texel dev`
+// ---------------------------------------------------------------------------
+program
+  .command('dev')
+  .description('Start local live-reload dev server; style-only config edits skip texel-engine')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--host <host>', 'Bind host (loopback by default)', '127.0.0.1')
+  .option('--port <port>', 'Bind port', '4173')
+  .option('--output <dir>', 'Output directory override')
+  .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
+  .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--locale <locale>', 'Override UI and diagnostic language')
+  .action(
+    async (opts: {
+      project: string;
+      host: string;
+      port: string;
+      output?: string;
+      execute: boolean;
+      includeDrafts: boolean;
+      locale?: string;
+    }) => {
+      const port = Number.parseInt(opts.port, 10);
+      if (!Number.isFinite(port) || port < 0 || port > 65535) {
+        console.error(pc.red(`error[E0002]: Invalid port: ${opts.port}`));
+        process.exitCode = 2;
+        return;
+      }
+      const running = await startDevServer(path.resolve(opts.project), {
+        host: opts.host,
+        port,
+        outDir: opts.output,
+        execute: opts.execute,
+        includeDrafts: opts.includeDrafts,
+        locale: opts.locale,
+      });
+      console.log(pc.cyan(`Texel dev server listening at ${running.url}`));
+      const shutdown = () => {
+        void running.close().then(() => process.exit(0));
+      };
+      process.once('SIGINT', shutdown);
+      process.once('SIGTERM', shutdown);
+    },
+  );
+
+// ---------------------------------------------------------------------------
+// `texel preview`
+// ---------------------------------------------------------------------------
+program
+  .command('preview')
+  .description('Serve built static site over loopback HTTP with video Byte Range support')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--dir <dir>', 'Static directory override (defaults to texel.config.ts site.output)')
+  .option('--host <host>', 'Bind host (loopback by default)', '127.0.0.1')
+  .option('--port <port>', 'Bind port', '4173')
+  .action(async (opts: { project: string; dir?: string; host: string; port: string }) => {
+    const projectRoot = path.resolve(opts.project);
+    let rootDir: string;
+    if (opts.dir) {
+      rootDir = path.resolve(projectRoot, opts.dir);
+    } else {
+      try {
+        const loaded = await loadConfig(projectRoot);
+        rootDir = path.resolve(projectRoot, loaded.config.site.output);
+      } catch (err) {
+        handleConfigFailure(err, projectRoot, false);
+        return;
+      }
+    }
+    if (!fs.existsSync(rootDir)) {
+      console.error(
+        pc.red(`error[E0002]: Output directory does not exist: ${rootDir}. Run \`texel build\` first.`),
+      );
+      process.exitCode = 2;
+      return;
+    }
+    const port = Number.parseInt(opts.port, 10);
+    if (!Number.isFinite(port) || port < 0 || port > 65535) {
+      console.error(pc.red(`error[E0002]: Invalid port: ${opts.port}`));
+      process.exitCode = 2;
+      return;
+    }
+    const running = await startPreviewServer({ rootDir, host: opts.host, port });
+    console.log(pc.green(`Texel preview server listening at ${running.url} (root: ${rootDir})`));
+    const shutdown = () => {
+      void running.close().then(() => process.exit(0));
+    };
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
+  });
 
 // ---------------------------------------------------------------------------
 // `texel check`

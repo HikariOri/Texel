@@ -6,9 +6,10 @@ import path from 'node:path';
 
 const root = process.cwd();
 const cliPath = path.join(root, 'packages', 'texel', 'dist', 'cli.js');
-const engineBin =
-  process.env.TEXEL_ENGINE_BIN ||
-  path.join(root, 'target', 'debug', process.platform === 'win32' ? 'texel-engine.exe' : 'texel-engine');
+const exeName = process.platform === 'win32' ? 'texel-engine.exe' : 'texel-engine';
+const releaseBin = path.join(root, 'target', 'release', exeName);
+const debugBin = path.join(root, 'target', 'debug', exeName);
+const engineBin = process.env.TEXEL_ENGINE_BIN || (fsSync.existsSync(releaseBin) ? releaseBin : debugBin);
 
 const relWorkDir = `target/m37/browser-${process.pid}`;
 const workDir = path.join(root, relWorkDir);
