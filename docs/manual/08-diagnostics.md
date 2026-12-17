@@ -25,9 +25,9 @@ Texel 按顺序读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，采用第一个非空�
 
 | 代码 | 级别 | 触发条件 |
 |---|---|---|
-| `E0001` | Error | 使用当前版本不支持的功能（例如 `[theme].name` 非内置主题名） |
-| `E0002` | Error | 命令行参数、配置文件或输入格式非法：未知子命令/参数、缺少参数值、`init` 目标非空、`serve` 绑定非回环地址、`texel.toml`/`book.toml` 未知键或字段非法、`project.output` 与源文件/配置/`.texel`/CSL/`notebook.inputs` 重叠、路径大小写与磁盘不一致、BibTeX/CSL 解析失败或依赖型 CSL、非 nbformat v4 或 JSON 无效、`graph` 查询参数越界 |
-| `E0003` | Error | 文件系统、边界与发布错误：项目根或文件不存在/不可读、非合法 UTF-8、遇到符号链接或 Windows 重解析点、路径越出项目根、`.texel/` 状态文件异常、staging 发布或回滚失败、`serve` 地址绑定失败 |
+| `E0001` | Error | 使用当前版本不支持的功能或未实现选项 |
+| `E0002` | Error | 命令行参数、`texel.config.ts` / YAML Frontmatter 配置或输入格式非法：未知键或字段非法、`init` 目标非空、`parts` 与 `chapters` 互斥冲突、章文件非同目录单文件、`site.output` 与源目录/`.texel` 重叠、路径大小写与磁盘不一致、BibTeX/CSL 解析失败、非 nbformat v4 或 JSON 无效、`graph` 查询参数越界 |
+| `E0003` | Error | 文件系统、边界与发布错误：项目根或文件不存在/不可读、非合法 UTF-8、遇到符号链接或 Windows 重解析点、路径越出项目根、`.texel/` 状态文件异常、staging 发布或回滚失败、`dev`/`preview` 地址绑定失败 |
 
 ## Markdown、属性与结构语法（`E0101`–`E0106`）
 
@@ -37,15 +37,15 @@ Texel 按顺序读取 `LC_ALL`、`LC_MESSAGES`、`LANG`，采用第一个非空�
 | `E0102` | Error | 重复属性或参数：自定义块属性重复、`@ref` 重复指定 `format` 或 `text`、Notebook cell 重复出现同一个 `#|` 指令键 |
 | `E0103` | Error | 块内容、属性或扩展约束违规：未知属性/类型错误/缺少自定义环境必填属性、`@ref` 中 `format` 与 `text` 互斥、TeX 中使用 `\label`/`\tag`/`\ref` 或自动编号环境、`::: table` 未恰包含一个 GFM 表格、`::: bibliography` 非空或同作用域出现多个、不支持的 Notebook cell 类型、`cell.metadata.texel` 类型错误、单 cell 多图表输出导致 `#| label` 歧义 |
 | `E0104` | Error | 在 Markdown 列表或引用块（blockquote）内使用自定义块 |
-| `E0105` | Error | 标题缺失、重复、跳级或与清单不符。v1 的 H1 对应节名。[v2 书籍正文](09-publication.md#一章一页)的章文件以 H1 开始，独立节文件以 H2 开始。检查两处标题和 ID。 |
-| `E0106` | Error | [引入指令](09-publication.md#用-markdown-引入章和节)有误。检查指令是否顶格独占一行，目标是否相对当前文件、存在且只引入一次。Part 可引入章，章可引入节，节不能继续引入。同码也用于嵌套深度超过 128 层，按提示减少嵌套。 |
+| `E0105` | Error | 标题缺失、重复、跳级或与 Frontmatter `title` 不一致（博客必须一致；章 Frontmatter 写 `title` 时也必须与 `#` 一致）。检查两处标题和 ID。 |
+| `E0106` | Error | 嵌套深度超过 128 层，或在 v2 文档中使用了已废除的 `\include` 指令。 |
 
 ## 符号、引用与图谱（`E0201`–`E0206`、`W0203`、`W0601`）
 
 | 代码 | 级别 | 触发条件 |
 |---|---|---|
 | `E0201` | Error | 目标 ID 不存在：正文引用或显式关系指向未知 ID（附相近候选提示），或 `texel graph --focus` / `--backlinks` 指定的节点不存在 |
-| `E0202` | Error | 重复 ID：跨文件或 `book.toml` 出现重复对象/结构 ID（附两处 span），或同一 Notebook 内出现重复 cell ID |
+| `E0202` | Error | 重复 ID：跨文件或作品 Frontmatter 出现重复对象/结构 ID（附两处 span），或同一 Notebook 内出现重复 cell ID |
 | `E0204` | Error | `proof` 的 `of` 属性指向的不是定理类对象 |
 | `E0205` | Error | 对无编号对象使用 `@ref(id, format="number")` |
 | `E0206` | Error | ID 格式非法：非小写 ASCII `^[a-z][a-z0-9_-]*$`、使用保留前缀 `auto-`，或关系属性、`@ref`/`@refs`、Notebook `#| label` / `cell.metadata.texel.label` 中包含非法 ID |

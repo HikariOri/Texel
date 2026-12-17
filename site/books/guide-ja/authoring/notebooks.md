@@ -10,15 +10,15 @@ id: ch-notebooks
 
 ## まず保存済みの出力を読む
 
-節または記事の `source` に v4 の `.ipynb` を指定します。Markdown セルでは数式、環境、参照、引用が使えます。v2 書籍の H2 は節名から作るため、セル内の見出しは H3 から始めます。通常は Python を起動せず、保存済み出力を表示し、原稿には書き込みません。
+書籍または部の `index.md` の `chapters` 一覧（あるいはブログのディレクトリ）に v4 の `.ipynb` を指定します。Markdown セルでは数式、環境、参照、引用が使え、`#` を章見出し、`##` を節見出しとして記述します。通常は Python を起動せず、保存済み出力を表示し、原稿には書き込みません。
 
 ## コードを確認して実行を許可する
 
-**Notebook のコードは現在のユーザー権限で実行されます。** 許可する前にすべてのコードセルを確認してください。Python ワーカーの依存パッケージと ipykernel などの Jupyter カーネルを用意し、`notebook.python` と `notebook.kernel_name` を設定します。内容を確認してからリポジトリのルートで実行します。
+**Notebook のコードは現在のユーザー権限で実行されます。** 許可する前にすべてのコードセルを確認してください。Python ワーカーの依存パッケージと ipykernel などの Jupyter カーネルを用意し、`texel.config.ts` に `notebook.python` と `notebook.kernelName` を設定します。内容を確認してからリポジトリのルートで実行します。
 
 ```sh
-texel trust analysis/ftc.ipynb --project examples/textbook
-texel build --project examples/textbook --execute
+pnpm exec texel trust books/notes/analysis/ftc.ipynb --project examples/textbook
+pnpm exec texel build --project examples/textbook --execute
 ```
 
 `trust` はプロジェクトルート、相対パス、コードの指紋に対応する許可を `.texel/trust.json` に保存します。移動、コード、セル ID、コード順、実効 `eval` の変更後は再確認が必要です。保存済み出力だけの変更では失効しません。未許可の実行は E0501 になります。同じカーネルで順番に実行し、タイムアウト時は子プロセスも終了します。

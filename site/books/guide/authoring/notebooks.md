@@ -6,7 +6,7 @@ id: ch-notebooks
 
 简体中文 · @ref(guide-en::ch-notebooks, text="English") · @ref(guide-ja::ch-notebooks, text="日本語")
 
-在 v2 `book.toml` 中将任意节表的 `source` 指向 `.ipynb`（nbformat v4）文件，即可把 Jupyter Notebook 作为一等文档源编译进站点，节名取自清单，Markdown 单元格的标题从 H3 开始。博客文章的 `source` 同样可以是 `.ipynb`。Markdown 单元格支持与 `.md` 完全一致的数学环境、公式、交叉引用与文献语法；代码单元格则自动进行语法高亮并渲染对应输出（完整运行效果见 @ref(notes::sec-ftc)）。
+将书籍的章节文件或博客文章保存为 `.ipynb`（nbformat v4），并在书籍 `index.md` / Part `index.md` 的 `chapters` 列表中引用该路径（如 `ftc.ipynb`），即可把 Jupyter Notebook 作为一等文档源编译进站点。Markdown 单元格支持与 `.md` 完全一致的数学环境、公式、交叉引用与文献语法（首个 `#` 作为章标题，`##` 作为节标题）；代码单元格则由 Shiki 自动进行语法高亮并渲染对应输出（完整运行效果见 @ref(notes::sec-ftc)）。
 
 ## 安全优先：默认绝不自动执行 {#sec-nb-safe-default}
 
@@ -16,10 +16,10 @@ id: ch-notebooks
 
 ```bash
 # 第一步：审阅代码后登记信任（绑定项目根、相对路径和代码指纹）
-texel trust textbook/analysis/ftc.ipynb --project site
+pnpm exec texel trust books/notes/analysis/ftc.ipynb --project site
 
 # 第二步：启用执行模式构建
-texel build --project site --execute
+pnpm exec texel build --project site --execute
 ```
 
 ::: remark
@@ -28,13 +28,13 @@ texel build --project site --execute
 
 ## 执行环境与缓存机制 {#sec-nb-cache}
 
-- **依赖要求**：执行模式需要本机具备Python、worker 依赖和可用的 Jupyter 内核（Texel 不会自动联网安装）。解释器路径与内核名可在项目根 `texel.toml` 的 `[notebook]` 段配置（书和文章不能覆盖执行策略）；worker 位于发行包中的 `workers/python/`，也可通过 `TEXEL_WORKER_DIR` 环境变量指定。
-- **进程与超时保护**：单个 Notebook 内的单元格按顺序在同一内核中执行，超出 `timeout_sec` 或 `total_timeout_sec` 时会自动终止内核及其整个进程树。
-- **内容寻址缓存**：执行结果按代码指纹、环境指纹、超时设置和 `inputs` 声明的数据文件哈希进行缓存；传入 `--no-cache` 可强制重跑。若 Notebook 读取外部 CSV/JSON 数据，请在 `[notebook].inputs` 中声明这些路径以便数据更新时自动失效缓存。
+- **依赖要求**：执行模式需要本机具备 Python、worker 依赖和可用的 Jupyter 内核（Texel 不会自动联网安装）。解释器路径与内核名可在项目根 `texel.config.ts` 的 `notebook` 字段中配置；worker 位于仓库的 `workers/python/`，也可通过 `TEXEL_WORKER_DIR` 环境变量指定。
+- **进程与超时保护**：单个 Notebook 内的单元格按顺序在同一内核中执行，超出 `timeoutSec` 或 `totalTimeoutSec` 时会自动终止内核及其整个进程树。
+- **内容寻址缓存**：执行结果按代码指纹、环境指纹、超时设置和 `inputs` 声明的数据文件哈希进行缓存；传入 `--no-cache` 可强制重跑。若 Notebook 读取外部 CSV/JSON 数据，请在 `texel.config.ts` 的 `notebook.inputs` 中声明这些路径以便数据更新时自动失效缓存。
 
 ## 单元格指令（`#|`） {#sec-nb-directives}
 
-代码单元格开头支持 `#|` 单行指令（也可写在 `cell.metadata.texel` 中），生效优先级为：`#|` > `cell.metadata.texel` > `texel.toml` 的 `[notebook]` 默认值。重复或未知指令将触发 `E0102` / `E0103`。
+代码单元格开头支持 `#|` 单行指令（也可写在 `cell.metadata.texel` 中），生效优先级为：`#|` > `cell.metadata.texel` > `texel.config.ts` 的 `notebook` 默认值。重复或未知指令将触发 `E0102` / `E0103`。
 
 ```python
 #| echo: false

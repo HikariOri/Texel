@@ -27,14 +27,12 @@ flowchart TD
 - `crates/parser`：Markdown、自定义环境块、Callout、数学公式、表格、图组、视频、引用与原始字节 span 解析器（不含 `\include`）。
 - `crates/compiler`：内容发现（`blogs/`、`books/`、`about`）、符号表、编号、引用与反链解析、Hayagriva CSL 文献、Notebook 适配与净化、知识图谱计算、增量缓存。
 - `crates/engine`：超薄原生可执行文件 `texel-engine`，仅面向 Node.js 提供 JSON stdin/stdout/目录协议。
-- **已规划移除**：`crates/render-html`（在 v2 迁移完成后彻底删除）。
 
 依赖方向严格单向：`engine → compiler → parser → core`。
 
 ### 2.2 Node.js / pnpm Workspace（`packages/`）
 - `packages/create-texel`：项目脚手架包，供用户直接运行 `pnpm create texel` / `npm create texel` 初始化站点与 `package.json` 脚本。
-- `packages/texel`：主 npm 包（对外暴露 `texel` 全部命令：`new book/part/chapter/blog`、`dev`、`build`、`preview`、`check`、`graph`、`format`、`trust`；内含配置加载器、平台二进制解析器与 SSG 构建编排）。
-- `packages/theme-default`（由现有 `web/` 演进）：React 19 SSG 页面模板与交互岛（`<SearchPalette />`、`<HoverPreview />`、`<Lightbox />`、`<BackToTop />`、`<KnowledgeGraph />`）、Tailwind CSS v4 三层 Zinc + Cobalt 视觉系统、前端 i18n 字典。
+- `packages/texel`：主 npm 包（对外暴露 `texel` 全部命令：`init`、`new book/part/chapter/blog`、`dev`、`build`、`preview`、`check`、`graph`、`format`、`trust`；内含配置加载器、平台二进制解析器、React 19 SSG 页面模板与 `client/` 下的 Vite 8 / Tailwind 4 交互岛：`<SearchPalette />`、`<HoverPreview />`、`<Lightbox />`、`<BackToTop />`、`<KnowledgeGraph />` 与前端 i18n 字典）。
 - `packages/engine-*`：各平台 Rust 引擎二进制子包（`win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64-gnu`、`linux-arm64-gnu`），通过主包 `optionalDependencies` 自动按平台安装。
 - `workers/python`：独立 Python Notebook 执行 worker（仅 `--execute` 且显式 `trust` 后调用）。
 

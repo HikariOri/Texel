@@ -14,7 +14,7 @@ Write `$x$` without spaces inside the delimiters. For a derivation with one numb
 
 ## Headings and environments
 
-Use CommonMark with GFM tables, task lists, strikethrough and footnotes. Code and math protect literal examples from Texel extensions. In v2 books, H1 names a chapter, H2 starts a section, and H3–H6 subdivide it. In v1, an optional H1 matches the section title. Never skip a level. Append `{#sec-detail}` to provide a stable ID. Let Texel supply numbers.
+Use CommonMark with GFM tables, task lists, strikethrough and footnotes. Code and math protect literal examples from Texel extensions. Every chapter file uses H1 (`#`) for the chapter title, H2 (`##`) for sections, and H3–H6 for subsections. Never skip a level. Append `{#sec-detail}` to provide a stable ID. Let Texel supply numbers.
 
 ```markdown
 ::: definition {#def-even}
@@ -39,7 +39,7 @@ Use more colons on outer fences. Keep custom blocks out of lists and block quote
 
 ## Math and references
 
-Write inline math as `$x^2$` on one line without spaces inside the delimiters. Escape a literal dollar as `\$`. Put `$$` on separate lines around display math. Use `aligned` for a single numbered group, and configure macros such as `RR` under `[math.macros]`. Avoid TeX numbering commands like `\label` or `\tag`. Optional titles appear in previews and search.
+Write inline math as `$x^2$` on one line without spaces inside the delimiters. Escape a literal dollar as `\$`. Put `$$` on separate lines around display math. Use `aligned` for a single numbered group, and configure macros such as `RR` under `math.macros` in `texel.config.ts`. Avoid TeX numbering commands like `\label` or `\tag`. Optional titles appear in previews and search.
 
 ```markdown
 $$
@@ -81,7 +81,7 @@ Paths are relative to the Markdown file and must stay inside the project. Use a 
 :::
 ```
 
-Place the three images beside the source or adjust the paths. Standalone images and GFM tables get numbers automatically. Tables inherit `[table].style` (`three-line` by default, or `normal` for bordered grid tables) and individual tables can override it with `::: table {style="normal"}` or `::: table {style="three-line"}`. Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
+Place the three images beside the source (or inside `assets/`) and adjust the paths. Standalone images and GFM tables get numbers automatically. Tables inherit `theme.table.style` (`'three-line'` by default, or `'normal'` for bordered grid tables) from `texel.config.ts`, and individual tables can override it with `::: table {style="normal"}` or `::: table {style="three-line"}`. Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
 
 Register BibTeX files under `bibliography.sources` and cite with `[@rudin1976, pp. 8-10; @lang2002]`. Citation keys have their own namespace. Only cited entries appear. Use an empty `::: bibliography` block to choose placement or open `references.html`. Texel does not fetch DOI data.
 

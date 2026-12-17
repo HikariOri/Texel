@@ -4,15 +4,15 @@
 
 ## Read stored output first
 
-Point a section or article `source` at a v4 `.ipynb`. Markdown cells accept math, environments, references and citations. A v2 book supplies the H2 from the section title, so start headings inside cells at H3. By default Texel displays stored outputs without running Python or writing to the notebook.
+List a v4 `.ipynb` file in a book or part `chapters` list (or place it under a blog folder). Markdown cells accept math, environments, references and citations, using `#` for the chapter title and `##` for sections. By default Texel displays stored outputs without running Python or writing to the notebook.
 
 ## Review and authorize execution
 
-**Notebook code runs with your user permissions.** Read every code cell before trusting it. Install the Python worker dependencies and a Jupyter kernel such as ipykernel yourself. Set `notebook.python` and `notebook.kernel_name` for that environment. Only after review, run these commands from the repository root.
+**Notebook code runs with your user permissions.** Read every code cell before trusting it. Install the Python worker dependencies and a Jupyter kernel such as ipykernel yourself. Configure `notebook.python` and `notebook.kernelName` in `texel.config.ts`. Only after review, run these commands from the repository root.
 
 ```sh
-texel trust analysis/ftc.ipynb --project examples/textbook
-texel build --project examples/textbook --execute
+pnpm exec texel trust books/notes/analysis/ftc.ipynb --project examples/textbook
+pnpm exec texel build --project examples/textbook --execute
 ```
 
 `trust` records the project root, relative path and code fingerprint in `.texel/trust.json`. Trust again after moving the file or changing code, cell IDs, code order or effective `eval` settings. Output-only edits leave authorization intact. Unauthorized execution fails with E0501. Cells share one kernel in sequence. A timeout terminates the kernel and its children.

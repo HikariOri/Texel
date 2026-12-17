@@ -6,9 +6,9 @@
 
 Texel uses the first nonblank value of `LC_ALL`, `LC_MESSAGES` and `LANG`, in that order. If all three are empty, Windows uses the current user's UI language. Chinese (`zh`) and Japanese (`ja`) select their respective translations. Other languages, `C`, `POSIX` and unknown settings use English.
 
-In Bash, run `LC_ALL=ja_JP.UTF-8 texel check` to see Japanese diagnostics for one command. In a new PowerShell session, run `$env:LC_ALL = "ja-JP"` followed by `texel check`. Restart any running `watch` or `serve` process after changing the language.
+In Bash, run `LC_ALL=ja_JP.UTF-8 texel check` to see Japanese diagnostics for one command. In a new PowerShell session, run `$env:LC_ALL = "ja-JP"` followed by `texel check`. Restart any running `texel dev` process after changing the language.
 
-Diagnostic language is independent of `project.language`. Scripts should read `code`, `reason` and location fields in JSON. The wording of `message` and `hint` varies by language. Command help and third-party error details may remain in English.
+Diagnostic language is independent of `i18n.defaultLocale` in `texel.config.ts`. Scripts should read `code`, `reason` and location fields in JSON. The wording of `message` and `hint` varies by language. Command help and third-party error details may remain in English.
 
 ## Read the first error
 
@@ -18,8 +18,8 @@ Run `texel check --project examples/textbook --json`. An E code blocks publicati
 
 Line and column numbers start at one. Columns count Unicode scalar values. Byte ranges start at zero and exclude the end offset.
 
-- **Unknown field**. Writing `rendrer = "katex"` in `[math]` produces `E0002` with `reason = "unknown_field"`. Change the key to `renderer`. If that field already exists, reconcile the two entries. When there is no unique close match, check the table containing the key.
-- **Title mismatch**. A chapter heading of `# Derivatives` paired with `title = "Limits"` produces `E0105` with `reason = "title_mismatch"`. The primary location points to Markdown. Use `related` and `related_positions` to locate the corresponding manifest value. Edit one title to match the other, keeping the heading level and ID.
+- **Unknown field**. Passing an unrecognized field in `texel.config.ts` or YAML frontmatter produces `E0002` with `reason = "unknown_field"`. Correct the key name or remove the unexpected entry.
+- **Title mismatch**. A chapter or blog heading `# Derivatives` paired with frontmatter `title: Limits` produces `E0105` with `reason = "title_mismatch"`. Edit one title to match the other, keeping the heading level and ID.
 
 Run `texel check` again after editing. Texel leaves the sources unchanged. Other diagnostics can omit `reason` and `related_positions`.
 
@@ -28,14 +28,14 @@ Run `texel check` again after editing. Texel leaves the sources unchanged. Other
 | Code | What to check |
 |---|---|
 | `E0001` | Choose a supported feature or built-in theme. |
-| `E0002` | Check arguments, manifest version, required fields, relative paths and output overlap. Verify BibTeX, CSL and notebook formats. |
-| `E0003` | Check permissions, missing files, UTF-8, symlinks, staging paths and preview ports. |
+| `E0002` | Check CLI arguments, `texel.config.ts` / frontmatter schema (such as mixing `parts` and `chapters`), relative paths, output overlap, and BibTeX/CSL/notebook formats. |
+| `E0003` | Check permissions, missing files, UTF-8, symlinks, staging paths, and `dev` preview ports. |
 | `E0101` | Close the block, math delimiter, attribute list or reference expression. |
 | `E0102` | Remove repeated attributes or reference parameters. |
 | `E0103` | Check block contents, attribute names, types and required values. |
 | `E0104` | Move custom blocks out of lists and quotes. |
-| `E0105` | Match headings and IDs to the manifest. In v2 use H1 for chapters and H2 for sections. Avoid skipped levels. |
-| `E0106` | Check include paths, duplicate or circular includes and nesting. Reduce nesting beyond 128 levels. |
+| `E0105` | Match `#` headings to frontmatter `title`, use H1 for chapters and H2 for sections, and avoid skipped levels. |
+| `E0106` | Reduce nesting beyond 128 levels, or remove deprecated `\include` directives. |
 | `E0201` | Check missing targets, work qualifiers and graph IDs. |
 | `E0202` | Rename duplicate IDs and update references using the related location. |
 | `E0204` | Point a proof at a provable statement. |

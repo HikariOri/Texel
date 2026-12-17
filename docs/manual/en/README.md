@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · **English** · [日本語](../ja/README.md)
 
-Texel builds a static site from Markdown and notebooks. Learn with the four runnable examples, then publish a book or a single article. For offline equations choose static MathJax in chapter 7.
+Texel builds a static site from Markdown and notebooks with build-time KaTeX/MathJax 4 math and Shiki highlighting (100% offline by default). Learn with the four runnable examples, then publish books or blog posts.
 
 1. [Getting started](01-quickstart.md)
 2. [Project configuration](02-project.md)

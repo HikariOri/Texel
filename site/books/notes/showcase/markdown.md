@@ -107,15 +107,18 @@ mode = "static"
 
 ```
 examples/textbook/
-├── texel.toml
-├── book.toml
+├── texel.config.ts
 ├── references.bib
-├── analysis/
-│   ├── limits.md
-│   ├── derivative.md
-│   └── ftc.ipynb
-└── showcase/
-    └── markdown.md
+└── books/
+    └── notes/
+        ├── index.md
+        ├── analysis/
+        │   ├── index.md
+        │   ├── limits.md
+        │   ├── derivative.md
+        │   └── ftc.ipynb
+        └── showcase/
+            └── markdown.md
 ```
 
 四空格缩进代码块（CommonMark Indented Code Block）：
@@ -237,14 +240,14 @@ $$E = mc^2$$
 
 ### 普通边框表格覆写 {#sec-md-normal-table}
 
-在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.toml` 或 `book.toml` 的 `[table]` 中统一配置 `style = "normal"`）：
+在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.config.ts` 的 `theme.table.style` 中统一配置为 `'normal'`）：
 
 ::: table {#tbl-md-normal caption="普通边框表格样式示例" style="normal"}
 | 配置层级 | 写法 | 适用范围 |
 |:---|:---|:---|
-| 项目统一配置 | `texel.toml` 中 `[table] style = "normal"` | 全站或全书所有未单独指定样式的表格 |
-| 作品级覆写 | `book.toml` 的 `[table]` 或 `blog.toml` 的 `[articles.table]` | 指定单本书或单篇文章 |
+| 全站统一配置 | `texel.config.ts` 中 `theme: { table: { style: 'normal' } }` | 全站所有未单独指定样式的表格 |
 | 单表覆写 | `::: table {style="normal"}` 或 `style="three-line"` | 仅当前表格（支持省略 `#id` 与 `caption`） |
+| Notebook 单元格 | `#\| tbl-style: normal` 或 `three-line` | 当前代码单元格生成的表格输出 |
 :::
 
 如 @tbl-md-normal 所示，普通表格同样支持编号、表题、列对齐与浅/深色主题自适应。

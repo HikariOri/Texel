@@ -36,7 +36,7 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 - 行内：`$x^2$`（开符后、闭符前不能有空白，不跨行；字面美元写 `\$`）。
 - 行间：独占一行的 `$$ … $$`；结束行可附 `{#eq-id title="可选标题" numbered=false}`（`title` 用于搜索、悬浮预览与图谱，不影响正文公式排版）。默认每个行间公式按章编号。可[按节重置或自定义格式](02-project.md#公式编号实测)。
 - 多行对齐用 `aligned`，不要用 TeX 自带的 `label/tag`。
-- 宏在 `texel.toml` 的 `[math.macros]` 声明，例如 `\RR`。
+- 宏在 `texel.config.ts` 的 `math.macros` 声明，例如 `{ RR: '\\mathbb{R}' }`。
 
 ## 引用
 
@@ -68,7 +68,7 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 :::
 ```
 
-- 普通 GFM 表格也会自动编号；表格样式默认继承 `[table].style`（默认 `three-line` 三线表，可在配置中统一设为 `normal` 普通表格），单表可通过 `::: table {style="normal"}` 或 `::: table {style="three-line"}` 单独覆写（可省略 `#id` 与 `caption`）。数学里的竖线用 `\vert` 或 `\|`。
+- 普通 GFM 表格也会自动编号；表格样式默认继承 `texel.config.ts` 中的 `theme.table.style`（默认 `'three-line'` 三线表，可统一设为 `'normal'` 普通表格），单表可通过 `::: table {style="normal"}` 或 `::: table {style="three-line"}` 单独覆写（可省略 `#id` 与 `caption`）。数学里的竖线用 `\vert` 或 `\|`。
 - 独占一行的图片成为带编号的 Figure；路径相对当前源文件，必须在项目内。允许 png/jpg/jpeg/webp/svg/gif，SVG 会被净化。
 - `figure-group` 支持 `columns`（1–6 或 fr 权重）、`areas`、`gap`（0–64px），窄屏自动单列；子图编号如 `2.3(a)`。
 
@@ -105,10 +105,10 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 
 ## 文献
 
-在 `texel.toml` 配置 `bibliography.sources` 后引用即可，全书默认生成 `references.html`。也可在某处放置一个空的 `::: bibliography` 块指定位置。未被引用的条目不输出。Texel 不联网获取 DOI。
+在 `texel.config.ts` 配置 `bibliography.sources` 后引用即可，书籍默认生成 `references.html`，博客文章在文末自动附参考文献区。也可在某处放置一个空的 `::: bibliography` 块指定位置。未被引用的条目不输出。Texel 不联网获取 DOI。
 
 ## 标题
 
-v1 节文件可用与清单匹配的 H1，节内小标题从 H2 开始。v2 书籍正文的 H1 是章名，H2 是节名，节内从 H3 开始。层级不能跳级，可尾随 `{#sec-detail}` 指定 ID。标题编号由编译器生成。
+单章文件以 `#`（H1）作为章标题，`##`（H2）作为节标题，`###`–`######` 作为子节。层级不能跳级，可尾随 `{#sec-detail}` 指定 ID。标题编号由编译器生成。
 
-**v2**　[项目、书籍与博客的创建、选择性发布、跨作品引用与迁移](09-publication.md)
+更多书籍与博客组织见 [09 项目、书籍与博客](09-publication.md)。

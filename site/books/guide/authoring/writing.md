@@ -73,7 +73,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
   - 每个行间公式默认自动编号；不需要编号时附加 `{numbered=false}`。
   - 可选 `title="..."` 会展示在离线搜索结果、悬浮预览与知识图谱中，而不干扰正文右侧公式编号排版（例如 @ref(notes::eq-geom)）。
 - **多行对齐与矩阵**：使用 `\begin{aligned}...\end{aligned}`、`cases`、`pmatrix`、`bmatrix`、`vmatrix` 等标准环境；禁止在公式内手动书写 `\label`、`\tag` 或 `\ref`（编号一律交由 Texel 编译器管理）。
-- **自定义宏**：在 `texel.toml` 的 `[math.macros]` 中声明后，即可在所有页面直接使用（例如本站已声明 `\RR`、`\NN`、`\ZZ`、`\eps`）。
+- **自定义宏**：在 `texel.config.ts` 的 `math.macros` 中声明后，即可在所有页面直接使用（例如本站已声明 `\RR`、`\NN`、`\ZZ`、`\eps`）。
 
 ## 交叉引用与参考文献 {#sec-refs-cites}
 
@@ -111,7 +111,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 
 ## 表格样式、单图与多图布局 {#sec-tables-figures}
 
-Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；也可以通过项目/作品配置 `[table]` 中的 `style = "three-line" | "normal"` 统一切换，或在单个表格上用 `::: table {style="normal"}` / `style="three-line"` 单独覆写（Notebook 单元格支持 `#| tbl-style:`）。独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
+Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；也可以在 `texel.config.ts` 的 `theme.table.style` 中统一切换为 `'three-line'` 或 `'normal'`，或在单个表格上用 `::: table {style="normal"}` / `style="three-line"` 单独覆写（Notebook 单元格支持 `#| tbl-style:`）。独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
 
 ```markdown
 ::: figure-group {#fig-transforms columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="网格区域布局"}
@@ -122,7 +122,7 @@ Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线�
 ```
 
 - 图片路径必须位于项目目录内，允许 `png`、`jpg`、`jpeg`、`webp`、`svg`、`gif`；所有 SVG 均会经过严格净化，剔除脚本与非法实体声明。
-- 标题禁止跳级。v2 书籍的章文件以与清单章名一致的 H1 开头，H2 开启各节；独立的节文件以 H2 开头。标题行尾可附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。
+- 标题禁止跳级。单章文件以 `#`（H1）作为章标题，`##`（H2）作为节标题，`###`–`######` 作为更深小节（章 Frontmatter 中 `title` 可选，但填写时必须与 `#` 一致）。标题行尾可附带 `{#sec-xxx}` 显式 ID 纳入目录与图谱。
 
 ## Callout 提示块 {#sec-callouts}
 

@@ -10,7 +10,7 @@
 
 ## 依存関係をたどる
 
-`graph.html` を開くか、各ページのグラフボタンから現在の対象を中心に表示します。全体図は部と章ごとにまとまります。局所図の深さは 1～3 で、`graph.max_local_nodes` がノード上限です。ドラッグで移動し、ホイールやボタンで拡大縮小します。ポイントすると隣接ノードが強調されます。クリックでプレビュー、ダブルクリックで本文を開きます。キーボードで操作できる一覧もあります。種類、関係、部、文字列で絞り込めます。
+`graph.html` を開くか、各ページのグラフボタンから現在の対象を中心に表示します。全体図は部と章ごとにまとまります。局所図の深さは 1～3 で、`texel.config.ts` の `graph.maxLocalNodes` がノード上限です。ドラッグで移動し、ホイールやボタンで拡大縮小します。ポイントすると隣接ノードが強調されます。クリックでプレビュー、ダブルクリックで本文を開きます。キーボードで操作できる一覧もあります。種類、関係、部、文字列で絞り込めます。
 
 `graph.json` は参照元から参照先への有向辺を記録します。明示的な ID を持つ対象、文書構造、引用文献がノードになります。参照と依存は別々です。`depends_on` の循環には W0601 が出ます。
 
@@ -27,12 +27,12 @@
 
 ## 被参照リンクとローカル検索
 
-v2 では章末、v1 では節末に被参照リンクがあります。参照先ごとにまとまり、別ページからの参照は数式、コード、図を含む元の段落や対象を表示します。同じページ内の関係は展開して確認できます。参照にポインターを合わせるとプレビューが開きます。移動先の強調表示が消えた後も URL のフラグメントは残ります。図はクリックで拡大、矢印キーで切り替え、Esc で閉じます。
+各章およびブログ記事の末尾に被参照リンクが表示されます。参照先ごとにまとまり、別ページからの参照は数式、コード、図を含む元の段落や対象を表示します。同じページ内の関係は展開して確認できます。参照にポインターを合わせるとプレビューが開きます。移動先の強調表示が消えた後も URL のフラグメントは残ります。図はクリックで拡大、矢印キーで切り替え、Esc で閉じます。
 
-検索はローカルの `search.json` を使います。無題の式でも、所属する定理や節の名前で探せます。端末から特定の定理や定義を確認するには、リポジトリのルートで次を試してください。
+検索はローカルの `data/search.json` を使います。無題の式でも、所属する定理や節の名前で探せます。端末から特定の定理や定義を確認するには、リポジトリのルートで次を試してください。
 
 ```sh
-texel graph --project examples/textbook --focus thm-ftc --depth 2 --json
-texel graph --project examples/textbook --backlinks def-limit
-texel graph --project examples/textbook --focus thm-ftc --kind theorem --relation depends_on --max-nodes 50
+pnpm exec texel graph --project examples/textbook --focus notes::thm-ftc --depth 2 --json
+pnpm exec texel graph --project examples/textbook --backlinks notes::def-limit
+pnpm exec texel graph --project examples/textbook --focus notes::thm-ftc --kind theorem --relation depends_on --max-nodes 50
 ```

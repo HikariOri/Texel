@@ -1,32 +1,35 @@
-# 07 Themes, output and offline math
+# 07 Output, Themes & Offline Rendering
 
-[简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md) · [Contents](README.md)
+[简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md)
 
-## What to publish
+## Output Structure
 
-Copy the entire output directory. `index.html` is the entry point. The reader uses `graph.html`, `references.html` when present, `assets/` and the JSON files `graph.json`, `search.json`, `symbols.json`, `resolved.json`, `ir.json` and `manifest.json`. A v1 book has part and chapter directories and one page per section in `pages/`. V2 books use `chapters/ID.html#SECTION`. A multi-work site groups content in `books/` and `articles/`. Use relative links when hosting under a subdirectory.
-
-## Default theme, dark mode and font toggle
-
-Texel ships a single built-in theme named `default` (set via `theme.name` or `--theme`), authored in the `web/` Vite + React + Tailwind project and statically embedded into the Rust CLI binary. Light mode pairs a crisp pure-white canvas (`#ffffff`) with zinc neutrals and a refined blue accent (`#2563eb`); dark mode uses a deep zinc canvas (`#0c0c0e`) with soft blue accents (`#60a5fa`). Every page in a site shares one minimalist sticky topbar (`76rem`) with persistent navigation, a top reading-progress bar, and a single-row mobile drawer. Home, bookshelf, blog feed, blog posts, archives, tags, and about pages all share a unified single-column (`45rem`) minimalist reading layout (with a collapsible inline outline on blog posts), while only book pages add a collapsible, resizable chapter tree sidebar and a wide-screen "On this page" outline. Light/dark mode follows the system until changed (`texel-theme`), and readers can switch between sans-serif and serif body fonts (`texel-font`). Code highlighting runs at build time, and tables, callouts, diagrams and math follow the palette.
-
-## Copy code
-
-Click **Copy** at the top right of a code block or focus it and press Enter. Indentation and line breaks are preserved. The button briefly shows **Copied** or **Copy failed**. If the browser blocks clipboard access, select and copy the code manually. Inline code and notebook outputs have no copy button.
-
-## Math rendering and network access
-
-| Renderer | Mode | Build | Reader |
-|---|---|---|---|
-| mathjax | dynamic | No Node.js | CDN engine, fonts and context menu |
-| katex | dynamic | No Node.js | CDN engine, CSS, fonts and copy-tex |
-| mathjax | static | Node.js and packages | Inline SVG, no math CDN or math script |
-| katex | static | Node.js and packages | HTML and MathML still need CDN CSS, fonts and copy-tex |
-
-For offline equations, use static MathJax. The release includes `workers/math/render_math.mjs`. Supply Node.js and the locked packages separately. Run `pnpm install --frozen-lockfile --ignore-scripts` at the root of the extracted archive or source checkout. Set `TEXEL_MATH_WORKER` to that script if using a separate binary. A missing dependency causes a build error when precompilation is needed. Cached formulas live in `.texel/cache/math/`.
-
-```sh
-texel build --project examples/textbook --renderer mathjax --math-mode static
+```text
+dist/
+  index.html  graph.html
+  books/index.html  books/<slug>/index.html  books/<slug>/chapters/<ch>.html  books/<slug>/references.html
+  blog/index.html  blog/archives/index.html  blog/<slug>/index.html
+  tags/index.html  about/index.html
+  graph.json  graph-data.js  search-data.js
+  assets/   # bundled theme CSS, React islands, local math assets, content-hashed media
 ```
 
-Open `examples/textbook/dist/html/index.html`. Dynamic math is the default. Online math assets use pinned jsDelivr URLs. Graph assets and search data remain local. The content security policy limits scripts and resource origins. Raw HTML in prose is escaped. SVG and notebook HTML are sanitized. Review code before executing notebooks, which can access the network and files as your user.
+## Themes, Table Styles & Tokens
+
+All visual styling lives in `texel.config.ts` (`theme.*`):
+- `theme.colorScheme`: `'system'` | `'light'` | `'dark'` with topbar toggle persisted in `localStorage`.
+- `theme.fontFamily`: `'sans'` | `'serif'` toggleable from the topbar.
+- `theme.table.style`: `'three-line'` (academic booktabs, default) or `'normal'` (full grid borders), overridable per table via `::: table {style="normal"}`.
+- `theme.tokens`: customize CSS variables (e.g. `{ accent: '#0f766e' }`).
+- Unified `45rem` minimalist single-column layout across home, bookshelf, blog feed, blog articles (inline collapsible TOC), archives, tags, and about; collapsible/resizable left sidebar + right outline on book chapters only.
+
+## 100% Offline Math & Shiki Highlighting
+
+Texel v2 bundles `mathjax`, `@mathjax/mathjax-tex-font`, `katex`, and `shiki` locally via `pnpm` — **zero external CDN requests in all modes**:
+- `math.mode = 'static'`: precompiles unique TeX expressions in-process with content-hashed caching in `.texel/cache/math-v2/` (inline SVG for MathJax; static HTML + local CSS/woff2 fonts for KaTeX).
+- `math.mode = 'dynamic'`: emits self-contained local `assets/mathjax/tex-svg.js` or local `assets/katex/*` assets.
+- `shiki`: emits build-time dual-theme `--shiki-light` / `--shiki-dark` code blocks with automatic copy buttons and zero client syntax highlighter JS.
+
+## Security & Strict CSP
+
+Every emitted HTML page carries a strict `'self'` CSP (`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`), escapes raw HTML, sanitizes SVGs and Notebook HTML outputs, rejects symlinks/path escapes, and never executes untrusted notebooks without explicit `texel trust` + `--execute`.

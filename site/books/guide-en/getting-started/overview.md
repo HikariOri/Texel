@@ -17,4 +17,4 @@ Start with @ref(notes::ch-limits, text="limits") and follow a reference into @re
 
 ## Build your own site
 
-Use @ch-quickstart for installation, @ch-config for book order and publishing, @ch-writing for semantic blocks and @ch-notebooks for execution. The reader’s graph is covered in @ch-graph-search. This site uses dynamic KaTeX and needs CDN access to render equations. See @ch-themes-math for offline MathJax and @ch-cli-diagnostics for the CLI and error codes.
+Use @ch-quickstart for installation, @ch-config for project configuration and book structure, @ch-writing for semantic blocks and @ch-notebooks for execution. The reader’s graph is covered in @ch-graph-search. Equations are pre-rendered at build time with KaTeX by default (zero CDN required). See @ch-themes-math for MathJax 4 SVG output and @ch-cli-diagnostics for the CLI and error codes.

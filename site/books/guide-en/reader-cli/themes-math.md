@@ -8,29 +8,31 @@ id: ch-themes-math
 
 ## What to publish
 
-Copy the entire output directory. `index.html` is the entry point. The reader uses `graph.html`, `references.html` when present, `assets/` and the JSON files `graph.json`, `search.json`, `symbols.json`, `resolved.json`, `ir.json` and `manifest.json`. A v1 book has part and chapter directories and one page per section in `pages/`. V2 books use `chapters/ID.html#SECTION`. A multi-work site groups content in `books/` and `articles/`. Use relative links when hosting under a subdirectory.
+Copy the entire output directory (`dist/` by default). `index.html` is the entry point, alongside `books/`, `articles/`, `tags/`, `graph.html`, `references.html` (when citations exist), Vite-bundled `assets/` (CSS, interactive islands, local KaTeX fonts, sanitized media), and deterministic JSON under `data/` (`graph.json`, `search.json`, `ir.json`, `manifest.json`). Books render one page per chapter at `books/<id>/chapters/<chapter>.html#section`. All internal links are relative and work under any subdirectory.
 
 ## Default theme, dark mode and font toggle
 
-Texel ships a single built-in theme named `default` (set via `theme.name` or `--theme`), authored in the `web/` Vite + React + Tailwind project and statically embedded into the Rust CLI binary. Light mode pairs a crisp pure-white canvas (`#ffffff`) with zinc neutrals and a refined blue accent (`#2563eb`); dark mode uses a deep zinc canvas (`#0c0c0e`) with soft blue accents (`#60a5fa`). Every page in a site shares one minimalist sticky topbar (`76rem`) with persistent navigation, a top reading-progress bar, and a single-row mobile drawer. Home, bookshelf, blog feed, blog posts, archives, tags, and about pages all share a unified single-column (`45rem`) minimalist reading layout (with a collapsible inline outline on blog posts), while only book pages add a collapsible, resizable chapter tree sidebar and a wide-screen "On this page" outline. Light/dark mode follows the system until changed (`texel-theme`), and readers can switch between sans-serif and serif body fonts (`texel-font`). Code highlighting runs at build time, and tables, callouts, diagrams and math follow the palette.
+Texel v2 renders pages via React 19 SSG and Tailwind CSS 4 with a unified `default` theme. Light mode pairs a crisp pure-white canvas (`#ffffff`) with zinc neutrals and a refined blue accent (`#2563eb`); dark mode uses a deep zinc canvas (`#0c0c0e`) with soft blue accents (`#60a5fa`). Every page shares one minimalist sticky topbar (`76rem`) with persistent navigation, a top reading-progress bar, and a single-row mobile drawer. Home, bookshelf, blog feed, blog posts, archives, tags, and about pages share a unified single-column (`45rem`) minimalist reading layout (with a collapsible inline outline on blog posts), while book chapters add a collapsible, resizable chapter tree sidebar and a wide-screen "On this page" outline. Light/dark mode follows the system until toggled (`texel-theme`), and readers can switch between sans-serif and serif body fonts (`texel-font`).
 
-## Copy code
+## Copy code & Shiki highlighting
 
-Click **Copy** at the top right of a code block or focus it and press Enter. Indentation and line breaks are preserved. The button briefly shows **Copied** or **Copy failed**. If the browser blocks clipboard access, select and copy the code manually. Inline code and notebook outputs have no copy button.
+Syntax highlighting runs at build time with **Shiki** (zero client-side highlighter JS), supporting dual light/dark themes configured via `theme.code` in `texel.config.ts`. Click **Copy** at the top right of a code block or focus it and press Enter to copy with preserved indentation and line breaks. Inline code and raw notebook outputs have no copy button.
 
-## Math rendering and network access
+## Build-time math rendering (offline by default)
 
-| Renderer | Mode | Build | Reader |
-|---|---|---|---|
-| mathjax | dynamic | No Node.js | CDN engine, fonts and context menu |
-| katex | dynamic | No Node.js | CDN engine, CSS, fonts and copy-tex |
-| mathjax | static | Node.js and packages | Inline SVG, no math CDN or math script |
-| katex | static | Node.js and packages | HTML and MathML still need CDN CSS, fonts and copy-tex |
+Both `katex` and `mathjax` (MathJax 4) are installed via pnpm and executed directly by the Node.js SSG pipeline at build time—**zero runtime CDN requests are required**:
 
-For offline equations, use static MathJax. The release includes `workers/math/render_math.mjs`. Supply Node.js and the locked packages separately. Run `pnpm install --frozen-lockfile --ignore-scripts` at the root of the extracted archive or source checkout. Set `TEXEL_MATH_WORKER` to that script if using a separate binary. A missing dependency causes a build error when precompilation is needed. Cached formulas live in `.texel/cache/math/`.
+| Renderer | Output | Network required at reading time |
+|---|---|---|
+| `katex` (default) | Static HTML + MathML with locally bundled CSS, fonts, and `copy-tex` | None (100% offline) |
+| `mathjax` | Static inline `<svg>` via MathJax 4 | None (100% offline) |
 
 ```sh
-texel build --project examples/textbook --renderer mathjax --math-mode static
+# Build with default static KaTeX
+pnpm exec texel build --project examples/textbook
+
+# Switch to static MathJax 4 inline SVG
+pnpm exec texel build --project examples/textbook --renderer mathjax
 ```
 
-Open `examples/textbook/dist/html/index.html`. Dynamic math is the default. Online math assets use pinned jsDelivr URLs. Graph assets and search data remain local. The content security policy limits scripts and resource origins. Raw HTML in prose is escaped. SVG and notebook HTML are sanitized. Review code before executing notebooks, which can access the network and files as your user.
+Open `examples/textbook/dist/index.html`. All math, graph, and search assets stay local. Pages emit a strict Content Security Policy; raw HTML in prose is escaped; SVG and notebook HTML are sanitized by the Rust engine. Review code before executing notebooks with `--execute`, which runs with your user permissions.

@@ -8,47 +8,54 @@ id: ch-quickstart
 
 ## Install Texel
 
-Unpack the release archive for your platform and add its `bin` directory to `PATH`. Keep `workers/` next to `bin/`. The package includes four examples and the manual under `docs/manual/`. Python is optional for reading saved outputs. Static math needs Node.js and the math packages.
-
-To build from source, use the Rust version in `rust-toolchain.toml`. The executable goes into `target/release/`. The optional packaging command writes an archive to `dist/`.
+Texel v2 is distributed on npm (requires Node.js 22+ and pnpm 10+). The platform-specific Rust compiler engine (`texel-engine`) is installed automatically through `optionalDependencies`:
 
 ```sh
-cargo build --release --locked --bin texel
-python scripts/package.py
+# Scaffold a new Texel v2 project
+pnpm create texel my-notes
+
+# Or install into an existing project
+pnpm add -D texel
 ```
 
-To install just the CLI, run `cargo install --path crates/cli --locked` from the complete checkout. Add Cargo’s installation `bin/` to `PATH`. This project does not currently offer installation from crates.io. The workers and examples stay in the checkout.
+To build from source, use the Rust version in `rust-toolchain.toml` alongside Node.js 22+ and pnpm 10+:
 
-- Markdown and saved notebook outputs need only the CLI. Dynamic math uses a CDN at reading time.
-- Static math needs Node.js and the packages locked by `package.json` and `pnpm-lock.yaml` at the archive root. For a separate binary, point `TEXEL_MATH_WORKER` at the trusted `workers/math/render_math.mjs` script.
-- Notebook execution needs Python, the dependencies in `workers/python/requirements.lock` and a Jupyter kernel. Point `TEXEL_WORKER_DIR` at a trusted `workers/python` directory. Review the code and grant trust before using `--execute`.
+```sh
+cargo build --release --locked -p texel-engine
+pnpm install --frozen-lockfile
+pnpm build
+```
 
-Texel does not install dependencies. See `THIRD-PARTY-LICENSES.md` and `licenses/` in the archive for declarations and license files.
+- Markdown compilation, KaTeX / MathJax 4 math pre-rendering, Shiki code highlighting, and reading saved notebook outputs work out of the box after `pnpm install` with zero runtime CDN dependency.
+- Notebook execution (`--execute`) additionally requires Python, the packages locked in `workers/python/requirements.lock`, and a Jupyter kernel. Point `TEXEL_WORKER_DIR` at a trusted `workers/python` directory. Review the code and grant trust before using `--execute`.
+
+Texel does not install Python dependencies automatically.
 
 ## Publish your first chapter
 
 ```sh
-texel create calculus --book
-texel add chapter limits --project calculus
-texel add section sequences --chapter limits --project calculus
-texel check --project calculus
-texel build --project calculus
-texel serve --project calculus --watch
+pnpm create texel calculus
+cd calculus
+pnpm install
+pnpm exec texel new book analysis --title "Calculus"
+pnpm exec texel new chapter limits --book analysis --title "Limits"
+pnpm exec texel check
+pnpm exec texel build
+pnpm exec texel dev
 ```
 
-Edit `calculus/chapters/sequences.md` below its H2. Keep the heading in sync with the section title in `book.toml`. Open `calculus/dist/html/index.html` or the printed preview URL. Save a change to rebuild. Stop the server with Ctrl+C. Use `texel watch --project calculus` for rebuilds without a server.
+Edit `books/analysis/limits.md` below `# Limits` (using `##` for sections). Open `dist/index.html` or the printed loopback preview URL from `texel dev`. Save a change to trigger an automatic rebuild, and stop the server with Ctrl+C.
 
-## Try a complete book or a v1 notebook project
+## Try the repository examples
 
 ```sh
-texel build --project examples/textbook
-texel init my-notes
-texel check --project my-notes
-texel build --project my-notes
+pnpm exec texel build --project examples/minimal-book
+pnpm exec texel build --project examples/textbook
+pnpm exec texel build --project site
 ```
 
-Run example commands from the repository or release root. `init` requires a new or empty directory. It creates the v1 files `texel.toml`, `book.toml` and `notes/intro.md`. The new project opens at `my-notes/dist/html/index.html`. For a v2 site or blog use `create`. Normal builds download nothing. Dynamic math uses a CDN when readers open the page.
+Run example commands from the repository root. Output is written to `<project>/dist/` (for example `examples/textbook/dist/index.html`). All math and code assets are bundled locally at build time.
 
 ## Publish to a static host
 
-Build the official project with `texel build --project site`. Publish all of `site/dist/html/`, including assets. Relative links work under a subdirectory. The repository’s `.github/workflows/pages.yml` checks and builds this project before uploading the Pages artifact. Run `python scripts/sync_site_demo.py --check` and `python scripts/sync_site_guides.py --check` before publishing changes to the examples or translated guides.
+Build the official documentation project with `pnpm exec texel build --project site` and publish the entire `site/dist/` directory. All generated links and assets are relative and work under a subdirectory (such as GitHub Pages). Before committing changes to `examples/textbook`, run `python scripts/sync_site_demo.py --check`.

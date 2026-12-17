@@ -17,4 +17,4 @@ Texel は Markdown と Jupyter Notebook から数学の静的サイトを作り�
 
 ## 自分のサイトを作る
 
-インストールは @ch-quickstart、章の順序と公開は @ch-config、環境の書き方は @ch-writing、実行方法は @ch-notebooks を参照してください。グラフの操作は @ch-graph-search で説明します。このサイトは動的 KaTeX を使うため、数式の表示には CDN への接続が必要です。オフライン用の MathJax は @ch-themes-math、コマンドとエラーは @ch-cli-diagnostics を参照してください。
+インストールは @ch-quickstart、プロジェクト設定と書籍構造は @ch-config、環境の書き方は @ch-writing、Notebook の実行方法は @ch-notebooks を参照してください。グラフの操作は @ch-graph-search で説明します。既定ではビルド時に KaTeX で数式を事前組版するため、閲覧時に CDN は不要です。MathJax 4 の SVG 出力は @ch-themes-math、コマンドと診断コードは @ch-cli-diagnostics を参照してください。
