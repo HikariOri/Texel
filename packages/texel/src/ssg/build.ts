@@ -45,6 +45,7 @@ export interface BuildOptions {
   execute?: boolean;
   noCache?: boolean;
   includeDrafts?: boolean;
+  jobs?: number;
   locale?: string;
 }
 
@@ -96,6 +97,7 @@ export async function buildSite(
   const engineArgs = ['compile', '--project', absRoot, '--out-ir', irDir, '--config-stdin', '--json'];
   if (opts.execute) engineArgs.push('--execute');
   if (opts.noCache) engineArgs.push('--no-cache');
+  if (opts.jobs !== undefined) engineArgs.push('--jobs', String(opts.jobs));
 
   const eng = await invokeEngine(engineArgs, engineCfg);
   if (!eng.ok) {

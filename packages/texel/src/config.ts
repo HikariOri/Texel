@@ -211,6 +211,17 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     });
   }
 
+  const maxConcurrency = user.notebook?.maxConcurrency;
+  if (maxConcurrency !== undefined && (!Number.isInteger(maxConcurrency) || maxConcurrency < 1)) {
+    throw new ConfigError({
+      code: 'E0002',
+      severity: 'error',
+      key: 'invalid_config_value',
+      params: { field: 'notebook.maxConcurrency', value: String(maxConcurrency) },
+      fallback_message: '`notebook.maxConcurrency` must be a positive integer',
+    });
+  }
+
   return {
     site: {
       title: user.site?.title ?? 'Texel Notes',
@@ -267,6 +278,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       eval: user.notebook?.eval ?? true,
       warning: user.notebook?.warning ?? true,
       cache: user.notebook?.cache ?? true,
+      ...(maxConcurrency !== undefined ? { maxConcurrency } : {}),
     },
     graph: {
       maxLocalNodes,
@@ -309,6 +321,9 @@ export function extractEngineConfig(cfg: ResolvedTexelConfig): EngineConfigPaylo
       eval: cfg.notebook.eval,
       warning: cfg.notebook.warning,
       cache: cfg.notebook.cache,
+      ...(cfg.notebook.maxConcurrency !== undefined
+        ? { max_concurrency: cfg.notebook.maxConcurrency }
+        : {}),
     },
     graph: {
       max_local_nodes: cfg.graph.maxLocalNodes,

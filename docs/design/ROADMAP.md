@@ -5,7 +5,7 @@
 
 ---
 
-## Texel v2 演进路线（当前主线：M35–M41）
+## Texel v2 演进路线（当前主线：M35–M42）
 
 Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ Node.js/React 19 SSG 渲染前端（`texel` npm 包）+ Markdown/YAML Frontmatter 书博组织 + `texel.config.ts` 全前端样式配置**。
 
@@ -18,8 +18,9 @@ Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ N
 | **M39** ✓ | **彻底退场 v1：删除 `crates/render-html`、`texel.toml` 与 `\include`** | - 删除 `crates/render-html`、旧 `crates/cli` HTML 渲染路径、v1 TOML 解析与 `\include` 语法<br>- 全量迁移 `examples/`（`minimal-book`、`minimal-blog`、`textbook`、`site`）与 `site/` 官网至 v2 目录结构与 `texel.config.ts`<br>- 全量迁移 Rust / Python / Playwright 测试与三语用户手册 | 已验收（见 [M39 报告](../milestones/m39/REPORT.md)） |
 | **M40** ✓ | **npm 多平台二进制打包与发布流水线** | - 创建 5 平台二进制子包（`@texel/engine-win32-x64`、`darwin-arm64`、`darwin-x64`、`linux-x64-gnu`、`linux-arm64-gnu`）并在主包 `texel` 中通过 `optionalDependencies` 引用，同步发布 `create-texel`<br>- 配置 GitHub Actions 跨平台编译、许可/第三方声明审计与 npm 发布工作流<br>- 在干净的 Windows / Linux / macOS 环境中通过本地 tarball 实测 `pnpm create texel`、`pnpm texel new book/blog` 与 `pnpm build` | 已验收（见 [M40 报告](../milestones/m40/REPORT.md)） |
 | **M41** ✓ | **全前端三语适配（中/英/日）与作品级语言配置** | - 前端统一适配中（`zh-CN`）、英（`en`）、日（`ja`）三语结构化标签（如「第 I 部分 / Part I / 第 I 部」、「第 1 章 / Chapter 1 / 第 1 章」、「附录 / Appendix / 付録」、全部数学环境、图/表、导航、阅读时间、交互岛与知识图谱界面），Rust 引擎保持语言无关<br>- 支持站点全局 `texel.config.ts` 配置默认语言，同时支持单本书（`books/<slug>/index.md`）或单篇博客（`blogs/<slug>/index.md`）通过 Frontmatter `lang` 单独覆写<br>- 严格禁止单本书内部混配多语言（Part 与单章 Frontmatter 禁止声明 `lang`/`locale`），详见 [ADR 0051](../adr/0051-v2-trilingual-i18n-and-work-locale.md) | 已验收（见 [M41 报告](../milestones/m41/REPORT.md)） |
+| **M42** ✓ | **Markdown 与 Notebook 并行编译管线** | - 支持 `--jobs <N>` 受限并发：Rust 引擎拆分「串行发现 → 并行解析/净化/独立 Notebook 执行 → 按原声明顺序确定性归并」<br>- 多份 `.ipynb` 在 `--execute` 模式下支持受限并发跑独立 Python worker（单本 `.ipynb` 内 cells 仍严格串行；缓存原子写入防竞争）<br>- 接入 `notebook.maxConcurrency` 与 CLI `-j/--jobs`，详见 [ADR 0052](../adr/0052-v2-parallel-deterministic-compilation.md) | 已验收（见 [M42 报告](../milestones/m42/REPORT.md)） |
 
-**依赖顺序**：`M35 → M36 → M37 → M38 → M39 → M40 → M41`。
+**依赖顺序**：`M35 → M36 → M37 → M38 → M39 → M40 → M41 → M42`。
 
 ---
 

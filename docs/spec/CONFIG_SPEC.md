@@ -116,6 +116,7 @@ export default defineConfig({
     eval: true,
     warning: true,
     cache: true,
+    maxConcurrency: 4,                  // 可选：`--execute` 同时运行的最大 Python 内核数（默认 min(jobs, 4)）
   },
 
   // ── 知识图谱（数据上限传 Rust；视觉交互归前端） ──────────────

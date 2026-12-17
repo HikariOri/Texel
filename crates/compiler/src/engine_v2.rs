@@ -20,6 +20,8 @@ use crate::resolve::{collect, resolve_indexed};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex};
 use texel_core::ir_v3::*;
 use texel_core::*;
 use texel_parser::frontmatter::{
@@ -80,6 +82,8 @@ pub struct EngineCompileRequest {
     pub execute: bool,
     /// Bypass incremental caches.
     pub no_cache: bool,
+    /// Optional parallel worker count (`None` defaults to `min(available_parallelism, 8)`, `Some(1)` forces serial).
+    pub jobs: Option<usize>,
 }
 
 /// Structured result of [`run_engine`].
@@ -122,34 +126,37 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
 
     let base_config = build_internal_config(&req.config);
     let config_hash = compute_config_hash(&req.config);
+    let effective_jobs = resolve_jobs(req.jobs);
+    let nb_max_concurrency = req.config.notebook.resolved_max_concurrency(effective_jobs);
     let mut assets = AssetStore::default();
     let mut works_staged: Vec<StagedWork> = Vec::new();
     let mut seen_work_ids: BTreeMap<String, String> = BTreeMap::new();
 
-    // 1. Discover books (`books/<slug>/index.md`)
+    // Stage A (Serial Manifest Discovery):
+    // Discover all book manifests/parts and blog slugs in deterministic order, collecting
+    // a single flat ordered list of chapter + blog compile tasks.
+    let mut pending_books: Vec<PendingBook> = Vec::new();
+    let mut unit_tasks: Vec<CompileUnitTask> = Vec::new();
+
+    // 1. Discover book manifests (`books/<slug>/index.md`) and part manifests
     let books_dir = req.project_root.join("books");
     if books_dir.exists() {
         match list_child_dirs_safe(&req.project_root, &canon_root, "books") {
             Ok(slugs) => {
                 for slug in slugs {
-                    if let Some(staged) = discover_book(
+                    let book_idx = pending_books.len();
+                    if let Some(pending) = discover_book_manifest(
                         &req.project_root,
                         &canon_root,
                         &slug,
+                        book_idx,
                         &req.config,
                         &base_config,
-                        req.execute,
-                        req.no_cache,
                         &mut assets,
+                        &mut unit_tasks,
                         &mut diags,
                     ) {
-                        register_work_id(
-                            &staged.id,
-                            &format!("books/{slug}/index.md"),
-                            &mut seen_work_ids,
-                            &mut diags,
-                        );
-                        works_staged.push(staged);
+                        pending_books.push(pending);
                     }
                 }
             }
@@ -157,33 +164,165 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         }
     }
 
-    // 2. Discover blogs (`blogs/<slug>/index.md`)
+    // 2. Discover blog directories (`blogs/<slug>/index.md`)
     let blogs_dir = req.project_root.join("blogs");
     if blogs_dir.exists() {
         match list_child_dirs_safe(&req.project_root, &canon_root, "blogs") {
             Ok(slugs) => {
                 for slug in slugs {
-                    if let Some(staged) = discover_blog(
-                        &req.project_root,
-                        &canon_root,
-                        &slug,
-                        &req.config,
-                        &base_config,
-                        &mut assets,
-                        &mut diags,
-                    ) {
-                        register_work_id(
-                            &staged.id,
-                            &format!("blogs/{slug}/index.md"),
-                            &mut seen_work_ids,
-                            &mut diags,
-                        );
-                        works_staged.push(staged);
-                    }
+                    unit_tasks.push(CompileUnitTask::Blog { slug });
                 }
             }
             Err(d) => diags.push(*d),
         }
+    }
+
+    // Stage B (Bounded Deterministic Parallel Map):
+    // Compile all `.md` / `.ipynb` chapters across all books and all blogs concurrently in
+    // one flat worker pool (`<= effective_jobs` threads), with executing Python kernels
+    // additionally bounded by `nb_max_concurrency` via `nb_sem`.
+    let nb_sem = Semaphore::new(nb_max_concurrency);
+    let pending_ref = &pending_books;
+    let compiled_units = parallel_map_ordered(unit_tasks, effective_jobs, |task| match task {
+        CompileUnitTask::Chapter {
+            book_idx,
+            slot,
+            ch_rel,
+            fname,
+            stem,
+        } => {
+            let mut local_assets = AssetStore::default();
+            let mut local_diags = Vec::new();
+            let _nb_permit = if req.execute && fname.ends_with(".ipynb") {
+                Some(nb_sem.acquire())
+            } else {
+                None
+            };
+            let result = compile_atomic_chapter(
+                &req.project_root,
+                &canon_root,
+                ch_rel,
+                fname,
+                stem,
+                &req.config,
+                &pending_ref[*book_idx].book_config,
+                req.execute,
+                req.no_cache,
+                &mut local_assets,
+                &mut local_diags,
+            );
+            CompiledUnit::Chapter {
+                book_idx: *book_idx,
+                slot: *slot,
+                result,
+                assets: local_assets,
+                diags: local_diags,
+            }
+        }
+        CompileUnitTask::Blog { slug } => {
+            let mut local_assets = AssetStore::default();
+            let mut local_diags = Vec::new();
+            let staged = discover_blog(
+                &req.project_root,
+                &canon_root,
+                slug,
+                &req.config,
+                &base_config,
+                &mut local_assets,
+                &mut local_diags,
+            );
+            CompiledUnit::Blog {
+                slug: slug.clone(),
+                staged: staged.map(Box::new),
+                assets: local_assets,
+                diags: local_diags,
+            }
+        }
+    });
+
+    // Stage C (Deterministic Ordered Reduce):
+    // Merge per-task assets, diagnostics, book chapters, and blogs in exact original order.
+    let mut staged_blogs: Vec<(String, StagedWork)> = Vec::new();
+    for unit in compiled_units {
+        match unit {
+            CompiledUnit::Chapter {
+                book_idx,
+                slot,
+                result,
+                assets: local_assets,
+                diags: local_diags,
+            } => {
+                assets.merge(local_assets);
+                diags.extend(local_diags);
+                if let Some((ch_ir, extra)) = result {
+                    let book = &mut pending_books[book_idx];
+                    book.chapter_meta.insert(ch_ir.id.clone(), extra);
+                    match slot {
+                        ChapterSlot::Part(part_idx) => {
+                            book.parts_ir[part_idx].chapters.push(ch_ir);
+                        }
+                        ChapterSlot::Appendix => {
+                            book.appendix_ids.insert(ch_ir.id.clone());
+                            book.appendix_chapters.push(ch_ir);
+                        }
+                    }
+                }
+            }
+            CompiledUnit::Blog {
+                slug,
+                staged,
+                assets: local_assets,
+                diags: local_diags,
+            } => {
+                assets.merge(local_assets);
+                diags.extend(local_diags);
+                if let Some(work) = staged {
+                    staged_blogs.push((slug, *work));
+                }
+            }
+        }
+    }
+
+    for mut pending in pending_books {
+        if !pending.appendix_chapters.is_empty() {
+            pending.parts_ir.push(PartIr {
+                id: BACK_PART.to_owned(),
+                title: "Appendices".to_owned(),
+                chapters: pending.appendix_chapters,
+            });
+        }
+        let index_rel = format!("books/{}/index.md", pending.slug);
+        register_work_id(&pending.id, &index_rel, &mut seen_work_ids, &mut diags);
+        works_staged.push(StagedWork {
+            id: pending.id,
+            slug: pending.slug,
+            meta: pending.meta,
+            kind: StagedWorkKind::Book {
+                has_parts: pending.has_parts,
+                intro_blocks: pending.intro_blocks,
+                part_intros: pending.part_intros,
+                part_slugs: pending.part_slugs,
+                chapter_meta: pending.chapter_meta,
+                appendix_ids: pending.appendix_ids,
+            },
+            book_ir: BookIr {
+                schema_version: 2,
+                parts: pending.parts_ir,
+            },
+            config: pending.book_config,
+            bib_sources: pending.bib_sources,
+            bib_scope: pending.bib_scope,
+        });
+    }
+
+    for (slug, staged) in staged_blogs {
+        register_work_id(
+            &staged.id,
+            &format!("blogs/{slug}/index.md"),
+            &mut seen_work_ids,
+            &mut diags,
+        );
+        works_staged.push(staged);
     }
 
     // 3. Discover optional about page (`about/index.md` OR `about.md`, mutually exclusive)
@@ -407,22 +546,181 @@ struct StagedWork {
     bib_scope: BibliographyScope,
 }
 
+#[derive(Clone, Copy)]
+enum ChapterSlot {
+    Part(usize),
+    Appendix,
+}
+
+struct PendingBook {
+    id: String,
+    slug: String,
+    meta: WorkMetaV3,
+    has_parts: bool,
+    intro_blocks: Vec<BlockIr>,
+    part_intros: BTreeMap<String, Vec<BlockIr>>,
+    part_slugs: BTreeMap<String, String>,
+    parts_ir: Vec<PartIr>,
+    appendix_chapters: Vec<ChapterIr>,
+    chapter_meta: BTreeMap<String, ChapterExtra>,
+    appendix_ids: BTreeSet<String>,
+    book_config: Config,
+    bib_sources: Vec<String>,
+    bib_scope: BibliographyScope,
+}
+
+enum CompileUnitTask {
+    Chapter {
+        book_idx: usize,
+        slot: ChapterSlot,
+        ch_rel: String,
+        fname: String,
+        stem: String,
+    },
+    Blog {
+        slug: String,
+    },
+}
+
+enum CompiledUnit {
+    Chapter {
+        book_idx: usize,
+        slot: ChapterSlot,
+        result: Option<(ChapterIr, ChapterExtra)>,
+        assets: AssetStore,
+        diags: Vec<EngineDiagnosticV3>,
+    },
+    Blog {
+        slug: String,
+        staged: Option<Box<StagedWork>>,
+        assets: AssetStore,
+        diags: Vec<EngineDiagnosticV3>,
+    },
+}
+
+struct Semaphore {
+    state: Mutex<usize>,
+    cvar: Condvar,
+}
+
+struct SemaphorePermit<'a> {
+    sem: &'a Semaphore,
+}
+
+impl Semaphore {
+    fn new(permits: usize) -> Self {
+        Self {
+            state: Mutex::new(permits.max(1)),
+            cvar: Condvar::new(),
+        }
+    }
+
+    fn acquire(&self) -> SemaphorePermit<'_> {
+        let mut avail = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        while *avail == 0 {
+            avail = self.cvar.wait(avail).unwrap_or_else(|e| e.into_inner());
+        }
+        *avail -= 1;
+        SemaphorePermit { sem: self }
+    }
+}
+
+impl Drop for SemaphorePermit<'_> {
+    fn drop(&mut self) {
+        let mut avail = self.sem.state.lock().unwrap_or_else(|e| e.into_inner());
+        *avail += 1;
+        self.sem.cvar.notify_one();
+    }
+}
+
+fn resolve_jobs(jobs: Option<usize>) -> usize {
+    match jobs {
+        Some(n) => n.max(1),
+        None => std::thread::available_parallelism()
+            .map(|n| n.get().clamp(1, 8))
+            .unwrap_or(1),
+    }
+}
+
+fn parallel_map_ordered<T, R, F>(items: Vec<T>, max_workers: usize, f: F) -> Vec<R>
+where
+    T: Send + Sync,
+    R: Send,
+    F: Fn(&T) -> R + Sync,
+{
+    let len = items.len();
+    if len == 0 {
+        return Vec::new();
+    }
+    let workers = max_workers.max(1).min(len);
+    if workers <= 1 {
+        return items.iter().map(&f).collect();
+    }
+    let next_idx = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<R>>> = Mutex::new((0..len).map(|_| None).collect());
+    let items_ref = &items;
+    let f_ref = &f;
+    let next_ref = &next_idx;
+    let results_ref = &results;
+
+    std::thread::scope(|scope| {
+        // Spawn `workers - 1` helper threads; the caller thread acts as the final worker.
+        for worker_id in 1..workers {
+            let spawn_res = std::thread::Builder::new()
+                .name(format!("texel-worker-{worker_id}"))
+                .stack_size(16 * 1024 * 1024)
+                .spawn_scoped(scope, move || {
+                    loop {
+                        let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+                        if idx >= len {
+                            break;
+                        }
+                        let out = f_ref(&items_ref[idx]);
+                        if let Ok(mut guard) = results_ref.lock() {
+                            guard[idx] = Some(out);
+                        }
+                    }
+                });
+            if spawn_res.is_err() {
+                break;
+            }
+        }
+        loop {
+            let idx = next_ref.fetch_add(1, Ordering::Relaxed);
+            if idx >= len {
+                break;
+            }
+            let out = f_ref(&items_ref[idx]);
+            if let Ok(mut guard) = results_ref.lock() {
+                guard[idx] = Some(out);
+            }
+        }
+    });
+
+    results
+        .into_inner()
+        .expect("worker results mutex poisoned")
+        .into_iter()
+        .map(|slot| slot.expect("every parallel task slot populated"))
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // Discovery: Books, Blogs, About, Atomic Chapters
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
-fn discover_book(
+fn discover_book_manifest(
     project_root: &Path,
     canon_root: &Path,
     slug: &str,
+    book_idx: usize,
     engine_cfg: &EngineConfig,
     base_config: &Config,
-    execute: bool,
-    no_cache: bool,
     assets: &mut AssetStore,
+    unit_tasks: &mut Vec<CompileUnitTask>,
     diags: &mut Vec<EngineDiagnosticV3>,
-) -> Option<StagedWork> {
+) -> Option<PendingBook> {
     let book_dir_rel = format!("books/{slug}");
     let index_rel = format!("{book_dir_rel}/index.md");
     let raw = match read_safe_utf8(project_root, canon_root, &index_rel) {
@@ -642,7 +940,6 @@ fn discover_book(
     let mut parts_ir: Vec<PartIr> = Vec::new();
     let mut part_intros: BTreeMap<String, Vec<BlockIr>> = BTreeMap::new();
     let mut part_slugs: BTreeMap<String, String> = BTreeMap::new();
-    let mut chapter_meta: BTreeMap<String, ChapterExtra> = BTreeMap::new();
     let mut seen_chapter_files: BTreeSet<String> = BTreeSet::new();
 
     if has_parts {
@@ -776,97 +1073,81 @@ fn discover_book(
                 continue;
             }
 
-            let mut chapters_ir = Vec::new();
+            let part_idx = parts_ir.len();
             for ch_item in ch_items {
-                if let Some((ch_ir, extra)) = load_atomic_chapter(
-                    project_root,
-                    canon_root,
+                if let Some((ch_rel, fname, stem)) = validate_chapter_entry(
                     &part_dir_rel,
                     &ch_item,
                     &part_src,
-                    engine_cfg,
-                    &book_config,
-                    execute,
-                    no_cache,
                     &mut seen_chapter_files,
-                    assets,
                     diags,
                 ) {
-                    chapter_meta.insert(ch_ir.id.clone(), extra);
-                    chapters_ir.push(ch_ir);
+                    unit_tasks.push(CompileUnitTask::Chapter {
+                        book_idx,
+                        slot: ChapterSlot::Part(part_idx),
+                        ch_rel,
+                        fname,
+                        stem,
+                    });
                 }
             }
             parts_ir.push(PartIr {
                 id: part_id,
                 title: part_title.value,
-                chapters: chapters_ir,
+                chapters: Vec::new(),
             });
         }
     } else {
         let (ch_items, _) = chapters_opt.unwrap();
-        let mut chapters_ir = Vec::new();
+        let part_idx = parts_ir.len();
         for ch_item in ch_items {
-            if let Some((ch_ir, extra)) = load_atomic_chapter(
-                project_root,
-                canon_root,
+            if let Some((ch_rel, fname, stem)) = validate_chapter_entry(
                 &book_dir_rel,
                 &ch_item,
                 &source,
-                engine_cfg,
-                &book_config,
-                execute,
-                no_cache,
                 &mut seen_chapter_files,
-                assets,
                 diags,
             ) {
-                chapter_meta.insert(ch_ir.id.clone(), extra);
-                chapters_ir.push(ch_ir);
+                unit_tasks.push(CompileUnitTask::Chapter {
+                    book_idx,
+                    slot: ChapterSlot::Part(part_idx),
+                    ch_rel,
+                    fname,
+                    stem,
+                });
             }
         }
         parts_ir.push(PartIr {
             id: BODY_PART.to_owned(),
             title: title.value.clone(),
-            chapters: chapters_ir,
+            chapters: Vec::new(),
         });
     }
 
     // Optional appendices
-    let mut appendix_ids = BTreeSet::new();
     if let Some((app_items, _)) = appendices_opt
         && !app_items.is_empty()
     {
-        let mut app_chapters = Vec::new();
         for app_item in app_items {
-            if let Some((ch_ir, extra)) = load_atomic_chapter(
-                project_root,
-                canon_root,
+            if let Some((ch_rel, fname, stem)) = validate_chapter_entry(
                 &book_dir_rel,
                 &app_item,
                 &source,
-                engine_cfg,
-                &book_config,
-                execute,
-                no_cache,
                 &mut seen_chapter_files,
-                assets,
                 diags,
             ) {
-                appendix_ids.insert(ch_ir.id.clone());
-                chapter_meta.insert(ch_ir.id.clone(), extra);
-                app_chapters.push(ch_ir);
+                unit_tasks.push(CompileUnitTask::Chapter {
+                    book_idx,
+                    slot: ChapterSlot::Appendix,
+                    ch_rel,
+                    fname,
+                    stem,
+                });
             }
-        }
-        if !app_chapters.is_empty() {
-            parts_ir.push(PartIr {
-                id: BACK_PART.to_owned(),
-                title: "Appendices".to_owned(),
-                chapters: app_chapters,
-            });
         }
     }
 
-    Some(StagedWork {
+    Some(PendingBook {
         id: work_id,
         slug: slug.to_owned(),
         meta: WorkMetaV3 {
@@ -881,39 +1162,27 @@ fn discover_book(
             cover_asset_id,
             draft,
         },
-        kind: StagedWorkKind::Book {
-            has_parts,
-            intro_blocks: intro_lowered.blocks,
-            part_intros,
-            part_slugs,
-            chapter_meta,
-            appendix_ids,
-        },
-        book_ir: BookIr {
-            schema_version: 2,
-            parts: parts_ir,
-        },
-        config: book_config,
+        has_parts,
+        intro_blocks: intro_lowered.blocks,
+        part_intros,
+        part_slugs,
+        parts_ir,
+        appendix_chapters: Vec::new(),
+        chapter_meta: BTreeMap::new(),
+        appendix_ids: BTreeSet::new(),
+        book_config,
         bib_sources,
         bib_scope: engine_cfg.bibliography.scope,
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn load_atomic_chapter(
-    project_root: &Path,
-    canon_root: &Path,
+fn validate_chapter_entry(
     parent_dir_rel: &str,
     entry: &SpannedScalar,
     manifest_src: &SourceFile,
-    engine_cfg: &EngineConfig,
-    book_config: &Config,
-    execute: bool,
-    no_cache: bool,
     seen_files: &mut BTreeSet<String>,
-    assets: &mut AssetStore,
     diags: &mut Vec<EngineDiagnosticV3>,
-) -> Option<(ChapterIr, ChapterExtra)> {
+) -> Option<(String, String, String)> {
     let fname = entry.value.trim();
     if !is_single_segment(fname) || !(fname.ends_with(".md") || fname.ends_with(".ipynb")) {
         diags.push(make_diag(
@@ -943,6 +1212,29 @@ fn load_atomic_chapter(
         ));
         return None;
     }
+    let stem = fname
+        .strip_suffix(".md")
+        .or_else(|| fname.strip_suffix(".ipynb"))
+        .unwrap_or(fname)
+        .to_owned();
+    Some((ch_rel, fname.to_owned(), stem))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compile_atomic_chapter(
+    project_root: &Path,
+    canon_root: &Path,
+    ch_rel: &str,
+    fname: &str,
+    stem: &str,
+    engine_cfg: &EngineConfig,
+    book_config: &Config,
+    execute: bool,
+    no_cache: bool,
+    assets: &mut AssetStore,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<(ChapterIr, ChapterExtra)> {
+    let ch_rel = ch_rel.to_owned();
     let raw = match read_safe_utf8(project_root, canon_root, &ch_rel) {
         Ok(s) => s,
         Err(d) => {
@@ -950,11 +1242,6 @@ fn load_atomic_chapter(
             return None;
         }
     };
-
-    let stem = fname
-        .strip_suffix(".md")
-        .or_else(|| fname.strip_suffix(".ipynb"))
-        .unwrap_or(fname);
 
     if fname.ends_with(".ipynb") {
         let ch_id = format!("ch-{}", sanitize_id_part(stem));
@@ -3530,7 +3817,10 @@ fn build_internal_config(ec: &EngineConfig) -> Config {
 }
 
 fn compute_config_hash(ec: &EngineConfig) -> String {
-    let bytes = serde_json::to_vec(ec).unwrap_or_default();
+    let mut normalized = ec.clone();
+    // Concurrency tuning does not affect semantic output or IR determinism.
+    normalized.notebook.max_concurrency = None;
+    let bytes = serde_json::to_vec(&normalized).unwrap_or_default();
     sha256_hex(&bytes)
 }
 
@@ -4082,6 +4372,7 @@ mod m41_work_lang_tests {
             config: EngineConfig::default(),
             execute: false,
             no_cache: true,
+            jobs: None,
         });
         assert!(
             report.ok,
@@ -4138,6 +4429,7 @@ mod m41_work_lang_tests {
             config: EngineConfig::default(),
             execute: false,
             no_cache: true,
+            jobs: None,
         });
         assert!(!report.ok, "expected intra-book lang to fail");
         let forbidden: Vec<_> = report
@@ -4177,6 +4469,7 @@ mod m41_work_lang_tests {
             config: EngineConfig::default(),
             execute: false,
             no_cache: true,
+            jobs: None,
         });
         assert!(!report.ok);
         let keys: BTreeSet<&str> = report
@@ -4191,6 +4484,285 @@ mod m41_work_lang_tests {
             "got keys: {keys:?}"
         );
 
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod m42_parallel_tests {
+    use super::*;
+    use crate::notebook_trust::{WorkerCellOutputs, WorkerOutput, read_cache, write_cache};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_project(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("texel-m42-{label}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(root: &Path, rel: &str, content: &str) {
+        let full = root.join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(full, content).unwrap();
+    }
+
+    fn collect_dir_bytes(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+        fn walk(base: &Path, cur: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+            let mut entries: Vec<_> = fs::read_dir(cur).unwrap().map(|e| e.unwrap()).collect();
+            entries.sort_by_key(|e| e.file_name());
+            for entry in entries {
+                let p = entry.path();
+                if p.is_dir() {
+                    walk(base, &p, out);
+                } else {
+                    let rel = p
+                        .strip_prefix(base)
+                        .unwrap()
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    out.insert(rel, fs::read(&p).unwrap());
+                }
+            }
+        }
+        let mut out = BTreeMap::new();
+        walk(dir, dir, &mut out);
+        out
+    }
+
+    #[test]
+    fn parallel_jobs_1_vs_4_produces_byte_identical_ir_artifacts() {
+        let root = make_temp_project("determinism");
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="15"/></svg>"#;
+
+        // Book 1 with 2 parts, 12 markdown chapters, 2 notebooks, 1 appendix
+        write(
+            &root,
+            "books/alpha/index.md",
+            "---\nid: alpha\ntitle: Alpha Book\nlang: en\nparts:\n  - part-a\n  - part-b\nappendices:\n  - app.md\n---\n\nBook intro.\n",
+        );
+        let part_a_chs: Vec<String> = (1..=6).map(|i| format!("ch{i:02}.md")).collect();
+        let mut part_b_chs: Vec<String> = (7..=12).map(|i| format!("ch{i:02}.md")).collect();
+        part_b_chs.push("nb1.ipynb".into());
+        part_b_chs.push("nb2.ipynb".into());
+        write(
+            &root,
+            "books/alpha/part-a/index.md",
+            &format!(
+                "---\nid: part-a\ntitle: Part A\nchapters:\n{}\n---\n",
+                part_a_chs
+                    .iter()
+                    .map(|c| format!("  - {c}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        );
+        write(
+            &root,
+            "books/alpha/part-b/index.md",
+            &format!(
+                "---\nid: part-b\ntitle: Part B\nchapters:\n{}\n---\n",
+                part_b_chs
+                    .iter()
+                    .map(|c| format!("  - {c}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        );
+        write(&root, "books/alpha/part-a/assets/dot.svg", svg);
+        for i in 1..=6 {
+            let dep = if i > 1 {
+                format!(" depends-on=\"thm-a{:02}\"", i - 1)
+            } else {
+                String::new()
+            };
+            write(
+                &root,
+                &format!("books/alpha/part-a/ch{i:02}.md"),
+                &format!(
+                    "---\nid: ch-a{i:02}\n---\n\n# Chapter A{i}\n\n## Sec {i} {{#sec-a{i:02}}}\n\n::: theorem {{#thm-a{i:02}{dep}}}\nValue $x_{i} = {i}$.\n:::\n\n![Dot](assets/dot.svg){{#fig-a{i:02}}}\n"
+                ),
+            );
+        }
+        for i in 7..=12 {
+            write(
+                &root,
+                &format!("books/alpha/part-b/ch{i:02}.md"),
+                &format!(
+                    "---\nid: ch-b{i:02}\n---\n\n# Chapter B{i}\n\n## Sec {i} {{#sec-b{i:02}}}\n\nSee @thm-a01.\n"
+                ),
+            );
+        }
+        for n in 1..=2 {
+            let nb = serde_json::json!({
+                "nbformat": 4,
+                "nbformat_minor": 5,
+                "metadata": {},
+                "cells": [
+                    {"cell_type": "markdown", "id": format!("m{n}"), "metadata": {}, "source": format!("# Notebook {n}\n\n## Run {n}\n")},
+                    {
+                        "cell_type": "code",
+                        "id": format!("c{n}"),
+                        "metadata": {},
+                        "execution_count": 1,
+                        "source": format!("print({n} * 10)"),
+                        "outputs": [
+                            {"output_type": "stream", "name": "stdout", "text": format!("{}\n", n * 10)}
+                        ]
+                    }
+                ]
+            });
+            write(
+                &root,
+                &format!("books/alpha/part-b/nb{n}.ipynb"),
+                &serde_json::to_string_pretty(&nb).unwrap(),
+            );
+        }
+        write(
+            &root,
+            "books/alpha/app.md",
+            "---\nid: app-one\n---\n\n# Appendix One\n\nExtra.\n",
+        );
+
+        // 10 blogs referencing book theorems
+        for b in 1..=10 {
+            write(
+                &root,
+                &format!("blogs/post-{b:02}/index.md"),
+                &format!(
+                    "---\ntitle: Post {b:02}\ndate: 2026-05-{b:02}\ntags: [math, batch]\n---\n\n# Post {b:02}\n\nRef @ref(alpha::thm-a01).\n"
+                ),
+            );
+        }
+
+        let out_j1 = make_temp_project("out-j1");
+        let out_j4 = make_temp_project("out-j4");
+
+        let r1 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_j1.clone()),
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(r1.ok, "serial run failed: {:?}", r1.diagnostics);
+
+        let mut cfg_par = EngineConfig::default();
+        cfg_par.notebook.max_concurrency = Some(2);
+        let r4 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_j4.clone()),
+            config: cfg_par,
+            execute: false,
+            no_cache: true,
+            jobs: Some(4),
+        });
+        assert!(r4.ok, "parallel run failed: {:?}", r4.diagnostics);
+
+        let files_j1 = collect_dir_bytes(&out_j1);
+        let files_j4 = collect_dir_bytes(&out_j4);
+        assert_eq!(
+            files_j1.keys().collect::<Vec<_>>(),
+            files_j4.keys().collect::<Vec<_>>(),
+            "output file lists must match"
+        );
+        for (rel, b1) in &files_j1 {
+            assert_eq!(
+                b1, &files_j4[rel],
+                "IR artifact `{rel}` differed between --jobs 1 and --jobs 4"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&out_j1);
+        let _ = fs::remove_dir_all(&out_j4);
+    }
+
+    #[test]
+    fn parallel_diagnostics_match_serial_under_errors() {
+        let root = make_temp_project("diag-order");
+        write(
+            &root,
+            "books/errbook/index.md",
+            "---\ntitle: Err Book\nchapters:\n  - c1.md\n  - c2.md\n  - c3.md\n  - c4.md\n---\n",
+        );
+        write(
+            &root,
+            "books/errbook/c1.md",
+            "---\nlang: en\n---\n\n# C1\n\n@missing-a\n",
+        );
+        write(&root, "books/errbook/c2.md", "# C2\n\n\\include{bad.md}\n");
+        write(
+            &root,
+            "books/errbook/c3.md",
+            "---\ntitle: Wrong\n---\n\n# Right\n",
+        );
+        write(
+            &root,
+            "books/errbook/c4.md",
+            "---\nlocale: ja\n---\n\n# C4\n",
+        );
+
+        let r1 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        let r4 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(4),
+        });
+        assert!(!r1.ok && !r4.ok);
+        assert_eq!(r1.diagnostics, r4.diagnostics);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn concurrent_notebook_cache_writes_are_atomic_and_valid() {
+        let root = make_temp_project("cache-atomic");
+        let sample = vec![WorkerCellOutputs {
+            cell_id: "cell-1".into(),
+            outputs: vec![WorkerOutput {
+                output_type: "stream".into(),
+                name: Some("stdout".into()),
+                text: Some("42\n".into()),
+                data: None,
+                ename: None,
+                evalue: None,
+                traceback: None,
+            }],
+        }];
+        let key = "0123456789abcdef";
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                let root_ref = &root;
+                let sample_ref = &sample;
+                s.spawn(move || {
+                    for _ in 0..5 {
+                        write_cache(root_ref, key, sample_ref);
+                        let _ = read_cache(root_ref, key);
+                    }
+                });
+            }
+        });
+        let loaded = read_cache(&root, key).expect("cache entry must remain readable and valid");
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].cell_id, "cell-1");
         let _ = fs::remove_dir_all(&root);
     }
 }

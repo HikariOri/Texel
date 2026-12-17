@@ -5,7 +5,7 @@
 
 ---
 
-## 当前主线待办（M35–M41，已全部完成）
+## 当前主线待办（M35–M42）
 
 | 编号 | 事项 | 目标阶段 | 重要性 | 验收目标 |
 | --- | --- | --- | --- | --- |
@@ -17,6 +17,7 @@
 | V2-06 | 移除 `crates/render-html`、TOML 与 `\include`，全量迁移示例与官网 | M39 | 高 | 删除全部 Rust HTML 代码与旧清单路径；迁移 4 个示例与 `site/` 官网、三语手册及全量测试 |
 | V2-07 | npm 包（`create-texel` + `texel`）与 5 平台 Rust 二进制 `optionalDependencies` 发布 | M40 ✓ | 高 | GitHub Actions 自动编译 Win/macOS/Linux 二进制并打包发布；干净环境验证 `pnpm create texel`、`pnpm texel new book/blog` 与 `pnpm build` |
 | V2-08 | 全前端三语适配（中/英/日）与作品级语言配置 | M41 ✓ | 高 | 前端完整适配中/英/日三语结构化标签（第一部分/第一章/附录/环境/图谱/交互岛）；支持全局配置与单本书/单篇博客单独配置 `lang`，但禁止一本书内配置多种语言（见 [ADR 0051](../adr/0051-v2-trilingual-i18n-and-work-locale.md) 与 [M41 报告](../milestones/m41/REPORT.md)） |
+| V2-09 | Markdown 与 Notebook 并行编译管线（`--jobs` 确定性并发） | M42 ✓ | 中 | Rust 引擎并行解析/净化 `.md` 与 `.ipynb`，多份 `--execute` Notebook 受限并发执行（单本内 cells 仍严格串行），`--jobs 1` 与 `--jobs N` 产物 100% 字节级一致（见 [ADR 0052](../adr/0052-v2-parallel-deterministic-compilation.md) 与 [M42 报告](../milestones/m42/REPORT.md)） |
 
 ---
 

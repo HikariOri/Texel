@@ -117,7 +117,9 @@ npm create texel my-site
 | `texel format <file>` | 中英文与数学排版自动格式化（预览 / `--check` / `--write`） |
 | `texel trust <notebook>` | 显式授权受信任的 `.ipynb` 文件用于 `--execute` |
 
-常用选项：`--project <PATH>`、`--execute`、`--no-cache`、`--json`、`--locale <LOCALE>`、`--dry-run`（用于 `new` 系列创作命令）。
+常用选项：`--project <PATH>`、`-j, --jobs <N>`（`build`/`check` 并发工作线程数，`1` 为强制串行，默认自动封顶）、`--execute`、`--no-cache`、`--json`、`--locale <LOCALE>`、`--dry-run`（用于 `new` 系列创作命令）。
+
+> **确定性并发不变量（ADR 0052）**：Rust 引擎对所有 `.md` 单章/博客及 `.ipynb` 采用「串行发现 → 受限并发编译 → 按原声明顺序确定性归并」模式；同一 `.ipynb` 内所有单元格保持单内核顺序执行，不同 `.ipynb` 在 `--execute` 下受 `notebook.maxConcurrency` 并发限流。任意 `--jobs` 值产出字节级一致的 IR v3 与 `dist/`。
 
 ---
 

@@ -7,8 +7,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use texel_core::tr;
 use texel_core::{DiagResult, Diagnostic};
+
+static CACHE_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorkerOutput {
@@ -68,17 +72,44 @@ fn safe_texel_dir(project_root: &Path, create: bool) -> DiagResult<PathBuf> {
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if create {
-                fs::create_dir(&dir).map_err(|_| {
-                    Box::new(Diagnostic::error(
-                        "E0003",
-                        tr!(
-                            "无法创建 .texel 目录",
-                            "Cannot create the .texel directory",
-                            ".texel ディレクトリを作成できません"
-                        ),
-                        None,
-                    ))
-                })?;
+                match fs::create_dir(&dir) {
+                    Ok(()) => {}
+                    Err(ce) if ce.kind() == std::io::ErrorKind::AlreadyExists => {
+                        let meta = fs::symlink_metadata(&dir).map_err(|_| {
+                            Box::new(Diagnostic::error(
+                                "E0003",
+                                tr!(
+                                    "无法检查 .texel 目录",
+                                    "Cannot inspect the .texel directory",
+                                    ".texel ディレクトリを確認できません"
+                                ),
+                                None,
+                            ))
+                        })?;
+                        if is_symlink_or_reparse(&meta) || !meta.is_dir() {
+                            return Err(Box::new(Diagnostic::error(
+                                "E0003",
+                                tr!(
+                                    ".texel 目录为符号链接或非目录，拒绝访问",
+                                    "Cannot access .texel because it is a symbolic link or not a directory",
+                                    ".texel がシンボリックリンクまたはディレクトリ以外のため、アクセスできません"
+                                ),
+                                None,
+                            )));
+                        }
+                    }
+                    Err(_) => {
+                        return Err(Box::new(Diagnostic::error(
+                            "E0003",
+                            tr!(
+                                "无法创建 .texel 目录",
+                                "Cannot create the .texel directory",
+                                ".texel ディレクトリを作成できません"
+                            ),
+                            None,
+                        )));
+                    }
+                }
             }
         }
         Err(_) => {
@@ -221,11 +252,18 @@ pub fn write_cache(project_root: &Path, cache_key: &str, cells: &[WorkerCellOutp
     let cache_dir = dir.join("cache");
     match fs::symlink_metadata(&cache_dir) {
         Ok(meta) if !is_symlink_or_reparse(&meta) && meta.is_dir() => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            if fs::create_dir(&cache_dir).is_err() {
-                return;
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => match fs::create_dir(&cache_dir) {
+            Ok(()) => {}
+            Err(ce) if ce.kind() == std::io::ErrorKind::AlreadyExists => {
+                let Ok(meta) = fs::symlink_metadata(&cache_dir) else {
+                    return;
+                };
+                if is_symlink_or_reparse(&meta) || !meta.is_dir() {
+                    return;
+                }
             }
-        }
+            Err(_) => return,
+        },
         _ => return,
     }
     let path = cache_dir.join(format!("nb-{cache_key}.json"));
@@ -240,6 +278,27 @@ pub fn write_cache(project_root: &Path, cache_key: &str, cells: &[WorkerCellOutp
     };
     if let Ok(mut json) = serde_json::to_string_pretty(&entry) {
         json.push('\n');
-        let _ = fs::write(path, json.as_bytes());
+        let seq = CACHE_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp = cache_dir.join(format!(".nb-{cache_key}.{}.{seq}.tmp", std::process::id()));
+        if fs::write(&tmp, json.as_bytes()).is_err() {
+            let _ = fs::remove_file(&tmp);
+            return;
+        }
+        // Atomic replace with brief retry for Windows concurrent readers/writers.
+        for attempt in 0..5u64 {
+            match fs::rename(&tmp, &path) {
+                Ok(()) => return,
+                Err(_) => {
+                    if path.exists() {
+                        let _ = fs::remove_file(&path);
+                    }
+                    if fs::rename(&tmp, &path).is_ok() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(10 * (attempt + 1)));
+                }
+            }
+        }
+        let _ = fs::remove_file(&tmp);
     }
 }

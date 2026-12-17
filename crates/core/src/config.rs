@@ -251,6 +251,24 @@ pub struct NotebookConfig {
     /// Declared input paths contributing to cache invalidation.
     #[serde(default)]
     pub inputs: Vec<String>,
+    /// Optional cap on concurrent Python workers during `--execute` (defaults to `min(jobs, 4)`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "maxConcurrency"
+    )]
+    pub max_concurrency: Option<usize>,
+}
+
+impl NotebookConfig {
+    /// Resolve effective concurrent Notebook execution limit bounded by `jobs`.
+    pub fn resolved_max_concurrency(&self, jobs: usize) -> usize {
+        let cap = jobs.max(1);
+        self.max_concurrency
+            .unwrap_or_else(|| cap.min(4))
+            .max(1)
+            .min(cap)
+    }
 }
 
 impl Default for NotebookConfig {
@@ -266,6 +284,7 @@ impl Default for NotebookConfig {
             warning: true,
             cache: true,
             inputs: Vec::new(),
+            max_concurrency: None,
         }
     }
 }

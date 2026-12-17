@@ -41,6 +41,13 @@ pub struct AssetStore {
 }
 
 impl AssetStore {
+    /// Deterministically merge another content-addressed `AssetStore` into `self`.
+    pub fn merge(&mut self, other: AssetStore) {
+        for (id, bytes) in other.files {
+            self.files.entry(id).or_insert(bytes);
+        }
+    }
+
     pub fn load_video(
         &mut self,
         root: &Path,

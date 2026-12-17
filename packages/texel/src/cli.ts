@@ -15,6 +15,13 @@ import { buildSite } from './ssg/build.js';
 import type { EngineDiagnosticV3, GraphV3 } from './types.js';
 import { IR_V3_SCHEMA_VERSION } from './types.js';
 
+function parseJobsFlag(raw: string | undefined): number | undefined | 'invalid' {
+  if (raw === undefined) return undefined;
+  if (!/^\d+$/.test(raw.trim())) return 'invalid';
+  const n = Number.parseInt(raw.trim(), 10);
+  return Number.isSafeInteger(n) && n >= 1 ? n : 'invalid';
+}
+
 const program = new Command();
 
 program
@@ -110,6 +117,7 @@ program
   .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
   .option('--no-cache', 'Bypass incremental engine & math caches')
   .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics and build summary', false)
   .option('--locale <locale>', 'Override UI and diagnostic language (zh-CN, en, ja, or custom)')
   .action(
@@ -119,9 +127,16 @@ program
       execute: boolean;
       cache: boolean;
       includeDrafts: boolean;
+      jobs?: string;
       json: boolean;
       locale?: string;
     }) => {
+      const parsedJobs = parseJobsFlag(opts.jobs);
+      if (parsedJobs === 'invalid') {
+        console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
+        process.exitCode = 2;
+        return;
+      }
       const projectRoot = path.resolve(opts.project);
       let loaded;
       try {
@@ -139,6 +154,7 @@ program
         execute: opts.execute,
         noCache: !opts.cache,
         includeDrafts: opts.includeDrafts,
+        jobs: parsedJobs,
         locale: opts.locale,
       });
 
@@ -281,6 +297,7 @@ program
   .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
   .option('--no-cache', 'Bypass incremental caches')
   .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics', false)
   .option('--locale <locale>', 'Override diagnostic language (zh-CN, en, ja, or custom)')
   .action(
@@ -289,9 +306,16 @@ program
       execute: boolean;
       cache: boolean;
       includeDrafts: boolean;
+      jobs?: string;
       json: boolean;
       locale?: string;
     }) => {
+      const parsedJobs = parseJobsFlag(opts.jobs);
+      if (parsedJobs === 'invalid') {
+        console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
+        process.exitCode = 2;
+        return;
+      }
       const projectRoot = path.resolve(opts.project);
       let loaded;
       try {
@@ -311,6 +335,7 @@ program
       const args = ['check', '--project', projectRoot, '--config-stdin', '--json'];
       if (opts.execute) args.push('--execute');
       if (!opts.cache) args.push('--no-cache');
+      if (parsedJobs !== undefined) args.push('--jobs', String(parsedJobs));
 
       const res = await invokeEngine(args, engineCfg);
       emitDiagnostics(res.ok, res.diagnostics.diagnostics, projectRoot, i18n, opts.json);

@@ -58,6 +58,7 @@ fn v2_compiler_emits_pure_ir_v3_with_warnings_and_table_style_metadata() {
         config: EngineConfig::default(),
         execute: false,
         no_cache: true,
+        jobs: None,
     });
     assert!(report.ok, "{:?}", report.diagnostics);
     assert!(
@@ -120,6 +121,7 @@ fn v2_compiler_rejects_blog_title_mismatch_and_legacy_include() {
         config: EngineConfig::default(),
         execute: false,
         no_cache: true,
+        jobs: None,
     });
     assert!(!report.ok);
     let codes: Vec<&str> = report

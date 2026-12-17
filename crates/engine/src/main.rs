@@ -54,6 +54,9 @@ enum Commands {
         /// Include works and chapters marked `draft: true`.
         #[arg(long = "include-drafts")]
         include_drafts: bool,
+        /// Number of parallel compilation workers (`1` forces serial; omitted defaults to auto).
+        #[arg(short = 'j', long, value_parser = parse_positive_jobs)]
+        jobs: Option<usize>,
         /// Emit machine-readable JSON summary and diagnostics to stdout.
         #[arg(long)]
         json: bool,
@@ -78,6 +81,9 @@ enum Commands {
         /// Include works and chapters marked `draft: true`.
         #[arg(long = "include-drafts")]
         include_drafts: bool,
+        /// Number of parallel compilation workers (`1` forces serial; omitted defaults to auto).
+        #[arg(short = 'j', long, value_parser = parse_positive_jobs)]
+        jobs: Option<usize>,
         /// Emit machine-readable JSON summary and diagnostics to stdout.
         #[arg(long)]
         json: bool,
@@ -105,6 +111,16 @@ enum Commands {
         /// Project-relative POSIX path to a `.ipynb` file.
         notebook: String,
     },
+}
+
+fn parse_positive_jobs(s: &str) -> Result<usize, String> {
+    let n: usize = s
+        .parse()
+        .map_err(|_| format!("invalid --jobs value `{s}`; expected a positive integer"))?;
+    if n == 0 {
+        return Err("--jobs must be at least 1".into());
+    }
+    Ok(n)
 }
 
 fn load_config(
@@ -148,6 +164,12 @@ fn load_config(
     };
     if include_drafts {
         cfg.include_drafts = true;
+    }
+    if cfg.notebook.max_concurrency == Some(0) {
+        return Err(Box::new(config_diag(
+            "invalid_config_value",
+            "`notebook.max_concurrency` must be at least 1".into(),
+        )));
     }
     Ok(cfg)
 }
@@ -222,6 +244,7 @@ fn run_cli() -> ExitCode {
             execute,
             no_cache,
             include_drafts,
+            jobs,
             json,
         } => {
             let cfg = match load_config(config_stdin, config.as_ref(), include_drafts) {
@@ -244,6 +267,7 @@ fn run_cli() -> ExitCode {
                 config: cfg,
                 execute,
                 no_cache,
+                jobs,
             });
             emit_cli_result(report.ok, &report.diagnostics, json);
             if report.ok {
@@ -261,6 +285,7 @@ fn run_cli() -> ExitCode {
             execute,
             no_cache,
             include_drafts,
+            jobs,
             json,
         } => {
             let cfg = match load_config(config_stdin, config.as_ref(), include_drafts) {
@@ -283,6 +308,7 @@ fn run_cli() -> ExitCode {
                 config: cfg,
                 execute,
                 no_cache,
+                jobs,
             });
             emit_cli_result(report.ok, &report.diagnostics, json);
             if report.ok {

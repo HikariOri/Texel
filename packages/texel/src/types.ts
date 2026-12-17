@@ -128,6 +128,7 @@ export interface NotebookConfig {
   eval?: boolean;
   warning?: boolean;
   cache?: boolean;
+  maxConcurrency?: number;
 }
 
 export interface GraphConfig {
@@ -209,6 +210,7 @@ export interface ResolvedTexelConfig {
     eval: boolean;
     warning: boolean;
     cache: boolean;
+    maxConcurrency?: number;
   };
   graph: {
     maxLocalNodes: number;
@@ -253,6 +255,7 @@ export interface EngineConfigPayload {
     eval: boolean;
     warning: boolean;
     cache: boolean;
+    max_concurrency?: number;
   };
   graph: {
     max_local_nodes: number;
