@@ -62,7 +62,6 @@ export default defineConfig({
   },
   math: {
     renderer: 'katex',        // 'katex'（默认）| 'mathjax'
-    mode: 'static',           // 默认构建期预编译，零 CDN 离线可用
     strict: true,
     macros: {
       RR: '\\mathbb{R}',

@@ -119,7 +119,6 @@ export default defineConfig({
   },
   math: {
     renderer: 'mathjax',
-    mode: 'static',
     macros: {
       RR: '\\\\mathbb{R}',
     },

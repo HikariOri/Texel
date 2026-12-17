@@ -42,7 +42,6 @@ export default defineConfig({
   },
   math: {
     renderer: 'mathjax',    // 'mathjax' | 'katex'
-    mode: 'static',         // 'static' | 'dynamic'（均 100% 离线零 CDN）
     macros: { RR: '\\mathbb{R}' },
   },
   bibliography: {

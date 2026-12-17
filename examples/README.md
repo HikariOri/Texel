@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md)
 
-全部 4 个示例均采用 Texel v2 目录结构与 `texel.config.ts`（无 `texel.toml` 与 `\include`），内置本地 `katex` 静态预编译，零外网依赖。
+全部 4 个示例均采用 Texel v2 目录结构与 `texel.config.ts`（无 `texel.toml` 与 `\include`），内置本地 `katex` 动态排版。参见[媒体示例](site/blogs/rendering-pipeline/index.md)，外部模型、图表与视频在点击后联网加载。
 
 | 示例 | 用途 | 适用场景 |
 |---|---|---|

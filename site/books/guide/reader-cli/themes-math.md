@@ -51,20 +51,20 @@ Texel 内置统一默认主题 `default`（基于 React 19 SSG + Tailwind CSS 4 
 
 ## 数学渲染器（KaTeX 与 MathJax 4） {#sec-math-modes}
 
-Texel v2 通过 pnpm 引入现代 `katex` 与 `mathjax` npm 包，在构建期由 Node.js SSG 层直接预编译所有数学公式（零运行时 CDN 依赖，真正离线可用），可通过 `texel.config.ts` 的 `math.renderer` 或 CLI `--renderer` 切换：
+通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
 
-::: table {#tbl-math-modes caption="KaTeX 与 MathJax 4 静态预编译对比"}
+::: table {#tbl-math-modes caption="KaTeX 与 MathJax 4 动态排版对比"}
 | 渲染器 | 产出形式与体验 | 运行时网络需求 |
 |:---|:---|:---|
-| `katex`（默认，本站采用） | 构建期输出静态 HTML + MathML，随站点打包本地 KaTeX 样式与字体，内置 `copy-tex`（选中公式按 `Ctrl+C` 还原 TeX） | **完全离线零 CDN** |
-| `mathjax` | MathJax 4 构建期输出纯内联 `<svg>`，经典 LaTeX 数学字形，零浏览器端排版抖动 | **完全离线零 CDN** |
+| `katex`（默认，本站采用） | 浏览器输出 HTML + MathML，随站点打包本地 KaTeX 样式与字体，内置 `copy-tex`（选中公式按 `Ctrl+C` 还原 TeX） | **完全离线零 CDN** |
+| `mathjax` | MathJax 4 浏览器端输出纯内联 `<svg>`，经典 LaTeX 数学字形 | **完全离线零 CDN** |
 :::
 
 ```bash
-# 使用默认静态 KaTeX 构建
+# 使用默认 KaTeX 构建
 pnpm exec texel build --project site
 
-# 临时切换为静态 MathJax 4 内联 SVG 构建
+# 临时切换为 MathJax 4 内联 SVG 构建
 pnpm exec texel build --project site --renderer mathjax
 ```
 

@@ -49,7 +49,7 @@ export default {
   site: { title: 'My Math Site', output: 'dist/site' },
   i18n: { defaultLocale: 'zh-CN' },
   theme: { table: { style: tableStyle }, fontFamily: 'serif' },
-  math: { renderer: 'katex', mode: 'static', macros: { RR: '\\\\mathbb{R}' } },
+  math: { renderer: 'katex', macros: { RR: '\\\\mathbb{R}' } },
   graph: { maxLocalNodes: 120 },
 };
 `,

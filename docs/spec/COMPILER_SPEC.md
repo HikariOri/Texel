@@ -47,8 +47,8 @@ flowchart LR
 4. **代码高亮与公式处理**：
    - 使用 `shiki` 在构建期完成代码块语法高亮（零客户端高亮 JS，自动输出亮/暗双主题 token）。
    - 使用通过 `pnpm` 引入的本地 `katex` 或 `mathjax`：
-     - `math.mode = 'static'`：在构建期批量预编译所有唯一 TeX 表达式并做结果缓存（`.texel/cache/math/`），将静态 SVG / MathML 直接内嵌进 SSG HTML，彻底零外网、零 JS 可读。
-     - `math.mode = 'dynamic'`：由 Vite 将本地 `katex` / `mathjax` 打包为按需加载的静态资产，不依赖外部 CDN。
+     - 通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
+     - 交互媒体只在读者激活后创建 iframe。SSG 按页面声明精确的 frame-src 来源，不预取第三方资源。
 5. **React 19 SSG 与交互岛打包**：
    - 将逻辑页 ID 映射为最终静态路由（首页、书架、书首页、Part 页、章页、博客列表、文章页、归档、标签、关于、知识图谱），用 React 19 预渲染静态 HTML。
    - 使用 Vite 8 打包交互岛（搜索命令面板、悬停预览、灯箱、知识图谱 Canvas、主题/字体切换、回顶进度条）与 Tailwind CSS v4 样式。

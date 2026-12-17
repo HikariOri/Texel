@@ -2624,14 +2624,18 @@ fn convert_single_block(
                     .insert("align".into(), AttrValueV3::String(s.to_owned()));
             }
             let embed_v3 = embed.as_ref().map(|e| match e {
-                Embed::Video { poster } => VideoEmbedV3 {
-                    kind: "video".into(),
+                Embed::Video { poster } => MediaEmbedV3::Video {
                     poster_asset_id: poster.as_deref().map(strip_assets_prefix),
+                },
+                Embed::Remote { provider, id } => MediaEmbedV3::Remote {
+                    provider: *provider,
+                    id: id.clone(),
                 },
             });
             BlockIrV3::Figure {
                 meta,
-                asset_id: strip_assets_prefix(asset),
+                asset_id: (!matches!(embed, Some(Embed::Remote { .. })))
+                    .then(|| strip_assets_prefix(asset)),
                 alt: alt.clone(),
                 caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
                 embed: embed_v3,
@@ -3897,7 +3901,7 @@ fn block_kind_name(kind: &BlockKind) -> &str {
     match kind {
         BlockKind::Environment { env, .. } => env.as_str(),
         BlockKind::Equation { .. } => "equation",
-        BlockKind::Figure { .. } => "figure",
+        BlockKind::Figure { embed, .. } => Embed::counter_kind(embed.as_ref()),
         BlockKind::FigureGroup { .. } => "figure_group",
         BlockKind::Table { .. } => "table",
         BlockKind::Callout { .. } => "callout",
@@ -4013,7 +4017,11 @@ fn collect_block_search_items(
                 }
             }
             BlockIrV3::Figure {
-                meta, caption, alt, ..
+                meta,
+                caption,
+                alt,
+                embed,
+                ..
             } => {
                 if let Some(id) = &meta.id {
                     let cap = plain_text_of_v3_inlines(caption);
@@ -4022,7 +4030,12 @@ fn collect_block_search_items(
                         work_id: work_id.to_owned(),
                         page_id: page_id.to_owned(),
                         anchor: meta.anchor.clone(),
-                        kind: "figure".into(),
+                        kind: match embed {
+                            Some(MediaEmbedV3::Video { .. }) => "video",
+                            Some(MediaEmbedV3::Remote { provider, .. }) => provider.counter_kind(),
+                            None => "figure",
+                        }
+                        .into(),
                         number: meta.number.clone(),
                         title: if cap.is_empty() {
                             alt.clone()

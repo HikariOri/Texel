@@ -25,3 +25,5 @@
 - 风格与地区：内置支持 `gb-t-7714-2015-numeric`、`apa`、`ieee` 及项目内自定义 `.csl` 文件；`bibliography.locale` 传入 Hayagriva。内置 CSL 语言数据解码失败报 `E0002` 并阻断发布（见 [ADR 0043](../adr/0043-csl-locales.md)）。
 - 作用域：`scope = "book"` 全书统一汇总参考文献；`scope = "chapter"` 每章独立汇总。同一 scope 最多一个显式 `::: bibliography` 块；未引用条目默认不输出。
 - **结构化输出**：Rust 将 CSL 排版结果序列化为 `StyledSpan[]`（含斜体/粗体/上下标/安全链接）写入 `site-ir.json`，绝不向前端透出原始未转义 HTML 字符串；文献在图谱中以独立节点 `bib:<key>` 表示。
+
+媒体引用由目标类型决定名称。Sketchfab 使用 model，本地视频与 YouTube 使用 video，Desmos 使用 figure。旧 fig- 前缀对三类媒体都有效。

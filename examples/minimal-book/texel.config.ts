@@ -10,6 +10,5 @@ export default defineConfig({
   },
   math: {
     renderer: 'katex',
-    mode: 'static',
   },
 });

@@ -46,7 +46,7 @@ flowchart TD
   - 原子单章 `*.md` / `*.ipynb`（不拆子目录、不拆 section；`#` 恒为章标题，`##` 恒为节标题；图片放 `assets/`）
   - `about/index.md`（或 `about.md`）
 - **派生产物（可随时删除重建）**：
-  - `.texel/cache/`：Rust 增量解析、Notebook 执行与静态数学预编译缓存
+  - `.texel/cache/`：Rust 增量解析、Notebook 执行缓存
   - `.texel/ir/`：Rust 引擎输出的确定性 JSON IR 与内容哈希媒体资产
   - `dist/`（由 `site.output` 配置）：Node SSG 生成的最终静态站点
 

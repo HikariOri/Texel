@@ -2,7 +2,7 @@
 
 **简体中文** · [English](en/README.md) · [日本語](ja/README.md)
 
-Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用、文献和知识图谱的静态 HTML 站点。数学公式与代码高亮均在构建期由本地 npm 包（KaTeX / MathJax 4 与 Shiki）预编译，默认完全离线可用，详见[输出与主题](07-output-themes.md)。
+Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用、文献和知识图谱的静态 HTML 站点。公式在浏览器中使用本地资源动态排版，Shiki 在构建时高亮代码，详见[输出与主题](07-output-themes.md)。
 
 | 章节 | 内容 |
 |---|---|

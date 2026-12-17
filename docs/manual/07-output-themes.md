@@ -31,14 +31,7 @@ dist/
 
 ## 全离线数学渲染（零强制 CDN）
 
-Texel v2 通过 `pnpm` 本地锁定引入 `mathjax`、`@mathjax/mathjax-tex-font` 与 `katex`，**全部 4 种组合均 100% 离线、零外部 CDN 请求**：
-
-| `math.renderer` | `math.mode` | 渲染机制 | 特点 |
-|---|---|---|---|
-| `mathjax` | `static`（推荐） | 构建期进程内预编译为内联 SVG，缓存至 `.texel/cache/math-v2/` | 零客户端公式脚本、零外网、秒开 |
-| `katex` | `static` | 构建期预渲染静态 HTML，同时复制本地 `katex.min.css` 与 `.woff2` 字体 | 渲染极快、体积轻、100% 本地字体 |
-| `mathjax` | `dynamic` | 复制自包含本地包 `assets/mathjax/tex-svg.js` 到产物目录 | 浏览器本地离线排版、零 CDN |
-| `katex` | `dynamic` | 复制本地 `assets/katex/katex.min.js`、`katex.min.css` 与 `.woff2` | 浏览器本地离线排版、零 CDN |
+通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
 
 ## Shiki 双主题代码高亮
 

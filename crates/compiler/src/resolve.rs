@@ -304,7 +304,10 @@ fn prefix_mismatch(id: &str, kind: &str, config: &Config) -> Option<&'static str
     } else if id.starts_with("eq-") {
         check(&["equation"], "equation")
     } else if id.starts_with("fig-") {
-        check(&["figure", "figure-group"], "figure/figure-group")
+        check(
+            &["figure", "figure-group", "model", "video"],
+            "figure/figure-group/model/video",
+        )
     } else if id.starts_with("tbl-") {
         check(&["table"], "table")
     } else if id.starts_with("part-") {
@@ -336,7 +339,10 @@ fn collect_block_symbols(
                 BlockKind::Environment { env, .. } => (env.clone(), block.meta.title.clone()),
                 BlockKind::Equation { .. } => ("equation".to_owned(), block.meta.title.clone()),
                 BlockKind::Table { .. } => ("table".to_owned(), block.meta.title.clone()),
-                BlockKind::Figure { .. } => ("figure".to_owned(), block.meta.title.clone()),
+                BlockKind::Figure { embed, .. } => (
+                    Embed::counter_kind(embed.as_ref()).to_owned(),
+                    block.meta.title.clone(),
+                ),
                 BlockKind::FigureGroup { .. } => {
                     ("figure-group".to_owned(), block.meta.title.clone())
                 }

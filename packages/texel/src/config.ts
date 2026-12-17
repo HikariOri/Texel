@@ -155,10 +155,6 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     throw invalidEnum('math.renderer', String(renderer), ['mathjax', 'katex']);
   }
 
-  const mode = user.math?.mode ?? 'static';
-  if (mode !== 'static' && mode !== 'dynamic') {
-    throw invalidEnum('math.mode', String(mode), ['static', 'dynamic']);
-  }
 
   const font = user.math?.font ?? 'newcm';
   if (font !== 'newcm' && font !== 'tex') {
@@ -255,7 +251,6 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     },
     math: {
       renderer,
-      mode,
       font,
       strict: user.math?.strict ?? true,
       macros: normalizeMathMacros(user.math?.macros ?? {}),

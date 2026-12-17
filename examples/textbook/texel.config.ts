@@ -14,7 +14,6 @@ export default defineConfig({
   },
   math: {
     renderer: 'katex',
-    mode: 'static',
     macros: {
       RR: '\\mathbb{R}',
       NN: '\\mathbb{N}',

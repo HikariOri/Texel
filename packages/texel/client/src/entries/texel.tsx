@@ -40,6 +40,39 @@ function ReaderIslands({
   );
 }
 
+function initArticleControls() {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-frame-src]')) {
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const frame = document.createElement('iframe');
+      frame.title = button.dataset.frameTitle!;
+      frame.src = button.dataset.frameSrc!;
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      button.parentElement!.replaceChildren(frame);
+      frame.focus();
+    }, { once: true });
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.tx-copy-tex')) {
+    const tex = button.parentElement?.querySelector<HTMLElement>('.tx-math')?.dataset.tex;
+    if (!tex) continue;
+    button.hidden = false;
+    const original = button.textContent;
+    button.parentElement?.addEventListener('pointerup', (event) => {
+      if (event.pointerType === 'touch' && event.target !== button) button.focus({ preventScroll: true });
+    });
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(tex);
+        button.textContent = button.dataset.copied!;
+        setTimeout(() => { button.textContent = original; }, 1500);
+      } catch {
+        window.prompt('LaTeX', tex);
+      }
+    });
+  }
+}
+
 async function boot(): Promise<void> {
   const body = document.body;
   const items: SearchItem[] = Array.isArray(window.TEXEL_SEARCH?.items) ? window.TEXEL_SEARCH!.items! : [];
@@ -70,6 +103,7 @@ async function boot(): Promise<void> {
   });
 
   const initialHashId = decodeHashId(window.location.hash);
+  initArticleControls();
   const errorCount = await renderMathInContainer(document);
   body.dataset.mathErrors = String(errorCount);
   body.dataset.mathReady = 'true';

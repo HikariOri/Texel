@@ -123,7 +123,7 @@ class TestM42ParallelCompilation(unittest.TestCase):
                 """export default {
   site: { title: 'Parallel Bench' },
   i18n: { defaultLocale: 'en' },
-  math: { renderer: 'katex', mode: 'static' },
+  math: { renderer: 'katex' },
   notebook: { maxConcurrency: 2 },
 };
 """,
@@ -230,7 +230,7 @@ class TestM42ParallelCompilation(unittest.TestCase):
                 "texel.config.ts",
                 f"""export default {{
   site: {{ title: 'Parallel Exec' }},
-  math: {{ renderer: 'katex', mode: 'static' }},
+  math: {{ renderer: 'katex' }},
   notebook: {{
     python: {json.dumps(sys.executable)},
     maxConcurrency: 3,

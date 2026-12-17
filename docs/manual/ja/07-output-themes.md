@@ -17,5 +17,5 @@ dist/
 ## テーマ・表スタイル・数式（外部 CDN 不要）
 
 - 外観設定はすべて `texel.config.ts` の `theme.*` で管理します（ライト/ダーク切替、ゴシック/明朝切替、三線表 `'three-line'` / 格子表 `'normal'` の一括・個別指定、CSS Token 上書き）。
-- `mathjax`・`@mathjax/mathjax-tex-font`・`katex`・`shiki` を `pnpm` でローカルにバンドルしており、**`static` / `dynamic` の全組み合わせが外部 CDN なしの完全オフライン**で動作します。
+math.renderer で KaTeX または MathJax を選びます。ブラウザーはローカルの資産だけで数式を組版します。マウスオーバーまたは Tab キーで元の LaTeX をコピーできます。JavaScript 無効時には TeX が表示されます。
 - 出力 HTML は厳格な `'self'` CSP、HTML エスケープ、SVG・Notebook HTML サニタイズを備えます。

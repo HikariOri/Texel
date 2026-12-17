@@ -24,7 +24,7 @@ export default defineConfig({
     table: { style: 'three-line' },
     code: { theme: { light: 'github-light', dark: 'github-dark' } },
   },
-  math: { renderer: 'mathjax', mode: 'static', macros: { RR: '\\mathbb{R}' } },
+  math: { renderer: 'mathjax', macros: { RR: '\\mathbb{R}' } },
   bibliography: { sources: ['references.bib'] },
 });
 ```

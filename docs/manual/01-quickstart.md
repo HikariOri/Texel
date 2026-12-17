@@ -39,4 +39,4 @@ pnpm build                  # 编译 IR v3 + React 19 SSG，输出全离线静�
 pnpm preview                # 回环静态预览（支持视频 Byte Range 分段）
 ```
 
-> 全部公式（`katex` / `mathjax` 静态预编译与本地动态模式）与 Shiki 双主题高亮均由 `pnpm` 本地依赖提供，**100% 离线零外部 CDN**。
+> 全部公式（`katex` / `mathjax` 浏览器动态渲染）与 Shiki 双主题高亮均由 `pnpm` 本地依赖提供，**100% 离线零外部 CDN**。

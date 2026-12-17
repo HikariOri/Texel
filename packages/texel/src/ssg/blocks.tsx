@@ -10,7 +10,7 @@ import type {
   StyledSpanV3,
 } from '../types.js';
 import { codeKey, type HighlightMap } from './highlight.js';
-import { mathKey, type MathPrecompileMap } from './math.js';
+import { mediaLinks } from './media.js';
 import type { SiteRouter } from './router.js';
 
 export interface RenderCtx {
@@ -19,7 +19,6 @@ export interface RenderCtx {
   router: SiteRouter;
   config: ResolvedTexelConfig;
   i18n: I18nContext;
-  math: MathPrecompileMap;
   highlights: HighlightMap;
   bibliography?: BibliographyEntryV3[];
   bibTargetHtmlPath?: string;
@@ -168,36 +167,24 @@ function MathNode({
   display: boolean;
   ctx: RenderCtx;
 }) {
-  const staticHtml = ctx.math.rendered.get(mathKey(tex, display));
-  if (staticHtml) {
-    if (display) {
-      return (
-        <span
-          className="tx-math tx-math-display tx-math-static"
-          data-display="true"
-          data-prerendered="true"
-          data-static-math="true"
-          dangerouslySetInnerHTML={{ __html: staticHtml }}
-        />
-      );
-    }
-    return (
-      <span
-        className="tx-math tx-math-inline tx-math-static"
-        data-display="false"
-        data-prerendered="true"
-        data-static-math="true"
-        dangerouslySetInnerHTML={{ __html: staticHtml }}
-      />
-    );
-  }
   return (
-    <span
-      className={display ? 'tx-math tx-math-display' : 'tx-math tx-math-inline'}
-      data-tex={tex}
-      data-display={display ? 'true' : 'false'}
-    >
-      {display ? `$$${tex}$$` : `$${tex}$`}
+    <span className="tx-formula">
+      <span
+        className={display ? 'tx-math tx-math-display' : 'tx-math tx-math-inline'}
+        data-tex={tex}
+        data-display={display ? 'true' : 'false'}
+      >
+        {display ? '$$' + tex + '$$' : '$' + tex + '$'}
+      </span>
+      <button
+        type="button"
+        hidden
+        className="tx-copy-tex"
+        data-copied={ctx.i18n.tUi('copied')}
+        aria-label={ctx.i18n.tUi('copyCode') + ' LaTeX'}
+      >
+        {ctx.i18n.tUi('copyCode')} LaTeX
+      </button>
     </span>
   );
 }
@@ -445,9 +432,14 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
       );
     }
     case 'figure': {
-      const figLabel = ctx.i18n.tKind('figure');
-      const assetRel = `assets/${block.asset_id}`;
-      const assetHref = ctx.router.assetHref(ctx.currentHtmlPath, assetRel);
+      const provider = block.embed?.kind === 'remote' ? block.embed.provider : undefined;
+      const figLabel = ctx.i18n.tKind(
+        block.embed?.kind === 'video' || provider === 'youtube' ? 'video'
+          : provider === 'sketchfab' ? 'model' : 'figure',
+      );
+      const media = block.embed?.kind === 'remote' ? mediaLinks(block.embed) : null;
+      const assetRel = 'assets/' + (block.asset_id ?? '');
+      const assetHref = block.asset_id ? ctx.router.assetHref(ctx.currentHtmlPath, assetRel) : undefined;
       const widthAttr = typeof block.meta.attrs?.width === 'string' ? block.meta.attrs.width : undefined;
       const alignAttr = typeof block.meta.attrs?.align === 'string' ? block.meta.attrs.align : undefined;
       return (
@@ -456,7 +448,19 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
           className={`tx-figure${alignAttr ? ` tx-align-${alignAttr}` : ''}`}
           style={widthAttr ? { width: widthAttr } : undefined}
         >
-          {block.embed?.kind === 'video' ? (
+          {media ? (
+            <div className="tx-media">
+              <div className="tx-media-stage">
+                <strong>{block.alt}</strong>
+                <button hidden type="button" data-frame-src={media.src} data-frame-title={block.alt}>
+                  {ctx.i18n.tUi('loadMedia')} {media.label}
+                </button>
+              </div>
+              <a href={media.href} target="_blank" rel="noopener noreferrer">
+                {media.label} · {ctx.i18n.tUi('openMedia')} ↗
+              </a>
+            </div>
+          ) : block.embed?.kind === 'video' ? (
             <video
               controls
               playsInline

@@ -157,9 +157,13 @@ impl NumberState {
                         self.assign_counter_number(&block.meta, "table", ctx);
                     }
                 }
-                BlockKind::Figure { .. } => {
+                BlockKind::Figure { embed, .. } => {
                     if block.meta.numbered {
-                        self.assign_counter_number(&block.meta, "figure", ctx);
+                        self.assign_counter_number(
+                            &block.meta,
+                            Embed::counter_kind(embed.as_ref()),
+                            ctx,
+                        );
                     }
                 }
                 BlockKind::FigureGroup { figures, .. } => {

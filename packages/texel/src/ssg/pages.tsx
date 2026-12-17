@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { I18nContext } from '../i18n.js';
 import type {
   AboutIrV3,
+  BlockIrV3,
   BacklinkItemV3,
   BlogWorkIrV3,
   BookWorkIrV3,
@@ -14,7 +15,7 @@ import type {
 } from '../types.js';
 import { BacklinksSection, BibliographyList, RenderBlocks, type RenderCtx } from './blocks.js';
 import type { HighlightMap } from './highlight.js';
-import type { MathPrecompileMap } from './math.js';
+import { framePolicy } from './media.js';
 import type { SiteRouter } from './router.js';
 
 export interface PageRenderEnv {
@@ -22,7 +23,7 @@ export interface PageRenderEnv {
   router: SiteRouter;
   config: ResolvedTexelConfig;
   i18n: I18nContext;
-  math: MathPrecompileMap;
+  math: { hasMath: boolean };
   highlights: HighlightMap;
   logoAssetRel?: string;
   bannerAssetRel?: string;
@@ -79,6 +80,7 @@ function PageShell({
   hasSidebar,
   graphFocus,
   includeGraphScripts,
+  blocks = [],
   children,
 }: {
   env: PageRenderEnv;
@@ -89,6 +91,7 @@ function PageShell({
   hasSidebar?: boolean;
   graphFocus?: string;
   includeGraphScripts?: boolean;
+  blocks?: BlockIrV3[];
   children: React.ReactNode;
 }) {
   const { router, config, i18n, math } = env;
@@ -99,13 +102,11 @@ function PageShell({
   const tokenCss = buildTokenOverrideCss(config.theme.tokens);
 
   const needsKatexCss = math.hasMath && config.math.renderer === 'katex';
-  const needsKatexDynamicJs = needsKatexCss && config.math.mode === 'dynamic';
-  const needsMathJaxLocalJs = math.hasMath && config.math.renderer === 'mathjax' && config.math.mode === 'dynamic';
+  const needsMathJaxLocalJs = math.hasMath && config.math.renderer === 'mathjax';
 
   const bodyDataset: Record<string, string | undefined> = {
     'data-root-prefix': rootPrefix,
     'data-math-renderer': config.math.renderer,
-    'data-math-mode': config.math.mode,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
     'data-math-macros': JSON.stringify(config.math.macros),
@@ -119,7 +120,7 @@ function PageShell({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP} />
+        <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP + framePolicy(blocks)} />
         <title>{title}</title>
         <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
@@ -210,7 +211,7 @@ function PageShell({
           </footer>
         ) : null}
 
-        {needsKatexDynamicJs ? (
+        {needsKatexCss ? (
           <script defer src={router.assetHref(currentHtmlPath, 'assets/katex/katex.min.js')} />
         ) : null}
         {needsKatexCss ? (
@@ -401,7 +402,6 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
     router: env.router,
     config: env.config,
     i18n: env.i18n,
-    math: env.math,
     highlights: env.highlights,
     bibliography: post.bibliography,
     bibTargetHtmlPath: current,
@@ -413,6 +413,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
     <PageShell
       env={env}
       currentHtmlPath={current}
+      blocks={post.blocks}
       title={`${post.meta.title} · ${env.config.site.title}`}
       shellClass="tx-shell-post"
       activeNav="blog"
@@ -557,7 +558,6 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
     router: env.router,
     config: env.config,
     i18n: env.i18n,
-    math: env.math,
     highlights: env.highlights,
     bibliography: about.bibliography,
     bibTargetHtmlPath: current,
@@ -566,6 +566,7 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
     <PageShell
       env={env}
       currentHtmlPath={current}
+      blocks={about.blocks}
       title={`${displayTitle} · ${env.config.site.title}`}
       shellClass="tx-shell-home"
       activeNav="about"
@@ -681,7 +682,6 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
     router: env.router,
     config: env.config,
     i18n: env.i18n,
-    math: env.math,
     highlights: env.highlights,
     bibliography: book.bibliography,
     bibTargetHtmlPath: `books/${book.slug}/references.html`,
@@ -690,6 +690,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
     <PageShell
       env={env}
       currentHtmlPath={current}
+      blocks={book.intro_blocks}
       title={`${book.meta.title} · ${env.config.site.title}`}
       shellClass="tx-shell-book"
       activeNav="books"
@@ -717,7 +718,6 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
     router: env.router,
     config: env.config,
     i18n: env.i18n,
-    math: env.math,
     highlights: env.highlights,
     bibliography: book.bibliography,
     bibTargetHtmlPath: `books/${book.slug}/references.html`,
@@ -726,6 +726,7 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
     <PageShell
       env={env}
       currentHtmlPath={current}
+      blocks={part.intro_blocks}
       title={`${part.title} · ${book.meta.title}`}
       shellClass="tx-shell-book"
       activeNav="books"
@@ -771,7 +772,6 @@ export function renderBookChapterPage(
     router: env.router,
     config: env.config,
     i18n: env.i18n,
-    math: env.math,
     highlights: env.highlights,
     bibliography: chapter.bibliography.length > 0 ? chapter.bibliography : book.bibliography,
     bibTargetHtmlPath: bibTarget,
@@ -782,6 +782,7 @@ export function renderBookChapterPage(
     <PageShell
       env={env}
       currentHtmlPath={current}
+      blocks={[...chapter.intro_blocks, ...chapter.sections.flatMap(s => s.blocks)]}
       title={`${chapter.title} · ${book.meta.title}`}
       shellClass="tx-shell-book"
       activeNav="books"

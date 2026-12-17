@@ -19,7 +19,7 @@ Texel v2 采用 **Rust 纯编译引擎 + pnpm / Node.js / TypeScript / React 19 
 | **Node CLI & 配置加载** | Node.js（ESM / TypeScript）+ `jiti`（或 Vite 配置加载器） | 原生执行 `texel.config.ts` / `.js`，类型安全且支持用户扩展 |
 | **SSG & 交互前端** | React 19 + Vite 8 + TypeScript + Tailwind CSS v4 + `@tailwindcss/typography` | 构建期预渲染静态 HTML（SSG）+ 客户端按需交互岛水合 + `texel dev` HMR |
 | **前端交互组件库** | `@radix-ui/react-dialog`、`fuse.js`、`@floating-ui/dom`、`lucide-react`、`clsx` | 无障碍命令面板搜索、加权模糊匹配、防溢出悬浮预览、统一线性图标 |
-| **数学公式渲染** | `katex` 与 `mathjax`（均通过 `pnpm` 本地依赖引入） | 支持 `static`（构建期预编译 + 内容哈希缓存，零外网零 JS）与 `dynamic`（本地打包运行时，告别强制 CDN） |
+| **数学公式渲染** | `katex` 与 `mathjax`（均通过 `pnpm` 本地依赖引入） | 本地浏览器动态排版，支持复制 LaTeX |
 | **代码语法高亮** | `shiki`（构建期静态高亮） | 基于 TextMate 语法，支持全语言与亮/暗双主题 CSS 变量，零客户端高亮脚本 |
 | **知识图谱可视化** | 前端 React `<KnowledgeGraph />` + 第一方 Canvas 2D（Barnes-Hut 四叉树） | 消费 Rust `graph.json`，后续可无缝扩展/替换前端布局与渲染器 |
 | **前端 i18n** | 前端轻量强类型字典（内置 `zh-CN` / `en` / `ja`，支持用户配置覆盖与新增语言） | 统一管理站点 UI、数学排版标签与 Rust 结构化诊断翻译 |

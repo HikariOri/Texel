@@ -15,7 +15,7 @@ const relWorkDir = `target/m37/browser-${process.pid}`;
 const workDir = path.join(root, relWorkDir);
 const urlBase = `http://127.0.0.1:18765/${relWorkDir}`;
 
-async function scaffoldV2Project(dir, { renderer, mode, locale = 'zh-CN' }) {
+async function scaffoldV2Project(dir, { renderer, locale = 'zh-CN' }) {
   await fs.mkdir(path.join(dir, 'books', 'analysis', 'part1', 'assets'), { recursive: true });
   await fs.mkdir(path.join(dir, 'books', 'algebra'), { recursive: true });
   await fs.mkdir(path.join(dir, 'blogs', 'texel-v2'), { recursive: true });
@@ -41,7 +41,6 @@ async function scaffoldV2Project(dir, { renderer, mode, locale = 'zh-CN' }) {
   i18n: { defaultLocale: '${locale}' },
   math: {
     renderer: '${renderer}',
-    mode: '${mode}',
     macros: { RR: '\\\\mathbb{R}' },
   },
   bibliography: { sources: ['bib/refs.bib'] },
@@ -229,16 +228,13 @@ function findFirstChapterUrl(projectDir, relPrefix) {
 }
 
 test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
-  const staticMjDir = path.join(workDir, 'static-mj');
   const dynMjDir = path.join(workDir, 'dyn-mj');
   const dynKatexDir = path.join(workDir, 'dyn-katex');
 
   test.beforeAll(async () => {
     await fs.rm(workDir, { recursive: true, force: true });
-    await scaffoldV2Project(staticMjDir, { renderer: 'mathjax', mode: 'static' });
-    await scaffoldV2Project(dynMjDir, { renderer: 'mathjax', mode: 'dynamic' });
-    await scaffoldV2Project(dynKatexDir, { renderer: 'katex', mode: 'dynamic' });
-    buildV2Project(staticMjDir);
+    await scaffoldV2Project(dynMjDir, { renderer: 'mathjax' });
+    await scaffoldV2Project(dynKatexDir, { renderer: 'katex' });
     buildV2Project(dynMjDir);
     buildV2Project(dynKatexDir);
   });
@@ -247,7 +243,7 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     await fs.rm(workDir, { recursive: true, force: true });
   });
 
-  test('static MathJax site renders cleanly offline with Shiki, table overrides, islands, dark mode, and Knowledge Graph', async ({
+  test('local MathJax site renders cleanly offline with Shiki, table overrides, islands, dark mode, and Knowledge Graph', async ({
     page,
   }) => {
     const externalRequests = [];
@@ -269,22 +265,22 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    const staticBase = `${urlBase}/static-mj/dist`;
-    const chapterUrl = findFirstChapterUrl(staticMjDir, 'static-mj');
+    const mathBase = `${urlBase}/dyn-mj/dist`;
+    const chapterUrl = findFirstChapterUrl(dynMjDir, 'dyn-mj');
 
     // 1. Unified topbar width across all major pages
     const allPages = [
-      `${staticBase}/index.html`,
-      `${staticBase}/books/index.html`,
-      `${staticBase}/books/analysis/index.html`,
+      `${mathBase}/index.html`,
+      `${mathBase}/books/index.html`,
+      `${mathBase}/books/analysis/index.html`,
       chapterUrl,
-      `${staticBase}/books/analysis/references.html`,
-      `${staticBase}/blog/index.html`,
-      `${staticBase}/blog/texel-v2/index.html`,
-      `${staticBase}/blog/archives/index.html`,
-      `${staticBase}/tags/index.html`,
-      `${staticBase}/about/index.html`,
-      `${staticBase}/graph.html`,
+      `${mathBase}/books/analysis/references.html`,
+      `${mathBase}/blog/index.html`,
+      `${mathBase}/blog/texel-v2/index.html`,
+      `${mathBase}/blog/archives/index.html`,
+      `${mathBase}/tags/index.html`,
+      `${mathBase}/about/index.html`,
+      `${mathBase}/graph.html`,
     ];
 
     const topbarWidths = [];
@@ -299,17 +295,17 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     }
 
     // 2. Blog article is pure single-column with inline collapsible TOC & zero sidebars
-    await page.goto(`${staticBase}/blog/texel-v2/index.html`, { waitUntil: 'load' });
+    await page.goto(`${mathBase}/blog/texel-v2/index.html`, { waitUntil: 'load' });
     await expect(page.locator('#tx-book-sidebar')).toHaveCount(0);
     await expect(page.locator('.tx-article-toc')).toBeVisible();
     await expect(page.locator('.tx-bibliography')).toBeVisible();
 
-    // 3. Book chapter: static MathJax SVG, Shiki dual-theme + auto copy button, table styles, sidebar, islands
+    // 3. Book chapter: local MathJax SVG, Shiki dual-theme + auto copy button, table styles, sidebar, islands
     await page.goto(chapterUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.mathReady === 'true');
     expect(await page.evaluate(() => document.body.dataset.mathErrors)).toBe('0');
 
-    // MathJax static SVGs rendered with real dimensions
+    // MathJax dynamic SVGs rendered with real dimensions
     const svgBox = await page.locator('#eq-euler svg').first().boundingBox();
     expect(svgBox).not.toBeNull();
     expect(svgBox.width).toBeGreaterThan(20);
@@ -367,7 +363,7 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     await expect(page.locator('html')).toHaveAttribute('data-sidebar', 'collapsed');
 
     // 4. Knowledge Graph initializes cleanly with nodes and preview
-    await page.goto(`${staticBase}/graph.html`, { waitUntil: 'load' });
+    await page.goto(`${mathBase}/graph.html`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.graphReady === 'true');
     const nodeCount = await page
       .locator('#tx-graph-status')
@@ -400,6 +396,13 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     const chapterUrl = findFirstChapterUrl(dynMjDir, 'dyn-mj');
     await page.goto(chapterUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.mathReady === 'true', { timeout: 15000 });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const eq = page.locator('#eq-euler .tx-math').first();
+    const source = await eq.getAttribute('data-tex');
+    expect(source).toBeTruthy();
+    await eq.hover();
+    await page.locator('#eq-euler .tx-copy-tex').first().click();
+    await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(source);
     const mjErrs = await page.locator('.tx-math-error-msg').allTextContents();
     expect(await page.evaluate(() => document.body.dataset.mathErrors), mjErrs.join('; ')).toBe('0');
 
@@ -433,6 +436,13 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     const chapterUrl = findFirstChapterUrl(dynKatexDir, 'dyn-katex');
     await page.goto(chapterUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.mathReady === 'true', { timeout: 15000 });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const eq = page.locator('#eq-euler .tx-math').first();
+    const source = await eq.getAttribute('data-tex');
+    expect(source).toBeTruthy();
+    await eq.hover();
+    await page.locator('#eq-euler .tx-copy-tex').first().click();
+    await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(source);
     const mjErrs = await page.locator('.tx-math-error-msg').allTextContents();
     expect(await page.evaluate(() => document.body.dataset.mathErrors), mjErrs.join('; ')).toBe('0');
 

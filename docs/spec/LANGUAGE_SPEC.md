@@ -143,7 +143,7 @@ npm install -D texel
 
 ---
 
-## 8. 图片、图组与本地视频嵌入
+## 8. 图片、图组与媒体嵌入
 
 - 独立行 Markdown 图片作为 Figure，可尾随 `{#fig-area width="80%" align="center" caption="面积"}`；支持 `png`/`jpg`/`jpeg`/`webp`/`svg`/`gif`（SVG 强制净化），路径相对源文件且必须在项目根内。
 - 多图排版使用 `::: figure-group {#fig-cmp columns="1fr 1fr" areas="..." gap="16px" caption="..."}`（`columns` 支持整数 1–6 或 `fr` 权重，`areas` 须为合法矩形区域）。
@@ -154,4 +154,6 @@ npm install -D texel
 :::
 ```
 
-仅允许项目根内相对路径的 `.mp4` 与 `.webm`（校验文件头标记），共享图编号与引用体系。
+本地视频仅允许项目根内相对路径的 `.mp4` 与 `.webm`（校验文件头标记），与 YouTube 共用视频计数器。Sketchfab 独立使用模型计数器，Desmos 与图片、图组共用图计数器。所有类型都支持交叉引用与 numbered=false。
+
+外部媒体复用空 embed 容器，必须提供非空 title，禁止 poster。type 为 sketchfab 时 src 是 32 位十六进制 ID，youtube 为 11 位 ASCII 字母数字、下划线或连字符，desmos 为 https://www.desmos.com/calculator/{id} 或 https://www.desmos.com/3d/{id}，仅允许 ASCII 字母数字 ID 与可选 ?embed。非法输入报 E0103。参见 [ADR 0055](../adr/0055-provider-embeds.md)。

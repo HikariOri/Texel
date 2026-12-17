@@ -25,9 +25,7 @@ All visual styling lives in `texel.config.ts` (`theme.*`):
 
 ## 100% Offline Math & Shiki Highlighting
 
-Texel v2 bundles `mathjax`, `@mathjax/mathjax-tex-font`, `katex`, and `shiki` locally via `pnpm` — **zero external CDN requests in all modes**:
-- `math.mode = 'static'`: precompiles unique TeX expressions in-process with content-hashed caching in `.texel/cache/math-v2/` (inline SVG for MathJax; static HTML + local CSS/woff2 fonts for KaTeX).
-- `math.mode = 'dynamic'`: emits self-contained local `assets/mathjax/tex-svg.js` or local `assets/katex/*` assets.
+Choose KaTeX or MathJax with math.renderer. Both run in the browser using local assets without a CDN. Hover or use Tab to copy the original LaTeX. With JavaScript disabled, readers see the TeX source.
 - `shiki`: emits build-time dual-theme `--shiki-light` / `--shiki-dark` code blocks with automatic copy buttons and zero client syntax highlighter JS.
 
 ## Security & Strict CSP

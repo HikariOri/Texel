@@ -26,7 +26,7 @@ test.describe('M43: Multi-tab content blocks browser E2E', () => {
 
     await fs.writeFile(
       path.join(srcDir, 'texel.config.ts'),
-      "export default { site: { title: 'Tabs E2E' }, i18n: { defaultLocale: 'zh-CN' }, math: { renderer: 'katex', mode: 'static' } };\n",
+      "export default { site: { title: 'Tabs E2E' }, i18n: { defaultLocale: 'zh-CN' }, math: { renderer: 'katex' } };\n",
       'utf8',
     );
     await fs.writeFile(

@@ -549,14 +549,15 @@ pub enum BlockIrV3 {
         /// Block metadata (layout `width`/`align` passed in `meta.attrs`).
         meta: BlockMetaV3,
         /// Content-hashed asset ID in `assets-manifest.json`.
-        asset_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        asset_id: Option<String>,
         /// Alternative / accessible description.
         alt: String,
         /// Inline caption.
         caption: Vec<InlineIrV3>,
         /// Present for embedded video figures.
         #[serde(skip_serializing_if = "Option::is_none")]
-        embed: Option<VideoEmbedV3>,
+        embed: Option<MediaEmbedV3>,
     },
     /// Multi-figure grid group.
     FigureGroup {
@@ -632,14 +633,23 @@ pub struct TabItemV3 {
     pub blocks: Vec<BlockIrV3>,
 }
 
-/// Embedded local video metadata on a figure.
+/// Embedded media metadata on a figure.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct VideoEmbedV3 {
-    /// Always `"video"`.
-    pub kind: String,
-    /// Optional content-hashed poster image asset ID.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub poster_asset_id: Option<String>,
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MediaEmbedV3 {
+    /// Local video.
+    Video {
+        /// Optional poster.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        poster_asset_id: Option<String>,
+    },
+    /// Third-party content, resolved by the frontend.
+    Remote {
+        /// Allowed service.
+        provider: crate::MediaProvider,
+        /// Validated identifier.
+        id: String,
+    },
 }
 
 /// Child figure inside a [`BlockIrV3::FigureGroup`].

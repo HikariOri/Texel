@@ -637,15 +637,58 @@ pub enum OutputKind {
     Raw,
 }
 
-/// Local media presented with figure numbering and captions.
+/// Supported third-party media, without any markup or remote URLs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaProvider {
+    /// Sketchfab model.
+    Sketchfab,
+    /// Desmos graph.
+    Desmos,
+    /// Desmos 3D graph.
+    Desmos3d,
+    /// YouTube video.
+    Youtube,
+}
+
+/// Media presented with figure numbering and captions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Embed {
+    /// Remote content identified by a validated provider and ID.
+    Remote {
+        /// Media service.
+        provider: MediaProvider,
+        /// Service-specific identifier.
+        id: String,
+    },
     /// Browser-native video backed by the figure's content-addressed asset.
     Video {
         /// Optional content-addressed image displayed before playback.
         poster: Option<String>,
     },
+}
+
+impl MediaProvider {
+    /// Counter and reference kind shared by media of the same category.
+    pub fn counter_kind(self) -> &'static str {
+        match self {
+            Self::Sketchfab => "model",
+            Self::Youtube => "video",
+            Self::Desmos | Self::Desmos3d => "figure",
+        }
+    }
+}
+
+impl Embed {
+    /// Ordinary images have no embed descriptor.
+    pub fn counter_kind(embed: Option<&Self>) -> &'static str {
+        match embed {
+            None => "figure",
+            Some(Self::Video { .. }) => "video",
+            Some(Self::Remote { provider, .. }) => provider.counter_kind(),
+        }
+    }
 }
 
 /// Semantic block variants consumed by output backends.

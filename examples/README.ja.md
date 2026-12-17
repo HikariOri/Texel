@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · **日本語**
 
-4 つのサンプルはすべて Texel v2 構成（`texel.config.ts` + Markdown/YAML Frontmatter、`texel.toml`・`\include` なし）で作成されており、ローカル KaTeX 静的ビルドにより完全オフラインで動作します。
+4 つのサンプルはすべて Texel v2 構成（`texel.config.ts` + Markdown/YAML Frontmatter、`texel.toml`・`\include` なし）で作成されており、ローカル KaTeX で動的に数式を表示します。外部メディアはクリック時に接続します。
 
 | サンプル | 内容 |
 |---|---|

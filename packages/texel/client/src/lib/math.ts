@@ -1,4 +1,3 @@
-import katexBundled from 'katex';
 import '../types';
 
 export function resolveHrefFromRoot(rootHref: string): string {
@@ -79,12 +78,13 @@ function renderKatex(nodes: HTMLElement[], strict: boolean, rawMacros: Record<st
   Object.keys(rawMacros).forEach((key) => {
     baseMacros[`\\${key}`] = rawMacros[key];
   });
-  const katexApi = window.katex ?? katexBundled;
+  const katexApi = window.katex;
   let errorCount = 0;
   nodes.forEach((el) => {
     const tex = el.dataset.tex || '';
     const displayMode = el.dataset.display === 'true';
     try {
+      if (!katexApi) throw new Error('Missing local KaTeX runtime');
       katexApi.render(tex, el, {
         displayMode,
         trust: false,
@@ -106,48 +106,19 @@ let mathJaxReadyPromise: Promise<void> | null = null;
 function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
   if (mathJaxReadyPromise) return mathJaxReadyPromise;
   const localSrc = document.body.dataset.mathjaxSrc?.trim() || '';
-  const mjBase = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3';
-  const fontName = document.body.dataset.mathFont === 'newcm' ? 'mathjax-newcm' : 'mathjax-tex';
-  const mjFontBase =
-    fontName === 'mathjax-newcm'
-      ? 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-newcm-font@4.1.3'
-      : 'https://cdn.jsdelivr.net/npm/@mathjax/mathjax-tex-font@4.1.3';
-  const mjMacros: Record<string, string> = {};
-  Object.keys(rawMacros).forEach((key) => {
-    mjMacros[key] = rawMacros[key];
-  });
-
-  const localDir = localSrc ? localSrc.replace(/\/[^/]*$/, '') : '';
+  if (!localSrc) return Promise.reject(new Error('Missing local MathJax runtime'));
+  const localDir = new URL('.', new URL(localSrc, document.baseURI)).href.slice(0, -1);
   window.MathJax = {
-    ...(localSrc
-      ? {
-          loader: {
-            paths: {
-              mathjax: localDir,
-              'mathjax-tex': localDir,
-            },
-          },
-          output: { font: 'mathjax-tex' },
-        }
-      : {
-          loader: {
-            load: ['input/tex-base', '[tex]/ams', '[tex]/newcommand', '[tex]/configmacros', 'output/svg', 'ui/menu'],
-            paths: {
-              mathjax: mjBase,
-              [fontName]: mjFontBase,
-            },
-          },
-          output: { font: fontName },
-        }),
+    loader: { paths: { mathjax: localDir, 'mathjax-tex': localDir } },
+    output: { font: 'mathjax-tex' },
     tex: {
-      ...(localSrc ? {} : { packages: ['base', 'ams', 'newcommand', 'configmacros'] }),
       tags: 'none',
-      macros: mjMacros,
+      macros: rawMacros,
       inlineMath: [['\\(', '\\)']],
       displayMath: [['\\[', '\\]']],
     },
     options: {
-      enableMenu: !localSrc,
+      enableMenu: false,
       ignoreHtmlClass: '.*',
       processHtmlClass: 'tx-math',
       menuOptions: {
@@ -178,7 +149,7 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
     },
   };
 
-  mathJaxReadyPromise = loadScript(localSrc || `${mjBase}/startup.js`).then(() => window.MathJax?.startup?.promise);
+  mathJaxReadyPromise = loadScript(localSrc).then(() => window.MathJax?.startup?.promise);
   return mathJaxReadyPromise;
 }
 
@@ -215,7 +186,7 @@ async function renderMathJax(nodes: HTMLElement[], rawMacros: Record<string, str
 export async function renderMathInContainer(container: ParentNode | null): Promise<number> {
   const body = document.body;
   if (!body || !container) return 0;
-  const subNodes = Array.from(container.querySelectorAll<HTMLElement>('.tx-math:not([data-prerendered="true"])'));
+  const subNodes = Array.from(container.querySelectorAll<HTMLElement>('.tx-math[data-tex]'));
   if (subNodes.length === 0) return 0;
   const renderer = body.dataset.mathRenderer || 'mathjax';
   const strict = body.dataset.mathStrict !== 'false';

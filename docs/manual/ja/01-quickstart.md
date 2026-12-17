@@ -37,4 +37,4 @@ pnpm build
 pnpm preview
 ```
 
-数式（`katex` / `mathjax` 静的・動的）と Shiki コードハイライトはすべてローカル `pnpm` 依存から完全オフラインで描画されます。
+数式（`katex` / `mathjax` ブラウザーで動的に描画）と Shiki コードハイライトはすべてローカル `pnpm` 依存から完全オフラインで描画されます。

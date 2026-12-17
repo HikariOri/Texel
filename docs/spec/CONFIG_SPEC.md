@@ -68,7 +68,6 @@ export default defineConfig({
   // ── 数学公式（宏与严格校验传给 Rust；渲染与打包由前端完成） ──
   math: {
     renderer: 'mathjax',                // 'mathjax' | 'katex'（均通过 pnpm 本地依赖提供）
-    mode: 'static',                     // 'static'（构建期预编译，零外网）| 'dynamic'（本地打包运行时）
     font: 'newcm',                      // MathJax 字体：'newcm' | 'tex'
     strict: true,
     macros: {
@@ -125,6 +124,8 @@ export default defineConfig({
   },
 });
 ```
+
+公式使用站点本地资源在浏览器排版。保留 math.renderer 选择，旧配置请删除 math.mode，详见 [ADR 0056](../adr/0056-local-dynamic-math.md)。
 
 ### 1.2 配置校验与路径安全
 - 未知顶级配置键默认报错（`E0002`）并附近似键提示。

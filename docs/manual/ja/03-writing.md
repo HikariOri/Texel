@@ -95,3 +95,28 @@ Markdown ファイルからの相対パスで、プロジェクト内の MP4 ま
 ```
 
 組み込み種別（大文字・小文字を区別しません）：`note`、`tip`（`hint`）、`info`、`important`、`warning`（`caution`）、`danger`（`error`）、`question`（`faq`）、`abstract`（`summary`）、`success`（`check`）、`example`、`quote`。未知の種別、`type` の欠落、不正な `fold` 値は `E0103` でビルドを停止します。リテラルとして `[!note]` を書く場合は `> \[!note]` とエスケープします。
+
+## 外部メディア
+
+空のコンテナにタイトルを指定します。Sketchfab と YouTube には ID、Desmos の平面図と立体図には完全な URL を使います。外部サイトへの接続はボタンを押したときだけ行います。印刷時や JavaScript 無効時にも元のリンクが残ります。
+
+~~~markdown
+::: embed {type="sketchfab" src="25c098543a2d4f579bee56ba7d82b70d" title="3D model"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/calculator/4ssj1lzhvp?embed" title="Graph"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/3d/23cep9amn9" title="3D graph"}
+:::
+
+::: embed {type="youtube" src="M7lc1UVf-VE" title="YouTube demo"}
+:::
+~~~
+
+Sketchfab は「モデル」、ローカル動画と YouTube は「動画」、Desmos と画像は「図」として採番します。
+
+~~~markdown
+::: embed {type="youtube" src="M7lc1UVf-VE" title="Demo" numbered=false}
+:::
+~~~

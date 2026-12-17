@@ -68,7 +68,7 @@ class TestM41TrilingualI18n(unittest.TestCase):
                 """export default {
   site: { title: 'TriMath' },
   i18n: { defaultLocale: 'zh-CN' },
-  math: { renderer: 'katex', mode: 'static' },
+  math: { renderer: 'katex' },
 };
 """,
             )
@@ -229,7 +229,7 @@ $$ {{#eq-main}}
                 """export default {
   site: { title: '数学サイト' },
   i18n: { defaultLocale: 'ja' },
-  math: { renderer: 'katex', mode: 'static' },
+  math: { renderer: 'katex' },
 };
 """,
             )

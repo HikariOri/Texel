@@ -112,3 +112,28 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 单章文件以 `#`（H1）作为章标题，`##`（H2）作为节标题，`###`–`######` 作为子节。层级不能跳级，可尾随 `{#sec-detail}` 指定 ID。标题编号由编译器生成。
 
 更多书籍与博客组织见 [09 项目、书籍与博客](09-publication.md)。
+
+## 嵌入交互媒体
+
+独立空容器支持 Sketchfab 模型、Desmos 二维和三维图、YouTube 视频。提供非空标题，模型与视频填写 ID，Desmos 使用完整链接。仅点击按钮后连接第三方站点。离线、打印或禁止脚本时仍保留来源链接。不要粘贴 iframe 或 Hexo 标签。
+
+~~~markdown
+::: embed {type="sketchfab" src="25c098543a2d4f579bee56ba7d82b70d" title="3D model"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/calculator/4ssj1lzhvp?embed" title="Graph"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/3d/23cep9amn9" title="3D graph"}
+:::
+
+::: embed {type="youtube" src="M7lc1UVf-VE" title="YouTube demo"}
+:::
+~~~
+
+Sketchfab 单独编号为「模型」，本地视频与 YouTube 共用「视频」编号，Desmos 与图片共用「图」编号。
+
+~~~markdown
+::: embed {type="youtube" src="M7lc1UVf-VE" title="Demo" numbered=false}
+:::
+~~~

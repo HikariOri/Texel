@@ -6,7 +6,7 @@
 
 - **四层真实集成验证**（禁止用 mock 代替真实核心链路）：
   1. **Rust 引擎层（`cargo test --workspace --locked`）**：单元测试、解析/编号/引用/CSL/Frontmatter/结构校验集成测试、**JSON IR / Graph / Search / Diagnostics 黄金快照（golden）**、安全路径与符号链接测试。
-  2. **Node.js CLI 与 SSG 层（`pnpm test:unit` / `vitest`）**：`texel.config.ts` 加载与错误提示、前端 i18n（界面文案 + 诊断翻译）、`shiki` 高亮与 `katex`/`mathjax` 静态预编译缓存、React SSG 路由映射与链接完整性检查。
+  2. **Node.js CLI 与 SSG 层（`pnpm test:unit` / `vitest`）**：`texel.config.ts` 加载与错误提示、前端 i18n（界面文案 + 诊断翻译）、`shiki` 高亮与 `katex`/`mathjax` 本地资源、React SSG 路由映射与链接完整性检查。
   3. **Python Notebook 层（`pytest`）**：真实 `ipykernel` + `nbclient` 授权执行、未信任阻断、超时终止、MIME HTML/SVG 净化。
   4. **浏览器 E2E 层（Playwright，Windows Edge + Linux Chromium）**：全站 SSG 输出在离线/零外网拦截下验收布局统一、明暗主题、字体切换、公式渲染、三线表/普通表、灯箱、搜索命令面板、悬浮预览、反链、本地视频 Range 播放与千级节点知识图谱。
 - **确定性与安全门禁**：
@@ -30,7 +30,7 @@
 | T08 | 图组非法 `areas` / 缺图 / 本地视频非法头或越界路径 | 报 `E0701`/`E0702`，阻断发布 |
 | T09 | 表格全局 `theme.table.style`（前端配置）+ 单表 `style="normal"` 覆写 | Rust 仅透传 `meta.attrs.style`；前端渲染对应三线表或普通边框表并适配明暗主题 |
 | T10 | BibTeX 重复/缺失、locator、CSL（GB/T 7714 / APA / IEEE） | 报 `E0402`/`E0401`；IR 输出确定性结构化 `StyledSpan[]`（零 HTML） |
-| T11 | `pnpm` 本地 KaTeX / MathJax（`static` 与 `dynamic`） | **零外部网络请求**完成渲染；同公式编号与锚点一致；`static` 禁用 JS 仍可读 |
+| T11 | `pnpm` 本地 KaTeX / MathJax | **零外部网络请求**完成渲染；同公式编号与锚点一致；验证复制 LaTeX，禁用 JS 显示源码 |
 | T12 | Notebook 授权执行、未信任阻断、超时、`echo`/`output` 开关、恶意 HTML/SVG | 未授权报 `E0501`；超时报 `E0502` 终止并保留旧产物；恶意脚本被净化 |
 | T13 | `graph.json` 依赖环（`W0601`）、引用环、跨作品反链与前端 Canvas 交互 | Rust 仅输出排序稳定的 `graph.json`；前端支持默认连通焦点、拖动物理模拟与 1,000+ 节点缩放 |
 | T14 | 全前端 i18n（UI 文案、数学标签、Rust 结构化诊断翻译） | 切换 `zh-CN` / `en` / `ja` 及自定义语言词条，页面标签与 CLI 诊断同步切换，不改动 Rust 代码 |

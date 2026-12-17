@@ -6,7 +6,6 @@ export const IR_V3_SCHEMA_VERSION = 3 as const;
 
 export type TableStyle = 'three-line' | 'normal';
 export type MathRenderer = 'mathjax' | 'katex';
-export type MathMode = 'static' | 'dynamic';
 export type MathFont = 'newcm' | 'tex';
 export type ColorScheme = 'system' | 'light' | 'dark';
 export type FontFamily = 'sans' | 'serif';
@@ -82,7 +81,6 @@ export interface ThemeConfig {
 
 export interface MathConfig {
   renderer?: MathRenderer;
-  mode?: MathMode;
   font?: MathFont;
   strict?: boolean;
   macros?: Record<string, string>;
@@ -187,7 +185,6 @@ export interface ResolvedTexelConfig {
   };
   math: {
     renderer: MathRenderer;
-    mode: MathMode;
     font: MathFont;
     strict: boolean;
     macros: Record<string, string>;
@@ -480,8 +477,14 @@ export interface BlockMetaV3 {
   relations?: RelationEdgeV3[];
 }
 
+export interface RemoteEmbedV3 {
+  kind: 'remote';
+  provider: 'sketchfab' | 'desmos' | 'desmos3d' | 'youtube';
+  id: string;
+}
+
 export interface VideoEmbedV3 {
-  kind: string;
+  kind: 'video';
   poster_asset_id?: string | null;
 }
 
@@ -541,10 +544,10 @@ export type BlockIrV3 =
   | {
       kind: 'figure';
       meta: BlockMetaV3;
-      asset_id: string;
+      asset_id?: string;
       alt: string;
       caption: InlineIrV3[];
-      embed?: VideoEmbedV3 | null;
+      embed?: VideoEmbedV3 | RemoteEmbedV3 | null;
     }
   | {
       kind: 'figure_group';

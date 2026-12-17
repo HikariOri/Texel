@@ -1,6 +1,6 @@
 # M44 计划：博客元数据、个人资料与内容导航
 
-状态：待实施。字段和默认值均为提案，尚未发布。参见 [ADR 0054](../../adr/0054-blog-metadata-and-profile.md)、[配置规范](../../spec/CONFIG_SPEC.md)、[语言规范](../../spec/LANGUAGE_SPEC.md) 与 [IR 契约](../../spec/IR_SPEC.md)。
+状态：A–E 待实施。F 已实现本地交互，第三方在线验收待完成。参见 [ADR 0054](../../adr/0054-blog-metadata-and-profile.md)、[配置规范](../../spec/CONFIG_SPEC.md)、[语言规范](../../spec/LANGUAGE_SPEC.md) 与 [IR 契约](../../spec/IR_SPEC.md)。
 
 ## 1. 作者如何组织一篇文章
 
@@ -85,7 +85,7 @@ export default defineConfig({
 
 ## 4. 实施与验收清单
 
-每项先提交可复现失败的 fixture 并保留诊断，再实现并核对 golden。以下均未执行。
+每项先提交可复现失败的 fixture 并保留诊断，再实现并核对 golden。以下 A–E 尚未执行。
 
 - [ ] A. 元数据。先确认 ADR，更新 CONFIG_SPEC、LANGUAGE_SPEC、IR_SPEC、COMPILER_SPEC 与缓存策略。用匿名合成样例覆盖标量及数组分类、摘要冲突、多字节 span、孤立或重复序号、旧文章兼容与不同 jobs 输出一致性。
 - [ ] B. 博客浏览。生成分类和系列索引，实施前固定路由、转义与冲突规则。用同名子分类、中文、日文、特殊字符、无日期、首尾篇和中间草稿验证无错链、无泄漏。验证置顶仅影响列表，关闭目录后锚点仍工作。
@@ -95,8 +95,8 @@ export default defineConfig({
 
 ## 5. 交互媒体扩展（M44-F）
 
-- [ ] 按 [ADR 0055 提案](../../adr/0055-provider-embeds.md) 扩展现有 embed 容器。覆盖博客与 Markdown 书章。先做失败样例，再同步语言、AST、IR、编译器规范和三语手册。
-- [ ] 以用户提供的 The Graphics Rendering Pipeline 为迁移样例。保留两段测试文字及媒体顺序，验证一个 Sketchfab 模型、四个 Desmos 二维图、一个三维图，再追加一个允许嵌入的 YouTube 视频。旧标签逐项转换如下，省略重复的二维示例。
+- [x] 按 [ADR 0055](../../adr/0055-provider-embeds.md) 扩展现有 embed 容器。覆盖博客与 Markdown 书章。先做失败样例，再同步语言、AST、IR、编译器规范和三语手册。
+- [x] 以用户提供的 The Graphics Rendering Pipeline 为迁移样例。保留媒体顺序，将占位文字改为实验说明，验证一个 Sketchfab 模型、四个 Desmos 二维图、一个三维图，再追加一个允许嵌入的 YouTube 视频。旧标签逐项转换如下，省略重复的二维示例。
 
 ~~~markdown
 ::: embed {#fig-model type="sketchfab" src="25c098543a2d4f579bee56ba7d82b70d" title="三维模型"}
@@ -115,3 +115,7 @@ export default defineConfig({
 - [ ] 另外三个二维图 ID 为 yj9pdz1cws、h4ung9cru1、tpsuk871fg。验证七个实例独立加载，点击一个不触发其余六个，图号、引用与本地视频共存。迁移时补同名 H1、日期取 2026-05-04、删除空 tags 和 categories。远程头像需另备本地资源，保持现有本地图片约束。
 - [ ] 解析失败用例覆盖伪造主机、用户信息、非 HTTPS、额外参数、非法 ID 和属性注入。对照无嵌入页面、仅一种提供方页面与混合页面的 CSP。检查无第三方构建请求、点击前零外联、无 JS 可访问原链接、打印回退、窄屏、键盘与三语提示。
 - [ ] 在可联网的真实浏览器中分别验证模型可旋转、二维和三维图可交互、视频可播放。另测离线、拒绝嵌入与资源失效时原链接仍可访问。记录平台限制，不能仅以 iframe 创建成功判定通过。
+
+## 6. 公式渲染简化
+
+- [x] [ADR 0056](../../adr/0056-local-dynamic-math.md) 统一浏览器端本地排版，移除模式开关和静态预编译分支。使用真实剪贴板回读两种引擎的原始 TeX。

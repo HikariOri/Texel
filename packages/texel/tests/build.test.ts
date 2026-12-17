@@ -35,14 +35,12 @@ function writeSampleV2Project(
   configOverride: {
     locale?: string;
     mathRenderer?: 'mathjax' | 'katex';
-    mathMode?: 'static' | 'dynamic';
     tableStyle?: 'three-line' | 'normal';
     tokens?: Record<string, string>;
   } = {},
 ): void {
   const locale = configOverride.locale ?? 'zh-CN';
   const renderer = configOverride.mathRenderer ?? 'mathjax';
-  const mode = configOverride.mathMode ?? 'static';
   const tableStyle = configOverride.tableStyle ?? 'three-line';
   const tokens = configOverride.tokens ?? { accent: '#0f766e' };
 
@@ -71,7 +69,6 @@ function writeSampleV2Project(
   i18n: { defaultLocale: '${locale}' },
   math: {
     renderer: '${renderer}',
-    mode: '${mode}',
     macros: { '\\\\RR': '\\\\mathbb{R}' },
   },
   bibliography: { sources: ['bib/refs.bib'] },
@@ -244,7 +241,7 @@ summary: Rust 纯数据引擎与 React 19 SSG 的边界分离。
 }
 
 test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax', () => {
-  test('builds full multi-work site with static MathJax, Shiki dual-theme, table overrides, tokens, and ZERO external CDN URLs', async () => {
+  test('builds full multi-work site with local MathJax, Shiki dual-theme, table overrides, tokens, and ZERO external CDN URLs', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-static-mj-'));
     const prevEnv = process.env.TEXEL_ENGINE_BIN;
     process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
@@ -252,7 +249,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       writeSampleV2Project(tmp, {
         locale: 'zh-CN',
         mathRenderer: 'mathjax',
-        mathMode: 'static',
         tableStyle: 'three-line',
         tokens: { accent: '#0f766e' },
       });
@@ -261,7 +257,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       assert.equal(res.ok, true, JSON.stringify(res.diagnostics));
       assert.equal(res.exitCode, 0);
       assert.equal(res.mathRenderer, 'mathjax');
-      assert.equal(res.mathMode, 'static');
       assert.ok(res.pageCount >= 12, `expected >= 12 HTML pages, got ${res.pageCount}`);
 
       const distDir = path.join(tmp, 'dist');
@@ -283,9 +278,8 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       assert.equal(chFiles.length, 1, `expected 1 chapter HTML, got ${chFiles.join(', ')}`);
       const chHtml = fs.readFileSync(path.join(chDir, chFiles[0]), 'utf8');
       // 1. Static MathJax SVG embedded directly, with macro \RR expanded
-      assert.ok(chHtml.includes('data-static-math="true"'), 'missing static math marker');
-      assert.ok(chHtml.includes('<svg'), 'missing static MathJax SVG');
-      assert.ok(!chHtml.includes('assets/mathjax/tex-svg.js'), 'static MathJax should not load runtime bundle');
+      assert.ok(chHtml.includes('data-tex="'));
+      assert.ok(chHtml.includes('assets/mathjax/tex-svg.js'));
       // 2. Shiki dual-theme highlight spans
       assert.ok(chHtml.includes('class="shiki'), 'missing Shiki highlighted block');
       assert.ok(chHtml.includes('--shiki-dark:'), 'missing Shiki dark theme CSS variable');
@@ -326,7 +320,7 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
     }
   });
 
-  test('supports static KaTeX and dynamic local KaTeX/MathJax with zero CDN and English i18n', async () => {
+  test('supports dynamic local KaTeX/MathJax with zero CDN and English i18n', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-math-modes-'));
     const prevEnv = process.env.TEXEL_ENGINE_BIN;
     process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
@@ -335,7 +329,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       writeSampleV2Project(tmp, {
         locale: 'en',
         mathRenderer: 'katex',
-        mathMode: 'static',
         tableStyle: 'normal',
       });
       const readFirstChapter = (dir: string): string => {
@@ -345,11 +338,11 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
         return fs.readFileSync(path.join(cDir, files[0]), 'utf8');
       };
 
-      const resKatexStatic = await buildSite(tmp, { outDir: 'dist-katex-static' });
-      assert.equal(resKatexStatic.ok, true);
-      const ksDir = path.join(tmp, 'dist-katex-static');
+      const resKatex = await buildSite(tmp, { outDir: 'dist-katex-en' });
+      assert.equal(resKatex.ok, true);
+      const ksDir = path.join(tmp, 'dist-katex-en');
       const ksCh = readFirstChapter(ksDir);
-      assert.ok(ksCh.includes('class="katex"'), 'missing static KaTeX markup');
+      assert.ok(ksCh.includes('data-tex="'), 'missing TeX source');
       assert.ok(ksCh.includes('assets/katex/katex.min.css'), 'missing local katex.min.css link');
       assert.ok(fs.existsSync(path.join(ksDir, 'assets', 'katex', 'katex.min.css')));
       assert.ok(
@@ -363,7 +356,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       writeSampleV2Project(tmp, {
         locale: 'en',
         mathRenderer: 'katex',
-        mathMode: 'dynamic',
         tableStyle: 'three-line',
       });
       const resKatexDyn = await buildSite(tmp, { outDir: 'dist-katex-dyn' });
@@ -379,7 +371,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       writeSampleV2Project(tmp, {
         locale: 'ja',
         mathRenderer: 'mathjax',
-        mathMode: 'dynamic',
       });
       const resMjDyn = await buildSite(tmp, { outDir: 'dist-mj-dyn' });
       assert.equal(resMjDyn.ok, true);

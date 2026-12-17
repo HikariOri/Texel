@@ -37,7 +37,6 @@ export type {
   GraphConfig,
   TableStyle,
   MathRenderer,
-  MathMode,
   MathFont,
   ColorScheme,
   FontFamily,

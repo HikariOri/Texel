@@ -95,3 +95,28 @@ Container callouts support `fold="none" | "open" | "closed"` and nested blocks.
 ```
 
 Built-in types (case-insensitive): `note`, `tip` (`hint`), `info`, `important`, `warning` (`caution`), `danger` (`error`), `question` (`faq`), `abstract` (`summary`), `success` (`check`), `example`, and `quote`. Unknown types, missing `type`, or invalid `fold` values fail compilation with `E0103`. Escape literal markers with `> \[!note]`.
+
+## Interactive media
+
+Use an empty container with a title. Supply a Sketchfab or YouTube ID, or a full Desmos calculator or 3D URL. The reader activates each external frame separately. Source links remain available in print and without JavaScript.
+
+~~~markdown
+::: embed {type="sketchfab" src="25c098543a2d4f579bee56ba7d82b70d" title="3D model"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/calculator/4ssj1lzhvp?embed" title="Graph"}
+:::
+
+::: embed {type="desmos" src="https://www.desmos.com/3d/23cep9amn9" title="3D graph"}
+:::
+
+::: embed {type="youtube" src="M7lc1UVf-VE" title="YouTube demo"}
+:::
+~~~
+
+Sketchfab uses Model numbers. Local video and YouTube share Video numbers. Desmos shares Figure numbers with images.
+
+~~~markdown
+::: embed {type="youtube" src="M7lc1UVf-VE" title="Demo" numbered=false}
+:::
+~~~

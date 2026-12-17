@@ -172,7 +172,6 @@ program
               pages: res.pageCount,
               assets: res.assetCount,
               mathRenderer: res.mathRenderer,
-              mathMode: res.mathMode,
               diagnostics: rendered,
             },
             null,
@@ -186,7 +185,7 @@ program
         if (res.ok) {
           console.log(
             pc.green(
-              `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer}/${res.mathMode} -> ${res.outDir})`,
+              `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer} -> ${res.outDir})`,
             ),
           );
         }

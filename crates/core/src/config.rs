@@ -504,6 +504,16 @@ impl NumberingConfig {
                 members: vec!["figure".into(), "figure-group".into()],
             },
         );
+        for kind in ["model", "video"] {
+            map.insert(
+                kind.into(),
+                CounterConfig {
+                    scope: CounterScope::Chapter,
+                    format: "{chapter}.{n}".into(),
+                    members: vec![kind.into()],
+                },
+            );
+        }
         map.insert(
             "table".into(),
             CounterConfig {

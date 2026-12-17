@@ -56,7 +56,6 @@ export interface BuildResult {
   pageCount: number;
   assetCount: number;
   mathRenderer: ResolvedTexelConfig['math']['renderer'];
-  mathMode: ResolvedTexelConfig['math']['mode'];
   diagnostics: DiagnosticsReportV3;
   locale: string;
 }
@@ -108,7 +107,6 @@ export async function buildSite(
       pageCount: 0,
       assetCount: 0,
       mathRenderer: config.math.renderer,
-      mathMode: config.math.mode,
       diagnostics: eng.diagnostics,
       locale,
     };
@@ -150,11 +148,8 @@ export async function renderSiteFromIr(
     fs.readFileSync(path.join(irDir, 'assets-manifest.json'), 'utf8'),
   );
 
-  // Stage 2a: Pre-render local math & Shiki dual-theme code highlights in parallel
-  const [math, highlights] = await Promise.all([
-    prepareMath(siteIr, config, absRoot, Boolean(opts.noCache)),
-    prepareCodeHighlights(siteIr, config),
-  ]);
+  const math = prepareMath(siteIr);
+  const highlights = await prepareCodeHighlights(siteIr, config);
 
   const router = new SiteRouter(siteIr);
 
@@ -313,7 +308,6 @@ export async function renderSiteFromIr(
       pageCount: pages.length,
       assetCount: Object.keys(assetsManifest.assets).length,
       mathRenderer: config.math.renderer,
-      mathMode: config.math.mode,
       diagnostics,
       locale,
     };
@@ -388,7 +382,6 @@ function emitSearchAndPreviewData(
       router,
       config: prevEnv.config,
       i18n: prevEnv.i18n,
-      math: prevEnv.math,
       highlights: prevEnv.highlights,
     };
     previews[id] = renderToStaticMarkup(React.createElement(RenderBlocks, { blocks: prev.blocks, ctx }));

@@ -935,14 +935,14 @@ impl<'a> LowerCtx<'a> {
     ) -> Option<BlockIr> {
         let kind = extract_string_attr(attrs, "type");
         let src = extract_string_attr(attrs, "src");
-        let (Some("video"), Some((path, location))) = (kind.as_ref().map(|(s, _)| s.as_str()), src)
+        let (Some(kind), Some((path, location))) = (kind.as_ref().map(|(s, _)| s.as_str()), src)
         else {
             self.diagnostics.push(Diagnostic::error(
                 "E0103",
                 tr!(
-                    "embed 需要 type=\"video\" 和 src 属性",
-                    "embed requires type=\"video\" and src",
-                    "embed には type=\"video\" と src が必要です"
+                    "embed 需要 type 和 src 属性",
+                    "embed requires type and src",
+                    "embed には type と src が必要です"
                 ),
                 Some(span.clone()),
             ));
@@ -959,6 +959,22 @@ impl<'a> LowerCtx<'a> {
                 Some(span.clone()),
             ));
             return None;
+        }
+        if kind != "video" {
+            let title = extract_string_attr(attrs, "title")
+                .map(|(s, _)| s)
+                .unwrap_or_default();
+            let Some(embed) = remote_embed(kind, &path).filter(|_| {
+                !title.trim().is_empty() && extract_string_attr(attrs, "poster").is_none()
+            }) else {
+                self.diagnostics.push(Diagnostic::error("E0103", tr!(
+                    "交互媒体需要有效的类型、来源和非空标题，不能指定 poster",
+                    "Remote embeds require a valid type, source and title, without poster",
+                    "外部メディアには有効な種類、ソース、タイトルが必要です。poster は指定できません"
+                ),Some(location)));
+                return None;
+            };
+            return self.lower_standalone_figure(span, String::new(), &title, attrs, Some(embed));
         }
         let resolve = |dest: &str, pos: &SourceSpan| {
             crate::assets::resolve_source_relative_posix(self.section_source, dest)
@@ -1716,4 +1732,59 @@ pub fn inline_text_with_labels(
         }
     }
     out
+}
+
+fn remote_embed(kind: &str, src: &str) -> Option<Embed> {
+    let (provider, id) = match kind {
+        "sketchfab" if src.len() == 32 && src.bytes().all(|c| c.is_ascii_hexdigit()) => {
+            (MediaProvider::Sketchfab, src)
+        }
+        "youtube"
+            if src.len() == 11
+                && src
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_')) =>
+        {
+            (MediaProvider::Youtube, src)
+        }
+        "desmos" => {
+            let path = src.strip_prefix("https://www.desmos.com/")?;
+            let (view, tail) = path.split_once('/')?;
+            let id = tail.strip_suffix("?embed").unwrap_or(tail);
+            if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric()) {
+                return None;
+            }
+            (
+                match view {
+                    "calculator" => MediaProvider::Desmos,
+                    "3d" => MediaProvider::Desmos3d,
+                    _ => return None,
+                },
+                id,
+            )
+        }
+        _ => return None,
+    };
+    Some(Embed::Remote {
+        provider,
+        id: id.to_owned(),
+    })
+}
+
+#[test]
+fn restrict_remote_sources() {
+    for src in [
+        "https://www.desmos.com.evil/calculator/a",
+        "https://www.desmos.com@host/3d/a",
+        "https://www.desmos.com:80/3d/a",
+        "http://www.desmos.com/3d/a",
+        "https://www.desmos.com/calculator/a?embed&x",
+        "https://www.desmos.com/3d/../a",
+        "https://www.desmos.com/3d/",
+    ] {
+        assert!(remote_embed("desmos", src).is_none());
+    }
+    assert!(remote_embed("youtube", "1234567890!").is_none());
+    assert!(remote_embed("sketchfab", "abc").is_none());
+    assert!(remote_embed("iframe", "M7lc1UVf-VE").is_none());
 }

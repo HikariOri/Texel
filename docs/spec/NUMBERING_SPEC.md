@@ -19,7 +19,9 @@
 | --- | --- | --- | --- |
 | `theorem` | `section` | `{chapter}.{section}.{n}` | `definition` `theorem` `lemma` `corollary` `proposition` `axiom` `conjecture` `property` `identity` |
 | `equation` | `chapter` | `{chapter}.{n}` | display math |
-| `figure` | `chapter` | `{chapter}.{n}` | `figure` / `figure-group` / video `embed` |
+| `figure` | `chapter` | `{chapter}.{n}` | `figure` / `figure-group` / Desmos 二维与三维图 |
+| `model` | `chapter` | `{chapter}.{n}` | Sketchfab 模型 |
+| `video` | `chapter` | `{chapter}.{n}` | 本地视频与 YouTube |
 | `table` | `chapter` | `{chapter}.{n}` | `table` |
 | `example` | `section` | `{chapter}.{section}.{n}` | `example` `counterexample` |
 | `exercise` | `section` | `{chapter}.{section}.{n}` | `exercise` |

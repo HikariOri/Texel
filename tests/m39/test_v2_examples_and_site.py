@@ -99,7 +99,7 @@ class TestTexelV2Migration(unittest.TestCase):
             book_dir = proj / "books/lab"
             book_dir.mkdir(parents=True)
             (proj / "texel.config.ts").write_text(
-                "export default { site: { title: 'NB Test' }, math: { renderer: 'katex', mode: 'static' } };\n",
+                "export default { site: { title: 'NB Test' }, math: { renderer: 'katex' } };\n",
                 encoding="utf-8",
             )
             (book_dir / "index.md").write_text(

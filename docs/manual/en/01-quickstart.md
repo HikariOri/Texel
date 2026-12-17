@@ -39,4 +39,4 @@ pnpm build
 pnpm preview
 ```
 
-All math (`katex` / `mathjax` in static or dynamic mode) and Shiki dual-theme highlighting run completely offline from local `pnpm` dependencies with zero external CDN requests.
+All math (`katex` / `mathjax` in the browser) and Shiki dual-theme highlighting run completely offline from local `pnpm` dependencies with zero external CDN requests.

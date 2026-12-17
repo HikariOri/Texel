@@ -38,7 +38,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-- **Markdown、公式、高亮与 Notebook 已保存输出**：只需 `pnpm install` 即可开箱使用——KaTeX、MathJax 4 与 Shiki 均已通过 pnpm 锁定并内置于构建管线，默认构建期预编译，零运行时 CDN 依赖。
+- **Markdown、公式、高亮与 Notebook 已保存输出**：只需 `pnpm install` 即可开箱使用——KaTeX、MathJax 4 与 Shiki 均已通过 pnpm 锁定并内置于构建管线，公式在浏览器动态排版，零运行时 CDN 依赖。
 - **执行 Notebook（`--execute`）**：另需本机 Python、`workers/python/requirements.lock` 中的依赖与 Jupyter 内核（Texel 不自动安装 Python 依赖）；可将 `TEXEL_WORKER_DIR` 指向可信的 `workers/python` 目录。
 
 ## 创建并构建第一个项目 {#sec-first-project}

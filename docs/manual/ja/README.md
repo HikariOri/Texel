@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · [English](../en/README.md) · **日本語**
 
-Texel は Markdown と Notebook から静的サイトを作成します。KaTeX / MathJax 4 による数式組版と Shiki コードハイライトはビルド時に完結するため、既定で完全オフライン動作します。まず四つのサンプルで動作を確認し、書籍や記事を公開してみましょう。
+Texel は Markdown と Notebook から静的サイトを作成します。math.renderer で KaTeX または MathJax を選びます。ブラウザーはローカルの資産だけで数式を組版します。マウスオーバーまたは Tab キーで元の LaTeX をコピーできます。JavaScript 無効時には TeX が表示されます。まず四つのサンプルで動作を確認し、書籍や記事を公開してみましょう。
 
 1. [インストールと最初のビルド](01-quickstart.md)
 2. [プロジェクトの設定](02-project.md)

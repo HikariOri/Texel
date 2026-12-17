@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [日本語](README.ja.md)
 
-All four examples use Texel v2 layout (`texel.config.ts` + Markdown/YAML Frontmatter, no `texel.toml` or `\include`) with local offline KaTeX static precompilation.
+All four examples use Texel v2 layout (`texel.config.ts` + Markdown/YAML Frontmatter, no `texel.toml` or `\include`) with local offline KaTeX browser rendering.
 
 | Example | Description | Start here when |
 |---|---|---|

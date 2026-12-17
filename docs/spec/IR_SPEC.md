@@ -149,7 +149,7 @@ export type BlockIr =
   | { kind: 'tabs'; meta: BlockMeta; sync?: string | null; default_index: number; items: { key: string; title: InlineIr[]; blocks: BlockIr[] }[] }
   | { kind: 'equation'; meta: BlockMeta; tex: string }
   | { kind: 'table'; meta: BlockMeta; caption: InlineIr[]; alignments: ('none' | 'left' | 'center' | 'right')[]; header: TableCellIr[]; rows: TableCellIr[][] }
-  | { kind: 'figure'; meta: BlockMeta; asset_id: string; alt: string; caption: InlineIr[]; embed: VideoEmbedIr | null }
+  | { kind: 'figure'; meta: BlockMeta; asset_id?: string; alt: string; caption: InlineIr[]; embed?: VideoEmbedIr | { kind: 'remote'; provider: 'sketchfab' | 'youtube' | 'desmos' | 'desmos3d'; id: string } }
   | { kind: 'figure_group'; meta: BlockMeta; caption: InlineIr[]; columns: string; areas: string[][] | null; gap_px: number | null; figures: FigureIr[] }
   | { kind: 'code'; meta: BlockMeta; language: string | null; code: string; from_notebook: boolean }
   | { kind: 'output'; meta: BlockMeta; outputs: SanitizedOutputIr[] }

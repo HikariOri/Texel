@@ -8,9 +8,9 @@ id: ch-overview
 
 你正在阅读的这份文档站点，本身就是由 **Texel** 编译生成的静态 HTML 站点。
 
-**Texel** 是一个纯命令行的静态数学出版工具链：底层 Rust 引擎（`texel-engine`）负责解析结构化 Markdown（CommonMark + GFM + 数学扩展）与 Jupyter Notebook（`.ipynb`），完成自动编号、交叉引用、BibTeX / CSL 参考文献、安全净化与知识图谱构建并输出确定性 JSON；上层 Node.js 前端（React 19 SSG + Vite 8 + Tailwind 4）负责预编译数学公式（KaTeX / MathJax）、Shiki 代码语法高亮、样式主题、i18n 与离线静态站点生成。
+**Texel** 是一个纯命令行的静态数学出版工具链：底层 Rust 引擎（`texel-engine`）负责解析结构化 Markdown（CommonMark + GFM + 数学扩展）与 Jupyter Notebook（`.ipynb`），完成自动编号、交叉引用、BibTeX / CSL 参考文献、安全净化与知识图谱构建并输出确定性 JSON；上层 Node.js 前端（React 19 SSG + Vite 8 + Tailwind 4）负责浏览器端数学排版（KaTeX / MathJax）、Shiki 代码语法高亮、样式主题、i18n 与离线静态站点生成。
 
-本站默认使用构建期静态 KaTeX（零运行时 CDN 依赖，自带 `copy-tex`），也可通过 `texel.config.ts` 或 `--renderer mathjax` 切换为静态 MathJax 4 内联 SVG。详见 @sec-math-modes。
+本站默认使用本地 KaTeX（零运行时 CDN 依赖，自带 `copy-tex`），也可通过 `texel.config.ts` 或 `--renderer mathjax` 切换为本地 MathJax 4 内联 SVG。详见 @sec-math-modes。
 
 ![Texel 编译管线示意图](assets/texel-pipeline.svg){#fig-texel-pipeline width="96%" align="center" caption="Texel 从源文件到静态 HTML 与知识图谱的编译管线"}
 
@@ -33,7 +33,7 @@ id: ch-overview
 | 笔记与文档源 | CommonMark + GFM + 18 种内置数学环境 + 声明式自定义环境 + `.ipynb` | @ch-writing、@ch-notebooks |
 | 书籍、博客与站点 | `texel.config.ts` + Markdown YAML Frontmatter 组织多本书籍与博客 | @ch-config |
 | 自动编号与引用 | 跨页、前向与跨作品的 `@id` / `@ref` / `@refs` 引用、BibTeX / CSL 文献 | @ref(notes::ch-limits)、@ref(notes::ch-derivative) |
-| 数学公式渲染 | KaTeX（默认）与 MathJax 4，由 npm 包在构建期预编译，零 CDN 离线可用 | @ch-themes-math、@ref(notes::eq-rot-det) |
+| 数学公式渲染 | KaTeX（默认）与 MathJax 4，由本地脚本动态渲染，零 CDN 离线可用 | @ch-themes-math、@ref(notes::eq-rot-det) |
 | 知识图谱与搜索 | 原生 Canvas 力导向图、语义边色、反向链接、中文 / Unicode 离线搜索 | @ch-graph-search、@ref(notes::sec-groups) |
 | 富媒体阅读体验 | Shiki 构建期多语言代码高亮、富文本悬浮预览、锚点跳转高亮、图片灯箱 | @ref(notes::alg-diff)、@ref(notes::fig-transforms)、@ref(notes::ch-markdown) |
 | 工程与发布 | 原子 staging 发布、字节级确定输出、GitHub Pages 自动部署 | @ch-quickstart、@ch-cli-diagnostics |

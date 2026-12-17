@@ -36,7 +36,6 @@ export default defineConfig({
   },
   math: {
     renderer: 'mathjax', // 'mathjax' | 'katex'
-    mode: 'static',      // 'static' | 'dynamic' (100% offline, zero CDN)
     macros: { RR: '\\mathbb{R}' },
   },
   bibliography: {

@@ -22,7 +22,7 @@ Texel 是一个**本地优先的学术笔记、电子书与个人博客静态站
 | R07 | 单图、多图图组（子图引用、网格布局）与本地视频嵌入 | [LANGUAGE_SPEC](../spec/LANGUAGE_SPEC.md) |
 | R08 | 对象级知识图谱数据（Rust 输出 `graph.json`）与前端交互式力导向视图、反链、悬停预览、模糊搜索 | [GRAPH_SPEC](../spec/GRAPH_SPEC.md) |
 | R09 | 全前端样式配置（`texel.config.ts`）、明暗主题、字体切换、全前端 i18n（界面、排版标签与结构化诊断） | [CONFIG_SPEC](../spec/CONFIG_SPEC.md) · [IR_SPEC](../spec/IR_SPEC.md) |
-| R10 | KaTeX / MathJax 双公式引擎（通过 `pnpm` 本地引入，支持静态 SSG 预编译与本地动态打包，无强制 CDN 依赖） | [TECH_STACK](TECH_STACK.md) · [COMPILER_SPEC](../spec/COMPILER_SPEC.md) |
+| R10 | KaTeX / MathJax 双公式引擎（通过 `pnpm` 本地引入，浏览器动态排版并可复制 LaTeX，无强制 CDN 依赖） | [TECH_STACK](TECH_STACK.md) · [COMPILER_SPEC](../spec/COMPILER_SPEC.md) |
 | R11 | Rust 纯数据引擎（零 HTML）+ React 19 SSG 构建、`texel dev` HMR、增量缓存、自动排版 `texel format` 与 npm 多平台分发 | [COMPILER_SPEC](../spec/COMPILER_SPEC.md) · [ARCHITECTURE](ARCHITECTURE.md) |
 
 ## 3. 核心作者工作流（全量 npm / pnpm 命令）
