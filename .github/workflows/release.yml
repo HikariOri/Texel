@@ -2,38 +2,106 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
-  package:
+  build-engine:
     strategy:
+      fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-latest]
+        include:
+          - target: win32-x64
+            os: windows-latest
+            rust_triple: x86_64-pc-windows-msvc
+          - target: darwin-arm64
+            os: macos-14
+            rust_triple: aarch64-apple-darwin
+          - target: darwin-x64
+            os: macos-13
+            rust_triple: x86_64-apple-darwin
+          - target: linux-x64-gnu
+            os: ubuntu-24.04
+            rust_triple: x86_64-unknown-linux-gnu
+          - target: linux-arm64-gnu
+            os: ubuntu-24.04-arm
+            rust_triple: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.15.2'
-      - run: rustup toolchain install 1.100.1 --profile minimal
-      - run: cargo fetch --locked
-      - run: python scripts/package.py
+          node-version: '22'
+      - name: Install Rust toolchain & target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add ${{ matrix.rust_triple }}
+      - name: Install pnpm
+        run: npm install --global pnpm@10.34.10
+      - name: Build release texel-engine
+        run: |
+          cargo fetch --locked
+          cargo build --release -p texel-engine --target ${{ matrix.rust_triple }} --locked
+      - name: Pack @texel/engine-${{ matrix.target }}
+        run: node scripts/package-npm.mjs --engine-only --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: texel-${{ matrix.os }}
-          path: dist/texel-*
+          name: engine-${{ matrix.target }}
+          path: dist/npm/*
 
-  publish:
-    needs: package
+  pack-js:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pnpm & build JS packages
+        run: |
+          npm install --global pnpm@10.34.10
+          pnpm install --frozen-lockfile --config.manage-package-manager-versions=false
+          node web/scripts/build.mjs
+          pnpm --filter texel build
+          pnpm --filter create-texel build
+      - name: Pack texel and create-texel tarballs
+        run: node scripts/package-npm.mjs --js-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: js-packages
+          path: dist/npm/*
+
+  publish:
+    needs: [build-engine, pack-js]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Verify checksums
+        working-directory: artifacts
+        run: sha256sum -c *.sha256
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
           generate_release_notes: true
+      - name: Publish to npm (platform engines first, then texel & create-texel)
+        if: startsWith(github.ref, 'refs/tags/v') && env.NODE_AUTH_TOKEN != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for tgz in artifacts/texel-engine-*.tgz; do
+            npm publish "$tgz" --access public --provenance
+          done
+          npm publish artifacts/texel-0.*.tgz --access public --provenance
+          npm publish artifacts/create-texel-*.tgz --access public --provenance

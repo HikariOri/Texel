@@ -80,6 +80,14 @@ export interface EngineInvocationResult {
   diagnostics: DiagnosticsReportV3;
 }
 
+export function resolveWorkerDir(): string | undefined {
+  const envDir = process.env.TEXEL_WORKER_DIR?.trim();
+  if (envDir) return envDir;
+  const bundled = path.resolve(__dirname, '../workers/python');
+  if (fs.existsSync(bundled)) return bundled;
+  return undefined;
+}
+
 /**
  * Execute `texel-engine` with optional JSON config delivered over stdin.
  */
@@ -88,11 +96,13 @@ export function invokeEngine(
   engineConfig?: EngineConfigPayload,
 ): Promise<EngineInvocationResult> {
   const bin = resolveEngineBinary();
+  const workerDir = resolveWorkerDir();
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
+        ...(workerDir ? { TEXEL_WORKER_DIR: workerDir } : {}),
         // Guard Windows debug binary stack watermark when processing large CSL locales.
         RUST_MIN_STACK: process.env.RUST_MIN_STACK ?? '16777216',
       },

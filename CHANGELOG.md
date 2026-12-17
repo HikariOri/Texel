@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · M40
+
+完成 Texel v2 跨平台 npm 分发与发布流水线收官：新增 5 个平台原生 Rust 引擎 npm 子包（`@texel/engine-{win32-x64,darwin-arm64,darwin-x64,linux-x64-gnu,linux-arm64-gnu}`）并在 `packages/texel` 通过 `optionalDependencies` 绑定，随主包内置 `workers/python` 与自动解析 `resolveWorkerDir()`；新增 `scripts/package-npm.mjs` 打包脚本（自动生成 `THIRD-PARTY-LICENSES.md`、`.tgz` 与 `.sha256`，替代旧 `scripts/package.py`）；全面升级 `.github/workflows/{ci,pages,release}.yml` 支持 5 平台编译、GitHub Pages v2 部署与 npm provenance 发布；通过 `tests/m40/test_npm_tarball_e2e.mjs` 干净环境本地 tarball 端到端验收。详情见 [M40 报告](docs/milestones/m40/REPORT.md)。
+
 ## Unreleased · M39
 
 彻底退场 Texel v1 并完成全仓向 v2 切换：删除 `crates/render-html`、`crates/cli`、8 个 v1 专属编译器模块、`Cargo.toml` 中的 `toml` 依赖、`Block::Include` 与全部 TOML 解析逻辑（`\include` 统一报 `E0106`），使 Rust 工作区真正零 HTML/CSS/JS/TOML；将 `web/scripts/build.mjs` 输出直指 `packages/texel/assets/`；将全部 4 套示例（`minimal-book`、`minimal-blog`、`site`、`textbook`）与 `site/` 官网（53 页）全量迁移为 `texel.config.ts` + Markdown/YAML Frontmatter 结构；同步迁移 Rust / Node / Python / Playwright 测试套件、同步脚本与三语 README/核心手册。详情见 [M39 报告](docs/milestones/m39/REPORT.md)。

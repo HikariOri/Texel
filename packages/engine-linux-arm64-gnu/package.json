@@ -1,0 +1,15 @@
+{
+  "name": "@texel/engine-linux-arm64-gnu",
+  "version": "0.2.0-alpha.0",
+  "description": "Native Linux arm64 (glibc) Rust compiler binary (texel-engine) for Texel v2",
+  "license": "MIT",
+  "os": ["linux"],
+  "cpu": ["arm64"],
+  "libc": ["glibc"],
+  "files": ["bin", "LICENSE", "THIRD-PARTY-LICENSES.md", "README.md"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HikariOri/Texel.git",
+    "directory": "packages/engine-linux-arm64-gnu"
+  }
+}

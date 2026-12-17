@@ -1,0 +1,14 @@
+{
+  "name": "@texel/engine-win32-x64",
+  "version": "0.2.0-alpha.0",
+  "description": "Native Windows x64 Rust compiler binary (texel-engine.exe) for Texel v2",
+  "license": "MIT",
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "files": ["bin", "LICENSE", "THIRD-PARTY-LICENSES.md", "README.md"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HikariOri/Texel.git",
+    "directory": "packages/engine-win32-x64"
+  }
+}

@@ -18,21 +18,30 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Install Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
-      - name: Fetch locked dependencies
-        run: cargo fetch --locked
-      - name: Build texel CLI
-        run: cargo build --release --bin texel --locked
+      - name: Install pnpm & fetch dependencies
+        run: |
+          cargo fetch --locked
+          npm install --global pnpm@10.34.10
+          pnpm install --frozen-lockfile --config.manage-package-manager-versions=false
+      - name: Build texel-engine & Node SSG CLI
+        run: |
+          cargo build --release -p texel-engine --locked
+          node web/scripts/build.mjs
+          pnpm --filter texel build
       - name: Check and build documentation site
         run: |
-          ./target/release/texel check --project site
-          ./target/release/texel build --project site
-          touch site/dist/html/.nojekyll
+          node packages/texel/dist/cli.js check --project site
+          node packages/texel/dist/cli.js build --project site
+          touch site/dist/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site/dist/html
+          path: site/dist
 
   deploy:
     needs: build

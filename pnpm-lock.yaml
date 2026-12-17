@@ -30,6 +30,16 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/engine-darwin-arm64: {}
+
+  packages/engine-darwin-x64: {}
+
+  packages/engine-linux-arm64-gnu: {}
+
+  packages/engine-linux-x64-gnu: {}
+
+  packages/engine-win32-x64: {}
+
   packages/texel:
     dependencies:
       '@mathjax/mathjax-tex-font':
@@ -72,6 +82,22 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+    optionalDependencies:
+      '@texel/engine-darwin-arm64':
+        specifier: workspace:0.2.0-alpha.0
+        version: link:../engine-darwin-arm64
+      '@texel/engine-darwin-x64':
+        specifier: workspace:0.2.0-alpha.0
+        version: link:../engine-darwin-x64
+      '@texel/engine-linux-arm64-gnu':
+        specifier: workspace:0.2.0-alpha.0
+        version: link:../engine-linux-arm64-gnu
+      '@texel/engine-linux-x64-gnu':
+        specifier: workspace:0.2.0-alpha.0
+        version: link:../engine-linux-x64-gnu
+      '@texel/engine-win32-x64':
+        specifier: workspace:0.2.0-alpha.0
+        version: link:../engine-win32-x64
 
 packages:
 

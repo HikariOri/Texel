@@ -1,0 +1,14 @@
+{
+  "name": "@texel/engine-darwin-arm64",
+  "version": "0.2.0-alpha.0",
+  "description": "Native macOS arm64 Rust compiler binary (texel-engine) for Texel v2",
+  "license": "MIT",
+  "os": ["darwin"],
+  "cpu": ["arm64"],
+  "files": ["bin", "LICENSE", "THIRD-PARTY-LICENSES.md", "README.md"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HikariOri/Texel.git",
+    "directory": "packages/engine-darwin-arm64"
+  }
+}

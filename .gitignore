@@ -65,3 +65,11 @@ Desktop.ini
 
 # Keep Cargo.lock, pnpm-lock.yaml, requirements.lock, fixtures/goldens,
 # and vendor sources/licenses tracked.
+
+# Staged binaries, workers, and generated licenses inside npm packages
+packages/engine-*/bin/
+packages/engine-*/LICENSE
+packages/engine-*/THIRD-PARTY-LICENSES.md
+packages/texel/workers/
+packages/texel/LICENSE
+packages/create-texel/LICENSE
