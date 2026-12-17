@@ -4,7 +4,7 @@ import Fuse from 'fuse.js';
 import clsx from 'clsx';
 import { Search, X } from 'lucide-react';
 import { populateRichPreview, renderMathInContainer, resolveHrefFromRoot } from '../lib/math';
-import { detectLang } from '../lib/i18n';
+import { kindLabel, t } from '../lib/i18n';
 import type { SearchItem } from '../types';
 
 interface Props {
@@ -40,12 +40,10 @@ export function SearchPalette({ items, previewsById }: Props) {
   const resultsRef = useRef<HTMLUListElement>(null);
   const renderSeqRef = useRef(0);
 
-  const zh = detectLang() === 'zh';
-
   const kinds = useMemo(() => {
     const map: Record<string, string> = Object.create(null);
     for (const it of items) {
-      if (!map[it.kind]) map[it.kind] = it.kind_label || it.kind;
+      if (!map[it.kind]) map[it.kind] = kindLabel(it.kind, it.kind_label);
     }
     return Object.keys(map)
       .sort()
@@ -182,9 +180,11 @@ export function SearchPalette({ items, previewsById }: Props) {
   }
 
   const cap = 40;
-  const statusText = zh
-    ? `匹配 ${matched.length} 项${matched.length > cap ? `（显示前 ${cap} 项）` : ''}`
-    : `${matched.length} matches${matched.length > cap ? ` (showing first ${cap})` : ''}`;
+  const statusText = t(
+    `匹配 ${matched.length} 项${matched.length > cap ? `（显示前 ${cap} 项）` : ''}`,
+    `${matched.length} matches${matched.length > cap ? ` (showing first ${cap})` : ''}`,
+    `${matched.length} 件一致${matched.length > cap ? `（先頭 ${cap} 件を表示）` : ''}`,
+  );
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -199,7 +199,9 @@ export function SearchPalette({ items, previewsById }: Props) {
           }}
           onKeyDown={handleKeyDown}
         >
-          <Dialog.Title className="sr-only">{zh ? '对象搜索' : 'Object Search'}</Dialog.Title>
+          <Dialog.Title className="sr-only">
+            {t('对象搜索', 'Object Search', 'オブジェクト検索')}
+          </Dialog.Title>
 
           <div className="tx-search-controls">
             <Search size={16} aria-hidden="true" style={{ color: 'var(--tx-muted)', flexShrink: 0 }} />
@@ -209,15 +211,19 @@ export function SearchPalette({ items, previewsById }: Props) {
               className="tx-search-input"
               value={query}
               onChange={(ev) => setQuery(ev.target.value)}
-              placeholder={zh ? '按 ID、标题、编号或正文模糊搜索…' : 'Fuzzy search by ID, title, number, or text...'}
+              placeholder={t(
+                '按 ID、标题、编号或正文模糊搜索…',
+                'Fuzzy search by ID, title, number, or text...',
+                'ID・タイトル・番号・本文で検索…',
+              )}
             />
             <select
               className="tx-search-kind"
-              aria-label={zh ? '按类型筛选' : 'Filter by kind'}
+              aria-label={t('按类型筛选', 'Filter by kind', '種類で絞り込み')}
               value={kind}
               onChange={(ev) => setKind(ev.target.value)}
             >
-              <option value="all">{zh ? '全部类型' : 'All kinds'}</option>
+              <option value="all">{t('全部类型', 'All kinds', 'すべての種類')}</option>
               {kinds.map((k) => (
                 <option key={k.key} value={k.key}>
                   {k.label}
@@ -225,7 +231,11 @@ export function SearchPalette({ items, previewsById }: Props) {
               ))}
             </select>
             <Dialog.Close asChild>
-              <button type="button" className="tx-search-close" aria-label={zh ? '关闭' : 'Close'}>
+              <button
+                type="button"
+                className="tx-search-close"
+                aria-label={t('关闭', 'Close', '閉じる')}
+              >
                 <X size={15} aria-hidden="true" />
               </button>
             </Dialog.Close>

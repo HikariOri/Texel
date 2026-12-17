@@ -45,9 +45,10 @@ jobs:
           pnpm --filter create-texel build
       - name: Run Node integration tests (M36-M38)
         run: pnpm --filter texel test
-      - name: Run Python v2 migration & site checks (M39)
+      - name: Run Python v2 migration, site & M41 i18n checks
         run: |
           python -m unittest discover -s tests/m39 -v
+          python -m unittest discover -s tests/m41 -v
           python scripts/sync_site_demo.py --check
       - name: Pack npm tarballs & run clean-room tarball E2E (M40)
         run: |

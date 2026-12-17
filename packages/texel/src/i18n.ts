@@ -3,11 +3,19 @@ import path from 'node:path';
 import pc from 'picocolors';
 import type { EngineDiagnosticV3, LocaleDictionaryOverride } from './types.js';
 
+export interface LocaleTemplates {
+  part: string;
+  chapter: string;
+  appendix: string;
+  section: string;
+}
+
 export interface LocaleDictionary {
   ui: Record<string, string>;
   env: Record<string, string>;
   kind: Record<string, string>;
   callout: Record<string, string>;
+  templates: LocaleTemplates;
   diagnostics: Record<string, string>;
 }
 
@@ -35,6 +43,30 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       darkMode: '深色',
       serifFont: '衬线',
       sansFont: '无衬线',
+      undated: '未标日期',
+      wordsUnit: '字',
+      minRead: '约 {n} 分钟',
+      primaryNav: '主导航',
+      bookNav: '书籍目录',
+      toggleSidebar: '切换章节侧栏',
+      toggleNavMenu: '切换导航菜单',
+      resizeSidebar: '调整侧栏宽度',
+      chapterPagination: '章节翻页',
+      graphMode: '模式',
+      graphLocal: '局部图',
+      graphGlobal: '全局图',
+      graphFocus: '中心',
+      graphDepth: '深度',
+      graphKind: '类型',
+      graphRelation: '关系',
+      graphPart: '部分',
+      graphFilter: '筛选',
+      graphFilterPlaceholder: 'ID / 标题…',
+      graphAll: '全部',
+      graphContains: '包含边',
+      graphFit: '适应画布',
+      graphZoomIn: '放大',
+      graphZoomOut: '缩小',
     },
     env: {
       definition: '定义',
@@ -80,6 +112,12 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       example: '示例',
       quote: '引语',
     },
+    templates: {
+      part: '第 {n} 部分',
+      chapter: '第 {n} 章',
+      appendix: '附录 {n}',
+      section: '第 {n} 节',
+    },
     diagnostics: {
       title_mismatch: '正文一级标题「{heading_title}」与 Frontmatter 中的 title「{frontmatter_title}」不一致',
       frontmatter_title_declared_here: 'Frontmatter 的 title「{title}」声明在此处',
@@ -115,6 +153,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       duplicate_id: '对象 ID 重复',
       missing_bibliography_key: '找不到参考文献条目',
       duplicate_bibliography_key: 'BibTeX 文献 key 重复',
+      intra_book_lang_forbidden: '一本书内禁止配置多种语言：`{file}` 中不允许声明 `{field}`，请在所属书的 `index.md` 中统一设置 `lang`',
+      invalid_lang_tag: 'Frontmatter 的 `{field}` 语言标签 `{value}` 无效（应为如 `zh-CN`、`en`、`ja` 的 BCP-47 标签）',
     },
   },
   en: {
@@ -140,6 +180,30 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       darkMode: 'Dark',
       serifFont: 'Serif',
       sansFont: 'Sans',
+      undated: 'Undated',
+      wordsUnit: 'words',
+      minRead: '{n} min',
+      primaryNav: 'Primary navigation',
+      bookNav: 'Book navigation',
+      toggleSidebar: 'Toggle chapter sidebar',
+      toggleNavMenu: 'Toggle navigation menu',
+      resizeSidebar: 'Resize sidebar',
+      chapterPagination: 'Chapter pagination',
+      graphMode: 'Mode',
+      graphLocal: 'Local',
+      graphGlobal: 'Global',
+      graphFocus: 'Focus',
+      graphDepth: 'Depth',
+      graphKind: 'Kind',
+      graphRelation: 'Relation',
+      graphPart: 'Part',
+      graphFilter: 'Filter',
+      graphFilterPlaceholder: 'ID / title...',
+      graphAll: 'All',
+      graphContains: 'contains',
+      graphFit: 'Fit',
+      graphZoomIn: 'Zoom in',
+      graphZoomOut: 'Zoom out',
     },
     env: {
       definition: 'Definition',
@@ -185,6 +249,12 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       example: 'Example',
       quote: 'Quote',
     },
+    templates: {
+      part: 'Part {n}',
+      chapter: 'Chapter {n}',
+      appendix: 'Appendix {n}',
+      section: 'Section {n}',
+    },
     diagnostics: {
       title_mismatch: 'Heading `# {heading_title}` does not match frontmatter title `{frontmatter_title}`',
       frontmatter_title_declared_here: 'Frontmatter title `{title}` declared here',
@@ -216,6 +286,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       output_overlaps_source: 'Output directory overlaps protected source path `{source}`',
       symlink_not_allowed: 'Symbolic link or junction is not allowed: {path}',
       dependency_cycle: 'Dependency cycle detected in `depends_on` edges',
+      intra_book_lang_forbidden: 'A book must use a single language: `{field}` is forbidden in `{file}`; set `lang` on the book `index.md` instead',
+      invalid_lang_tag: 'Invalid `{field}` locale tag `{value}` (expected a BCP-47 tag like `zh-CN`, `en`, or `ja`)',
     },
   },
   ja: {
@@ -241,6 +313,30 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       darkMode: 'ダーク',
       serifFont: '明朝',
       sansFont: 'ゴシック',
+      undated: '日付なし',
+      wordsUnit: '文字',
+      minRead: '約 {n} 分',
+      primaryNav: 'メインナビゲーション',
+      bookNav: '書籍ナビゲーション',
+      toggleSidebar: '章サイドバーを切り替え',
+      toggleNavMenu: 'ナビゲーションメニューを切り替え',
+      resizeSidebar: 'サイドバー幅を調整',
+      chapterPagination: '章ナビゲーション',
+      graphMode: 'モード',
+      graphLocal: '局所図',
+      graphGlobal: '全体図',
+      graphFocus: '中心',
+      graphDepth: '深さ',
+      graphKind: '種類',
+      graphRelation: '関係',
+      graphPart: '部',
+      graphFilter: '絞り込み',
+      graphFilterPlaceholder: 'ID / タイトル…',
+      graphAll: 'すべて',
+      graphContains: '包含辺',
+      graphFit: '全体表示',
+      graphZoomIn: '拡大',
+      graphZoomOut: '縮小',
     },
     env: {
       definition: '定義',
@@ -286,6 +382,12 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       example: '例',
       quote: '引用',
     },
+    templates: {
+      part: '第 {n} 部',
+      chapter: '第 {n} 章',
+      appendix: '付録 {n}',
+      section: '第 {n} 節',
+    },
     diagnostics: {
       title_mismatch: '本文の見出し `# {heading_title}` が Frontmatter の title `{frontmatter_title}` と一致しません',
       frontmatter_title_declared_here: 'Frontmatter の title `{title}` はここで宣言されています',
@@ -299,6 +401,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       include_removed_in_v2: 'Texel v2 では `\\include{{path}}` は廃止されました。Frontmatter の `chapters` に列挙してください',
       duplicate_about_source: '`about/index.md` と `about.md` の両方が存在します。1 つだけ残してください',
       dependency_cycle: '`depends_on` の循環依存を検出しました',
+      intra_book_lang_forbidden: '1 冊の書籍内で複数言語を設定できません：`{file}` では `{field}` を指定できません。書籍の `index.md` に `lang` を設定してください',
+      invalid_lang_tag: 'Frontmatter の `{field}` 言語タグ `{value}` が不正です（`zh-CN`、`en`、`ja` などの BCP-47 形式で指定してください）',
     },
   },
 };
@@ -310,6 +414,11 @@ export interface I18nContext {
   tEnv: (env: string) => string;
   tKind: (kind: string) => string;
   tCallout: (kind: string) => string;
+  formatPartLabel: (number?: string | null) => string;
+  formatPartHeading: (number: string | null | undefined, title: string) => string;
+  formatChapterLabel: (number?: string | null, isAppendix?: boolean) => string;
+  formatChapterHeading: (number: string | null | undefined, title: string, isAppendix?: boolean) => string;
+  formatReadingMeta: (wordCount: number, readingMinutes: number) => string;
   tRefLabel: (kind: string, number?: string | null, title?: string | null) => string;
   tDiagnostic: (key: string, params: Record<string, string> | undefined, fallback: string) => string;
 }
@@ -352,6 +461,7 @@ export function createI18n(
     env: { ...base.env, ...(userOverride?.env ?? {}) },
     kind: { ...base.kind, ...(userOverride?.kind ?? {}) },
     callout: { ...base.callout, ...(userOverride?.callout ?? {}) },
+    templates: { ...base.templates, ...(userOverride?.templates ?? {}) },
     diagnostics: { ...base.diagnostics, ...(userOverride?.diagnostics ?? {}) },
   };
 
@@ -360,7 +470,40 @@ export function createI18n(
   const tKind = (kind: string) => dict.kind[kind] ?? dict.env[kind] ?? kind;
   const tCallout = (kind: string) => dict.callout[kind] ?? BUILTIN_LOCALES.en.callout[kind] ?? kind;
 
+  const formatPartLabel = (number?: string | null): string =>
+    number ? dict.templates.part.replace('{n}', number) : '';
+
+  const formatPartHeading = (number: string | null | undefined, title: string): string =>
+    number ? `${formatPartLabel(number)} ${title}` : title;
+
+  const formatChapterLabel = (number?: string | null, isAppendix = false): string => {
+    if (!number) return '';
+    const tpl = isAppendix ? dict.templates.appendix : dict.templates.chapter;
+    return tpl.replace('{n}', number);
+  };
+
+  const formatChapterHeading = (
+    number: string | null | undefined,
+    title: string,
+    isAppendix = false,
+  ): string => (number ? `${formatChapterLabel(number, isAppendix)} ${title}` : title);
+
+  const formatReadingMeta = (wordCount: number, readingMinutes: number): string => {
+    const words = `${wordCount} ${tUi('wordsUnit')}`;
+    const mins = tUi('minRead').replace('{n}', String(readingMinutes));
+    return `${words} · ${mins}`;
+  };
+
   const tRefLabel = (kind: string, number?: string | null, title?: string | null): string => {
+    if (kind === 'part' && number) {
+      return formatPartLabel(number);
+    }
+    if (kind === 'chapter' && number) {
+      return formatChapterLabel(number, /^[A-Z]+$/.test(number));
+    }
+    if (kind === 'section' && number) {
+      return dict.templates.section.replace('{n}', number);
+    }
     const label = tKind(kind);
     if (kind === 'equation' && number) {
       return `${label} (${number})`;
@@ -395,7 +538,21 @@ export function createI18n(
     return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k: string) => merged[k] ?? `{${k}}`);
   };
 
-  return { locale, dict, tUi, tEnv, tKind, tCallout, tRefLabel, tDiagnostic };
+  return {
+    locale,
+    dict,
+    tUi,
+    tEnv,
+    tKind,
+    tCallout,
+    formatPartLabel,
+    formatPartHeading,
+    formatChapterLabel,
+    formatChapterHeading,
+    formatReadingMeta,
+    tRefLabel,
+    tDiagnostic,
+  };
 }
 
 /**

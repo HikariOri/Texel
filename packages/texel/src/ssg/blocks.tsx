@@ -368,10 +368,14 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
               playsInline
               preload="metadata"
               src={assetHref}
+              data-tx-asset={assetRel}
               poster={
                 block.embed.poster_asset_id
                   ? ctx.router.assetHref(ctx.currentHtmlPath, `assets/${block.embed.poster_asset_id}`)
                   : undefined
+              }
+              data-tx-poster={
+                block.embed.poster_asset_id ? `assets/${block.embed.poster_asset_id}` : undefined
               }
               aria-label={block.alt}
             />

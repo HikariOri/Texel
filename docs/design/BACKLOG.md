@@ -5,7 +5,7 @@
 
 ---
 
-## 当前主线待办（已排入 M35–M40）
+## 当前主线待办（M35–M41，已全部完成）
 
 | 编号 | 事项 | 目标阶段 | 重要性 | 验收目标 |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@
 | V2-05 | `texel dev`（Vite HMR）、`create-texel` 与增量重编 | M38 | 高 | 改样式配置跳过 Rust 秒级热更新；改 Markdown 触发 Rust 增量编译与局部刷新；提供 `pnpm create texel` / `npm create texel` 生成 `package.json` 脚本与 v2 模板 |
 | V2-06 | 移除 `crates/render-html`、TOML 与 `\include`，全量迁移示例与官网 | M39 | 高 | 删除全部 Rust HTML 代码与旧清单路径；迁移 4 个示例与 `site/` 官网、三语手册及全量测试 |
 | V2-07 | npm 包（`create-texel` + `texel`）与 5 平台 Rust 二进制 `optionalDependencies` 发布 | M40 ✓ | 高 | GitHub Actions 自动编译 Win/macOS/Linux 二进制并打包发布；干净环境验证 `pnpm create texel`、`pnpm texel new book/blog` 与 `pnpm build` |
-| V2-08 | 全前端三语适配（中/英/日）与作品级语言配置 | M41 | 高 | 前端完整适配中/英/日三语结构化标签（第一部分/第一章/附录/环境/图谱/交互岛）；支持全局配置与单本书/单篇博客单独配置 `lang`，但禁止一本书内配置多种语言（见 [M41 规划](../milestones/m41/PLAN.md)） |
+| V2-08 | 全前端三语适配（中/英/日）与作品级语言配置 | M41 ✓ | 高 | 前端完整适配中/英/日三语结构化标签（第一部分/第一章/附录/环境/图谱/交互岛）；支持全局配置与单本书/单篇博客单独配置 `lang`，但禁止一本书内配置多种语言（见 [ADR 0051](../adr/0051-v2-trilingual-i18n-and-work-locale.md) 与 [M41 报告](../milestones/m41/REPORT.md)） |
 
 ---
 

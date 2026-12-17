@@ -1,7 +1,7 @@
 # M41 规划：前端三语全量适配（zh-CN / en / ja）与作品级语言配置
 
-- **状态**：Planned（待实现）
-- **关联 ADR**：[ADR 0050](../../adr/0050-v2-rust-engine-and-node-ssg.md)（后续实施时补独立 ADR 记录作品级 `lang` 规则）
+- **状态**：Completed ✓（见 [REPORT.md](REPORT.md)）
+- **关联 ADR**：[ADR 0050](../../adr/0050-v2-rust-engine-and-node-ssg.md) · [ADR 0051](../../adr/0051-v2-trilingual-i18n-and-work-locale.md)
 - **关联规范**：[CONFIG_SPEC](../../spec/CONFIG_SPEC.md) · [IR_SPEC](../../spec/IR_SPEC.md) · [NUMBERING_SPEC](../../spec/NUMBERING_SPEC.md) · [GRAPH_SPEC](../../spec/GRAPH_SPEC.md)
 
 ---

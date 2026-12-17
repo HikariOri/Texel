@@ -1,5 +1,5 @@
 import '../types';
-import { detectLang } from '../lib/i18n';
+import { kindLabel, relationLabel, t } from '../lib/i18n';
 import type { GraphEdge, GraphNode, SearchItem } from '../types';
 
 function initGraph(): void {
@@ -9,7 +9,6 @@ function initGraph(): void {
     return;
   }
 
-  const zh = detectLang() === 'zh';
   const searchItems: SearchItem[] = Array.isArray(window.TEXEL_SEARCH?.items) ? window.TEXEL_SEARCH!.items! : [];
   const searchById: Record<string, SearchItem> = Object.create(null);
   searchItems.forEach((it) => {
@@ -55,7 +54,7 @@ function initGraph(): void {
     .forEach((k) => {
       const opt = document.createElement('option');
       opt.value = k;
-      opt.textContent = k;
+      opt.textContent = kindLabel(k);
       kindEl.appendChild(opt);
     });
   Object.keys(rels)
@@ -63,7 +62,7 @@ function initGraph(): void {
     .forEach((r) => {
       const opt = document.createElement('option');
       opt.value = r;
-      opt.textContent = r;
+      opt.textContent = relationLabel(r);
       relEl.appendChild(opt);
     });
   parts.forEach((p) => {
@@ -193,12 +192,16 @@ function initGraph(): void {
     previewEl.textContent = '';
 
     const heading = document.createElement('h2');
-    heading.textContent = zh ? '节点预览' : 'Node Preview';
+    heading.textContent = t('节点预览', 'Node Preview', 'ノードプレビュー');
     previewEl.appendChild(heading);
 
     if (!node) {
       const empty = document.createElement('p');
-      empty.textContent = zh ? '点击画布节点或右侧列表项以查看详情。' : 'Select a node to inspect details.';
+      empty.textContent = t(
+        '点击画布节点或右侧列表项以查看详情。',
+        'Select a node to inspect details.',
+        'ノードをクリックして詳細を表示します。',
+      );
       previewEl.appendChild(empty);
       return;
     }
@@ -240,9 +243,11 @@ function initGraph(): void {
     const outgoing = graph!.edges.filter((e) => e.kind !== 'contains' && e.from !== e.to && e.from === id);
     const relInfo = document.createElement('div');
     relInfo.className = 'tx-backlink-loc';
-    relInfo.textContent = zh
-      ? `出边：${outgoing.length} · 反链：${incoming.length}`
-      : `Outgoing: ${outgoing.length} · Backlinks: ${incoming.length}`;
+    relInfo.textContent = t(
+      `出边：${outgoing.length} · 反链：${incoming.length}`,
+      `Outgoing: ${outgoing.length} · Backlinks: ${incoming.length}`,
+      `参照先：${outgoing.length} · バックリンク：${incoming.length}`,
+    );
     previewEl.appendChild(relInfo);
 
     const actions = document.createElement('div');
@@ -252,13 +257,13 @@ function initGraph(): void {
     openLink.id = 'tx-graph-open';
     openLink.className = 'tx-graph-open-link';
     openLink.href = node.href;
-    openLink.textContent = zh ? '打开原段落' : 'Open source paragraph';
+    openLink.textContent = t('打开原段落', 'Open source paragraph', '元の段落を開く');
     actions.appendChild(openLink);
 
     const focusBtn = document.createElement('button');
     focusBtn.type = 'button';
     focusBtn.id = 'tx-graph-set-focus';
-    focusBtn.textContent = zh ? '设为局部中心' : 'Center local graph';
+    focusBtn.textContent = t('设为局部中心', 'Center local graph', '局所図の中心にする');
     focusBtn.addEventListener('click', () => {
       modeEl.value = 'local';
       focusEl.value = node.id;
@@ -278,9 +283,11 @@ function initGraph(): void {
     statusEl.dataset.truncated = sub.truncated ? 'true' : 'false';
     statusEl.dataset.nodeCount = String(sub.nodes.length);
     statusEl.dataset.edgeCount = String(sub.edges.length);
-    statusEl.textContent = zh
-      ? `显示 ${sub.nodes.length} 个节点、${sub.edges.length} 条边${sub.truncated ? `（已按 max_local_nodes=${maxLocal} 截断）` : ''}`
-      : `Showing ${sub.nodes.length} nodes, ${sub.edges.length} edges${sub.truncated ? ` (truncated at max_local_nodes=${maxLocal})` : ''}`;
+    statusEl.textContent = t(
+      `显示 ${sub.nodes.length} 个节点、${sub.edges.length} 条边${sub.truncated ? `（已按 maxLocalNodes=${maxLocal} 截断）` : ''}`,
+      `Showing ${sub.nodes.length} nodes, ${sub.edges.length} edges${sub.truncated ? ` (truncated at maxLocalNodes=${maxLocal})` : ''}`,
+      `${sub.nodes.length} 件のノード・${sub.edges.length} 本の辺を表示${sub.truncated ? `（上限 ${maxLocal} 件で省略）` : ''}`,
+    );
 
     listEl.textContent = '';
     sub.nodes.forEach((n) => {
@@ -289,13 +296,13 @@ function initGraph(): void {
       btn.type = 'button';
       btn.className = 'tx-graph-node-btn';
       btn.dataset.nodeId = n.id;
-      btn.textContent = `${n.number ? `${n.number} ` : ''}${n.title || n.id} [${n.kind}]`;
+      btn.textContent = `${n.number ? `${n.number} ` : ''}${n.title || n.id} [${kindLabel(n.kind)}]`;
       btn.addEventListener('click', () => renderPreview(n.id));
 
       const link = document.createElement('a');
       link.href = n.href;
-      link.textContent = zh ? '跳转' : 'Open';
-      link.setAttribute('aria-label', `${zh ? '打开 ' : 'Open '}${n.id}`);
+      link.textContent = t('跳转', 'Open', '開く');
+      link.setAttribute('aria-label', `${t('打开 ', 'Open ', '開く ')}${n.id}`);
       li.append(btn, link);
       listEl.appendChild(li);
     });

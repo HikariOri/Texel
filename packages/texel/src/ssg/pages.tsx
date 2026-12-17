@@ -132,13 +132,13 @@ function PageShell({
       <body className={shellClass} {...bodyDataset}>
         <header className="tx-topbar">
           <div className="tx-reading-progress" aria-hidden="true" />
-          <nav className="tx-nav tx-topbar-inner" aria-label="Primary">
+          <nav className="tx-nav tx-topbar-inner" aria-label={i18n.tUi('primaryNav')}>
             <div className="tx-topbar-left">
               {hasSidebar ? (
                 <button
                   type="button"
                   className="tx-sidebar-toggle"
-                  aria-label="Toggle chapter sidebar"
+                  aria-label={i18n.tUi('toggleSidebar')}
                   aria-expanded="true"
                 >
                   ☰
@@ -147,7 +147,7 @@ function PageShell({
               <button
                 type="button"
                 className="tx-nav-menu-toggle"
-                aria-label="Toggle navigation menu"
+                aria-label={i18n.tUi('toggleNavMenu')}
                 aria-expanded="false"
               >
                 ☰
@@ -382,7 +382,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
               <div className="tx-meta-line">
                 {post.meta.author ? <span>{post.meta.author}</span> : null}
                 {post.meta.date ? <time>{post.meta.date}</time> : null}
-                <span>{post.word_count} · {post.reading_minutes} min</span>
+                <span>{env.i18n.formatReadingMeta(post.word_count, post.reading_minutes)}</span>
               </div>
               {post.meta.summary ? <p>{post.meta.summary}</p> : null}
             </article>
@@ -426,7 +426,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
               {post.meta.author ? <span>{post.meta.author}</span> : null}
               {post.meta.date ? <time>{post.meta.date}</time> : null}
               {post.meta.updated ? <time>{post.meta.updated}</time> : null}
-              <span>{post.word_count} · {post.reading_minutes} min</span>
+              <span>{env.i18n.formatReadingMeta(post.word_count, post.reading_minutes)}</span>
             </div>
             {post.meta.tags.length > 0 ? (
               <ul className="tx-tag-list">
@@ -473,7 +473,7 @@ export function renderArchivesPage(env: PageRenderEnv): string {
   );
   const byYear = new Map<string, BlogWorkIrV3[]>();
   for (const p of blogs) {
-    const year = p.meta.date ? p.meta.date.slice(0, 4) : 'Undated';
+    const year = p.meta.date ? p.meta.date.slice(0, 4) : env.i18n.tUi('undated');
     if (!byYear.has(year)) byYear.set(year, []);
     byYear.get(year)!.push(p);
   }
@@ -599,7 +599,7 @@ function BookSidebar({
   const bookIndex = `books/${book.slug}/index.html`;
   return (
     <>
-      <aside id="tx-book-sidebar" className="tx-book-sidebar" aria-label="Book navigation">
+      <aside id="tx-book-sidebar" className="tx-book-sidebar" aria-label={env.i18n.tUi('bookNav')}>
         <div className="tx-sidebar-inner">
           <a className="tx-sidebar-title" href={env.router.relativeHref(currentHtmlPath, bookIndex)}>
             {book.meta.title}
@@ -612,8 +612,7 @@ function BookSidebar({
                     className="tx-sidebar-part-link"
                     href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
                   >
-                    {part.number ? `${part.number} ` : ''}
-                    {part.title}
+                    {env.i18n.formatPartHeading(part.number, part.title)}
                   </a>
                   <ul>
                     {part.chapters.map((ch) => (
@@ -625,8 +624,7 @@ function BookSidebar({
                             `books/${book.slug}/chapters/${ch.id}.html`,
                           )}
                         >
-                          {ch.number ? `${ch.number} ` : ''}
-                          {ch.title}
+                          {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
                         </a>
                       </li>
                     ))}
@@ -642,8 +640,7 @@ function BookSidebar({
                       `books/${book.slug}/chapters/${ch.id}.html`,
                     )}
                   >
-                    {ch.number ? `${ch.number} ` : ''}
-                    {ch.title}
+                    {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
                   </a>
                 </li>
               ))}
@@ -656,8 +653,7 @@ function BookSidebar({
                   `books/${book.slug}/chapters/${app.id}.html`,
                 )}
               >
-                {app.number ? `${app.number} ` : ''}
-                {app.title}
+                {env.i18n.formatChapterHeading(app.number, app.title, true)}
               </a>
             </li>
           ))}
@@ -670,7 +666,7 @@ function BookSidebar({
           ) : null}
         </ul>
       </div>
-        <div className="tx-sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabIndex={0} />
+        <div className="tx-sidebar-resizer" role="separator" aria-orientation="vertical" aria-label={env.i18n.tUi('resizeSidebar')} tabIndex={0} />
       </aside>
       <div className="tx-sidebar-backdrop" hidden />
     </>
@@ -740,17 +736,13 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
         <main className="tx-book-main">
           <article className="tx-prose">
-            <h1>
-              {part.number ? `${part.number} ` : ''}
-              {part.title}
-            </h1>
+            <h1>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
             <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
             <ul className="tx-toc">
               {part.chapters.map((ch) => (
                 <li key={ch.id}>
                   <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
-                    {ch.number ? `${ch.number} ` : ''}
-                    {ch.title}
+                    {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
                   </a>
                 </li>
               ))}
@@ -768,6 +760,7 @@ export function renderBookChapterPage(
   chapter: ChapterIrV3,
   prev: ChapterIrV3 | null,
   next: ChapterIrV3 | null,
+  isAppendix = false,
 ): string {
   const current = `books/${book.slug}/chapters/${chapter.id}.html`;
   const bibTarget =
@@ -800,8 +793,7 @@ export function renderBookChapterPage(
         <main className="tx-book-main">
           <article className="tx-prose">
             <h1 id={chapter.id}>
-              {chapter.number ? `${chapter.number} ` : ''}
-              {chapter.title}
+              {env.i18n.formatChapterHeading(chapter.number, chapter.title, isAppendix)}
             </h1>
             {chapter.tags.length > 0 ? (
               <ul className="tx-tag-list">
@@ -830,9 +822,12 @@ export function renderBookChapterPage(
           </article>
 
           {prev || next ? (
-            <nav className="tx-pager" aria-label="Chapter pagination">
+            <nav className="tx-pager" aria-label={env.i18n.tUi('chapterPagination')}>
               {prev ? (
-                <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${prev.id}.html`)}>
+                <a
+                  href={env.router.relativeHref(current, `books/${book.slug}/chapters/${prev.id}.html`)}
+                  title={env.i18n.tUi('prevChapter')}
+                >
                   <span className="tx-pager-arrow">←</span>
                   <span>{prev.title}</span>
                 </a>
@@ -840,7 +835,10 @@ export function renderBookChapterPage(
                 <span />
               )}
               {next ? (
-                <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${next.id}.html`)}>
+                <a
+                  href={env.router.relativeHref(current, `books/${book.slug}/chapters/${next.id}.html`)}
+                  title={env.i18n.tUi('nextChapter')}
+                >
                   <span>{next.title}</span>
                   <span className="tx-pager-arrow">→</span>
                 </a>
@@ -916,18 +914,18 @@ export function renderGraphPage(env: PageRenderEnv): string {
         <h1>{i18n.tUi('graph')}</h1>
         <div className="tx-graph-toolbar">
           <label>
-            Mode
+            {i18n.tUi('graphMode')}
             <select id="tx-graph-mode">
-              <option value="local">Local</option>
-              <option value="global">Global</option>
+              <option value="local">{i18n.tUi('graphLocal')}</option>
+              <option value="global">{i18n.tUi('graphGlobal')}</option>
             </select>
           </label>
           <label>
-            Focus
+            {i18n.tUi('graphFocus')}
             <select id="tx-graph-focus" />
           </label>
           <label>
-            Depth
+            {i18n.tUi('graphDepth')}
             <select id="tx-graph-depth" defaultValue="2">
               <option value="1">1</option>
               <option value="2">2</option>
@@ -935,33 +933,37 @@ export function renderGraphPage(env: PageRenderEnv): string {
             </select>
           </label>
           <label>
-            Kind
+            {i18n.tUi('graphKind')}
             <select id="tx-graph-kind" defaultValue="all">
-              <option value="all">All</option>
+              <option value="all">{i18n.tUi('graphAll')}</option>
             </select>
           </label>
           <label>
-            Relation
+            {i18n.tUi('graphRelation')}
             <select id="tx-graph-relation" defaultValue="all">
-              <option value="all">All</option>
+              <option value="all">{i18n.tUi('graphAll')}</option>
             </select>
           </label>
           <label>
-            Part
+            {i18n.tUi('graphPart')}
             <select id="tx-graph-part" defaultValue="all">
-              <option value="all">All</option>
+              <option value="all">{i18n.tUi('graphAll')}</option>
             </select>
           </label>
           <label>
-            Filter
-            <input id="tx-graph-search" type="search" placeholder="ID / title..." />
+            {i18n.tUi('graphFilter')}
+            <input
+              id="tx-graph-search"
+              type="search"
+              placeholder={i18n.tUi('graphFilterPlaceholder')}
+            />
           </label>
           <label>
-            <input id="tx-graph-contains" type="checkbox" /> contains
+            <input id="tx-graph-contains" type="checkbox" /> {i18n.tUi('graphContains')}
           </label>
-          <button type="button" id="tx-graph-zoom-in">+</button>
-          <button type="button" id="tx-graph-zoom-out">-</button>
-          <button type="button" id="tx-graph-fit">Fit</button>
+          <button type="button" id="tx-graph-zoom-in" aria-label={i18n.tUi('graphZoomIn')}>+</button>
+          <button type="button" id="tx-graph-zoom-out" aria-label={i18n.tUi('graphZoomOut')}>-</button>
+          <button type="button" id="tx-graph-fit">{i18n.tUi('graphFit')}</button>
         </div>
         <p id="tx-graph-status" className="tx-graph-status" aria-live="polite" />
         <div className="tx-graph-layout">

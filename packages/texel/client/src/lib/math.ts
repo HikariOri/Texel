@@ -21,6 +21,12 @@ export function populateRichPreview(
     parsed.body.querySelectorAll<HTMLImageElement>('img[data-tx-asset]').forEach((img) => {
       img.setAttribute('src', resolveHrefFromRoot(img.dataset.txAsset || ''));
     });
+    parsed.body.querySelectorAll<HTMLVideoElement>('video[data-tx-asset]').forEach((vid) => {
+      vid.setAttribute('src', resolveHrefFromRoot(vid.dataset.txAsset || ''));
+      if (vid.dataset.txPoster) {
+        vid.setAttribute('poster', resolveHrefFromRoot(vid.dataset.txPoster));
+      }
+    });
     if (stripLinks) {
       parsed.body.querySelectorAll('a').forEach((a) => {
         const span = parsed.createElement('span');

@@ -48,6 +48,19 @@ export interface SiteIr {
 ```ts
 export type WorkIr = BookWorkIr | BlogWorkIr;
 
+export interface WorkMeta {
+  title: string;
+  subtitle?: string | null;
+  author?: string | null;
+  lang?: string | null;                // 可选作品级语言覆写（仅允许在书根或博客根声明；Part/章禁用）
+  date?: string | null;
+  updated?: string | null;
+  tags: string[];
+  summary?: string | null;
+  cover_asset_id?: string | null;
+  draft: boolean;
+}
+
 export interface BookWorkIr {
   kind: 'book';
   id: string;

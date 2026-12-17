@@ -34,6 +34,7 @@ const BLOG_KEYS: &[&str] = &[
     "date",
     "updated",
     "author",
+    "lang",
     "tags",
     "summary",
     "cover",
@@ -46,6 +47,7 @@ const BOOK_KEYS: &[&str] = &[
     "id",
     "subtitle",
     "author",
+    "lang",
     "date",
     "updated",
     "tags",
@@ -232,7 +234,10 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             &work.book_ir,
             &work.bib_sources,
             req.config.bibliography.style.as_deref(),
-            req.config.bibliography.locale.as_deref(),
+            work.meta
+                .lang
+                .as_deref()
+                .or(req.config.bibliography.locale.as_deref()),
             work.bib_scope,
             &req.project_root,
             &canon_root,
@@ -492,6 +497,7 @@ fn discover_book(
     let author = fm
         .get_string("author", &source, &mut fm_diags)
         .map(|s| s.value);
+    let lang = extract_work_lang(fm, &source, &mut fm_diags, diags);
     let date = fm.get_string("date", &source, &mut fm_diags);
     let updated = fm.get_string("updated", &source, &mut fm_diags);
     validate_dates(date.as_ref(), updated.as_ref(), &source, diags);
@@ -695,7 +701,7 @@ fn discover_book(
                 ));
                 continue;
             };
-            check_unknown_keys(pfm, PART_KEYS, &part_src, diags);
+            check_book_child_keys(pfm, PART_KEYS, &part_src, diags);
             let mut pfm_diags = Vec::new();
             let part_title = match pfm.get_string("title", &part_src, &mut pfm_diags) {
                 Some(t) if !t.value.trim().is_empty() => t,
@@ -867,6 +873,7 @@ fn discover_book(
             title: title.value,
             subtitle,
             author,
+            lang,
             date: date.map(|d| d.value),
             updated: updated.map(|u| u.value),
             tags,
@@ -1011,7 +1018,7 @@ fn load_atomic_chapter(
     let mut summary: Option<String> = None;
 
     if let Some(fm) = doc.frontmatter.as_ref() {
-        check_unknown_keys(fm, CHAPTER_KEYS, &src, diags);
+        check_book_child_keys(fm, CHAPTER_KEYS, &src, diags);
         if fm.get_bool("draft", &src, &mut fm_diags).unwrap_or(false) && !engine_cfg.include_drafts
         {
             push_core_diags(&fm_diags, diags);
@@ -1265,6 +1272,7 @@ fn discover_blog(
     let author = fm
         .get_string("author", &src, &mut fm_diags)
         .map(|s| s.value);
+    let lang = extract_work_lang(fm, &src, &mut fm_diags, diags);
     let date = fm.get_string("date", &src, &mut fm_diags);
     let updated = fm.get_string("updated", &src, &mut fm_diags);
     validate_dates(date.as_ref(), updated.as_ref(), &src, diags);
@@ -1398,6 +1406,7 @@ fn discover_blog(
             title: title.value.clone(),
             subtitle: None,
             author,
+            lang,
             date: date.map(|d| d.value),
             updated: updated.map(|u| u.value),
             tags,
@@ -2943,6 +2952,100 @@ fn list_child_dirs_safe(
     Ok(slugs)
 }
 
+fn extract_work_lang(
+    fm: &ParsedFrontmatter,
+    source: &SourceFile,
+    fm_diags: &mut Vec<Diagnostic>,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) -> Option<String> {
+    let sc = fm.get_string("lang", source, fm_diags)?;
+    let trimmed = sc.value.trim();
+    if trimmed.is_empty() {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "empty_frontmatter_field",
+            BTreeMap::from([("field".into(), "lang".into())]),
+            "Frontmatter `lang` cannot be empty".into(),
+            Some(loc(source, sc.span.start, sc.span.end)),
+            Vec::new(),
+        ));
+        return None;
+    }
+    let valid = trimmed
+        .as_bytes()
+        .first()
+        .is_some_and(|b| b.is_ascii_alphabetic())
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !valid {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "invalid_lang_tag",
+            BTreeMap::from([
+                ("field".into(), "lang".into()),
+                ("value".into(), trimmed.to_owned()),
+            ]),
+            format!(
+                "Invalid frontmatter `lang` tag `{trimmed}`; expected a BCP-47 locale tag like `zh-CN`, `en`, or `ja`"
+            ),
+            Some(loc(source, sc.span.start, sc.span.end)),
+            Vec::new(),
+        ));
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
+fn check_book_child_keys(
+    fm: &ParsedFrontmatter,
+    allowed: &[&str],
+    source: &SourceFile,
+    diags: &mut Vec<EngineDiagnosticV3>,
+) {
+    for (key, entry) in &fm.entries {
+        if key == "lang" || key == "locale" {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "intra_book_lang_forbidden",
+                BTreeMap::from([
+                    ("file".into(), source.id.clone()),
+                    ("field".into(), key.clone()),
+                ]),
+                format!(
+                    "A book must use a single language; `{key}` cannot be declared on `{}` — set `lang` on the book's `index.md` instead",
+                    source.id
+                ),
+                Some(loc(source, entry.key_span.start, entry.key_span.end)),
+                Vec::new(),
+            ));
+            continue;
+        }
+        if !allowed.contains(&key.as_str()) {
+            let mut params = BTreeMap::from([("field".into(), key.clone())]);
+            let suggestion = closest_key(key, allowed);
+            let msg = if let Some(cand) = suggestion {
+                params.insert("suggestion".into(), cand.to_owned());
+                format!("Unknown frontmatter field `{key}`; did you mean `{cand}`?")
+            } else {
+                format!("Unknown frontmatter field `{key}`")
+            };
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "unknown_frontmatter_key",
+                params,
+                msg,
+                Some(loc(source, entry.key_span.start, entry.key_span.end)),
+                Vec::new(),
+            ));
+        }
+    }
+}
+
 fn check_unknown_keys(
     fm: &ParsedFrontmatter,
     allowed: &[&str],
@@ -3926,4 +4029,168 @@ fn ser_err(e: &serde_json::Error) -> EngineDiagnosticV3 {
         None,
         Vec::new(),
     )
+}
+
+#[cfg(test)]
+mod m41_work_lang_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_project(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("texel-m41-{label}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(root: &Path, rel: &str, content: &str) {
+        let full = root.join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(full, content).unwrap();
+    }
+
+    #[test]
+    fn work_level_lang_is_preserved_for_books_and_blogs() {
+        let root = make_temp_project("work-lang");
+        write(
+            &root,
+            "books/en-book/index.md",
+            "---\ntitle: English Book\nlang: en\nchapters:\n  - ch1.md\n---\n",
+        );
+        write(&root, "books/en-book/ch1.md", "# Limits\n\nBody.\n");
+        write(
+            &root,
+            "books/default-book/index.md",
+            "---\ntitle: Default Book\nchapters:\n  - ch1.md\n---\n",
+        );
+        write(&root, "books/default-book/ch1.md", "# Intro\n\nBody.\n");
+        write(
+            &root,
+            "blogs/ja-post/index.md",
+            "---\ntitle: 日本語記事\nlang: ja\n---\n\n# 日本語記事\n\n本文。\n",
+        );
+
+        let report = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+        });
+        assert!(
+            report.ok,
+            "unexpected diagnostics: {:?}",
+            report.diagnostics
+        );
+        let ir = report.site_ir.expect("site_ir");
+
+        let mut langs: BTreeMap<String, Option<String>> = BTreeMap::new();
+        for w in &ir.works {
+            match w {
+                WorkIrV3::Book(b) => {
+                    langs.insert(b.id.clone(), b.meta.lang.clone());
+                }
+                WorkIrV3::Blog(p) => {
+                    langs.insert(p.id.clone(), p.meta.lang.clone());
+                }
+            }
+        }
+        assert_eq!(langs.get("en-book"), Some(&Some("en".to_owned())));
+        assert_eq!(langs.get("default-book"), Some(&None));
+        assert_eq!(langs.get("ja-post"), Some(&Some("ja".to_owned())));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn part_and_chapter_lang_or_locale_are_strictly_forbidden() {
+        let root = make_temp_project("intra-book-lang");
+        write(
+            &root,
+            "books/guide/index.md",
+            "---\ntitle: Guide\nlang: zh-CN\nparts:\n  - p1\n---\n",
+        );
+        write(
+            &root,
+            "books/guide/p1/index.md",
+            "---\ntitle: Part One\nlang: en\nchapters:\n  - ch1.md\n  - ch2.md\n---\n",
+        );
+        write(
+            &root,
+            "books/guide/p1/ch1.md",
+            "---\nlang: ja\n---\n\n# Chapter One\n\nBody.\n",
+        );
+        write(
+            &root,
+            "books/guide/p1/ch2.md",
+            "---\nlocale: en\n---\n\n# Chapter Two\n\nBody.\n",
+        );
+
+        let report = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+        });
+        assert!(!report.ok, "expected intra-book lang to fail");
+        let forbidden: Vec<_> = report
+            .diagnostics
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "E0002" && d.key == "intra_book_lang_forbidden")
+            .collect();
+        assert_eq!(
+            forbidden.len(),
+            3,
+            "expected 3 intra_book_lang_forbidden errors (part + 2 chapters), got: {:?}",
+            report.diagnostics.diagnostics
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn empty_or_invalid_lang_tag_is_rejected() {
+        let root = make_temp_project("invalid-lang");
+        write(
+            &root,
+            "books/bad/index.md",
+            "---\ntitle: Bad\nlang: \"zh/CN\"\nchapters:\n  - ch1.md\n---\n",
+        );
+        write(&root, "books/bad/ch1.md", "# Chapter\n\nBody.\n");
+        write(
+            &root,
+            "blogs/empty/index.md",
+            "---\ntitle: Empty\nlang: \"\"\n---\n\n# Empty\n\nBody.\n",
+        );
+
+        let report = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+        });
+        assert!(!report.ok);
+        let keys: BTreeSet<&str> = report
+            .diagnostics
+            .diagnostics
+            .iter()
+            .map(|d| d.key.as_str())
+            .collect();
+        assert!(keys.contains("invalid_lang_tag"), "got keys: {keys:?}");
+        assert!(
+            keys.contains("empty_frontmatter_field"),
+            "got keys: {keys:?}"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

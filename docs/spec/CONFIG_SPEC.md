@@ -180,6 +180,7 @@ my-site/
 | `date` | `YYYY-MM-DD` | 否 | 发布日期 |
 | `updated` | `YYYY-MM-DD` | 否 | 更新日期（不得早于 `date`） |
 | `author` | `string` | 否 | 作者名 |
+| `lang` | `string` | 否 | 可选作品语言覆写（如 `zh-CN`、`en`、`ja`；省略时继承 `texel.config.ts` 的 `i18n.defaultLocale`） |
 | `tags` | `string[]` | 否 | 标签列表（禁空白项，按声明顺序去重） |
 | `summary` | `string` | 否 | 摘要（用于列表页与 SEO） |
 | `draft` | `boolean` | 否 | 默认 `false`；为 `true` 时不参与正式发布 |
@@ -203,6 +204,7 @@ my-site/
 | `id` | `string` | 否 | 显式书籍 ID，默认取目录名 `<slug>` |
 | `subtitle` | `string` | 否 | 副标题 |
 | `author` | `string` | 否 | 作者 |
+| `lang` | `string` | 否 | 可选整书语言覆写（如 `zh-CN`、`en`、`ja`；作用于书首页、Part、全部章节/附录与参考文献页；省略时继承全站 `i18n.defaultLocale`） |
 | `date` / `updated` | `YYYY-MM-DD` | 否 | 首版与更新日期 |
 | `tags` | `string[]` | 否 | 书籍级标签 |
 | `summary` | `string` | 否 | 书架页简介 |
@@ -223,6 +225,8 @@ my-site/
 | `id` | `string` | 否 | 显式 Part ID，默认 `part-<part目录名>` |
 | `chapters` | `string[]` | **是** | 非空有序单章文件名列表（如 `['limits.md', 'derivative.md', 'numeric.ipynb']`） |
 
+> **单书单语约束（ADR 0051）**：Part Frontmatter 禁止声明 `lang` 或 `locale`（触发 `E0002` / `intra_book_lang_forbidden`），整书语言须在 `books/<slug>/index.md` 统一设置。
+
 ### 4.3 原子单章文件（`*.md` 或 `*.ipynb`）
 
 - **单文件最小单位**：每章直接为一个 `.md` 或 `.ipynb` 文件（**不支持**建章子目录，**不支持**再把一章拆成多个 section 子文件，图片等资源放在同级或书级 `assets/` 目录并通过相对路径引用）。
@@ -239,6 +243,8 @@ my-site/
 | `tags` | `string[]` | 否 | 单章级标签（自动汇总进全站 `tags` 索引） |
 | `summary` | `string` | 否 | 章摘要 |
 | `draft` | `boolean` | 否 | 默认 `false` |
+
+> **单书单语约束（ADR 0051）**：单章 Frontmatter 禁止声明 `lang` 或 `locale`（触发 `E0002` / `intra_book_lang_forbidden`），一本书内不允许混配多种语言。
 
 ---
 

@@ -50,6 +50,12 @@ export interface LocaleDictionaryOverride {
   env?: Record<string, string>;
   kind?: Record<string, string>;
   callout?: Record<string, string>;
+  templates?: {
+    part?: string;
+    chapter?: string;
+    appendix?: string;
+    section?: string;
+  };
   diagnostics?: Record<string, string>;
 }
 
@@ -399,6 +405,7 @@ export interface WorkMetaV3 {
   title: string;
   subtitle?: string | null;
   author?: string | null;
+  lang?: string | null;
   date?: string | null;
   updated?: string | null;
   tags: string[];

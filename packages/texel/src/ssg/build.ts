@@ -200,8 +200,21 @@ export async function renderSiteFromIr(
       avatarAssetRel,
     };
 
+    // Per-work i18n environments: work `lang` frontmatter overrides global `i18n.defaultLocale`.
+    // Books are strictly single-language (enforced by Rust engine); all pages of a book share `bookEnv`.
+    const workEnvById = new Map<string, PageRenderEnv>();
+    for (const work of siteIr.works) {
+      if (work.meta.lang && work.meta.lang.trim()) {
+        const workLocale = resolveLocale(work.meta.lang.trim(), config.i18n.defaultLocale);
+        const workI18n = createI18n(workLocale, config.i18n.locales);
+        workEnvById.set(work.id, { ...env, i18n: workI18n });
+      } else {
+        workEnvById.set(work.id, env);
+      }
+    }
+
     // Emit `search-data.js` (including pre-rendered rich previews for SearchPalette & HoverPreview!)
-    emitSearchAndPreviewData(stagingDir, env, searchIr);
+    emitSearchAndPreviewData(stagingDir, env, workEnvById, searchIr);
 
     // Emit `graph-data.js` & `graph.json` with resolved root-relative `href`s for Knowledge Graph UI
     emitGraphData(stagingDir, router, graphIr);
@@ -217,28 +230,35 @@ export async function renderSiteFromIr(
     if (books.length > 0) {
       pages.push(['books/index.html', renderBookshelfPage(env)]);
       for (const book of books) {
-        pages.push([`books/${book.slug}/index.html`, renderBookHomePage(env, book)]);
+        const bookEnv = workEnvById.get(book.id) ?? env;
+        pages.push([`books/${book.slug}/index.html`, renderBookHomePage(bookEnv, book)]);
         if (book.bibliography.length > 0) {
-          pages.push([`books/${book.slug}/references.html`, renderBookReferencesPage(env, book)]);
+          pages.push([`books/${book.slug}/references.html`, renderBookReferencesPage(bookEnv, book)]);
         }
-        const orderedChapters: ChapterIrV3[] = [];
+        const orderedChapters: { chapter: ChapterIrV3; isAppendix: boolean }[] = [];
         if (book.has_parts) {
           for (const part of book.parts) {
-            pages.push([`books/${book.slug}/parts/${part.id}.html`, renderBookPartPage(env, book, part)]);
-            orderedChapters.push(...part.chapters);
+            pages.push([`books/${book.slug}/parts/${part.id}.html`, renderBookPartPage(bookEnv, book, part)]);
+            for (const ch of part.chapters) {
+              orderedChapters.push({ chapter: ch, isAppendix: false });
+            }
           }
         } else {
-          orderedChapters.push(...book.chapters);
+          for (const ch of book.chapters) {
+            orderedChapters.push({ chapter: ch, isAppendix: false });
+          }
         }
-        orderedChapters.push(...book.appendices);
+        for (const app of book.appendices) {
+          orderedChapters.push({ chapter: app, isAppendix: true });
+        }
 
         for (let i = 0; i < orderedChapters.length; i++) {
-          const ch = orderedChapters[i];
-          const prev = i > 0 ? orderedChapters[i - 1] : null;
-          const next = i + 1 < orderedChapters.length ? orderedChapters[i + 1] : null;
+          const { chapter: ch, isAppendix } = orderedChapters[i];
+          const prev = i > 0 ? orderedChapters[i - 1].chapter : null;
+          const next = i + 1 < orderedChapters.length ? orderedChapters[i + 1].chapter : null;
           pages.push([
             `books/${book.slug}/chapters/${ch.id}.html`,
-            renderBookChapterPage(env, book, ch, prev, next),
+            renderBookChapterPage(bookEnv, book, ch, prev, next, isAppendix),
           ]);
         }
       }
@@ -248,7 +268,8 @@ export async function renderSiteFromIr(
       pages.push(['blog/index.html', renderBlogFeedPage(env)]);
       pages.push(['blog/archives/index.html', renderArchivesPage(env)]);
       for (const post of blogs) {
-        pages.push([`blog/${post.slug}/index.html`, renderBlogArticlePage(env, post)]);
+        const postEnv = workEnvById.get(post.id) ?? env;
+        pages.push([`blog/${post.slug}/index.html`, renderBlogArticlePage(postEnv, post)]);
       }
     }
 
@@ -335,16 +356,18 @@ function copySiteMediaAsset(
 function emitSearchAndPreviewData(
   stagingDir: string,
   env: PageRenderEnv,
+  workEnvById: Map<string, PageRenderEnv>,
   searchIr: SearchIndexV3,
 ): void {
   const { router, i18n, siteIr } = env;
   const items = searchIr.items.map((it) => {
+    const itemI18n = workEnvById.get(it.work_id)?.i18n ?? i18n;
     const pageHtml = router.pagePath(it.work_id, it.page_id);
     const href = it.anchor && it.anchor !== 'top' ? `${pageHtml}#${it.anchor}` : pageHtml;
     return {
       id: it.id,
       kind: it.kind,
-      kind_label: i18n.tKind(it.kind),
+      kind_label: itemI18n.tKind(it.kind),
       number: it.number ?? '',
       title: it.title,
       context: it.context ?? '',
@@ -356,14 +379,15 @@ function emitSearchAndPreviewData(
 
   const previews: Record<string, string> = {};
   for (const [id, prev] of Object.entries(siteIr.previews)) {
+    const prevEnv = workEnvById.get(prev.work_id) ?? env;
     const ctx: RenderCtx = {
       currentHtmlPath: 'index.html',
       currentWorkId: prev.work_id,
       router,
-      config: env.config,
-      i18n,
-      math: env.math,
-      highlights: env.highlights,
+      config: prevEnv.config,
+      i18n: prevEnv.i18n,
+      math: prevEnv.math,
+      highlights: prevEnv.highlights,
     };
     previews[id] = renderToStaticMarkup(React.createElement(RenderBlocks, { blocks: prev.blocks, ctx }));
   }
@@ -374,6 +398,7 @@ function emitSearchAndPreviewData(
     entries: { key: string; anchor: string; spans: { text: string }[] }[],
     pageHtml: string,
     context: string,
+    bibI18n = i18n,
   ) => {
     for (const entry of entries) {
       const bibId = `bib:${entry.key}`;
@@ -383,7 +408,7 @@ function emitSearchAndPreviewData(
         items.push({
           id: bibId,
           kind: 'bibliography',
-          kind_label: i18n.tUi('references'),
+          kind_label: bibI18n.tUi('references'),
           number: entry.key,
           title: entry.key,
           context,
@@ -400,10 +425,11 @@ function emitSearchAndPreviewData(
     }
   };
   for (const work of siteIr.works) {
+    const workI18n = workEnvById.get(work.id)?.i18n ?? i18n;
     if (work.kind === 'book') {
-      addBibEntries(work.bibliography, `books/${work.slug}/references.html`, work.meta.title);
+      addBibEntries(work.bibliography, `books/${work.slug}/references.html`, work.meta.title, workI18n);
     } else {
-      addBibEntries(work.bibliography, `blog/${work.slug}/index.html`, work.meta.title);
+      addBibEntries(work.bibliography, `blog/${work.slug}/index.html`, work.meta.title, workI18n);
     }
   }
   if (siteIr.about) {

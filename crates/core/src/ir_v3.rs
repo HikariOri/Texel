@@ -140,6 +140,10 @@ pub struct WorkMetaV3 {
     /// Optional author display name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
+    /// Optional work-level locale override (e.g. `"zh-CN"`, `"en"`, `"ja"`).
+    /// Allowed only on book/blog root frontmatter; forbidden on Part/Chapter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
     /// Publication date (`YYYY-MM-DD`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
