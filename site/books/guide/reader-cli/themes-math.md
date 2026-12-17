@@ -51,7 +51,7 @@ Texel 内置统一默认主题 `default`（基于 React 19 SSG + Tailwind CSS 4 
 
 ## 数学渲染器（KaTeX 与 MathJax 4） {#sec-math-modes}
 
-通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
+通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。禁用 JavaScript 时显示 TeX 源码。
 
 ::: table {#tbl-math-modes caption="KaTeX 与 MathJax 4 动态排版对比"}
 | 渲染器 | 产出形式与体验 | 运行时网络需求 |

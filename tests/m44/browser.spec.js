@@ -23,7 +23,7 @@ test('seven independent embeds, local formulas and printable source links', asyn
   await expect(csp).not.toHaveAttribute('content', /frame-src/);
   await page.goto(article);
   await expect(csp).toHaveAttribute('content', /frame-src https:\/\/sketchfab.com https:\/\/www.desmos.com https:\/\/www.youtube.com$/);
-  await expect(page.locator('.tx-math .katex').first()).toBeVisible();
+  await expect(page.locator('.tx-math mjx-container').first()).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(outside).toEqual([]);
   await expect(page.locator('.tx-media + figcaption .tx-caption-label')).toHaveText([
@@ -106,3 +106,32 @@ for (const [locale, model, video] of [['en', 'Model', 'Video'], ['ja', 'モデ�
     await expect(page.locator('article .tx-ref')).toHaveText([model + ' 1', video + ' 1', video + ' 2']);
   });
 }
+
+test('author, pinned posts, category tree and series links', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base+'/index.html');
+  await expect(page.locator('.tx-stats b')).toHaveText(['3','1','4','4']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  const qr = page.locator('button[data-qr]');
+  await qr.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(()=>page.locator('.tx-social dialog img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(qr).toBeFocused();
+  await page.locator('.tx-stats a').first().click();
+  await expect(page.locator('.tx-feed-item h2').first()).toHaveText('矩阵的几何意义');
+  await page.locator('.tx-read').first().click();
+  await expect(page.locator('.tx-article-toc')).toHaveCount(0);
+  await expect(page.locator('.tx-cover')).toBeVisible();
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',/旋转和反射/);
+  await expect(page.locator('.tx-eq mjx-container')).toBeVisible();
+  await page.locator('a[rel=next]').click();
+  await expect(page.locator('.tx-article-toc')).toBeVisible();
+  await expect(page.locator('a[rel=prev]')).toContainText('矩阵的几何意义');
+  await page.locator('.tx-series-chip').click();
+  await expect(page.locator('.tx-directory a')).toHaveText(['矩阵的几何意义','理解奇异值分解']);
+  await page.goto(base+'/categories/index.html');
+  await page.locator('.tx-directory a').filter({hasText:'数学'}).click();
+  await expect(page.locator('.tx-directory li')).toHaveCount(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});

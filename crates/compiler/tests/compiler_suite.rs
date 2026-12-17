@@ -47,7 +47,7 @@ fn v2_compiler_emits_pure_ir_v3_with_warnings_and_table_style_metadata() {
     .unwrap();
     fs::write(
         proj.path().join("blogs/welcome/index.md"),
-        "---\ntitle: Welcome\ndate: 2026-12-17\n---\n\n# Welcome\n\nSee @{book:demo:def-wrong-prefix}.\n",
+        "---\ntitle: Welcome\ndate: 2026-12-17\n---\n\n# Welcome\n\nSee @ref(demo::def-wrong-prefix).\n",
     )
     .unwrap();
 

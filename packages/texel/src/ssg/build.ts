@@ -1,3 +1,4 @@
+import { blogIndex } from './blog.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,7 @@ import {
   renderArchivesPage,
   renderBlogArticlePage,
   renderBlogFeedPage,
+  renderBlogGroups,
   renderBookChapterPage,
   renderBookHomePage,
   renderBookPartPage,
@@ -185,7 +187,14 @@ export async function renderSiteFromIr(
     // Emit local KaTeX / MathJax assets (ZERO external CDN!)
     emitLocalMathAssets(stagingDir, config, math.hasMath);
 
+    const qrAssets = new Map<string,string>();
+    for (const item of config.site.profile?.social ?? []) {
+      if (!item.qrcode) continue;
+      qrAssets.set(item.qrcode, copySiteMediaAsset(absRoot, item.qrcode, stagingDir, true)!);
+    }
     const env: PageRenderEnv = {
+      blog: blogIndex(siteIr),
+      qrAssets,
       siteIr,
       router,
       config,
@@ -262,6 +271,11 @@ export async function renderSiteFromIr(
     }
 
     if (blogs.length > 0) {
+      for (const kind of ['categories','series'] as const) {
+        if (!env.blog[kind].size) continue;
+        pages.push([kind+'/index.html', renderBlogGroups(env,kind)]);
+        for (const group of env.blog[kind].values()) pages.push([group.route, renderBlogGroups(env,kind,group)]);
+      }
       pages.push(['blog/index.html', renderBlogFeedPage(env)]);
       pages.push(['blog/archives/index.html', renderArchivesPage(env)]);
       for (const post of blogs) {
@@ -337,11 +351,29 @@ function copySiteMediaAsset(
   absRoot: string,
   relPath: string | undefined,
   stagingDir: string,
+  qr = false,
 ): string | undefined {
   if (!relPath) return undefined;
-  const full = path.resolve(absRoot, relPath);
-  if (!fs.existsSync(full)) return undefined;
+  if (path.isAbsolute(relPath) || /[:\\\0]/.test(relPath)) throw new Error('Invalid site image path');
+  let full = absRoot;
+  for (const segment of relPath.split('/')) {
+    if (segment === '..') throw new Error('Invalid site image path');
+    full = path.join(full, segment);
+    if (!fs.existsSync(full)) {
+      if (qr) throw new Error('Missing profile QR image');
+      return undefined;
+    }
+    if (fs.lstatSync(full).isSymbolicLink()) throw new Error('Unsafe site image path');
+  }
+  if (!fs.statSync(full).isFile()) throw new Error('Invalid site image');
   const bytes = fs.readFileSync(full);
+  if (qr) {
+    const extension = path.extname(full).toLowerCase();
+    const valid = extension === '.png' ? bytes.subarray(0,8).toString('hex') === '89504e470d0a1a0a'
+      : extension === '.webp' ? bytes.toString('ascii',0,4)==='RIFF' && bytes.toString('ascii',8,12)==='WEBP'
+      : bytes.subarray(0,3).toString('hex') === 'ffd8ff';
+    if (!valid) throw new Error('Invalid QR image format');
+  }
   const hash = crypto.createHash('sha256').update(bytes).digest('hex');
   const ext = path.extname(full).replace(/^\./, '').toLowerCase() || 'bin';
   const outRel = `assets/${hash}.${ext}`;
@@ -373,9 +405,24 @@ function emitSearchAndPreviewData(
     };
   });
 
+  // Blog search indexes the article, while references target individual blocks.
+  // Keep preview-only targets separate so they do not duplicate search results.
+  const indexed = new Set(items.map(item => item.id));
+  const previewItems: Record<string, Pick<(typeof items)[number],
+    'id' | 'kind' | 'kind_label' | 'title' | 'number' | 'href'>> = {};
   const previews: Record<string, string> = {};
   for (const [id, prev] of Object.entries(siteIr.previews)) {
     const prevEnv = workEnvById.get(prev.work_id) ?? env;
+    if (!indexed.has(id)) {
+      previewItems[id] = {
+        id,
+        kind: prev.kind,
+        kind_label: prevEnv.i18n.tKind(prev.kind),
+        number: prev.number ?? '',
+        title: prev.title ?? '',
+        href: router.pagePath(prev.work_id, prev.page_id) + '#' + prev.anchor,
+      };
+    }
     const ctx: RenderCtx = {
       currentHtmlPath: 'index.html',
       currentWorkId: prev.work_id,
@@ -433,6 +480,7 @@ function emitSearchAndPreviewData(
 
   const js =
     `window.TEXEL_SEARCH = ${JSON.stringify({ schema_version: 3, items })};\n` +
+    `window.TEXEL_EXTERNAL = ${JSON.stringify(previewItems)};\n` +
     `window.TEXEL_PREVIEWS = ${JSON.stringify(previews)};\n`;
   fs.writeFileSync(path.join(stagingDir, 'search-data.js'), js, 'utf8');
 }

@@ -31,7 +31,7 @@ dist/
 
 ## 全离线数学渲染（零强制 CDN）
 
-通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
+通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。禁用 JavaScript 时显示 TeX 源码。
 
 ## Shiki 双主题代码高亮
 

@@ -1,0 +1,111 @@
+import React from 'react';
+import { createHash } from 'node:crypto';
+import { CodeXml, Mail, QrCode, MapPin, ArrowUpRight, Pin } from 'lucide-react';
+import type { BlogWorkIrV3 as Post, SiteIrV3 } from '../types.js';
+import type { PageRenderEnv } from './pages.js';
+
+type Group = { kind: 'categories' | 'series'; path: string[]; route: string; posts: Post[] };
+const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+const key = (path: string[]) => JSON.stringify(path);
+const url = (post: Post) => 'blog/' + post.slug + '/index.html';
+
+export function blogIndex(site: SiteIrV3) {
+  const categories = new Map<string, Group>();
+  const series = new Map<string, Group>();
+  const posts = site.works.filter((w): w is Post => w.kind === 'blog');
+  posts.sort((a,b) => Number(b.options.pinned) - Number(a.options.pinned)
+    || compare(b.meta.date ?? '', a.meta.date ?? '') || compare(a.id,b.id));
+  function add(kind: Group['kind'], path: string[], post: Post) {
+    const map = kind === 'series' ? series : categories;
+    const id = key(path);
+    let group = map.get(id);
+    if (!group) {
+      const hash = createHash('sha256').update(id).digest('hex').slice(0,24);
+      group = { kind, path, route: kind + '/' + hash + '/index.html', posts: [] };
+      map.set(id, group);
+    }
+    group.posts.push(post);
+  }
+  for (const post of posts) {
+    const opt = post.options;
+    opt.categories.forEach((_,i) => add('categories', opt.categories.slice(0,i+1), post));
+    if (opt.series) add('series', [opt.series], post);
+  }
+  for (const group of series.values()) {
+    group.posts.sort((a,b) => (a.options.series_order ?? Infinity) - (b.options.series_order ?? Infinity)
+      || compare(a.meta.date ?? '~', b.meta.date ?? '~') || compare(a.id,b.id));
+  }
+  return { categories, series, posts };
+}
+
+type Props = {env: PageRenderEnv; current: string};
+export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']; group?: Group}) {
+  const href = (path: string) => env.router.relativeHref(current,path);
+  if (group) return <ol className="tx-directory">{group.posts.map(post =>
+    <li key={post.id}><a href={href(url(post))}>{post.meta.title}</a><time>{post.meta.date}</time></li>)}</ol>;
+  const groups = [...env.blog[kind].values()].sort((a,b) => {
+    for (let i=0;i<Math.min(a.path.length,b.path.length);i++) {
+      const diff = compare(a.path[i],b.path[i]);
+      if (diff) return diff;
+    }
+    return a.path.length - b.path.length;
+  });
+  return <ul className="tx-directory">{groups.map(g =>
+    <li key={g.route} style={{paddingInlineStart: Math.min(6,g.path.length-1)*1.4+'rem'}}>
+      <a href={href(g.route)}>{g.path.length > 1 && '↳ '}{g.path.at(-1)}</a><span>{g.posts.length}</span>
+    </li>)}</ul>;
+}
+
+export function PostInfo({env,current,post}: Props & {post: Post}) {
+  const {categories,series,pinned} = post.options;
+  const href = (group: Group) => env.router.relativeHref(current,group.route);
+  return <div className="tx-post-info">
+    {pinned && <strong><Pin size={13}/> {env.i18n.tUi('pinned')}</strong>}
+    {categories.map((name,i) => <React.Fragment key={i}>{i>0 && ' / '}
+      <a href={href(env.blog.categories.get(key(categories.slice(0,i+1)))!)}>{name}</a>
+    </React.Fragment>)}
+    {series && <a className="tx-series-chip" href={href(env.blog.series.get(key([series]))!)}>{series}</a>}
+  </div>;
+}
+
+export function SeriesNav({env,current,post}: Props & {post: Post}) {
+  if (!post.options.series) return null;
+  const group = env.blog.series.get(key([post.options.series]))!;
+  const i = group.posts.indexOf(post);
+  const href = (route: string) => env.router.relativeHref(current,route);
+  return <nav className="tx-series-nav" aria-label={env.i18n.tUi('series')}>
+    <a href={href(group.route)}>{post.options.series} · {i+1} / {group.posts.length}</a>
+    <div>{[-1,1].map(d => {
+      const other = group.posts[i+d];
+      return other && <a key={d} rel={d<0?'prev':'next'} href={href(url(other))}>
+        <small>{env.i18n.tUi(d<0?'prevPost':'nextPost')}</small>{other.meta.title}
+      </a>;
+    })}</div>
+  </nav>;
+}
+
+export function ProfileDetails({env}: {env: PageRenderEnv}) {
+  const p = env.config.site.profile!;
+  const {categories,posts} = env.blog;
+  const stats = [
+    ['postsCount',posts.length,'blog'], ['books',env.siteIr.works.length-posts.length,'books'],
+    ['categories',categories.size,'categories'], ['tags',new Set(posts.flatMap(b=>b.meta.tags)).size,'tags'],
+  ] as const;
+  return <>
+    {p.location && <p className="tx-location"><MapPin size={14}/> {p.location}</p>}
+    <div className="tx-social">{p.social?.map((item,i) => {
+      const Icon = item.icon === 'mail' ? Mail : item.icon === 'github' ? CodeXml :
+        item.icon === 'qrcode' || item.icon === 'wechat' ? QrCode : ArrowUpRight;
+      return item.qrcode ? <React.Fragment key={i}>
+        <button type="button" data-qr={'qr-'+i} aria-haspopup="dialog"><Icon size={15}/>{item.name}</button>
+        <dialog id={'qr-'+i} aria-label={item.name}>
+          <strong>{item.name}</strong>
+          <img src={env.qrAssets.get(item.qrcode)} alt={item.name} width="240" height="240"/>
+          <form method="dialog"><button>{env.i18n.tUi('closeQr')}</button></form>
+        </dialog>
+      </React.Fragment> : <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
+    })}</div>
+    {p.stats && <div className="tx-stats">{stats.map(([label,count,path]) =>
+      <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{env.i18n.tUi(label)}</a>)}</div>}
+  </>;
+}

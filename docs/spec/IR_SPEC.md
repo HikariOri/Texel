@@ -109,6 +109,14 @@ export interface SectionIr {
 }
 
 export interface BlogWorkIr {
+  options: {
+    categories: string[];
+    series: string | null;
+    series_order: number | null;
+    pinned: boolean;
+    show_toc: boolean;
+    comments: boolean | null;
+  };
   kind: 'blog';
   id: string;
   slug: string;

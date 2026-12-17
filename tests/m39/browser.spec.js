@@ -71,13 +71,31 @@ test.describe('M39: Migrated Texel v2 examples and official site offline browser
     await page.waitForFunction(() => document.body.dataset.mathReady === 'true');
     expect(await page.evaluate(() => document.body.dataset.mathErrors)).toBe('0');
     await expect(page.locator('#tx-book-sidebar')).toHaveCount(0);
-    await expect(page.locator('#eq-svd .katex').first()).toBeVisible();
+    await expect(page.locator('#eq-svd mjx-container').first()).toBeVisible();
+
+    const rotation = page.locator('a.tx-ref[data-target="geometry::def-rotation"]');
+    await expect(rotation).toHaveText(/定义\s*1/);
+    await rotation.hover();
+    const preview = page.locator('.tx-hover-card[data-preview-id="geometry::def-rotation"]');
+    await expect(preview).toContainText('平面上的旋转', { timeout: 2500 });
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await rotation.click();
+    await expect(page.locator('#def-rotation')).toBeVisible();
+    await expect(page).toHaveURL(/geometry\/index.html#def-rotation$/);
+
+    await page.waitForFunction(() => document.body.dataset.mathReady === 'true');
+    await page.mouse.move(0, 0);
+    const formula = page.locator('a.tx-ref[data-target="svd::eq-svd"]');
+    await formula.scrollIntoViewIfNeeded();
+    await formula.focus();
+    await expect(page.locator('.tx-hover-card[data-preview-id="svd::eq-svd"] mjx-container')).toBeVisible();
 
     const chDir = path.join(workDir, 'ex-site', 'books', 'algebra', 'chapters');
     const chFile = fsSync.readdirSync(chDir).find((f) => f.includes('matrices'));
     await page.goto(`${base}/books/algebra/chapters/${chFile}`, { waitUntil: 'load' });
     await expect(page.locator('#tx-book-sidebar')).toBeVisible();
-    await expect(page.locator('#thm-spectral .katex').first()).toBeVisible();
+    await expect(page.locator('#thm-spectral mjx-container').first()).toBeVisible();
 
     await page.goto(`${base}/graph.html`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.body.dataset.graphReady === 'true');

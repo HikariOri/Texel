@@ -273,9 +273,28 @@ pub struct SectionIrV3 {
     pub blocks: Vec<BlockIrV3>,
 }
 
+/// Per-article navigation and display options.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BlogOptionsV3 {
+    /// Ordered root-to-leaf category path.
+    pub categories: Vec<String>,
+    /// Reading group.
+    pub series: Option<String>,
+    /// Explicit reading position.
+    pub series_order: Option<u32>,
+    /// Prioritize on the feed.
+    pub pinned: bool,
+    /// Show the generated article outline.
+    pub show_toc: bool,
+    /// Author preference only, never authorizes third-party scripts.
+    pub comments: Option<bool>,
+}
+
 /// Compiled blog post under `blogs/<slug>/index.md`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct BlogWorkIrV3 {
+    /// Blog-specific metadata.
+    pub options: BlogOptionsV3,
     /// Unique work ID (defaults to directory slug).
     pub id: String,
     /// Directory slug under `blogs/<slug>/`.

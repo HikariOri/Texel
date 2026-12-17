@@ -17,6 +17,47 @@ pnpm texel new blog hello-texel
 
 - Books live under `books/<slug>/index.md` (`parts: [...]` or `chapters: [...]`, mutually exclusive; optional `appendices: [...]`).
 - Blogs live under `blogs/<slug>/index.md` (frontmatter `title` must match `#` H1).
-- Cross-work references work via `@{book:<slug>:<id>}`, `@{blog:<slug>:<id>}`, or `@ref(<work-id>::<id>)` and automatically populate backlinks, hover previews, and the site-wide Knowledge Graph.
+- Cross-work references work via `@ref(<work-id>::<id>)` and automatically populate backlinks, hover previews, and the site-wide Knowledge Graph.
 
 See [examples/README.en.md](../../examples/README.en.md) for all four migrated v2 examples (`minimal-book`, `minimal-blog`, `textbook`, `site`).
+
+## Categories, series and profile
+
+Use one root-to-leaf category path. Numbered articles come first in a series. Pinning changes only the blog feed. Use description as an alias for summary. The toc flag controls the outline. Comments only records a preference and loads no scripts. Keep existing profile links and add social URLs or local QR images. Only provide public information.
+
+~~~markdown
+---
+title: Rotation
+date: 2026-04-10
+categories: [Math, Geometry]
+tags: [Matrices]
+series: Linear Algebra
+seriesOrder: 1
+description: Rotating a unit vector
+cover: assets/orbit.svg
+pinned: true
+toc: false
+comments: false
+---
+# Rotation
+~~~
+
+~~~ts
+export default {
+  site: {
+    url: 'https://example.org',
+    description: 'Notes on geometry',
+    profile: {
+      name: 'Lin',
+      location: 'Shanghai',
+      avatar: 'assets/avatar.svg',
+      avatarShape: 'rounded',
+      stats: true,
+      social: [
+        { name: 'Email', icon: 'mail', url: 'mailto:lin@example.org' },
+        { name: 'QR', icon: 'qrcode', qrcode: 'assets/project.png' },
+      ],
+    },
+  },
+};
+~~~

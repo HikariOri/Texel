@@ -31,6 +31,13 @@ use texel_parser::frontmatter::{
 const POST_SECTION_ID: &str = "sec-texel-post";
 
 const BLOG_KEYS: &[&str] = &[
+    "categories",
+    "series",
+    "seriesOrder",
+    "description",
+    "pinned",
+    "toc",
+    "comments",
     "title",
     "id",
     "date",
@@ -315,7 +322,31 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         });
     }
 
+    let mut positions = BTreeMap::new();
     for (slug, staged) in staged_blogs {
+        if let StagedWorkKind::Blog {
+            options,
+            order_loc: Some(location),
+            ..
+        } = &staged.kind
+            && let (Some(series), Some(order)) = (&options.series, options.series_order)
+            && let Some(first) = positions.insert((series.clone(), order), location.clone())
+        {
+            diags.push(make_diag(
+                "E0002",
+                Severity::Error,
+                "duplicate_series_order",
+                BTreeMap::new(),
+                format!("Duplicate seriesOrder {order} in {series}"),
+                Some(location.clone()),
+                vec![RelatedLocationV3 {
+                    key: "previous_order".into(),
+                    params: BTreeMap::new(),
+                    fallback_message: "Previous position".into(),
+                    location: first,
+                }],
+            ));
+        }
         register_work_id(
             &staged.id,
             &format!("blogs/{slug}/index.md"),
@@ -519,6 +550,8 @@ enum StagedWorkKind {
         appendix_ids: BTreeSet<String>,
     },
     Blog {
+        options: BlogOptionsV3,
+        order_loc: Option<SourceLocationV3>,
         source: String,
     },
     About {
@@ -1564,12 +1597,82 @@ fn discover_blog(
     let updated = fm.get_string("updated", &src, &mut fm_diags);
     validate_dates(date.as_ref(), updated.as_ref(), &src, diags);
     let tags = extract_tags(fm, &src, &mut fm_diags, diags);
+    let mut invalid = |span: &SourceSpan, message: &str| {
+        diags.push(make_diag(
+            "E0002",
+            Severity::Error,
+            "invalid_blog_option",
+            BTreeMap::new(),
+            message.into(),
+            Some(loc(&src, span.start, span.end)),
+            vec![],
+        ))
+    };
     let summary = fm
         .get_string("summary", &src, &mut fm_diags)
         .map(|s| s.value);
-    let cover_asset_id = fm.get_string("cover", &src, &mut fm_diags).and_then(|c| {
+    let description = fm.get_string("description", &src, &mut fm_diags);
+    if let Some(d) = &description
+        && (d.value.trim().is_empty()
+            || summary.as_ref().is_some_and(|s| s.trim() != d.value.trim()))
+    {
+        invalid(
+            &d.span,
+            "description must be nonempty and agree with summary",
+        );
+    }
+    let summary = summary.or_else(|| description.map(|d| d.value.trim().to_owned()));
+    let mut categories = Vec::new();
+    if let Some((items, span)) = fm.get_string_list("categories", true, &src, &mut fm_diags) {
+        if items.is_empty() {
+            invalid(&span, "Empty category path");
+        }
+        for item in items {
+            let label = item.value.trim();
+            if label.is_empty() || label.starts_with('[') || label.ends_with(']') {
+                invalid(&item.span, "Invalid category component");
+            }
+            categories.push(label.to_owned());
+        }
+    }
+    let series = fm.get_string("series", &src, &mut fm_diags).map(|s| {
+        if s.value.trim().is_empty() {
+            invalid(&s.span, "Empty series");
+        }
+        s.value.trim().to_owned()
+    });
+    let order = fm.get_string("seriesOrder", &src, &mut fm_diags);
+    let order_loc = order.as_ref().map(|o| loc(&src, o.span.start, o.span.end));
+    let series_order = order.and_then(|o| {
+        let value = o.value.parse::<u32>().ok().filter(|n| *n > 0);
+        if value.is_none() || series.is_none() {
+            invalid(
+                &o.span,
+                "seriesOrder requires a series and a positive integer",
+            );
+        }
+        value
+    });
+    let options = BlogOptionsV3 {
+        categories,
+        series,
+        series_order,
+        pinned: fm.get_bool("pinned", &src, &mut fm_diags).unwrap_or(false),
+        show_toc: fm.get_bool("toc", &src, &mut fm_diags).unwrap_or(true),
+        comments: fm.get_bool("comments", &src, &mut fm_diags),
+    };
+    let cover = fm.get_string("cover", &src, &mut fm_diags).filter(|c| {
+        let valid = c.value.starts_with("assets/")
+            && !c.value.contains('\\')
+            && !c.value.split('/').any(|p| p == "..");
+        if !valid {
+            invalid(&c.span, "Blog cover must be under assets/");
+        }
+        valid
+    });
+    let cover_asset_id = cover.and_then(|c| {
         match assets.load_image(project_root, canon_root, &index_rel, &c.value, &c.span) {
-            Ok(id) => Some(id),
+            Ok(id) => Some(strip_assets_prefix(&id)),
             Err(d) => {
                 diags.push(from_core_diag(&d, "invalid_asset", BTreeMap::new()));
                 None
@@ -1701,7 +1804,11 @@ fn discover_blog(
             cover_asset_id,
             draft,
         },
-        kind: StagedWorkKind::Blog { source: index_rel },
+        kind: StagedWorkKind::Blog {
+            source: index_rel,
+            options,
+            order_loc,
+        },
         book_ir: BookIr {
             schema_version: 2,
             parts: vec![PartIr {
@@ -2091,7 +2198,9 @@ fn assemble_v3_artifacts(
                     bibliography: bib_v3.book_entries.clone(),
                 }));
             }
-            StagedWorkKind::Blog { source } => {
+            StagedWorkKind::Blog {
+                source, options, ..
+            } => {
                 for tag in &work.meta.tags {
                     tag_map.entry(tag.clone()).or_default().push(TagTargetV3 {
                         kind: "blog".into(),
@@ -2138,6 +2247,7 @@ fn assemble_v3_artifacts(
                     &mut search_items,
                 );
                 works_v3.push(WorkIrV3::Blog(BlogWorkIrV3 {
+                    options: options.clone(),
                     id: work.id.clone(),
                     slug: work.slug.clone(),
                     meta: work.meta.clone(),

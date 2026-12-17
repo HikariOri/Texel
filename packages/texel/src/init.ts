@@ -227,10 +227,10 @@ summary: ${isEn ? 'Getting started with Texel v2.' : isJa ? 'Texel v2 の最初�
 
 ${
   isEn
-    ? 'You can reference theorems and definitions across books, such as @{book:notes:def-limit} and @{book:notes:eq-euler}.'
+    ? 'You can reference theorems and definitions across books, such as @ref(notes::def-limit) and @ref(notes::eq-euler).'
     : isJa
-      ? '書籍内の定義や数式を @{book:notes:def-limit} や @{book:notes:eq-euler} のように横断参照できます。'
-      : '文章中可以直接跨作品引用书籍中的定义与公式，例如 @{book:notes:def-limit} 与 @{book:notes:eq-euler}。'
+      ? '書籍内の定義や数式を @ref(notes::def-limit) や @ref(notes::eq-euler) のように横断参照できます。'
+      : '文章中可以直接跨作品引用书籍中的定义与公式，例如 @ref(notes::def-limit) 与 @ref(notes::eq-euler)。'
 }
 `,
   );

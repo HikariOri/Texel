@@ -127,6 +127,10 @@ export default defineConfig({
 
 公式使用站点本地资源在浏览器排版。保留 math.renderer 选择，旧配置请删除 math.mode，详见 [ADR 0056](../adr/0056-local-dynamic-math.md)。
 
+site.description 提供默认页面描述，文章摘要优先。site.url 为 HTTP(S) 源，不带凭据、查询、片段或部署子路径。设置后由 base 和页面路径生成 canonical。
+
+site.profile 支持 location、avatarShape（circle、rounded、square）、stats（默认 false，统计文章、书籍、分类路径节点和博客标签）。social 数组在 links 后展示。每项需要非空 name，可选 icon（github、mail、wechat、qrcode），url 与 qrcode 二选一。链接仅允许 HTTP(S) 或 mailto，二维码限站点 assets/ 下的 PNG、JPEG、WebP，禁止越界及符号链接。
+
 ### 1.2 配置校验与路径安全
 - 未知顶级配置键默认报错（`E0002`）并附近似键提示。
 - 所有项目路径必须为项目根内相对 POSIX 路径（`notebook.python` 可为绝对路径）；禁止 `..`、反斜杠、Windows 保留设备名、符号链接/重解析点。
@@ -184,6 +188,14 @@ my-site/
 | `author` | `string` | 否 | 作者名 |
 | `lang` | `string` | 否 | 可选作品语言覆写（如 `zh-CN`、`en`、`ja`；省略时继承 `texel.config.ts` 的 `i18n.defaultLocale`） |
 | `tags` | `string[]` | 否 | 标签列表（禁空白项，按声明顺序去重） |
+| `categories` | string 或 string[] | 否 | 从根到叶的单条路径，非空且无空白项 |
+| `series` | string | 否 | 非空系列名 |
+| `seriesOrder` | 正整数 | 否 | 必须有系列名，同一系列中唯一，最大 4294967295 |
+| `description` | string | 否 | 非空摘要别名，与 summary 同时提供时去首尾空白后须一致 |
+| `cover` | string | 否 | 本篇 assets/ 下的图片 |
+| `pinned` | boolean | 否 | 默认 false，仅博客列表置顶 |
+| `toc` | boolean | 否 | 默认 true，关闭仅隐藏文章目录 |
+| `comments` | boolean | 否 | 预留意向，不加载评论服务 |
 | `summary` | `string` | 否 | 摘要（用于列表页与 SEO） |
 | `draft` | `boolean` | 否 | 默认 `false`；为 `true` 时不参与正式发布 |
 | `bibliography` | `string \| string[]` | 否 | 相对文章目录的 `.bib` 覆盖 |

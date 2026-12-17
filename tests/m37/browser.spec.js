@@ -166,7 +166,7 @@ chapters:
 
 ## 跨书引用
 
-引用分析中的完备性定理：@{book:analysis:thm-complete}。
+引用分析中的完备性定理：@ref(analysis::thm-complete)。
 `,
     'utf8',
   );
@@ -186,7 +186,7 @@ summary: 全离线 React 19 SSG 验收文章。
 
 ## 核心特性
 
-本文引用 @{book:analysis:thm-complete} 与经典教材 [@rudin1976]，行内公式 $E = mc^2$。
+本文引用 @ref(analysis::thm-complete) 与经典教材 [@rudin1976]，行内公式 $E = mc^2$。
 
 ## 结语
 
@@ -400,9 +400,12 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     const eq = page.locator('#eq-euler .tx-math').first();
     const source = await eq.getAttribute('data-tex');
     expect(source).toBeTruthy();
-    await eq.hover();
-    await page.locator('#eq-euler .tx-copy-tex').first().click();
-    await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(source);
+    await expect(page.locator('.tx-copy-tex')).toHaveCount(0);
+    await eq.locator('mjx-container').click({button:'right'});
+    await expect(page.locator('.CtxtMenu_Menu').first()).toBeVisible();
+    await page.getByText('Copy to Clipboard', {exact:false}).first().hover();
+    await page.getByText('TeX Commands', {exact:false}).first().click({timeout:4000});
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(source.trim());
     const mjErrs = await page.locator('.tx-math-error-msg').allTextContents();
     expect(await page.evaluate(() => document.body.dataset.mathErrors), mjErrs.join('; ')).toBe('0');
 
@@ -440,9 +443,10 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     const eq = page.locator('#eq-euler .tx-math').first();
     const source = await eq.getAttribute('data-tex');
     expect(source).toBeTruthy();
-    await eq.hover();
-    await page.locator('#eq-euler .tx-copy-tex').first().click();
-    await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(source);
+    await expect(page.locator('.tx-copy-tex')).toHaveCount(0);
+    await eq.evaluate(el => window.getSelection().selectAllChildren(el));
+    await page.keyboard.press('Control+c');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(source.trim());
     const mjErrs = await page.locator('.tx-math-error-msg').allTextContents();
     expect(await page.evaluate(() => document.body.dataset.mathErrors), mjErrs.join('; ')).toBe('0');
 

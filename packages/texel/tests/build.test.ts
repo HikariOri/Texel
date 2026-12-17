@@ -199,7 +199,7 @@ chapters:
 
 ## 基与维数
 
-跨书引用分析中的完备性定理：@{book:analysis:thm-complete}。
+跨书引用分析中的完备性定理：@ref(analysis::thm-complete)。
 `,
     'utf8',
   );
@@ -220,7 +220,7 @@ summary: Rust 纯数据引擎与 React 19 SSG 的边界分离。
 
 ## 架构要点
 
-文章引用了 @{book:analysis:thm-complete} 以及公式 $E = mc^2$ [@rudin1976]。
+文章引用了 @ref(analysis::thm-complete) 以及公式 $E = mc^2$ [@rudin1976]。
 
 ## 总结
 

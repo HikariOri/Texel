@@ -20,7 +20,7 @@ Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ N
 | **M41** ✓ | **全前端三语适配（中/英/日）与作品级语言配置** | - 前端统一适配中（`zh-CN`）、英（`en`）、日（`ja`）三语结构化标签（如「第 I 部分 / Part I / 第 I 部」、「第 1 章 / Chapter 1 / 第 1 章」、「附录 / Appendix / 付録」、全部数学环境、图/表、导航、阅读时间、交互岛与知识图谱界面），Rust 引擎保持语言无关<br>- 支持站点全局 `texel.config.ts` 配置默认语言，同时支持单本书（`books/<slug>/index.md`）或单篇博客（`blogs/<slug>/index.md`）通过 Frontmatter `lang` 单独覆写<br>- 严格禁止单本书内部混配多语言（Part 与单章 Frontmatter 禁止声明 `lang`/`locale`），详见 [ADR 0051](../adr/0051-v2-trilingual-i18n-and-work-locale.md) | 已验收（见 [M41 报告](../milestones/m41/REPORT.md)） |
 | **M42** ✓ | **Markdown 与 Notebook 并行编译管线** | - 支持 `--jobs <N>` 受限并发：Rust 引擎拆分「串行发现 → 并行解析/净化/独立 Notebook 执行 → 按原声明顺序确定性归并」<br>- 多份 `.ipynb` 在 `--execute` 模式下支持受限并发跑独立 Python worker（单本 `.ipynb` 内 cells 仍严格串行；缓存原子写入防竞争）<br>- 接入 `notebook.maxConcurrency` 与 CLI `-j/--jobs`，详见 [ADR 0052](../adr/0052-v2-parallel-deterministic-compilation.md) | 已验收（见 [M42 报告](../milestones/m42/REPORT.md)） |
 | **M43** ✓ | **多标签页内容块（Multi-Tab / `tabs`）** | - Rust 解析器新增 `:::: tabs` / `::: tab {title="..."}` 容器语法与纯数据 `BlockIrV3::Tabs`（支持嵌套公式、代码块、表格、引用与 `sync` 分组同步）<br>- React 19 SSG + 客户端交互岛实现 WAI-ARIA `tablist` 键盘导航、同组 `localStorage` 持久化、跨 Tab 锚点跳转自动切换与打印全展开，详见 [ADR 0053](../adr/0053-v2-multi-tab-blocks.md) | 已验收（见 [M43 报告](../milestones/m43/REPORT.md)） |
-| **M44** | **博客元数据、个人资料与内容导航** | 扩展 Frontmatter 与 site.profile，增加 Sketchfab、Desmos 与 YouTube 按需嵌入，详见 [M44 计划](../milestones/m44/PLAN.md) | 待实施。验证分类和系列导航、资料兼容、草稿隔离与三语浏览器交互 |
+| **M44** | **博客元数据、个人资料与内容导航** | 扩展 Frontmatter 与 site.profile，增加 Sketchfab、Desmos 与 YouTube 按需嵌入，详见 [M44 计划](../milestones/m44/PLAN.md) | 已实现，见 [本地验收](../milestones/m44/REPORT.md)。外部平台在线验收待复测 |
 
 **依赖顺序**：`M35 → M36 → M37 → M38 → M39 → M40 → M41 → M42 → M43 → M44`。
 

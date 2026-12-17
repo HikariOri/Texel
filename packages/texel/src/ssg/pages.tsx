@@ -1,3 +1,4 @@
+import { type blogIndex, GroupList, PostInfo, ProfileDetails, SeriesNav } from './blog.js';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { I18nContext } from '../i18n.js';
@@ -19,6 +20,8 @@ import { framePolicy } from './media.js';
 import type { SiteRouter } from './router.js';
 
 export interface PageRenderEnv {
+  blog: ReturnType<typeof blogIndex>;
+  qrAssets: Map<string,string>;
   siteIr: SiteIrV3;
   router: SiteRouter;
   config: ResolvedTexelConfig;
@@ -62,6 +65,9 @@ function buildNavItems(env: PageRenderEnv): { label: string; toHtml: string; act
     items.push({ label: env.i18n.tUi('blog'), toHtml: 'blog/index.html', activeKey: 'blog' });
     items.push({ label: env.i18n.tUi('archives'), toHtml: 'blog/archives/index.html', activeKey: 'archives' });
   }
+  for (const kind of ['categories','series'] as const) {
+    if (env.blog[kind].size) items.push({label:env.i18n.tUi(kind),toHtml:kind+'/index.html',activeKey:kind});
+  }
   if (env.siteIr.tags.length > 0) {
     items.push({ label: env.i18n.tUi('tags'), toHtml: 'tags/index.html', activeKey: 'tags' });
   }
@@ -75,6 +81,7 @@ function PageShell({
   env,
   currentHtmlPath,
   title,
+  description,
   shellClass,
   activeNav,
   hasSidebar,
@@ -86,6 +93,7 @@ function PageShell({
   env: PageRenderEnv;
   currentHtmlPath: string;
   title: string;
+  description?: string;
   shellClass: string;
   activeNav: string;
   hasSidebar?: boolean;
@@ -122,6 +130,9 @@ function PageShell({
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP + framePolicy(blocks)} />
         <title>{title}</title>
+        {(description || config.site.description) && <meta name="description" content={description || config.site.description}/>}
+        {config.site.url && <link rel="canonical" href={new URL(config.site.url).origin + '/' +
+          [config.site.base.replace(/^\/+|\/+$/g,''), currentHtmlPath].filter(Boolean).join('/')}/>}
         <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
@@ -188,7 +199,7 @@ function PageShell({
                 <kbd className="tx-kbd">/</kbd>
               </button>
               <a className="tx-graph-link" href={graphHref} title={i18n.tUi('graph')} aria-label={i18n.tUi('graph')}>
-                <span className="tx-sr-only">{i18n.tUi('graph')}</span>
+                <span className="tx-btn-label">{i18n.tUi('graph')}</span>
                 ◎
               </a>
               <button type="button" className="tx-font-toggle" aria-label={i18n.tUi('serifFont')}>
@@ -267,7 +278,7 @@ export function renderHomePage(env: PageRenderEnv): string {
           <section className="tx-profile">
             {env.avatarAssetRel ? (
               <img
-                className="tx-profile-avatar"
+                className="tx-profile-avatar" data-shape={config.site.profile.avatarShape}
                 src={router.assetHref('index.html', env.avatarAssetRel)}
                 alt={config.site.profile.name}
               />
@@ -284,6 +295,7 @@ export function renderHomePage(env: PageRenderEnv): string {
                   ))}
                 </div>
               ) : null}
+              <ProfileDetails env={env}/>
             </div>
           </section>
         ) : null}
@@ -357,10 +369,23 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
   );
 }
 
+export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series',
+  group?: React.ComponentProps<typeof GroupList>['group']) {
+  const current = group?.route ?? kind+'/index.html';
+  const label = env.i18n.tUi(kind);
+  const title = group?.path.join(' / ') ?? label;
+  return renderHtmlDocument(<PageShell env={env} currentHtmlPath={current} title={title+' · '+env.config.site.title}
+    shellClass="tx-shell-home" activeNav={kind}>
+    <main className="tx-home">
+      {group && <a href="../index.html">← {label}</a>}
+      <h1>{title}</h1>
+      <GroupList env={env} kind={kind} current={current} group={group}/>
+    </main>
+  </PageShell>);
+}
+
 export function renderBlogFeedPage(env: PageRenderEnv): string {
-  const blogs = [...env.siteIr.works.filter((w): w is BlogWorkIrV3 => w.kind === 'blog')].sort((a, b) =>
-    (b.meta.date ?? '').localeCompare(a.meta.date ?? ''),
-  );
+  const blogs = env.blog.posts;
   const current = 'blog/index.html';
   return renderHtmlDocument(
     <PageShell
@@ -374,7 +399,9 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
         <h1>{env.i18n.tUi('blog')}</h1>
         <div className="tx-work-list">
           {blogs.map((post) => (
-            <article key={post.id} className="tx-work-item">
+            <article key={post.id} className="tx-work-item tx-feed-item">
+              {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
+              <PostInfo env={env} current={current} post={post}/>
               <h2>
                 <a href={env.router.relativeHref(current, `blog/${post.slug}/index.html`)}>
                   {post.meta.title}
@@ -386,6 +413,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
                 <span>{env.i18n.formatReadingMeta(post.word_count, post.reading_minutes)}</span>
               </div>
               {post.meta.summary ? <p>{post.meta.summary}</p> : null}
+              <a className="tx-read" href={env.router.relativeHref(current,'blog/'+post.slug+'/index.html')}>{env.i18n.tUi('readPost')} →</a>
             </article>
           ))}
         </div>
@@ -413,6 +441,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
     <PageShell
       env={env}
       currentHtmlPath={current}
+      description={post.meta.summary ?? undefined}
       blocks={post.blocks}
       title={`${post.meta.title} · ${env.config.site.title}`}
       shellClass="tx-shell-post"
@@ -422,7 +451,9 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
       <main className="tx-post-main">
         <article className="tx-post-card">
           <header className="tx-post-header">
+            <PostInfo env={env} current={current} post={post}/>
             <h1>{post.meta.title}</h1>
+            {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
             <div className="tx-meta-line">
               {post.meta.author ? <span>{post.meta.author}</span> : null}
               {post.meta.date ? <time>{post.meta.date}</time> : null}
@@ -438,7 +469,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
             ) : null}
           </header>
 
-          {post.toc.length > 0 ? (
+          {post.options.show_toc && post.toc.length > 0 ? (
             <details className="tx-article-toc">
               <summary>{env.i18n.tUi('toc')}</summary>
               <ul>
@@ -461,6 +492,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
           {!hasExplicitBib && post.bibliography.length > 0 ? (
             <BibliographyList entries={post.bibliography} title={env.i18n.tUi('references')} />
           ) : null}
+          <SeriesNav env={env} current={current} post={post}/>
           <BacklinksSection items={backlinks} ctx={ctx} />
         </article>
       </main>

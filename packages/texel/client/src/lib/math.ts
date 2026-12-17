@@ -118,7 +118,7 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
       displayMath: [['\\[', '\\]']],
     },
     options: {
-      enableMenu: false,
+      enableMenu: true,
       ignoreHtmlClass: '.*',
       processHtmlClass: 'tx-math',
       menuOptions: {

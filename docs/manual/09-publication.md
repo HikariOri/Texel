@@ -40,9 +40,7 @@ pnpm texel new blog hello-texel                   # 创建博客文章
 ## 跨作品引用与反链
 
 - 同一作品内直接用 `@id` 或 `@ref(id)` 引用。
-- 跨作品支持以下两种写法：
-  - `@{book:<slug>:<id>}` / `@{blog:<slug>:<id>}`（按作品类型与目录 slug 引用）；
-  - `@ref(<work-id>::<id>)`（在作品 Frontmatter 声明了 `id:` 时可直接用短 ID 引用，例如 `@ref(notes::thm-ftc)`）。
+- 跨作品使用 `@ref(<work-id>::<id>)`，例如 `@ref(geometry::def-rotation)`。作品 ID 默认取目录名，显式声明时使用 Frontmatter 中的 id。
 - 所有跨作品引用均自动生成双向反链、悬停富文本预览卡片与全站知识图谱连边。
 
 ## 完整示例参考
@@ -53,3 +51,46 @@ pnpm texel new blog hello-texel                   # 创建博客文章
 - [examples/textbook](../../examples/textbook)（多 Part 完整教材 + Notebook + BibTeX CSL）
 - [examples/site](../../examples/site)（个人多作品站点：书籍 + 博客 + 关于页 + 跨作品引用）
 - [site/](../../site)（Texel 三语官方文档与示例站）
+
+## 分类、系列与个人主页
+
+从 Hexo 迁移时，把日期转成 YYYY-MM-DD，删除空占位项，并为正文补上与 title 一致的 H1。categories 是从父级到子级的单条路径，tags 用于交叉归类。系列按 seriesOrder 升序阅读，未编号文章排在后面。pinned 只改变博客列表顺序。description 是 summary 的别名。toc 只影响目录显示，comments 仅保存偏好，不会启用评论服务。
+
+在 texel.config.ts 中使用 site.profile。原有 links 可以继续使用，social 中的每项选择 url 或本地二维码 qrcode。仅填写希望公开的信息。stats 开启后展示文章、书籍、分类与标签计数。
+
+~~~markdown
+---
+title: Rotation
+date: 2026-04-10
+categories: [Math, Geometry]
+tags: [Matrices]
+series: Linear Algebra
+seriesOrder: 1
+description: Rotating a unit vector
+cover: assets/orbit.svg
+pinned: true
+toc: false
+comments: false
+---
+# Rotation
+~~~
+
+~~~ts
+export default {
+  site: {
+    url: 'https://example.org',
+    description: 'Notes on geometry',
+    profile: {
+      name: 'Lin',
+      location: 'Shanghai',
+      avatar: 'assets/avatar.svg',
+      avatarShape: 'rounded',
+      stats: true,
+      social: [
+        { name: 'Email', icon: 'mail', url: 'mailto:lin@example.org' },
+        { name: 'QR', icon: 'qrcode', qrcode: 'assets/project.png' },
+      ],
+    },
+  },
+};
+~~~

@@ -1,4 +1,7 @@
 ---
+categories: [计算机图形学, 渲染管线]
+series: 图形学实验
+seriesOrder: 1
 title: The Graphics Rendering Pipeline
 date: 2026-05-04
 summary: 从三维模型到平面图像，动手观察视角、曲线和空间关系。

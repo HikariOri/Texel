@@ -25,7 +25,7 @@ All visual styling lives in `texel.config.ts` (`theme.*`):
 
 ## 100% Offline Math & Shiki Highlighting
 
-Choose KaTeX or MathJax with math.renderer. Both run in the browser using local assets without a CDN. Hover or use Tab to copy the original LaTeX. With JavaScript disabled, readers see the TeX source.
+Choose KaTeX or MathJax with math.renderer. Both run in the browser using local assets without a CDN. Right-click a MathJax formula and choose Copy to Clipboard → TeX Commands. For KaTeX, select the formula and press Ctrl+C or ⌘C. With JavaScript disabled, readers see the TeX source.
 - `shiki`: emits build-time dual-theme `--shiki-light` / `--shiki-dark` code blocks with automatic copy buttons and zero client syntax highlighter JS.
 
 ## Security & Strict CSP

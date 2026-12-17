@@ -80,7 +80,7 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
           case 'hard_break':
             return <br key={idx} />;
           case 'math':
-            return <MathNode key={idx} tex={item.tex} display={false} ctx={ctx} />;
+            return <MathNode key={idx} tex={item.tex} display={false} />;
           case 'link':
             return (
               <a
@@ -158,33 +158,14 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
   );
 }
 
-function MathNode({
-  tex,
-  display,
-  ctx,
-}: {
-  tex: string;
-  display: boolean;
-  ctx: RenderCtx;
-}) {
+function MathNode({ tex, display }: { tex: string; display: boolean }) {
   return (
-    <span className="tx-formula">
-      <span
-        className={display ? 'tx-math tx-math-display' : 'tx-math tx-math-inline'}
-        data-tex={tex}
-        data-display={display ? 'true' : 'false'}
-      >
-        {display ? '$$' + tex + '$$' : '$' + tex + '$'}
-      </span>
-      <button
-        type="button"
-        hidden
-        className="tx-copy-tex"
-        data-copied={ctx.i18n.tUi('copied')}
-        aria-label={ctx.i18n.tUi('copyCode') + ' LaTeX'}
-      >
-        {ctx.i18n.tUi('copyCode')} LaTeX
-      </button>
+    <span
+      className={display ? 'tx-math tx-math-display' : 'tx-math tx-math-inline'}
+      data-tex={tex}
+      data-display={display ? 'true' : 'false'}
+    >
+      {display ? '$$' + tex + '$$' : '$' + tex + '$'}
     </span>
   );
 }
@@ -379,7 +360,7 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
       return (
         <div id={block.meta.anchor} className="tx-eq">
           <div className="tx-eq-body">
-            <MathNode tex={block.tex} display={true} ctx={ctx} />
+            <MathNode tex={block.tex} display={true} />
           </div>
           {block.meta.number ? <span className="tx-eq-num">({block.meta.number})</span> : null}
         </div>

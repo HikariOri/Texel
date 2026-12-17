@@ -1,6 +1,6 @@
 # M44 计划：博客元数据、个人资料与内容导航
 
-状态：A–E 待实施。F 已实现本地交互，第三方在线验收待完成。参见 [ADR 0054](../../adr/0054-blog-metadata-and-profile.md)、[配置规范](../../spec/CONFIG_SPEC.md)、[语言规范](../../spec/LANGUAGE_SPEC.md) 与 [IR 契约](../../spec/IR_SPEC.md)。
+状态：博客与个人资料已实现，详见[本地验收报告](REPORT.md)。外部平台在线验收待完成。参见 [ADR 0054](../../adr/0054-blog-metadata-and-profile.md)、[配置规范](../../spec/CONFIG_SPEC.md)、[语言规范](../../spec/LANGUAGE_SPEC.md) 与 [IR 契约](../../spec/IR_SPEC.md)。
 
 ## 1. 作者如何组织一篇文章
 
@@ -27,7 +27,7 @@ comments: true
 # 颜色与色彩空间
 ~~~
 
-| 字段 | 拟议规则 | 可见效果 |
+| 字段 | 规则 | 可见效果 |
 | --- | --- | --- |
 | categories | 字符串表示一级分类，非空字符串数组表示从根到叶的一条路径。拒绝空白项和嵌套数组 | 分类树、文章面包屑，父级包含后代文章并按作品 ID 去重 |
 | series / seriesOrder | 非空系列名。序号可省略，提供时须为正整数且必须有系列名。同系列重复序号报错并指向两处 | 有序号在前，升序且允许间隔。未编号按发布日期升序，无日期最后，再按 ID 的 UTF-8 字节序。系列页及上一篇、下一篇共用此顺序 |
@@ -70,7 +70,7 @@ export default defineConfig({
 
 - site.description 用于站点描述，文章描述优先。site.url 为可选 HTTP(S) 站点源，禁止凭据、子路径、查询和片段，部署路径由现有 base 拼接一次。缺省不猜域名。
 - profile 沿用 name、avatar、bio、links。location 为公开文本，avatarShape 可选 circle、rounded、square，缺省沿用主题。旧 links 在前，social 按声明顺序追加。
-- social 每项需要非空 name，可选内置 icon，未知图标回退文字。url 与 qrcode 二选一，链接限 HTTP(S) 或 mailto，二维码限站点 assets/。禁止原始 HTML、任意图标脚本和远程二维码。键盘可打开二维码，Esc 关闭并归还焦点。
+- social 每项需要非空 name，可选内置 icon，未知图标回退通用链接图标和文字。url 与 qrcode 二选一，链接限 HTTP(S) 或 mailto，二维码限站点 assets/。禁止原始 HTML、任意图标脚本和远程二维码。键盘可打开二维码，Esc 关闭并归还焦点。
 - stats 默认关闭。开启后显示公开文章数、书籍数、分类路径节点数、唯一标签数，分类与标签仅统计博客。草稿不进入正式站点的统计、导航、封面复制或索引。字数与阅读时间另行规划。
 
 ## 3. NexT 功能取舍
@@ -85,13 +85,15 @@ export default defineConfig({
 
 ## 4. 实施与验收清单
 
-每项先提交可复现失败的 fixture 并保留诊断，再实现并核对 golden。以下 A–E 尚未执行。
+每项先提交可复现失败的 fixture 并保留诊断，再实现并核对 golden。分项结果见验收报告。
 
-- [ ] A. 元数据。先确认 ADR，更新 CONFIG_SPEC、LANGUAGE_SPEC、IR_SPEC、COMPILER_SPEC 与缓存策略。用匿名合成样例覆盖标量及数组分类、摘要冲突、多字节 span、孤立或重复序号、旧文章兼容与不同 jobs 输出一致性。
-- [ ] B. 博客浏览。生成分类和系列索引，实施前固定路由、转义与冲突规则。用同名子分类、中文、日文、特殊字符、无日期、首尾篇和中间草稿验证无错链、无泄漏。验证置顶仅影响列表，关闭目录后锚点仍工作。
-- [ ] C. 个人资料。验证旧 links、无资料、混合社交项、计数和部署子路径。覆盖危险协议、越界、符号链接、缺失图片及不安全 SVG。失败保留旧站点。
-- [ ] D. 真实浏览器验收。覆盖中英日、窄屏、明暗模式、键盘焦点及严格 CSP。检查无评论请求、无草稿资源。两次干净构建比较产物字节。
-- [ ] E. 更新手册、示例站、迁移说明与验收报告。在 Windows/Linux CI 运行 cargo fmt --all --check、cargo clippy --workspace --all-targets --locked -- -D warnings、cargo test --workspace --locked、pnpm typecheck、pnpm build、pnpm test 和仓库浏览器测试。旧博客仅作只读对照，CI 不依赖个人目录。
+- [x] A. 元数据。先确认 ADR，更新 CONFIG_SPEC、LANGUAGE_SPEC、IR_SPEC、COMPILER_SPEC 与缓存策略。用匿名合成样例覆盖标量及数组分类、摘要冲突、多字节 span、孤立或重复序号、旧文章兼容与不同 jobs 输出一致性。
+- [x] B. 博客浏览。生成分类和系列索引，实施前固定路由、转义与冲突规则。用同名子分类、中文、日文、特殊字符、无日期、首尾篇和中间草稿验证无错链、无泄漏。验证置顶仅影响列表，关闭目录后锚点仍工作。
+- [x] C. 个人资料。验证旧 links、无资料、混合社交项、计数和部署子路径。覆盖危险协议、越界、符号链接、缺失图片及不安全 SVG。失败保留旧站点。
+- [x] D. 真实浏览器验收。覆盖中英日、窄屏、明暗模式、键盘焦点及严格 CSP。检查无评论请求、无草稿资源。两次干净构建比较产物字节。
+- [x] E. 更新手册、示例站、迁移说明与验收报告。在 Windows 本地运行 cargo fmt --all --check、cargo clippy --workspace --all-targets --locked -- -D warnings、cargo test --workspace --locked、pnpm typecheck、pnpm build、pnpm test 和仓库浏览器测试。旧博客仅作只读对照，CI 不依赖个人目录。
+
+- [ ] 在 Linux CI 复验。
 
 ## 5. 交互媒体扩展（M44-F）
 

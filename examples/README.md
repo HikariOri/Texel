@@ -28,3 +28,5 @@ node packages/texel/dist/cli.js preview --project examples/site
 ```
 
 官网的《数学笔记》（`site/books/notes`）与 `examples/textbook/books/notes` 保持同步，修改后可运行 `python scripts/sync_site_demo.py` 校验或同步。
+
+在 [个人站点](site/texel.config.ts) 中，点主页的项目二维码或分类计数，打开置顶文章[矩阵的几何意义](site/blogs/geometry/index.md)，右键公式选择 Copy to Clipboard → TeX Commands。页尾可进入同系列的下一篇文章。

@@ -19,7 +19,7 @@
 | V2-08 | 全前端三语适配（中/英/日）与作品级语言配置 | M41 ✓ | 高 | 前端完整适配中/英/日三语结构化标签（第一部分/第一章/附录/环境/图谱/交互岛）；支持全局配置与单本书/单篇博客单独配置 `lang`，但禁止一本书内配置多种语言（见 [ADR 0051](../adr/0051-v2-trilingual-i18n-and-work-locale.md) 与 [M41 报告](../milestones/m41/REPORT.md)） |
 | V2-09 | Markdown 与 Notebook 并行编译管线（`--jobs` 确定性并发） | M42 ✓ | 中 | Rust 引擎并行解析/净化 `.md` 与 `.ipynb`，多份 `--execute` Notebook 受限并发执行（单本内 cells 仍严格串行），`--jobs 1` 与 `--jobs N` 产物 100% 字节级一致（见 [ADR 0052](../adr/0052-v2-parallel-deterministic-compilation.md) 与 [M42 报告](../milestones/m42/REPORT.md)） |
 | V2-10 | 多标签页内容块（`tabs` / `tab` 容器与 `sync` 联动） | M43 ✓ | 高 | 支持 `:::: tabs` + `::: tab {title="..."}` 嵌套公式/代码/表格/引用；Rust 仅输出纯数据 `BlockIrV3::Tabs`，前端支持 WAI-ARIA 键盘切换、同组 `sync` 同步、跨 Tab 锚点自动切换与打印全展开（见 [ADR 0053](../adr/0053-v2-multi-tab-blocks.md) 与 [M43 报告](../milestones/m43/REPORT.md)） |
-| V2-12 | [博客元数据、个人资料与内容导航](../milestones/m44/PLAN.md) | M44 | 高 | 分类、系列、摘要别名、封面与展示开关通过解析及页面验收，社交链接与二维码可用，旧站兼容 |
+| V2-12 | [博客元数据、个人资料与内容导航](../milestones/m44/PLAN.md) | M44 ✓ | 高 | 分类、系列、摘要别名、封面与展示开关通过解析及页面验收，社交链接与二维码可用，旧站兼容 |
 | V2-13 | [交互媒体嵌入](../adr/0055-provider-embeds.md) | M44-F | 高 | Sketchfab、Desmos 二维与三维、YouTube 按需加载，验证真实交互、CSP 和离线回退 |
 
 ---

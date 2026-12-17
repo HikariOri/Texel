@@ -25,6 +25,12 @@ export interface SiteProfileConfig {
   bio?: string;
   avatar?: string;
   links?: ProfileLink[];
+  location?: string;
+  avatarShape?: 'circle' | 'rounded' | 'square';
+  stats?: boolean;
+  social?: Array<{name: string; icon?: string} & (
+    {url: string; qrcode?: never} | {qrcode: string; url?: never}
+  )>;
 }
 
 export interface NavItem {
@@ -40,6 +46,8 @@ export interface SiteConfig {
   logo?: string;
   banner?: string;
   profile?: SiteProfileConfig;
+  description?: string;
+  url?: string;
   nav?: 'auto' | NavItem[];
   footer?: string;
 }
@@ -161,6 +169,8 @@ export interface ResolvedTexelConfig {
     logo?: string;
     banner?: string;
     profile?: SiteProfileConfig;
+    description?: string;
+    url?: string;
     nav: 'auto' | NavItem[];
     footer?: string;
   };
@@ -640,6 +650,14 @@ export interface BookWorkIrV3 {
 }
 
 export interface BlogWorkIrV3 {
+  options: {
+    categories: string[];
+    series: string | null;
+    series_order: number | null;
+    pinned: boolean;
+    show_toc: boolean;
+    comments: boolean | null;
+  };
   kind: 'blog';
   id: string;
   slug: string;

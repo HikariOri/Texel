@@ -41,6 +41,12 @@ function ReaderIslands({
 }
 
 function initArticleControls() {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-qr]')) {
+    button.addEventListener('click', () => {
+      const dialog = document.getElementById(button.dataset.qr!);
+      if (dialog instanceof HTMLDialogElement) dialog.showModal();
+    });
+  }
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-frame-src]')) {
     button.hidden = false;
     button.addEventListener('click', () => {
@@ -52,24 +58,6 @@ function initArticleControls() {
       button.parentElement!.replaceChildren(frame);
       frame.focus();
     }, { once: true });
-  }
-  for (const button of document.querySelectorAll<HTMLButtonElement>('.tx-copy-tex')) {
-    const tex = button.parentElement?.querySelector<HTMLElement>('.tx-math')?.dataset.tex;
-    if (!tex) continue;
-    button.hidden = false;
-    const original = button.textContent;
-    button.parentElement?.addEventListener('pointerup', (event) => {
-      if (event.pointerType === 'touch' && event.target !== button) button.focus({ preventScroll: true });
-    });
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(tex);
-        button.textContent = button.dataset.copied!;
-        setTimeout(() => { button.textContent = original; }, 1500);
-      } catch {
-        window.prompt('LaTeX', tex);
-      }
-    });
   }
 }
 

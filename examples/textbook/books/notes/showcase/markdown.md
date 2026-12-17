@@ -160,7 +160,7 @@ $$E = mc^2$$
 
 从指定序号（`5.`）开始的有序列表：
 
-5. 第五步：在浏览器中聚焦公式的复制按钮，复制 LaTeX 源码。
+5. 第五步：MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。
 6. 第六步：通过顶栏按钮切换浅色/深色主题与无衬线/衬线字体。
 
 ### 混合嵌套与宽松列表 {#sec-md-loose-lists}

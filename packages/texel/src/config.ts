@@ -166,7 +166,32 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     throw invalidEnum('bibliography.scope', String(bibScope), ['book', 'chapter']);
   }
 
+  const invalidSite = (field: string): never => {
+    throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
+      params:{field}, fallback_message: 'Invalid ' + field});
+  };
+  if (user.site?.url !== undefined) {
+    const origin = URL.parse(user.site.url);
+    if (!origin || !/^https?:$/.test(origin.protocol) || origin.username || origin.password ||
+        origin.pathname !== '/' || origin.search || origin.hash) invalidSite('site.url');
+  }
+  if (user.site?.description !== undefined && typeof user.site.description !== 'string') invalidSite('site.description');
   if (user.site?.profile) {
+    const p = user.site.profile;
+    if (p.stats !== undefined && typeof p.stats !== 'boolean') invalidSite('site.profile.stats');
+    if (p.location !== undefined && typeof p.location !== 'string') invalidSite('site.profile.location');
+    if (p.avatarShape !== undefined && !['circle','rounded','square'].includes(p.avatarShape)) invalidSite('site.profile.avatarShape');
+    if (p.social !== undefined && !Array.isArray(p.social)) invalidSite('site.profile.social');
+    for (const item of p.social ?? []) {
+      if (!item || typeof item.name !== 'string' || !item.name.trim() ||
+          (item.url !== undefined) === (item.qrcode !== undefined)) invalidSite('site.profile.social');
+      if (item.url !== undefined) {
+        const link = URL.parse(item.url);
+        if (!link || link.username || link.password) invalidSite('site.profile.social.url');
+        assertSafeExternalUrl(item.url, 'site.profile.social.url');
+      } else if (typeof item.qrcode !== 'string' || !/^assets\/(?:[^/\\:]+\/)*[^/\\:]+\.(png|jpe?g|webp)$/i.test(item.qrcode)
+          || item.qrcode.split('/').some(part => part === '.' || part === '..')) invalidSite('site.profile.social.qrcode');
+    }
     if (!user.site.profile.name?.trim()) {
       throw new ConfigError({
         code: 'E0002',
@@ -227,6 +252,8 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       logo: user.site?.logo,
       banner: user.site?.banner,
       profile: user.site?.profile,
+      description: user.site?.description,
+      url: user.site?.url,
       nav: user.site?.nav ?? 'auto',
       footer: user.site?.footer,
     },

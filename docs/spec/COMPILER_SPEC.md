@@ -47,7 +47,7 @@ flowchart LR
 4. **代码高亮与公式处理**：
    - 使用 `shiki` 在构建期完成代码块语法高亮（零客户端高亮 JS，自动输出亮/暗双主题 token）。
    - 使用通过 `pnpm` 引入的本地 `katex` 或 `mathjax`：
-     - 通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。悬停公式或用 Tab 聚焦复制按钮，即可复制原始 LaTeX。禁用 JavaScript 时显示 TeX 源码。
+     - 通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。禁用 JavaScript 时显示 TeX 源码。
      - 交互媒体只在读者激活后创建 iframe。SSG 按页面声明精确的 frame-src 来源，不预取第三方资源。
 5. **React 19 SSG 与交互岛打包**：
    - 将逻辑页 ID 映射为最终静态路由（首页、书架、书首页、Part 页、章页、博客列表、文章页、归档、标签、关于、知识图谱），用 React 19 预渲染静态 HTML。
@@ -141,3 +141,7 @@ Texel v2 采用 **`optionalDependencies` 平台原生二进制包** 方案（与
 1. 环境变量 `TEXEL_ENGINE_BIN`（本地开发或自定义源码构建时覆盖）；
 2. 已安装的对应平台 `@texel/engine-<platform>-<arch>` 包内二进制；
 3. 找不到时输出清晰的跨平台安装诊断（含当前 `process.platform` / `process.arch`）。
+
+## 博客索引与发布
+
+索引按可见作品生成。博客列表先置顶，再按发布日期降序、ID 升序，归档不置顶。分类父节点包含每篇后代文章一次。系列先按显式序号升序，未编号文章随后按发布日期升序，无日期最后，以 ID 升序破同序。分类与系列分别输出 categories/index.html、series/index.html，仅非空时发布。详情路由见 [ADR 0054](../adr/0054-blog-metadata-and-profile.md)。
