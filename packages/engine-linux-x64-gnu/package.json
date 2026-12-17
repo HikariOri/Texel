@@ -7,6 +7,9 @@
   "cpu": ["x64"],
   "libc": ["glibc"],
   "files": ["bin", "LICENSE", "THIRD-PARTY-LICENSES.md", "README.md"],
+  "publishConfig": {
+    "executableFiles": ["bin/texel-engine"]
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/HikariOri/Texel.git",

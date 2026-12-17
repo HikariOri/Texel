@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
-  testIgnore: ['**/target/**', '**/node_modules/**', '**/web/**'],
+  testIgnore: ['**/target/**', '**/node_modules/**'],
   testMatch: ['tests/m37/*.spec.js', 'tests/m38/*.spec.js', 'tests/m39/*.spec.js'],
   timeout: 30000,
   workers: 1,

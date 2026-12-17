@@ -36,9 +36,8 @@ jobs:
         run: cargo doc --workspace --no-deps --locked
       - run: cargo test --workspace --locked
       - run: cargo build --release -p texel-engine --locked
-      - name: Build web islands and Node packages
+      - name: Build Node & client packages
         run: |
-          node web/scripts/build.mjs
           pnpm --filter texel typecheck
           pnpm --filter texel build
           pnpm --filter texel test:build
@@ -76,7 +75,6 @@ jobs:
       - run: npm install --global pnpm@10.34.10
       - run: pnpm install --frozen-lockfile --config.manage-package-manager-versions=false
       - run: |
-          node web/scripts/build.mjs
           pnpm --filter texel build
           pnpm --filter create-texel build
       - if: runner.os == 'Windows'

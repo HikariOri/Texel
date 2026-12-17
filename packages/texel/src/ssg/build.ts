@@ -38,7 +38,7 @@ import {
 import { SiteRouter } from './router.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PKG_ASSETS_DIR = path.resolve(__dirname, '../../assets');
+const PKG_ASSETS_DIR = path.resolve(__dirname, '../assets');
 
 export interface BuildOptions {
   outDir?: string;

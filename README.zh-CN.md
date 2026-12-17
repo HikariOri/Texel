@@ -66,7 +66,6 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --release -p texel-engine --locked
-node web/scripts/build.mjs
 pnpm --filter texel build && pnpm --filter create-texel build
 pnpm --filter texel test
 python -m unittest discover -s tests/m39 -v

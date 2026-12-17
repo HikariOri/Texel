@@ -83,13 +83,21 @@ async function main() {
     unpackTo(createTgzPath, installedCreateDir);
 
     // Verify licenses, third-party inventory, workers, assets, and NO `workspace:` protocol leaks!
-    assert.ok(fs.existsSync(path.join(installedEngineDir, 'bin', exe)), 'Missing native engine binary in tarball');
+    const unpackedBin = path.join(installedEngineDir, 'bin', exe);
+    assert.ok(fs.existsSync(unpackedBin), 'Missing native engine binary in tarball');
+    if (process.platform !== 'win32') {
+      assert.notEqual(
+        fs.statSync(unpackedBin).mode & 0o111,
+        0,
+        'Engine binary inside Unix tarball must retain executable permission (+x)',
+      );
+    }
     assert.ok(fs.existsSync(path.join(installedEngineDir, 'LICENSE')), 'Missing LICENSE in engine tarball');
     const thirdParty = fs.readFileSync(path.join(installedEngineDir, 'THIRD-PARTY-LICENSES.md'), 'utf8');
     assert.ok(thirdParty.includes('hayagriva'), 'THIRD-PARTY-LICENSES.md missing locked Rust crate inventory');
 
     assert.ok(fs.existsSync(path.join(installedTexelDir, 'LICENSE')), 'Missing LICENSE in texel tarball');
-    assert.ok(fs.existsSync(path.join(installedTexelDir, 'assets', 'texel.js')), 'Missing assets in texel tarball');
+    assert.ok(fs.existsSync(path.join(installedTexelDir, 'dist', 'assets', 'texel.js')), 'Missing built client assets in texel tarball');
     assert.ok(
       fs.existsSync(path.join(installedTexelDir, 'workers', 'python', 'requirements.lock')) &&
         fs.existsSync(path.join(installedTexelDir, 'workers', 'python', 'texel_worker')),

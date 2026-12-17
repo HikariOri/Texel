@@ -190,8 +190,8 @@ function main() {
     if (!fs.existsSync(path.join(texelDir, 'dist', 'cli.js'))) {
       throw new Error('packages/texel/dist/cli.js is missing; run `tsc -p packages/texel/tsconfig.json` first');
     }
-    if (!fs.existsSync(path.join(texelDir, 'assets', 'texel.js'))) {
-      throw new Error('packages/texel/assets/texel.js is missing; run `node web/scripts/build.mjs` first');
+    if (!fs.existsSync(path.join(texelDir, 'dist', 'assets', 'texel.js'))) {
+      throw new Error('packages/texel/dist/assets/texel.js is missing; run `pnpm --filter texel build` first');
     }
     fs.copyFileSync(rootLicense, path.join(texelDir, 'LICENSE'));
     const dstWorker = path.join(texelDir, 'workers', 'python');

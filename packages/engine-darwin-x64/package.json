@@ -6,6 +6,9 @@
   "os": ["darwin"],
   "cpu": ["x64"],
   "files": ["bin", "LICENSE", "THIRD-PARTY-LICENSES.md", "README.md"],
+  "publishConfig": {
+    "executableFiles": ["bin/texel-engine"]
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/HikariOri/Texel.git",

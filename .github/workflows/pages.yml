@@ -31,7 +31,6 @@ jobs:
       - name: Build texel-engine & Node SSG CLI
         run: |
           cargo build --release -p texel-engine --locked
-          node web/scripts/build.mjs
           pnpm --filter texel build
       - name: Check and build documentation site
         run: |

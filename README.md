@@ -64,9 +64,8 @@ node packages/texel/dist/cli.js build --project site
 
 ```
 crates/            Pure-data Rust workspace: core · parser · compiler · engine
-packages/texel/    Node.js CLI (`texel`), React 19 SSG, Shiki, local KaTeX/MathJax, dev/preview servers
+packages/texel/    Node.js CLI (`texel`), React 19 SSG, Vite 8 + Tailwind CSS v4 client islands (`client/`), Shiki, local KaTeX/MathJax, dev/preview servers
 packages/create-texel/  Zero-dependency project scaffolder (`pnpm create texel`)
-web/               Vite 8 + React 19 + Tailwind CSS v4 client islands (built into packages/texel/assets/)
 workers/python/    Optional Jupyter Notebook execution worker
 examples/          Four Texel v2 examples (`minimal-book`, `minimal-blog`, `site`, `textbook`)
 site/              Texel official documentation & live demo site (Texel v2)
@@ -81,7 +80,6 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --release -p texel-engine --locked
-node web/scripts/build.mjs
 pnpm --filter texel build && pnpm --filter create-texel build
 pnpm --filter texel test
 python -m unittest discover -s tests/m39 -v
