@@ -13,10 +13,26 @@ export function decodeHashId(hash: string | null | undefined): string {
   }
 }
 
+export function revealAnchorTab(el: HTMLElement | null): void {
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const panel = cur.closest<HTMLElement>('.tx-tab-panel');
+    if (!panel) break;
+    const container = panel.parentElement?.closest<HTMLElement>('[data-tx-tabs]');
+    if (!container) break;
+    const idx = Number.parseInt(panel.dataset.tabIndex ?? '', 10);
+    if (Number.isFinite(idx)) {
+      activateTabInContainer(container, idx, false);
+    }
+    cur = container.parentElement;
+  }
+}
+
 export function highlightAnchorTarget(id: string, shouldScroll: boolean): boolean {
   if (!id) return false;
   const el = document.getElementById(id);
   if (!el) return false;
+  revealAnchorTab(el);
   if (activeHighlightTimer) {
     clearTimeout(activeHighlightTimer);
     activeHighlightTimer = null;
@@ -279,5 +295,115 @@ export function initMobileNav(): void {
   });
   mq?.addEventListener?.('change', () => {
     if (!mq.matches) setOpen(false);
+  });
+}
+
+function getDirectTabElements(container: HTMLElement): {
+  buttons: HTMLButtonElement[];
+  panels: HTMLElement[];
+} {
+  const bar = container.querySelector<HTMLElement>(':scope > .tx-tabs-bar');
+  const panelsWrap = container.querySelector<HTMLElement>(':scope > .tx-tabs-panels');
+  const buttons = bar ? Array.from(bar.querySelectorAll<HTMLButtonElement>(':scope > .tx-tab-btn')) : [];
+  const panels = panelsWrap ? Array.from(panelsWrap.querySelectorAll<HTMLElement>(':scope > .tx-tab-panel')) : [];
+  return { buttons, panels };
+}
+
+function activateTabInContainer(container: HTMLElement, index: number, focusBtn: boolean): void {
+  const { buttons, panels } = getDirectTabElements(container);
+  if (buttons.length === 0) return;
+  const targetIdx = Math.max(0, Math.min(buttons.length - 1, index));
+  buttons.forEach((btn, i) => {
+    const active = i === targetIdx;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
+  });
+  panels.forEach((panel, i) => {
+    const active = i === targetIdx;
+    panel.classList.toggle('is-active', active);
+    panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+    panel.tabIndex = active ? 0 : -1;
+  });
+  if (focusBtn) {
+    buttons[targetIdx]?.focus();
+  }
+}
+
+function activateTabByKey(container: HTMLElement, key: string): boolean {
+  const { buttons } = getDirectTabElements(container);
+  const idx = buttons.findIndex((btn) => btn.dataset.tabKey === key);
+  if (idx < 0) return false;
+  activateTabInContainer(container, idx, false);
+  return true;
+}
+
+export function initTabs(): void {
+  const containers = Array.from(document.querySelectorAll<HTMLElement>('[data-tx-tabs]'));
+  if (containers.length === 0) return;
+
+  // Restore persisted sync selections before wiring handlers.
+  containers.forEach((container) => {
+    const syncGroup = container.dataset.tabSync?.trim();
+    if (!syncGroup) return;
+    try {
+      const savedKey = window.localStorage.getItem(`texel-tabs:${syncGroup}`);
+      if (savedKey) {
+        activateTabByKey(container, savedKey);
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  });
+
+  containers.forEach((container) => {
+    const { buttons } = getDirectTabElements(container);
+    if (buttons.length === 0) return;
+
+    const selectTab = (idx: number, focusBtn: boolean) => {
+      const targetIdx = Math.max(0, Math.min(buttons.length - 1, idx));
+      const prevTop = container.getBoundingClientRect().top;
+      activateTabInContainer(container, targetIdx, focusBtn);
+
+      const syncGroup = container.dataset.tabSync?.trim();
+      const key = buttons[targetIdx]?.dataset.tabKey;
+      if (syncGroup && key) {
+        try {
+          window.localStorage.setItem(`texel-tabs:${syncGroup}`, key);
+        } catch {
+          /* ignore storage errors */
+        }
+        containers.forEach((other) => {
+          if (other !== container && other.dataset.tabSync?.trim() === syncGroup) {
+            activateTabByKey(other, key);
+          }
+        });
+        const delta = container.getBoundingClientRect().top - prevTop;
+        if (Math.abs(delta) > 1) {
+          window.scrollBy(0, delta);
+        }
+      }
+    };
+
+    buttons.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        selectTab(idx, false);
+      });
+      btn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowRight') {
+          ev.preventDefault();
+          selectTab((idx + 1) % buttons.length, true);
+        } else if (ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          selectTab((idx - 1 + buttons.length) % buttons.length, true);
+        } else if (ev.key === 'Home') {
+          ev.preventDefault();
+          selectTab(0, true);
+        } else if (ev.key === 'End') {
+          ev.preventDefault();
+          selectTab(buttons.length - 1, true);
+        }
+      });
+    });
   });
 }

@@ -183,6 +183,11 @@ impl NumberState {
                 | BlockKind::Callout { children, .. } => {
                     self.visit_blocks(children, ctx, sub);
                 }
+                BlockKind::Tabs { items, .. } => {
+                    for tab in items {
+                        self.visit_blocks(&tab.children, ctx, sub);
+                    }
+                }
                 BlockKind::Paragraph { .. }
                 | BlockKind::Code { .. }
                 | BlockKind::Output { .. }

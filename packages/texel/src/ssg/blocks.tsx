@@ -207,6 +207,36 @@ function alignToTextAlign(a: Alignment | undefined): React.CSSProperties['textAl
   return undefined;
 }
 
+function plainTextInlines(inlines: InlineIrV3[]): string {
+  const parts: string[] = [];
+  for (const node of inlines) {
+    switch (node.kind) {
+      case 'text':
+        parts.push(node.value);
+        break;
+      case 'code':
+        parts.push(node.value);
+        break;
+      case 'math':
+        parts.push(node.tex);
+        break;
+      case 'emphasis':
+      case 'strong':
+      case 'strikethrough':
+      case 'link':
+        parts.push(plainTextInlines(node.children));
+        break;
+      case 'soft_break':
+      case 'hard_break':
+        parts.push(' ');
+        break;
+      default:
+        break;
+    }
+  }
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
 export function RenderBlocks({ blocks, ctx }: { blocks: BlockIrV3[]; ctx: RenderCtx }) {
   return (
     <>
@@ -292,6 +322,70 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
             <RenderBlocks blocks={block.body} ctx={ctx} />
           </div>
         </details>
+      );
+    }
+    case 'tabs': {
+      const baseId = block.meta.anchor;
+      const activeIdx =
+        block.default_index >= 0 && block.default_index < block.items.length
+          ? block.default_index
+          : 0;
+      const tabGroupLabel = ctx.i18n.tUi('tabGroup');
+      return (
+        <div
+          id={block.meta.id ? block.meta.anchor : undefined}
+          className="tx-tabs"
+          data-tx-tabs="true"
+          data-tab-sync={block.sync ?? undefined}
+          data-default-tab={String(activeIdx)}
+        >
+          <div className="tx-tabs-bar" role="tablist" aria-label={tabGroupLabel}>
+            {block.items.map((item, idx) => {
+              const isActive = idx === activeIdx;
+              const tabKey = item.key ?? plainTextInlines(item.title);
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${idx}`}
+                  className={isActive ? 'tx-tab-btn is-active' : 'tx-tab-btn'}
+                  aria-selected={isActive ? 'true' : 'false'}
+                  aria-controls={`${baseId}-panel-${idx}`}
+                  tabIndex={isActive ? 0 : -1}
+                  data-tab-index={String(idx)}
+                  data-tab-key={tabKey}
+                >
+                  <RenderInlines inlines={item.title} ctx={ctx} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="tx-tabs-panels">
+            {block.items.map((item, idx) => {
+              const isActive = idx === activeIdx;
+              const tabKey = item.key ?? plainTextInlines(item.title);
+              return (
+                <div
+                  key={idx}
+                  role="tabpanel"
+                  id={`${baseId}-panel-${idx}`}
+                  className={isActive ? 'tx-tab-panel is-active' : 'tx-tab-panel'}
+                  aria-labelledby={`${baseId}-tab-${idx}`}
+                  aria-hidden={isActive ? 'false' : 'true'}
+                  tabIndex={isActive ? 0 : -1}
+                  data-tab-index={String(idx)}
+                  data-tab-key={tabKey}
+                >
+                  <div className="tx-tab-print-title" aria-hidden="true">
+                    <RenderInlines inlines={item.title} ctx={ctx} />
+                  </div>
+                  <RenderBlocks blocks={item.blocks} ctx={ctx} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
       );
     }
     case 'equation':

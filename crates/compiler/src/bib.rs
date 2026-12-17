@@ -886,6 +886,27 @@ fn collect_section_cites(
                     diagnostics,
                 );
             }
+            BlockKind::Tabs { items, .. } => {
+                for tab in items {
+                    collect_inline_cites(
+                        scope_key,
+                        section_id,
+                        &tab.title,
+                        cite_ordinal,
+                        occurrences,
+                        diagnostics,
+                    );
+                    collect_section_cites(
+                        scope_key,
+                        section_id,
+                        &tab.children,
+                        explicit_bibs,
+                        cite_ordinal,
+                        occurrences,
+                        diagnostics,
+                    );
+                }
+            }
             BlockKind::Equation { .. }
             | BlockKind::Code { .. }
             | BlockKind::Output { .. }

@@ -341,6 +341,7 @@ fn collect_block_symbols(
                     ("figure-group".to_owned(), block.meta.title.clone())
                 }
                 BlockKind::Callout { .. } => ("callout".to_owned(), block.meta.title.clone()),
+                BlockKind::Tabs { .. } => ("tabs".to_owned(), block.meta.title.clone()),
                 _ => ("block".to_owned(), block.meta.title.clone()),
             };
             insert_symbol(
@@ -417,6 +418,19 @@ fn collect_block_symbols(
                     config,
                     diagnostics,
                 );
+            }
+            BlockKind::Tabs { items, .. } => {
+                for tab in items {
+                    collect_block_symbols(
+                        section_id,
+                        page,
+                        &tab.children,
+                        numbers,
+                        symbols,
+                        config,
+                        diagnostics,
+                    );
+                }
             }
             BlockKind::Paragraph { .. }
             | BlockKind::Heading { .. }
@@ -629,6 +643,30 @@ fn resolve_blocks(
                     refs,
                     diagnostics,
                 );
+            }
+            BlockKind::Tabs { items, .. } => {
+                for tab in items {
+                    resolve_inlines(
+                        section_id,
+                        &tab.title,
+                        symbols,
+                        config,
+                        zh,
+                        ref_ordinal,
+                        refs,
+                        diagnostics,
+                    );
+                    resolve_blocks(
+                        section_id,
+                        &tab.children,
+                        symbols,
+                        config,
+                        zh,
+                        ref_ordinal,
+                        refs,
+                        diagnostics,
+                    );
+                }
             }
             BlockKind::Equation { .. }
             | BlockKind::Code { .. }

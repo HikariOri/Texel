@@ -63,6 +63,12 @@ export async function prepareMath(
           collectInlines(b.title);
           collectBlocks(b.body);
           break;
+        case 'tabs':
+          for (const it of b.items) {
+            collectInlines(it.title);
+            collectBlocks(it.blocks);
+          }
+          break;
         case 'table':
           collectInlines(b.caption);
           for (const c of b.header) collectInlines(c);

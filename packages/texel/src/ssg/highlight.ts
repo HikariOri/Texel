@@ -29,6 +29,8 @@ export async function prepareCodeHighlights(
         collectBlocks(b.body);
       } else if (b.kind === 'list') {
         for (const it of b.items) collectBlocks(it.blocks);
+      } else if (b.kind === 'tabs') {
+        for (const it of b.items) collectBlocks(it.blocks);
       }
     }
   };

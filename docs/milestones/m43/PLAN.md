@@ -1,7 +1,7 @@
 # M43 规划：多标签页内容块（Multi-Tab / `tabs`）
 
-- **状态**：Planned（待实现）
-- **关联 ADR**：[ADR 0050](../../adr/0050-v2-rust-engine-and-node-ssg.md)（实施时补充 `tabs` 语法与 IR 契约 ADR）
+- **状态**：Completed（已完成，详见 [M43 报告](REPORT.md)）
+- **关联 ADR**：[ADR 0050](../../adr/0050-v2-rust-engine-and-node-ssg.md) · [ADR 0053](../../adr/0053-v2-multi-tab-blocks.md)
 - **关联规范**：[LANGUAGE_SPEC](../../spec/LANGUAGE_SPEC.md) · [IR_SPEC](../../spec/IR_SPEC.md)
 
 ---

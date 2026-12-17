@@ -587,3 +587,105 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Multi-tab content blocks (M43) */
+.tx-tabs {
+  margin: 1.25rem 0;
+  border: 1px solid var(--tx-border);
+  border-radius: var(--tx-radius-md);
+  background: var(--tx-card);
+  overflow: hidden;
+}
+
+.tx-tabs-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0.15rem;
+  padding: 0 0.55rem;
+  background: var(--tx-surface-subtle);
+  border-bottom: 1px solid var(--tx-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tx-tab-btn {
+  flex: 0 0 auto;
+  position: relative;
+  appearance: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.58rem 0.85rem;
+  background: transparent;
+  color: var(--tx-muted);
+  font-family: var(--tx-font-sans);
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.tx-tab-btn:hover {
+  color: var(--tx-fg);
+}
+
+.tx-tab-btn.is-active,
+.tx-tab-btn[aria-selected="true"] {
+  color: var(--tx-accent);
+  border-bottom-color: var(--tx-accent);
+  font-weight: 600;
+}
+
+.tx-tab-btn:focus-visible {
+  outline: 2px solid var(--tx-accent);
+  outline-offset: -2px;
+  border-radius: var(--tx-radius-sm);
+}
+
+.tx-tab-panel {
+  padding: 1rem 1.15rem;
+}
+
+.tx-tab-panel:not(.is-active) {
+  display: none;
+}
+
+.tx-tab-panel > .tx-tab-print-title + *,
+.tx-tab-panel > :first-child {
+  margin-top: 0;
+}
+
+.tx-tab-panel > :last-child {
+  margin-bottom: 0;
+}
+
+.tx-tab-print-title {
+  display: none;
+}
+
+@media print {
+  .tx-tabs-bar {
+    display: none;
+  }
+
+  .tx-tabs-panels > .tx-tab-panel,
+  .tx-tabs-panels > .tx-tab-panel:not(.is-active) {
+    display: block;
+  }
+
+  .tx-tabs-panels > .tx-tab-panel + .tx-tab-panel {
+    border-top: 1px solid var(--tx-border);
+  }
+
+  .tx-tab-print-title {
+    display: block;
+    font-family: var(--tx-font-sans);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--tx-muted);
+    margin-bottom: 0.45rem;
+  }
+}

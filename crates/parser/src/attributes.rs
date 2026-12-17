@@ -253,6 +253,11 @@ pub fn parse_with_custom(
                 ["id", "type", "title", "fold"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())
             }
+            "tabs" => {
+                ["id", "sync", "default"].contains(&key.as_str())
+                    || rel_keys.contains(&key.as_str())
+            }
+            "tab" => ["title", "key"].contains(&key.as_str()),
             "table" => {
                 ["id", "caption", "numbered", "style"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())
@@ -295,7 +300,7 @@ pub fn parse_with_custom(
             }
         } else if key == "numbered" {
             matches!(value, AttrValue::Bool(_))
-        } else if key == "columns" || key == "layout" {
+        } else if key == "columns" || key == "layout" || (kind == "tabs" && key == "default") {
             matches!(value, AttrValue::Int(_) | AttrValue::String(_))
         } else {
             matches!(value, AttrValue::String(_))

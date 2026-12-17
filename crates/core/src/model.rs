@@ -752,6 +752,15 @@ pub enum BlockKind {
         /// Lowered callout body blocks.
         children: Vec<BlockIr>,
     },
+    /// Multi-tab container block (`:::: tabs` / `::: tab`).
+    Tabs {
+        /// Optional synchronization group key shared across tab groups.
+        sync: Option<String>,
+        /// Zero-based index of the initially active tab.
+        default_index: usize,
+        /// Ordered tabs belonging to this container.
+        items: Vec<TabItem>,
+    },
     /// Footnote definition.
     Footnote {
         /// Footnote label.
@@ -761,6 +770,17 @@ pub enum BlockKind {
     },
     /// Horizontal separator.
     ThematicBreak,
+}
+
+/// One tab pane inside [`BlockKind::Tabs`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TabItem {
+    /// Stable key used for cross-group `sync` matching (defaults to plain title text).
+    pub key: String,
+    /// Inline tab label rendered in the tab strip.
+    pub title: Vec<Inline>,
+    /// Lowered semantic blocks inside this tab panel.
+    pub children: Vec<BlockIr>,
 }
 
 /// Semantic tree of one work before presentation.
@@ -1302,7 +1322,15 @@ pub const ENVIRONMENTS: &[&str] = &[
     "solution",
 ];
 /// Structural containers recognized alongside mathematical environments.
-pub const CONTAINERS: &[&str] = &["table", "figure-group", "bibliography", "embed", "callout"];
+pub const CONTAINERS: &[&str] = &[
+    "table",
+    "figure-group",
+    "bibliography",
+    "embed",
+    "callout",
+    "tabs",
+    "tab",
+];
 /// Names reserved for structural or built-in syntax.
 pub const RESERVED_ENV_NAMES: &[&str] = &[
     "part",

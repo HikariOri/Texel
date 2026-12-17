@@ -14,6 +14,7 @@ import {
   initBookSidebar,
   initCodeCopy,
   initMobileNav,
+  initTabs,
 } from '../lib/dom';
 import type { SearchItem } from '../types';
 
@@ -51,6 +52,7 @@ async function boot(): Promise<void> {
   // Remove any legacy static back-to-top button if present so React BackToTop owns it cleanly.
   document.querySelectorAll('.tx-back-to-top').forEach((el) => el.remove());
 
+  initTabs();
   initAnchorHighlight();
   initCodeCopy();
   initBookSidebar();

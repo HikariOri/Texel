@@ -102,3 +102,22 @@ Built-in types (case-insensitive): `note`, `tip` (`hint`), `info`, `important`, 
 
 ::: embed {#fig-wave type="video" src="assets/wave.webm" poster="assets/cover.png" title="Traveling sine wave" width="80%"}
 :::
+
+## Multi-tab blocks {#sec-tabs}
+
+Group alternative code samples, commands, or proofs with an outer `:::: tabs` container and inner `::: tab {title="..."}` panels. Outer attributes include `#id`, `sync="<group>"` (syncs matching tabs across the page and persists the selection in `localStorage`), and `default=<1-based-index | key | title>`. Each `tab` requires a non-empty `title` and accepts an optional `key`:
+
+:::: tabs {#tabs-install-demo sync="pkg"}
+::: tab {title="pnpm" key="pnpm"}
+```bash
+pnpm add -D texel
+```
+:::
+::: tab {title="npm" key="npm"}
+```bash
+npm install -D texel
+```
+:::
+::::
+
+Panels support full math, syntax-highlighted code, tables, and cross-references (jumping to an anchor inside a hidden tab automatically switches to it), and print mode expands all panels with their titles. Empty `tabs`, non-`tab` direct children, standalone `tab`, missing `title`, or invalid `default` fail compilation with `E0103`.

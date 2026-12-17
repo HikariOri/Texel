@@ -146,6 +146,7 @@ export type BlockIr =
   | { kind: 'heading'; meta: BlockMeta; level: 2 | 3 | 4 | 5 | 6; inlines: InlineIr[] }
   | { kind: 'environment'; meta: BlockMeta; env: string; body: BlockIr[] }
   | { kind: 'callout'; meta: BlockMeta; callout_kind: CalloutKind; fold: 'none' | 'open' | 'closed'; title: InlineIr[]; body: BlockIr[] }
+  | { kind: 'tabs'; meta: BlockMeta; sync?: string | null; default_index: number; items: { key: string; title: InlineIr[]; blocks: BlockIr[] }[] }
   | { kind: 'equation'; meta: BlockMeta; tex: string }
   | { kind: 'table'; meta: BlockMeta; caption: InlineIr[]; alignments: ('none' | 'left' | 'center' | 'right')[]; header: TableCellIr[]; rows: TableCellIr[][] }
   | { kind: 'figure'; meta: BlockMeta; asset_id: string; alt: string; caption: InlineIr[]; embed: VideoEmbedIr | null }

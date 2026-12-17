@@ -102,3 +102,22 @@ Markdown ファイルからの相対パスで、プロジェクト内の MP4 ま
 
 ::: embed {#fig-wave type="video" src="assets/wave.webm" poster="assets/cover.png" title="正弦波の伝播" width="80%"}
 :::
+
+## タブ切替ブロック {#sec-tabs}
+
+外側の `:::: tabs` と内側の `::: tab {title="..."}` で、複数言語のコード例やコマンドを切り替えて表示できます。外側では `#id`、ページ内の同グループを連動・保存する `sync="<group>"`、初期選択の `default=<1始まりの番号 | key | title>` を指定でき、各 `tab` には必須の `title` と任意の `key` を指定します。
+
+:::: tabs {#tabs-install-demo sync="pkg"}
+::: tab {title="pnpm" key="pnpm"}
+```bash
+pnpm add -D texel
+```
+:::
+::: tab {title="npm" key="npm"}
+```bash
+npm install -D texel
+```
+:::
+::::
+
+タブ内では数式・コード・表・相互参照（非表示タブ内のアンカーへジャンプすると自動で該当タブへ切替）をすべて利用でき、印刷時はすべてのパネルが見出し付きで展開されます。空の `tabs`、`tab` 以外の直接の子要素、単独の `tab`、`title` の欠落、不正な `default` はコンパイル時に `E0103` となります。

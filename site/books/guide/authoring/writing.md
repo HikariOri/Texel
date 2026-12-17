@@ -141,3 +141,33 @@ Texel 同时支持 Obsidian / GitHub 风格的引用块语法（`> [!type][+|-]`
 > 这是一个默认展开的 Callout，标题与正文均支持行内公式 $e^{i\pi}+1=0$ 与浅色 / 深色主题自动适配。
 
 内置 11 种语义类型（大小写不敏感）：`note`、`tip`（`hint`）、`info`、`important`、`warning`（`caution`）、`danger`（`error`）、`question`（`faq`）、`abstract`（`summary`）、`success`（`check`）、`example`、`quote`。未知类型、缺少 `type` 或非法 `fold` 均报 `E0103`；若需字面 `[!note]` 引用块可写 `> \[!note]` 转义。
+
+## 多标签页内容块 {#sec-tabs}
+
+使用外层 `:::: tabs` 与内层 `::: tab {title="..."}` 可在同一位置并排切换多语言代码、平台命令或多种解法。外层支持 `#id`、同组联动 `sync="<group>"`（自动跨组同步并记住偏好）与 `default=<1-based-index | key | title>`；内层必填 `title`，可选 `key` 用于跨组精确匹配：
+
+```markdown
+:::: tabs {sync="pkg"}
+::: tab {title="pnpm" key="pnpm"}
+`pnpm add -D texel`
+:::
+::: tab {title="npm" key="npm"}
+`npm install -D texel`
+:::
+::::
+```
+
+:::: tabs {#tabs-install-demo sync="pkg"}
+::: tab {title="pnpm" key="pnpm"}
+```bash
+pnpm add -D texel
+```
+:::
+::: tab {title="npm" key="npm"}
+```bash
+npm install -D texel
+```
+:::
+::::
+
+标签页内可嵌套公式、代码块、表格与交叉引用（跳转到隐藏标签页中的锚点会自动切换到对应标签并高亮）；打印模式下会自动展开全部标签并显示标题。空 `tabs`、非 `tab` 直接子块、孤立 `tab`、缺少 `title` 或非法 `default` 均在编译期报 `E0103`。

@@ -2544,6 +2544,32 @@ fn convert_single_block(
                 children, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
             ),
         },
+        BlockKind::Tabs {
+            sync,
+            default_index,
+            items,
+        } => BlockIrV3::Tabs {
+            meta,
+            sync: sync.clone(),
+            default_index: *default_index,
+            items: items
+                .iter()
+                .map(|tab| TabItemV3 {
+                    key: tab.key.clone(),
+                    title: convert_inlines(&tab.title, section_id, ref_ord, cite_ord, ctx),
+                    blocks: convert_blocks_inner(
+                        &tab.children,
+                        section_id,
+                        ref_ord,
+                        cite_ord,
+                        ctx,
+                        previews,
+                        work_id,
+                        page_id,
+                    ),
+                })
+                .collect(),
+        },
         BlockKind::Equation { tex } => BlockIrV3::Equation {
             meta,
             tex: tex.clone(),
@@ -3875,6 +3901,7 @@ fn block_kind_name(kind: &BlockKind) -> &str {
         BlockKind::FigureGroup { .. } => "figure_group",
         BlockKind::Table { .. } => "table",
         BlockKind::Callout { .. } => "callout",
+        BlockKind::Tabs { .. } => "tabs",
         BlockKind::Heading { .. } => "heading",
         BlockKind::Code { .. } => "code",
         _ => "block",
@@ -4029,6 +4056,12 @@ fn plain_text_of_v3_blocks(blocks: &[BlockIrV3]) -> String {
             BlockIrV3::List { items, .. } => {
                 for it in items {
                     parts.push(plain_text_of_v3_blocks(&it.blocks));
+                }
+            }
+            BlockIrV3::Tabs { items, .. } => {
+                for tab in items {
+                    parts.push(plain_text_of_v3_inlines(&tab.title));
+                    parts.push(plain_text_of_v3_blocks(&tab.blocks));
                 }
             }
             BlockIrV3::Table {
@@ -4764,5 +4797,223 @@ mod m42_parallel_tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].cell_id, "cell-1");
         let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod m43_tabs_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn make_temp_project(tag: &str) -> PathBuf {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("texel-m43-{tag}-{}-{id}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write(root: &Path, rel: &str, content: &str) {
+        let full = root.join(rel);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(full, content).unwrap();
+    }
+
+    #[test]
+    fn tabs_block_compiles_with_nested_math_code_refs_cites_and_sync() {
+        let root = make_temp_project("valid");
+        let out_ir = make_temp_project("valid-ir");
+        write(
+            &root,
+            "refs.bib",
+            "@book{knuth,\n  author = {Donald E. Knuth},\n  title = {The TeXbook},\n  year = {1984}\n}\n",
+        );
+        write(
+            &root,
+            "books/demo/index.md",
+            "---\ntitle: Tabs Demo\nchapters:\n  - ch1.md\n---\n",
+        );
+        write(
+            &root,
+            "books/demo/ch1.md",
+            "# Multi-Tab Chapter\n\n\
+See hidden equation @eq-tab-rs and citation in tabs.\n\n\
+:::: tabs {#tabs-lang sync=\"lang\" default=\"rs\"}\n\
+::: tab {title=\"Python\" key=\"py\"}\n\
+```python\n\
+print(42)\n\
+```\n\
+:::\n\
+::: tab {title=\"Rust\" key=\"rs\"}\n\
+$$\n\
+E = mc^2\n\
+$$ {#eq-tab-rs}\n\n\
+Cited work [@knuth].\n\
+:::\n\
+::::\n\n\
+:::: tabs {default=2}\n\
+::: tab {title=\"First\"}\n\
+Alpha\n\
+:::\n\
+::: tab {title=\"Second\"}\n\
+Beta\n\
+:::\n\
+::::\n",
+        );
+
+        let mut cfg = EngineConfig::default();
+        cfg.bibliography.sources = vec!["refs.bib".into()];
+        let out = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_ir.clone()),
+            config: cfg,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(
+            out.ok,
+            "expected clean build, diagnostics: {:?}",
+            out.diagnostics
+        );
+
+        let site_ir: SiteIrV3 =
+            serde_json::from_str(&fs::read_to_string(out_ir.join("site-ir.json")).unwrap())
+                .unwrap();
+        assert!(
+            site_ir.symbols.contains_key("demo::eq-tab-rs"),
+            "equation inside tab must be registered in symbol table"
+        );
+        assert!(
+            site_ir.previews.contains_key("demo::eq-tab-rs"),
+            "equation inside tab must have a preview entry"
+        );
+
+        let book = match &site_ir.works[0] {
+            WorkIrV3::Book(b) => b,
+            _ => panic!("expected book"),
+        };
+        let intro_blocks = &book.chapters[0].intro_blocks;
+        let tabs_blocks: Vec<_> = intro_blocks
+            .iter()
+            .filter_map(|b| match b {
+                BlockIrV3::Tabs {
+                    meta,
+                    sync,
+                    default_index,
+                    items,
+                } => Some((meta, sync, *default_index, items)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tabs_blocks.len(), 2);
+        assert_eq!(tabs_blocks[0].0.id.as_deref(), Some("tabs-lang"));
+        assert_eq!(tabs_blocks[0].1.as_deref(), Some("lang"));
+        assert_eq!(
+            tabs_blocks[0].2, 1,
+            "default=\"rs\" should resolve to index 1"
+        );
+        assert_eq!(tabs_blocks[0].3.len(), 2);
+        assert_eq!(tabs_blocks[0].3[0].key, "py");
+        assert_eq!(tabs_blocks[0].3[1].key, "rs");
+
+        assert_eq!(tabs_blocks[1].1, &None);
+        assert_eq!(
+            tabs_blocks[1].2, 1,
+            "1-based default=2 should resolve to index 1"
+        );
+
+        let search_json = fs::read_to_string(out_ir.join("search.json")).unwrap();
+        assert!(search_json.contains("Alpha"));
+        assert!(search_json.contains("Beta"));
+
+        // Second run must be byte-identical.
+        let out_ir2 = make_temp_project("valid-ir2");
+        let mut cfg2 = EngineConfig::default();
+        cfg2.bibliography.sources = vec!["refs.bib".into()];
+        let out2 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_ir2.clone()),
+            config: cfg2,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(out2.ok);
+        assert_eq!(
+            fs::read(out_ir.join("site-ir.json")).unwrap(),
+            fs::read(out_ir2.join("site-ir.json")).unwrap()
+        );
+
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&out_ir);
+        let _ = fs::remove_dir_all(&out_ir2);
+    }
+
+    #[test]
+    fn tabs_validation_errors_emit_e0103() {
+        let cases: &[(&str, &str)] = &[
+            ("empty-tabs", ":::: tabs\n::::\n"),
+            (
+                "non-tab-child",
+                ":::: tabs\nLoose paragraph.\n::: tab {title=\"A\"}\nBody\n:::\n::::\n",
+            ),
+            ("standalone-tab", "::: tab {title=\"Orphan\"}\nBody\n:::\n"),
+            ("missing-title", ":::: tabs\n::: tab\nBody\n:::\n::::\n"),
+            (
+                "empty-title",
+                ":::: tabs\n::: tab {title=\"   \"}\nBody\n:::\n::::\n",
+            ),
+            (
+                "default-out-of-range",
+                ":::: tabs {default=3}\n::: tab {title=\"A\"}\n1\n:::\n::: tab {title=\"B\"}\n2\n:::\n::::\n",
+            ),
+            (
+                "default-zero",
+                ":::: tabs {default=0}\n::: tab {title=\"A\"}\n1\n:::\n::::\n",
+            ),
+            (
+                "default-unknown-key",
+                ":::: tabs {default=\"missing\"}\n::: tab {title=\"A\" key=\"a\"}\n1\n:::\n::::\n",
+            ),
+            (
+                "empty-sync",
+                ":::: tabs {sync=\"\"}\n::: tab {title=\"A\"}\n1\n:::\n::::\n",
+            ),
+        ];
+
+        for (name, snippet) in cases {
+            let root = make_temp_project(name);
+            write(
+                &root,
+                "blogs/post/index.md",
+                &format!("---\ntitle: Case {name}\n---\n\n# Case {name}\n\n{snippet}"),
+            );
+            let res = run_engine(&EngineCompileRequest {
+                project_root: root.clone(),
+                out_ir: None,
+                config: EngineConfig::default(),
+                execute: false,
+                no_cache: true,
+                jobs: Some(1),
+            });
+            assert!(
+                !res.ok,
+                "case `{name}` should fail validation but succeeded"
+            );
+            assert!(
+                res.diagnostics
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "E0103"),
+                "case `{name}` expected E0103 diagnostic, got: {:?}",
+                res.diagnostics
+            );
+            let _ = fs::remove_dir_all(&root);
+        }
     }
 }

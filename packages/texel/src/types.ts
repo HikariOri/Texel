@@ -497,6 +497,12 @@ export interface ListItemV3 {
   blocks: BlockIrV3[];
 }
 
+export interface TabItemV3 {
+  key?: string | null;
+  title: InlineIrV3[];
+  blocks: BlockIrV3[];
+}
+
 export type SanitizedOutputV3 =
   | { kind: 'text'; stream: string; text: string }
   | { kind: 'asset_image'; asset_id: string; mime: string }
@@ -515,6 +521,13 @@ export type BlockIrV3 =
       fold: 'none' | 'open' | 'closed';
       title: InlineIrV3[];
       body: BlockIrV3[];
+    }
+  | {
+      kind: 'tabs';
+      meta: BlockMetaV3;
+      sync?: string | null;
+      default_index: number;
+      items: TabItemV3[];
     }
   | { kind: 'equation'; meta: BlockMetaV3; tex: string }
   | {

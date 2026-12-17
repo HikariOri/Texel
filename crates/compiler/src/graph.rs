@@ -513,6 +513,20 @@ impl GraphWalker<'_> {
                     );
                     self.walk_blocks(children, block_owner);
                 }
+                BlockKind::Tabs { items, .. } => {
+                    for tab in items {
+                        let title_snip = truncate_chars(
+                            &normalize_whitespace(&self.text.inlines(&tab.title)),
+                            140,
+                        );
+                        self.walk_inlines(
+                            &tab.title,
+                            block_owner,
+                            (!title_snip.is_empty()).then_some(title_snip.as_str()),
+                        );
+                        self.walk_blocks(&tab.children, block_owner);
+                    }
+                }
                 BlockKind::Equation { .. }
                 | BlockKind::Code { .. }
                 | BlockKind::Output { .. }
@@ -1212,6 +1226,20 @@ impl ReaderText<'_> {
                 let body = self.blocks(children);
                 if !body.is_empty() {
                     parts.push(body);
+                }
+                parts.join(" ")
+            }
+            BlockKind::Tabs { items, .. } => {
+                let mut parts = Vec::new();
+                for tab in items {
+                    let t = self.inlines(&tab.title);
+                    if !t.is_empty() {
+                        parts.push(t);
+                    }
+                    let body = self.blocks(&tab.children);
+                    if !body.is_empty() {
+                        parts.push(body);
+                    }
                 }
                 parts.join(" ")
             }

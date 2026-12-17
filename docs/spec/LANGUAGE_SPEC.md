@@ -82,6 +82,31 @@ $$ {#eq-ftc}
 
 ---
 
+## 4.5 多标签页内容块（`tabs` / `tab`）
+
+支持使用嵌套冒号围栏编写多标签页切换内容（外层冒号须严格多于内层），统一降级为纯数据 `BlockIr::Tabs`（见 [ADR 0053](../adr/0053-v2-multi-tab-blocks.md)）：
+
+```markdown
+:::: tabs {#tabs-install sync="pkg"}
+::: tab {title="pnpm"}
+```bash
+pnpm add -D texel
+```
+:::
+
+::: tab {title="npm"}
+```bash
+npm install -D texel
+```
+:::
+::::
+```
+
+- `tabs` 支持可选 `#id`、`sync="<组名>"`（同组联动并持久化）、`default=<1-based 序号或 key/title>`（默认首项）及关系属性；直接子块必须非空且全部为 `::: tab`。
+- `tab` 仅允许位于 `tabs` 内，必填非空 `title="..."`（支持行内格式与公式），可选 `key="..."`；内部支持任意块级内容（代码、公式、环境、表格、图片、引用与文献），空 `tabs`、孤立 `tab` 或非法属性均报 `E0103`。
+
+---
+
 ## 5. 数学公式
 
 - 行内 `$...$`（开符后、闭符前不可空白；`\$` 转义为字面量；禁止跨行）。

@@ -329,6 +329,19 @@ impl<'a> LowerCtx<'a> {
                 "table" => self.lower_named_table(&node.span, attrs, children),
                 "embed" => self.lower_embed(&node.span, attrs, children),
                 "callout" => self.lower_callout(&node.span, attrs, children),
+                "tabs" => self.lower_tabs(&node.span, attrs, children),
+                "tab" => {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0103",
+                        tr!(
+                            "::: tab 必须直接放在 :::: tabs 容器内部",
+                            "::: tab must be placed directly inside a :::: tabs container",
+                            "::: tab は :::: tabs コンテナの直下に配置してください"
+                        ),
+                        Some(node.span.clone()),
+                    ));
+                    None
+                }
                 "figure-group" => self.lower_figure_group(&node.span, attrs, children),
                 "bibliography" => self.lower_bibliography(&node.span, children),
                 _ => {
@@ -717,6 +730,199 @@ impl<'a> LowerCtx<'a> {
                 title: title_inlines,
                 fold,
                 children: lowered,
+            },
+        })
+    }
+
+    fn lower_tabs(
+        &mut self,
+        span: &SourceSpan,
+        attrs: &[Attr],
+        children: &[AstNode],
+    ) -> Option<BlockIr> {
+        let sync = match extract_string_attr(attrs, "sync") {
+            None => None,
+            Some((raw, sspan)) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0103",
+                        tr!(
+                            "tabs 的 sync 属性不能为空",
+                            "tabs `sync` attribute cannot be empty",
+                            "tabs の sync 属性は空にできません"
+                        ),
+                        Some(sspan),
+                    ));
+                    return None;
+                }
+                Some(trimmed.to_owned())
+            }
+        };
+
+        if children.is_empty() {
+            self.diagnostics.push(Diagnostic::error(
+                "E0103",
+                tr!(
+                    ":::: tabs 至少需要包含一个 ::: tab 子块",
+                    ":::: tabs must contain at least one ::: tab block",
+                    ":::: tabs には 1 つ以上の ::: tab ブロックが必要です"
+                ),
+                Some(span.clone()),
+            ));
+            return None;
+        }
+
+        let mut items: Vec<TabItem> = Vec::new();
+        let mut plain_titles: Vec<String> = Vec::new();
+        let mut had_error = false;
+
+        for child in children {
+            match &child.value {
+                Block::Container {
+                    env,
+                    attrs: tab_attrs,
+                    children: tab_children,
+                } if env == "tab" => {
+                    let Some((raw_title, tspan)) = extract_string_attr(tab_attrs, "title") else {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0103",
+                            tr!(
+                                "::: tab 必须指定非空的 title 属性",
+                                "::: tab requires a non-empty `title` attribute",
+                                "::: tab には空でない title 属性が必要です"
+                            ),
+                            Some(child.span.clone()),
+                        ));
+                        had_error = true;
+                        continue;
+                    };
+                    if raw_title.trim().is_empty() {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0103",
+                            tr!(
+                                "::: tab 的 title 属性不能为空",
+                                "::: tab `title` attribute cannot be empty",
+                                "::: tab の title 属性は空にできません"
+                            ),
+                            Some(tspan),
+                        ));
+                        had_error = true;
+                        continue;
+                    }
+                    let title_inlines = self.parse_caption_inlines(&raw_title, &tspan);
+                    let plain_title = plain_inline_text(&title_inlines).trim().to_owned();
+                    let tab_key = match extract_string_attr(tab_attrs, "key") {
+                        None => plain_title.clone(),
+                        Some((k, kspan)) => {
+                            let kt = k.trim();
+                            if kt.is_empty() {
+                                self.diagnostics.push(Diagnostic::error(
+                                    "E0103",
+                                    tr!(
+                                        "::: tab 的 key 属性不能为空",
+                                        "::: tab `key` attribute cannot be empty",
+                                        "::: tab の key 属性は空にできません"
+                                    ),
+                                    Some(kspan),
+                                ));
+                                had_error = true;
+                                continue;
+                            }
+                            kt.to_owned()
+                        }
+                    };
+                    let lowered_body = self.lower_blocks(tab_children);
+                    plain_titles.push(plain_title);
+                    items.push(TabItem {
+                        key: tab_key,
+                        title: title_inlines,
+                        children: lowered_body,
+                    });
+                }
+                _ => {
+                    self.diagnostics.push(Diagnostic::error(
+                        "E0103",
+                        tr!(
+                            ":::: tabs 内部只允许直接包含 ::: tab 子块",
+                            ":::: tabs may only contain direct ::: tab child blocks",
+                            ":::: tabs の直下には ::: tab ブロックのみ配置できます"
+                        ),
+                        Some(child.span.clone()),
+                    ));
+                    had_error = true;
+                }
+            }
+        }
+
+        if had_error || items.is_empty() {
+            return None;
+        }
+
+        let default_index = match attrs.iter().find(|a| a.key == "default") {
+            None => 0,
+            Some(attr) => match &attr.value {
+                AttrValue::Int(n) => {
+                    if *n >= 1 && (*n as usize) <= items.len() {
+                        (*n as usize) - 1
+                    } else {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0103",
+                            tr!(
+                                format,
+                                "tabs 的 default={n} 超出范围（应为 1..={}）",
+                                "tabs default={n} is out of range (expected 1..={})",
+                                "tabs の default={n} が範囲外です（1..={} の範囲で指定してください）",
+                                items.len()
+                            ),
+                            Some(attr.span.clone()),
+                        ));
+                        return None;
+                    }
+                }
+                AttrValue::String(s) => {
+                    let needle = s.trim();
+                    if let Some(pos) = items
+                        .iter()
+                        .zip(plain_titles.iter())
+                        .position(|(it, pt)| it.key == needle || pt == needle)
+                    {
+                        pos
+                    } else {
+                        self.diagnostics.push(Diagnostic::error(
+                            "E0103",
+                            tr!(
+                                format,
+                                "tabs 的 default=\"{needle}\" 未匹配任何 tab 的 key 或 title",
+                                "tabs default=\"{needle}\" does not match any tab key or title",
+                                "tabs の default=\"{needle}\" に一致する tab の key または title がありません"
+                            ),
+                            Some(attr.span.clone()),
+                        ));
+                        return None;
+                    }
+                }
+                _ => 0,
+            },
+        };
+
+        let id = extract_id(attrs);
+        let relations = extract_relations(attrs);
+        let key = self.next_key();
+        Some(BlockIr {
+            meta: Meta {
+                key,
+                id: id.map(|(v, _)| v),
+                span: span.clone(),
+                title: plain_titles.first().cloned(),
+                numbered: false,
+                relations,
+                custom_attrs: BTreeMap::new(),
+            },
+            value: BlockKind::Tabs {
+                sync,
+                default_index,
+                items,
             },
         })
     }

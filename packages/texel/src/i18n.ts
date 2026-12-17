@@ -67,6 +67,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphFit: '适应画布',
       graphZoomIn: '放大',
       graphZoomOut: '缩小',
+      tabGroup: '内容标签页',
     },
     env: {
       definition: '定义',
@@ -98,6 +99,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       table: '表',
       bibliography: '参考文献',
       blog: '文章',
+      tabs: '标签组',
     },
     callout: {
       note: '注记',
@@ -204,6 +206,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphFit: 'Fit',
       graphZoomIn: 'Zoom in',
       graphZoomOut: 'Zoom out',
+      tabGroup: 'Content tabs',
     },
     env: {
       definition: 'Definition',
@@ -235,6 +238,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       table: 'Table',
       bibliography: 'References',
       blog: 'Article',
+      tabs: 'Tabs',
     },
     callout: {
       note: 'Note',
@@ -337,6 +341,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphFit: '全体表示',
       graphZoomIn: '拡大',
       graphZoomOut: '縮小',
+      tabGroup: 'タブ切替',
     },
     env: {
       definition: '定義',
@@ -368,6 +373,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       table: '表',
       bibliography: '参考文献',
       blog: '記事',
+      tabs: 'タブ',
     },
     callout: {
       note: '注記',

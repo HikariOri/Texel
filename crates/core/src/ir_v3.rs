@@ -512,6 +512,18 @@ pub enum BlockIrV3 {
         /// Nested body blocks.
         body: Vec<BlockIrV3>,
     },
+    /// Multi-tab content container (`:::: tabs` / `::: tab`).
+    Tabs {
+        /// Block metadata.
+        meta: BlockMetaV3,
+        /// Optional cross-group synchronization key.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sync: Option<String>,
+        /// Zero-based index of the default active tab.
+        default_index: usize,
+        /// Ordered tab entries.
+        items: Vec<TabItemV3>,
+    },
     /// Display TeX equation.
     Equation {
         /// Block metadata (number, anchor, optional title).
@@ -607,6 +619,17 @@ pub enum BlockIrV3 {
     BibliographySlot,
     /// Horizontal rule (`---`).
     ThematicBreak,
+}
+
+/// One tab panel inside [`BlockIrV3::Tabs`].
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TabItemV3 {
+    /// Synchronization key used by `sync` tab groups.
+    pub key: String,
+    /// Inline tab title.
+    pub title: Vec<InlineIrV3>,
+    /// Nested body blocks inside this tab panel.
+    pub blocks: Vec<BlockIrV3>,
 }
 
 /// Embedded local video metadata on a figure.
