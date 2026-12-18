@@ -43,6 +43,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ASSETS_DIR = path.resolve(__dirname, '../assets');
 
 export interface BuildOptions {
+  onStage?: (stage: 'compile' | 'prepare' | 'render' | 'publish') => void;
   outDir?: string;
   execute?: boolean;
   noCache?: boolean;
@@ -63,6 +64,7 @@ export interface BuildResult {
 }
 
 export interface RenderFromIrOptions {
+  onStage?: BuildOptions['onStage'];
   outDir?: string;
   noCache?: boolean;
   locale?: string;
@@ -100,6 +102,7 @@ export async function buildSite(
   if (opts.noCache) engineArgs.push('--no-cache');
   if (opts.jobs !== undefined) engineArgs.push('--jobs', String(opts.jobs));
 
+  opts.onStage?.('compile');
   const eng = await invokeEngine(engineArgs, engineCfg);
   if (!eng.ok) {
     return {
@@ -116,6 +119,7 @@ export async function buildSite(
 
   return renderSiteFromIr(absRoot, config, irDir, {
     outDir,
+    onStage: opts.onStage,
     noCache: opts.noCache,
     locale,
     diagnostics: eng.diagnostics,
@@ -142,6 +146,7 @@ export async function renderSiteFromIr(
     diagnostics: [],
   };
 
+  opts.onStage?.('prepare');
   // Load pure IR v3 JSON artifacts
   const siteIr: SiteIrV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'site-ir.json'), 'utf8'));
   const graphIr: GraphV3 = JSON.parse(fs.readFileSync(path.join(irDir, 'graph.json'), 'utf8'));
@@ -226,6 +231,7 @@ export async function renderSiteFromIr(
     emitGraphData(stagingDir, router, graphIr);
 
     // Render all SSG HTML routes via React 19 `renderToStaticMarkup`
+    opts.onStage?.('render');
     const pages: [string, string][] = [];
     pages.push(['index.html', renderHomePage(env)]);
     pages.push(['graph.html', renderGraphPage(env)]);
@@ -299,6 +305,7 @@ export async function renderSiteFromIr(
     }
 
     // Atomic swap staging -> outDir (preserving previous output on error, with transient Windows EBUSY retry)
+    opts.onStage?.('publish');
     const hadPrev = fs.existsSync(outDir);
     if (hadPrev) {
       await renameWithRetry(outDir, backupDir);

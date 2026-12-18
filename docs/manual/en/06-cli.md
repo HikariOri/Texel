@@ -6,6 +6,7 @@ Texel v2 exposes standard npm/pnpm commands (`pnpm create texel`, `pnpm texel <c
 
 | Command | Description |
 |---|---|
+| `texel tui [--project <path>] [--locale <locale>]` | Use ↑/↓ or 1–9, Enter to run, q to exit. 3 shows build stages and elapsed time. 5 initializes a project in the menu language (blank folder uses --project), 6 adds a book, 7 adds a chapter. Type /q to cancel. Review the file plan and enter y to write or Enter to cancel. |
 | `pnpm create texel [dir]` | Scaffold a new Texel v2 project (`package.json`, `texel.config.ts`, sample book/blog/about) |
 | `texel init [dir]` | Initialize a Texel v2 project in `[dir]` (`--title`, `--locale`, `--parts`, `--force`, `--dry-run`) |
 | `texel new book <slug>` | Create `books/<slug>/index.md` (`--parts` for part-organized books) |
@@ -19,3 +20,19 @@ Texel v2 exposes standard npm/pnpm commands (`pnpm create texel`, `pnpm texel <c
 | `texel graph` | Export full or `--focus <id> --depth <1-3>` local subgraph JSON |
 | `texel format <file>` | Check or apply CJK/Latin/math spacing (`--check` / `--write`) |
 | `texel trust <notebook>` | Record explicit trust for a `.ipynb` path before `--execute` |
+
+## Interactive workflow
+
+```bash
+pnpm texel tui --project . --locale en
+```
+
+Home shows the directory name, configuration file presence and counts of book and blog directories containing index.md. Select with ↑ ↓ or a number and press Enter. Home refreshes after completion, cancellation or failure. Press q or Esc at home to exit.
+
+1. Choose 5 to initialize. A new subfolder becomes the active project. Leave the name blank to use the current project directory.
+2. Choose 6 to create a book and 7 to add a chapter. Use the arrows to select a book or part (e.g. algebra/part-1), or Esc to go back. You can enter a path manually if the directory scan misses it. Confirm the file plan with y or cancel with /q.
+3. Choose 3 to build and 4 to preview, or 2 for live development. Once the server starts, Enter or Esc stops it and returns home.
+
+Counts do not validate frontmatter. Choose 1 to check the project. Scripts should use individual commands for their exit codes.
+
+Wide terminals group project and writing actions. Use j/k to move down/up, ? for help and / to search by command, number or translated label. Use arrows in search, Enter to run and Esc to clear. Choose 8 to add a part to a book using parts or 9 to create a blog post. Enter a slug and title, then review the file plan.

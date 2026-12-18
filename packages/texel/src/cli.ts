@@ -8,6 +8,8 @@ import { ConfigError, extractEngineConfig, loadConfig } from './config.js';
 import { invokeEngine } from './engine.js';
 import { createI18n, formatDiagnosticTerminal, resolveLocale } from './i18n.js';
 import { initProject } from './init.js';
+import { wizard } from './wizard.js';
+import { buildPanel, chooseCommand, chooseParent, waitForServer } from './tui.js';
 import { createBlog, createBook, createChapter, createPart } from './new.js';
 import { startDevServer } from './server/dev.js';
 import { startPreviewServer } from './server/preview.js';
@@ -28,6 +30,49 @@ program
   .name('texel')
   .description('Texel v2 — structured math notes, books, and blog static site compiler')
   .version('0.2.0-alpha.0');
+
+program.command('tui')
+  .description('Choose a project command interactively')
+  .option('--project <path>', 'Project root directory', '.')
+  .option('--locale <locale>', 'Menu language (zh-CN | en | ja)')
+  .action(async (opts: { project: string; locale?: string }) => {
+    const locale = resolveLocale(opts.locale);
+    let root = path.resolve(opts.project);
+    const wasRaw = process.stdin.isRaw;
+    try {
+      for (;;) {
+        const choice = await chooseCommand(locale, root);
+        if (!choice) break;
+        const { action } = choice;
+        const parents = action === 'part' ? choice.partBooks : choice.parents;
+        try {
+          if (action === 'init' || action === 'book' || action === 'chapter' || action === 'part' || action === 'blog') {
+            const parent = (action === 'chapter' || action === 'part') && parents.length ? await chooseParent(locale, parents, action === 'part') : '';
+            if (parent !== undefined) root = await wizard(action, root, locale, parent || undefined) ?? root;
+          } else if (action === 'build') {
+            await runBuild({ project: root, cache: true, execute: false, includeDrafts: false, json: false }, buildPanel(locale));
+          } else if (action === 'dev') {
+            await waitForServer(locale, await startDevServer(root));
+          } else if (action === 'preview') {
+            const { config } = await loadConfig(root);
+            const rootDir = path.resolve(root, config.site.output);
+            if (!fs.existsSync(rootDir)) throw new Error('texel build → texel preview');
+            await waitForServer(locale, await startPreviewServer({ rootDir, host: '127.0.0.1', port: 4173 }));
+          } else {
+            await program.parseAsync(['check', '--project', root], { from: 'user' });
+          }
+        } catch (error) {
+          console.error(pc.red(error instanceof Error ? error.message.replaceAll(root, '.') : String(error)));
+        }
+        if (Number(process.exitCode) === 130) break;
+        process.exitCode = 0;
+      }
+    } finally {
+      if (process.stdin.isTTY && process.stdin.isRaw !== wasRaw) process.stdin.setRawMode(wasRaw);
+    }
+    // Windows can keep the console open after switching from raw keys to readline.
+    if (process.platform === 'win32') process.stderr.write('', () => process.exit());
+  });
 
 // ---------------------------------------------------------------------------
 // `texel init [dir]`
@@ -120,79 +165,80 @@ program
   .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics and build summary', false)
   .option('--locale <locale>', 'Override UI and diagnostic language (zh-CN, en, ja, or custom)')
-  .action(
-    async (opts: {
-      project: string;
-      output?: string;
-      execute: boolean;
-      cache: boolean;
-      includeDrafts: boolean;
-      jobs?: string;
-      json: boolean;
-      locale?: string;
-    }) => {
-      const parsedJobs = parseJobsFlag(opts.jobs);
-      if (parsedJobs === 'invalid') {
-        console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
-        process.exitCode = 2;
-        return;
-      }
-      const projectRoot = path.resolve(opts.project);
-      let loaded;
-      try {
-        loaded = await loadConfig(projectRoot);
-      } catch (err) {
-        handleConfigFailure(err, projectRoot, opts.json, opts.locale);
-        return;
-      }
+  .action(opts => runBuild(opts));
 
-      const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
-      const i18n = createI18n(locale, loaded.config.i18n.locales);
+async function runBuild(opts: {
+  project: string;
+  output?: string;
+  execute: boolean;
+  cache: boolean;
+  includeDrafts: boolean;
+  jobs?: string;
+  json: boolean;
+  locale?: string;
+}, panel?: ReturnType<typeof buildPanel>) {
+  const parsedJobs = parseJobsFlag(opts.jobs);
+  if (parsedJobs === 'invalid') {
+    console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
+    process.exitCode = 2;
+    return;
+  }
+  const projectRoot = path.resolve(opts.project);
+  let loaded;
+  try {
+    loaded = await loadConfig(projectRoot);
+  } catch (err) {
+    handleConfigFailure(err, projectRoot, opts.json, opts.locale);
+    return;
+  }
 
-      const res = await buildSite(projectRoot, {
-        outDir: opts.output,
-        execute: opts.execute,
-        noCache: !opts.cache,
-        includeDrafts: opts.includeDrafts,
-        jobs: parsedJobs,
-        locale: opts.locale,
-      });
+  const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
+  const i18n = createI18n(locale, loaded.config.i18n.locales);
 
-      if (opts.json) {
-        const rendered = res.diagnostics.diagnostics.map((d) => ({
-          ...d,
-          message: i18n.tDiagnostic(d.key, d.params, d.fallback_message),
-        }));
-        console.log(
-          JSON.stringify(
-            {
-              schema_version: IR_V3_SCHEMA_VERSION,
-              ok: res.ok,
-              outDir: res.outDir,
-              pages: res.pageCount,
-              assets: res.assetCount,
-              mathRenderer: res.mathRenderer,
-              diagnostics: rendered,
-            },
-            null,
-            2,
-          ),
-        );
-      } else {
-        for (const diag of res.diagnostics.diagnostics) {
-          console.error(formatDiagnosticTerminal(diag, projectRoot, i18n));
-        }
-        if (res.ok) {
-          console.log(
-            pc.green(
-              `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer} -> ${res.outDir})`,
-            ),
-          );
-        }
-      }
-      process.exitCode = res.exitCode;
-    },
-  );
+  const res = await buildSite(projectRoot, {
+    onStage: panel?.stage,
+    outDir: opts.output,
+    execute: opts.execute,
+    noCache: !opts.cache,
+    includeDrafts: opts.includeDrafts,
+    jobs: parsedJobs,
+    locale: opts.locale,
+  }).finally(() => panel?.stop());
+
+  if (opts.json) {
+    const rendered = res.diagnostics.diagnostics.map((d) => ({
+      ...d,
+      message: i18n.tDiagnostic(d.key, d.params, d.fallback_message),
+    }));
+    console.log(
+      JSON.stringify(
+        {
+          schema_version: IR_V3_SCHEMA_VERSION,
+          ok: res.ok,
+          outDir: res.outDir,
+          pages: res.pageCount,
+          assets: res.assetCount,
+          mathRenderer: res.mathRenderer,
+          diagnostics: rendered,
+        },
+        null,
+        2,
+      ),
+    );
+  } else {
+    for (const diag of res.diagnostics.diagnostics) {
+      console.error(formatDiagnosticTerminal(diag, projectRoot, i18n));
+    }
+    if (res.ok) {
+      console.log(
+        pc.green(
+          `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer} -> ${panel ? path.relative(projectRoot, res.outDir) : res.outDir})`,
+        ),
+      );
+    }
+  }
+  process.exitCode = res.exitCode;
+}
 
 // ---------------------------------------------------------------------------
 // `texel dev`

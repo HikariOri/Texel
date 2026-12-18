@@ -21,6 +21,8 @@ Texel v2 严格分离「文档编译」与「静态渲染」（[ADR 0050](docs/a
 
 ## 快速开始
 
+运行 `pnpm texel tui --locale zh-CN` 打开[常驻终端菜单](docs/manual/06-cli.md)，可连续建书、添加章节、构建和预览。
+
 ```bash
 # 一键创建 Texel v2 项目
 pnpm create texel my-notes

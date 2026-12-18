@@ -21,6 +21,8 @@ Texel v2 separates compilation from rendering cleanly ([ADR 0050](docs/adr/0050-
 
 ## Quick Start
 
+Run `pnpm texel tui --locale en` to [open the terminal menu](docs/manual/en/06-cli.md) and create, build and preview a project in one session.
+
 ```bash
 # Scaffold a new Texel v2 project
 pnpm create texel my-notes

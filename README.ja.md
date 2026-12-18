@@ -21,6 +21,8 @@ Texel v2 ではコンパイルと描画を明確に分離しています（[ADR 
 
 ## クイックスタート
 
+`pnpm texel tui --locale ja` で[端末メニュー](docs/manual/ja/06-cli.md)を開き、書籍の作成からビルド、プレビューまで続けて操作できます。
+
 ```bash
 pnpm create texel my-notes
 cd my-notes
