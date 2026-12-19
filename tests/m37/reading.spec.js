@@ -1,0 +1,74 @@
+import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+
+const base = 'http://127.0.0.1:18765/examples/playground/dist/books/syntax/chapters/ch-';
+test.beforeAll(() => execFileSync(process.execPath, ['packages/texel/dist/cli.js','build','--project','examples/playground']));
+test('safe formatting, compact lists and footnote navigation', async ({page}) => {
+  await page.goto(base+'inline.html');
+  await expect(page.locator('#inline-html .tx-result mark')).toHaveText('重点',{timeout:700});
+  await expect(page.locator('#block-html .tx-result details summary')).toBeVisible();
+  await expect(page.locator('#unsafe-html .tx-result mark, #unsafe-html .tx-result img, #unsafe-html .tx-result script')).toHaveCount(0);
+  await expect(page.locator('#unsafe-html .tx-result')).toContainText('<script>window.untrustedExample = true</script>');
+  await expect(page.locator('#unsafe-html .tx-result kbd')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.untrustedExample)).toBeUndefined();
+  await page.goto(base+'lists.html');
+  await expect(page.locator('#bullets li p').first()).toHaveCSS('margin-top','0px');
+  await page.goto(base+'links.html');
+  await expect(page.locator('.tx-fn-ref a')).toHaveText(['1','1','2']);
+  await page.locator('.tx-fn-ref a').first().hover();
+  await expect(page.locator('.tx-hover-card')).toContainText('一周等于');
+  await page.locator('.tx-fn-ref a').nth(1).click();
+  await expect(page.locator('#fn-rad .tx-fn-back')).toHaveCount(2);
+  await page.locator('#fn-rad .tx-fn-back').nth(1).click();
+  await expect(page).toHaveURL(/#fnref-1-2$/);
+});
+
+test('rich section, figure and locator previews',async ({page})=>{
+  await page.goto(base+'references.html');
+  const card = page.locator('.tx-hover-card');
+  await page.locator('#ref-notebook .tx-result .tx-ref').hover();
+  await expect(card.locator('.katex').first()).toBeVisible({timeout:1600});
+  await expect(card.locator('.tx-hover-card-context')).toContainText('数学分析与代数');
+  await expect(card.locator('.tx-hover-card-id')).toHaveCount(0);
+  await expect(page.locator('[data-target="syntax::fig-pair"]').first()).toContainText('图 11.3');
+  await page.locator('#ref-targets [data-target="syntax::sub-rot"]').hover();
+  await expect(card.locator('img')).toBeVisible();
+  await expect(card.locator('.tx-hover-card-context')).toHaveText('图片与图组');
+  await expect.poll(()=>card.locator('img').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('#relations .tx-relations a')).toHaveCount(3);
+  await page.locator('#cite-single .tx-cite').last().hover();
+  await expect(card).toContainText('83');
+  await page.locator('#cite-group .tx-cite').hover();
+  await expect(card).toContainText('83-90');
+  await expect(card).toContainText('第 2 章');
+  await expect(page.locator('#cite-sparse .tx-cite').first()).toHaveText(/1[,，]\s*3/);
+  await expect(page.locator('#cite-mixed .tx-cite')).toHaveText(['[4,5]','[1–3,5]','[1,3–5]']);
+  await page.goto(base+'math.html');
+  await page.locator('#math-id .tx-result .tx-ref').hover();
+  await expect(card.locator('.katex').first()).toBeVisible();
+  await expect(card.locator('.tx-hover-card-context')).toHaveCount(0);
+});
+
+test('zero-based tabs, code header, foldable environments and proof mark',async ({page})=>{
+  await page.goto(base+'tabs.html');
+  await expect(page.locator('#tabs-index [role=tab]').nth(1)).toHaveAttribute('aria-selected','true');
+  expect(await page.locator('.tx-tabs-bar').first().evaluate(e=>e.scrollHeight<=e.clientHeight)).toBe(true);
+  await page.goto(base+'code.html');
+  await expect(page.locator('#fenced-code .tx-result .tx-code-language')).toHaveText(/python/i,{timeout:700});
+  await page.goto(base+'environments.html');
+  await expect(page.locator('#tech-mod summary')).toContainText('技巧');
+  await expect(page.locator('#sol-even')).not.toHaveAttribute('open','');
+  await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+  await expect(page.locator('#sol-even')).toHaveAttribute('open','');
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('#sol-even')).not.toHaveAttribute('open','');
+  await page.locator('#env-solution .tx-result summary').click();
+  await expect(page.locator('#env-solution .tx-qed')).toBeVisible();
+  await page.locator('.tx-preset-trigger').click();
+  await page.locator('[data-choice=gazette]').click();
+  expect((await page.locator('#env-solution .tx-qed').boundingBox()).width).toBeGreaterThan(10);
+  await page.goto(base+'references.html');
+  await page.goto(base+'environments.html#sol-even');
+  await expect(page.locator('#sol-even')).toHaveAttribute('open','');
+  await page.locator('#tech-mod .tx-env-body').waitFor({state:'visible'});
+});

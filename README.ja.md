@@ -30,6 +30,10 @@ pnpm install
 pnpm dev
 ```
 
+## テーマ
+
+`pnpm playground` で 17 種類を比較できます。`theme: { preset: 'github' }` で固定できます。[テーマ一覧](docs/manual/10-theme-reference.md)・[API v1](docs/spec/THEME_SPEC.md)・[実装とパッケージ](docs/design/THEME_IMPLEMENTATION.md)・[サンプル](examples/custom-theme/README.md)を参照してください。
+
 ## ライセンス
 
 ファーストパーティのコードおよびドキュメントは [MIT License](LICENSE) です。

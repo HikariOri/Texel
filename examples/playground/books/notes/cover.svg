@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 410">
+<rect width="300" height="410" fill="#ccddca"/>
+<g fill="#173f38" font-family="sans-serif">
+<text x="35" y="66" font-size="32" font-weight="700">数学分析与代数</text>
+<text x="36" y="100" font-size="17">Analysis and Algebra</text>
+<text x="36" y="380" font-size="15" letter-spacing="3">Texel</text>
+</g>
+<g transform="translate(158 231)" fill="none" stroke="#173f38" stroke-width="1.6">
+<ellipse rx="106" ry="46" transform="rotate(0)"/>
+<ellipse rx="106" ry="46" transform="rotate(7.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(15)"/>
+<ellipse rx="106" ry="46" transform="rotate(22.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(30)"/>
+<ellipse rx="106" ry="46" transform="rotate(37.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(45)"/>
+<ellipse rx="106" ry="46" transform="rotate(52.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(60)"/>
+<ellipse rx="106" ry="46" transform="rotate(67.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(75)"/>
+<ellipse rx="106" ry="46" transform="rotate(82.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(90)"/>
+<ellipse rx="106" ry="46" transform="rotate(97.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(105)"/>
+<ellipse rx="106" ry="46" transform="rotate(112.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(120)"/>
+<ellipse rx="106" ry="46" transform="rotate(127.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(135)"/>
+<ellipse rx="106" ry="46" transform="rotate(142.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(150)"/>
+<ellipse rx="106" ry="46" transform="rotate(157.5)"/>
+<ellipse rx="106" ry="46" transform="rotate(165)"/>
+<ellipse rx="106" ry="46" transform="rotate(172.5)"/>
+</g>
+<rect width="10" height="410" fill="#000" opacity=".15"/>
+<path d="M16 0V410" stroke="#fff" opacity=".2" stroke-width="2"/>
+</svg>

@@ -43,6 +43,10 @@ pnpm preview
 
 ## Examples & Official Site
 
+Run `pnpm playground` in a built workspace to open the [theme playground](examples/playground/README.md). The palette button switches between 17 layouts on the same page. Use `pnpm playground:build` to generate the static site only.
+
+Set `theme: { preset: 'github' }` for a fixed site. See the [theme reference](docs/manual/10-theme-reference.md), [API v1](docs/spec/THEME_SPEC.md), [implementation and packaging](docs/design/THEME_IMPLEMENTATION.md) and [custom theme example](examples/custom-theme/README.md).
+
 ```bash
 # Build all four v2 examples and the official website from the monorepo root
 node packages/texel/dist/cli.js build --project examples/minimal-book
@@ -69,7 +73,7 @@ crates/            Pure-data Rust workspace: core · parser · compiler · engin
 packages/texel/    Node.js CLI (`texel`), React 19 SSG, Vite 8 + Tailwind CSS v4 client islands (`client/`), Shiki, local KaTeX/MathJax, dev/preview servers
 packages/create-texel/  Zero-dependency project scaffolder (`pnpm create texel`)
 workers/python/    Optional Jupyter Notebook execution worker
-examples/          Four Texel v2 examples (`minimal-book`, `minimal-blog`, `site`, `textbook`)
+examples/          Theme playground and four authoring examples (`minimal-book`, `minimal-blog`, `site`, `textbook`)
 site/              Texel official documentation & live demo site (Texel v2)
 tests/             Node, Python, and Playwright offline browser E2E suites
 docs/              Specs, manuals, design docs, ADRs, milestone reports

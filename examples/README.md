@@ -2,10 +2,12 @@
 
 **简体中文** · [English](README.en.md) · [日本語](README.ja.md)
 
-全部 4 个示例均采用 Texel v2 目录结构与 `texel.config.ts`（无 `texel.toml` 与 `\include`），内置本地 `katex` 动态排版。参见[媒体示例](site/blogs/rendering-pipeline/index.md)，外部模型、图表与视频在点击后联网加载。
+全部 6 个示例均采用 Texel v2 目录结构与 `texel.config.ts`（无 `texel.toml` 与 `\include`），内置本地 `katex` 动态排版。参见[媒体示例](site/blogs/rendering-pipeline/index.md)，外部模型、图表与视频在点击后联网加载。
 
 | 示例 | 用途 | 适用场景 |
 |---|---|---|
+| [playground](playground/README.md) | 17 套主题与语法对照 | 对比排版与动效 |
+| [custom-theme](custom-theme/README.md) | 潮汐手记，主题 API v1 完整书籍站 | 自定义插槽和块组件 |
 | [`minimal-book`](minimal-book) | 最小扁平书籍（无 Part，单文件原子章） | 第一次试用 |
 | [`minimal-blog`](minimal-blog) | 最小单篇博客（`blogs/<slug>/index.md`） | 只写一篇文章 |
 | [`textbook`](textbook) | 完整多 Part 教材：含 Notebook、附录、BibTeX CSL 文献、图组、自定义环境与语法全览 | 写一本书 |
