@@ -760,6 +760,7 @@ fn resolve_inlines(
                 );
             }
             InlineKind::Text { .. }
+            | InlineKind::Markup { .. }
             | InlineKind::Code { .. }
             | InlineKind::Math { .. }
             | InlineKind::Image { .. }

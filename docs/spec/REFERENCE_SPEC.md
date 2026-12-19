@@ -22,6 +22,7 @@
 - BibTeX 源按 `texel.config.ts` 或作品 Frontmatter `bibliography` 声明顺序读取（项目根内相对路径，禁止联网拉取 DOI）。
 - 文献 key 区分大小写；重复 key 报 `E0402`，引用缺失 key 报 `E0401`。
 - 引用组语法：`[@key, pp. 8-10; @key2]`；locator（`p.`/`pp.`/`ch.` 等）直接交由 Hayagriva CSL 处理器排版，不手动拼接。
+- 结构化定位信息与 `keys` 顺序一致，未写定位的条目为 null。全组无定位时省略 `locators`。悬浮预览逐条显示文献和作者所写的页、页码范围或章号，正文仍采用 CSL 的格式、排序和压缩规则。
 - 风格与地区：内置支持 `gb-t-7714-2015-numeric`、`apa`、`ieee` 及项目内自定义 `.csl` 文件；`bibliography.locale` 传入 Hayagriva。内置 CSL 语言数据解码失败报 `E0002` 并阻断发布（见 [ADR 0043](../adr/0043-csl-locales.md)）。
 - 作用域：`scope = "book"` 全书统一汇总参考文献；`scope = "chapter"` 每章独立汇总。同一 scope 最多一个显式 `::: bibliography` 块；未引用条目默认不输出。
 - **结构化输出**：Rust 将 CSL 排版结果序列化为 `StyledSpan[]`（含斜体/粗体/上下标/安全链接）写入 `site-ir.json`，绝不向前端透出原始未转义 HTML 字符串；文献在图谱中以独立节点 `bib:<key>` 表示。

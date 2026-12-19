@@ -2809,7 +2809,15 @@ fn convert_single_block(
             items: items
                 .iter()
                 .map(|item_blocks| ListItemV3 {
-                    checked: None,
+                    checked: item_blocks.first().and_then(|first| {
+                        let BlockKind::Paragraph { children } = &first.value else {
+                            return None;
+                        };
+                        match children.first()?.value {
+                            InlineKind::TaskMarker { checked } => Some(checked),
+                            _ => None,
+                        }
+                    }),
                     blocks: convert_blocks_inner(
                         item_blocks,
                         section_id,
@@ -2893,6 +2901,9 @@ fn convert_inlines(
     let mut out = Vec::with_capacity(inlines.len());
     for inline in inlines {
         match &inline.value {
+            InlineKind::Markup { text } => out.push(InlineIrV3::Markup {
+                value: text.clone(),
+            }),
             InlineKind::Text { text } => out.push(InlineIrV3::Text {
                 value: text.clone(),
             }),
@@ -2994,6 +3005,7 @@ fn convert_inlines(
                 *cite_ord += 1;
                 if let Some(cite) = ctx.bib_v3.citations.get(&occ) {
                     out.push(InlineIrV3::Citation {
+                        locators: cite.locators.clone(),
                         keys: cite.keys.clone(),
                         anchors: cite.anchors.clone(),
                         rendered: cite.spans.clone(),
@@ -4224,7 +4236,9 @@ fn plain_text_of_v3_inlines(inlines: &[InlineIrV3]) -> String {
     let mut out = String::new();
     for i in inlines {
         match i {
-            InlineIrV3::Text { value } | InlineIrV3::Code { value } => out.push_str(value),
+            InlineIrV3::Text { value }
+            | InlineIrV3::Code { value }
+            | InlineIrV3::Markup { value } => out.push_str(value),
             InlineIrV3::Math { tex, .. } => out.push_str(tex),
             InlineIrV3::Emphasis { children }
             | InlineIrV3::Strong { children }
@@ -4978,7 +4992,7 @@ $$ {#eq-tab-rs}\n\n\
 Cited work [@knuth].\n\
 :::\n\
 ::::\n\n\
-:::: tabs {default=2}\n\
+:::: tabs {default=1}\n\
 ::: tab {title=\"First\"}\n\
 Alpha\n\
 :::\n\
@@ -5047,7 +5061,7 @@ Beta\n\
         assert_eq!(tabs_blocks[1].1, &None);
         assert_eq!(
             tabs_blocks[1].2, 1,
-            "1-based default=2 should resolve to index 1"
+            "zero-based default=1 should resolve to index 1"
         );
 
         let search_json = fs::read_to_string(out_ir.join("search.json")).unwrap();
@@ -5096,8 +5110,8 @@ Beta\n\
                 ":::: tabs {default=3}\n::: tab {title=\"A\"}\n1\n:::\n::: tab {title=\"B\"}\n2\n:::\n::::\n",
             ),
             (
-                "default-zero",
-                ":::: tabs {default=0}\n::: tab {title=\"A\"}\n1\n:::\n::::\n",
+                "default-equal-to-length",
+                ":::: tabs {default=1}\n::: tab {title=\"A\"}\n1\n:::\n::::\n",
             ),
             (
                 "default-unknown-key",

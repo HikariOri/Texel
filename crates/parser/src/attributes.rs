@@ -274,7 +274,7 @@ pub fn parse_with_custom(
                     || rel_keys.contains(&key.as_str())
             }
             _ => {
-                ["id", "title", "numbered"].contains(&key.as_str())
+                ["id", "title", "numbered", "fold"].contains(&key.as_str())
                     || rel_keys.contains(&key.as_str())
                     || (kind == "proof" && key == "of")
                     || custom_attr_cfg.is_some()

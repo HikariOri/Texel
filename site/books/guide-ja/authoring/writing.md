@@ -105,7 +105,7 @@ Markdown ファイルからの相対パスで、プロジェクト内の MP4 ま
 
 ## タブ切替ブロック {#sec-tabs}
 
-外側の `:::: tabs` と内側の `::: tab {title="..."}` で、複数言語のコード例やコマンドを切り替えて表示できます。外側では `#id`、ページ内の同グループを連動・保存する `sync="<group>"`、初期選択の `default=<1始まりの番号 | key | title>` を指定でき、各 `tab` には必須の `title` と任意の `key` を指定します。
+外側の `:::: tabs` と内側の `::: tab {title="..."}` で、複数言語のコード例やコマンドを切り替えて表示できます。外側では `#id`、ページ内の同グループを連動・保存する `sync="<group>"`、初期選択の `default=<0始まりの番号 | key | title>` を指定でき、各 `tab` には必須の `title` と任意の `key` を指定します。
 
 :::: tabs {#tabs-install-demo sync="pkg"}
 ::: tab {title="pnpm" key="pnpm"}

@@ -115,11 +115,10 @@ impl Spacing<'_> {
     }
 
     fn inlines(&mut self, nodes: &[Inline]) {
-        // The parser represents literal HTML with Text nodes too. Leave the
-        // entire inline group alone, including quoted attributes and children.
+        // Preserve complete markup groups including quoted attributes.
         if nodes.iter().any(|node| {
             matches!(&node.value,
-            InlineKind::Text { text } if text.contains(['<', '>']))
+            InlineKind::Text { text } | InlineKind::Markup { text } if text.contains(['<', '>']))
         }) {
             return;
         }

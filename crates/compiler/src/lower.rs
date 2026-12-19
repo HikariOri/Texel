@@ -196,6 +196,7 @@ impl<'a> LowerCtx<'a> {
                     },
                 }),
                 InlineKind::Text { .. }
+                | InlineKind::Markup { .. }
                 | InlineKind::Code { .. }
                 | InlineKind::Math { .. }
                 | InlineKind::FootnoteRef { .. }
@@ -350,8 +351,24 @@ impl<'a> LowerCtx<'a> {
                     let numbered = extract_bool_attr(attrs, "numbered")
                         .unwrap_or_else(|| self.config.env_default_numbered(env));
                     let relations = extract_relations(attrs);
-                    let custom_attrs =
+                    let mut custom_attrs =
                         extract_custom_attrs(attrs, self.config.environments.get(env));
+                    if let Some((fold, span)) = extract_string_attr(attrs, "fold") {
+                        let fold = fold.to_ascii_lowercase();
+                        if !matches!(fold.as_str(), "none" | "open" | "closed") {
+                            self.diagnostics.push(Diagnostic::error(
+                                "E0103",
+                                tr!(
+                                    "fold 仅支持 none、open、closed",
+                                    "fold accepts none, open or closed",
+                                    "fold は none、open、closed のみ使用可能です"
+                                ),
+                                Some(span),
+                            ));
+                            return None;
+                        }
+                        custom_attrs.insert("fold".into(), AttrValue::String(fold));
+                    }
                     let key = self.next_key();
                     let body = self.lower_blocks(children);
                     Some(BlockIr {
@@ -863,16 +880,18 @@ impl<'a> LowerCtx<'a> {
             None => 0,
             Some(attr) => match &attr.value {
                 AttrValue::Int(n) => {
-                    if *n >= 1 && (*n as usize) <= items.len() {
-                        (*n as usize) - 1
+                    if let Ok(index) = usize::try_from(*n)
+                        && index < items.len()
+                    {
+                        index
                     } else {
                         self.diagnostics.push(Diagnostic::error(
                             "E0103",
                             tr!(
                                 format,
-                                "tabs 的 default={n} 超出范围（应为 1..={}）",
-                                "tabs default={n} is out of range (expected 1..={})",
-                                "tabs の default={n} が範囲外です（1..={} の範囲で指定してください）",
+                                "tabs 的 default={n} 超出范围（应为 0..{}，不含上限）",
+                                "tabs default={n} is out of range (expected 0..{}, exclusive)",
+                                "tabs の default={n} が範囲外です（0..{}、上限を除く）",
                                 items.len()
                             ),
                             Some(attr.span.clone()),
@@ -1715,7 +1734,9 @@ pub fn inline_text_with_labels(
     let mut out = String::new();
     for inline in inlines {
         match &inline.value {
-            InlineKind::Text { text } | InlineKind::Code { text } => out.push_str(text),
+            InlineKind::Text { text } | InlineKind::Code { text } | InlineKind::Markup { text } => {
+                out.push_str(text)
+            }
             InlineKind::Math { tex } => out.push_str(tex),
             InlineKind::Emphasis { children }
             | InlineKind::Strong { children }

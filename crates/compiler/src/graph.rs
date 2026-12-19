@@ -627,6 +627,7 @@ impl GraphWalker<'_> {
                     self.walk_inlines(children, owner, snippet);
                 }
                 InlineKind::Text { .. }
+                | InlineKind::Markup { .. }
                 | InlineKind::Code { .. }
                 | InlineKind::Math { .. }
                 | InlineKind::FootnoteRef { .. }

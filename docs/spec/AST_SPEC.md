@@ -16,7 +16,7 @@ enum Block {
  Quote(Vec<AstNode<Block>>), Footnote { name: String, body: Vec<AstNode<Block>> },
  ThematicBreak, NotebookCell(CellAst), Invalid { raw: String }
 }
-enum Inline { Text(String), Code(String), Math(String), Emphasis(Vec<AstNode<Inline>>),
+enum Inline { Text(String), Markup(String), Code(String), Math(String), Emphasis(Vec<AstNode<Inline>>),
  Strong(Vec<AstNode<Inline>>), Strike(Vec<AstNode<Inline>>), Link(LinkAst), Image(ImageAst),
  Reference(RefAst), Citation(CiteAst), FootnoteRef(String), SoftBreak, HardBreak }
 ```

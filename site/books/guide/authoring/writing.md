@@ -144,7 +144,7 @@ Texel 同时支持 Obsidian / GitHub 风格的引用块语法（`> [!type][+|-]`
 
 ## 多标签页内容块 {#sec-tabs}
 
-使用外层 `:::: tabs` 与内层 `::: tab {title="..."}` 可在同一位置并排切换多语言代码、平台命令或多种解法。外层支持 `#id`、同组联动 `sync="<group>"`（自动跨组同步并记住偏好）与 `default=<1-based-index | key | title>`；内层必填 `title`，可选 `key` 用于跨组精确匹配：
+使用外层 `:::: tabs` 与内层 `::: tab {title="..."}` 可在同一位置并排切换多语言代码、平台命令或多种解法。外层支持 `#id`、同组联动 `sync="<group>"`（自动跨组同步并记住偏好）与 `default=<0-based-index | key | title>`；内层必填 `title`，可选 `key` 用于跨组精确匹配：
 
 ```markdown
 :::: tabs {sync="pkg"}

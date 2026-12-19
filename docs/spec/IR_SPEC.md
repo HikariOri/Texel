@@ -166,6 +166,11 @@ export type BlockIr =
   | { kind: 'footnote'; id: string; body: BlockIr[] }
   | { kind: 'bibliography_slot' }
   | { kind: 'thematic_break' };
+
+export interface ListItemIr {
+  checked?: boolean; // 普通项省略，任务项为 true 或 false
+  blocks: BlockIr[];
+}
 ```
 
 > **关于样式属性透传**：以表格为例，`::: table {style="normal"}` 或 Notebook `#| tbl-style: normal` 在 Rust 侧仅做合法值枚举校验，写入 `block.meta.attrs.style = "normal"`；未写时省略，由前端 `<TableBlock>` 按 `texel.config.ts` 中 `theme.table.style` 回退生效。
@@ -175,6 +180,7 @@ export type BlockIr =
 ```ts
 export type InlineIr =
   | { kind: 'text'; value: string }
+  | { kind: 'markup'; value: string } // 来自原始标记事件的不可信字面量，禁止直接插入 DOM
   | { kind: 'emphasis'; children: InlineIr[] }
   | { kind: 'strong'; children: InlineIr[] }
   | { kind: 'strikethrough'; children: InlineIr[] }
@@ -184,9 +190,10 @@ export type InlineIr =
   | { kind: 'hard_break' }
   | { kind: 'link'; href: string; external: boolean; title: string | null; children: InlineIr[] }
   | { kind: 'inline_image'; asset_id: string; alt: string }
-  | { kind: 'footnote_ref'; id: string; number: number }
+  | { kind: 'footnote_ref'; id: string } // 按页内第一次引用排序，前端生成上标和返回锚点
   | { kind: 'ref'; items: ResolvedRefItem[]; format: 'default' | 'number' | 'title'; custom_text: string | null }
-  | { kind: 'citation'; keys: string[]; rendered: StyledSpan[] };
+  | { kind: 'citation'; keys: string[]; anchors: string[]; rendered: StyledSpan[];
+      locators?: ({kind: 'page' | 'chapter'; value: string} | null)[] };
 
 export interface ResolvedRefItem {
   target_id: string;                   // 逻辑 ID（如 "algebra::thm-spectral"）

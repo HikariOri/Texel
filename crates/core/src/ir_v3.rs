@@ -723,6 +723,11 @@ pub enum SanitizedOutputV3 {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InlineIrV3 {
+    /// Untrusted markup token. Never inject directly into a document.
+    Markup {
+        /// Original spelling.
+        value: String,
+    },
     /// Plain text run.
     Text {
         /// Literal text.
@@ -799,9 +804,22 @@ pub enum InlineIrV3 {
         keys: Vec<String>,
         /// Target bibliography anchors corresponding to `keys`.
         anchors: Vec<String>,
+        /// Per-key locators, independent of how the chosen CSL style formats them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        locators: Vec<Option<CitationLocatorV3>>,
         /// Structured CSL-formatted spans (zero raw HTML).
         rendered: Vec<StyledSpanV3>,
     },
+}
+
+/// Citation locator, aligned with its key in the citation group.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum CitationLocatorV3 {
+    /// Page or page range.
+    Page(String),
+    /// Chapter identifier.
+    Chapter(String),
 }
 
 /// Resolved cross-reference item carrying logical targets and pure numbers (no `.html` or UI words).

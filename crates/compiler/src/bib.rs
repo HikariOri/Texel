@@ -13,7 +13,7 @@ use hayagriva::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use texel_core::ir_v3::{BibliographyEntryV3, StyledSpanV3};
+use texel_core::ir_v3::{BibliographyEntryV3, CitationLocatorV3, StyledSpanV3};
 use texel_core::tr;
 use texel_core::*;
 use texel_parser::citations::{ParsedCitationItem, ParsedLocatorKind, parse_citation};
@@ -263,6 +263,7 @@ pub fn bib_anchor(key: &str) -> String {
 
 /// Resolved citation keys, bibliography anchors, and structured CSL spans.
 pub(crate) struct CitationV3Data {
+    pub locators: Vec<Option<CitationLocatorV3>>,
     pub keys: Vec<String>,
     pub anchors: Vec<String>,
     pub spans: Vec<StyledSpanV3>,
@@ -429,6 +430,23 @@ pub(crate) fn resolve_bibliography_v3(
             citations.insert(
                 occ.occurrence.clone(),
                 CitationV3Data {
+                    locators: if occ.items.iter().any(|i| i.locator.is_some()) {
+                        occ.items
+                            .iter()
+                            .map(|i| {
+                                i.locator.as_ref().map(|(kind, value)| match kind {
+                                    ParsedLocatorKind::Page => {
+                                        CitationLocatorV3::Page(value.clone())
+                                    }
+                                    ParsedLocatorKind::Chapter => {
+                                        CitationLocatorV3::Chapter(value.clone())
+                                    }
+                                })
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
                     keys,
                     anchors,
                     spans,

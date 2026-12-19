@@ -38,6 +38,50 @@ Texel 的 Markdown 是 CommonMark + GFM（表格、任务列表、删除线、�
 - 多行对齐用 `aligned`，不要用 TeX 自带的 `label/tag`。
 - 宏在 `texel.config.ts` 的 `math.macros` 声明，例如 `{ RR: '\\mathbb{R}' }`。
 
+## 排版、折叠与标签页
+
+正文可用 `<mark>重点</mark>`、`<kbd>Tab</kbd>`、`H<sub>2</sub>O`、`m<sup>2</sup>`、`<u>下划线</u>`、`<br>`。这些标签不接受属性。下面的摘要点击后展开，写成 `<details open>` 可默认展开。
+
+```markdown
+<details>
+<summary>计算过程</summary>
+
+面积为 $\pi r^2$。
+
+</details>
+```
+
+数学环境也可使用 `fold=open` 或 `fold=closed`。不写或设为 `none` 时不折叠。打印时展开，跳转到折叠内容时自动打开对应的容器。
+
+**迁移提示**　`tabs` 的数字 `default` 已改为从 0 开始。原来用 `default=2` 指向第二项，现在写 `default=1`。省略时仍选第一项，按 key 或标题选择无需改动。
+
+## 自定义数学环境与提示块
+
+在项目配置中注册数学环境，按语言指定显示名。下面的 `technique` 与定理共用计数器。
+
+```ts
+environments: {
+  technique: {
+    numbered: true,
+    counter: 'theorem',
+    attributes: { difficulty: { type: 'string', required: false } },
+  },
+},
+i18n: { locales: { 'zh-CN': { env: { technique: '技巧' }, callout: { tip: '小窍门' } } } },
+```
+
+```markdown
+::: technique {#tech-mod title="判断奇偶" difficulty="基础" fold=open}
+只关注奇偶性时，可对 2 取模。
+:::
+
+::: callout {type=tip title="快速检查" fold=closed}
+先用 0 和 1 检验结论。
+:::
+```
+
+`difficulty` 进入元数据，当前主题不自动显示此字段。Callout 可通过 `i18n.locales` 改内置类型的默认标题，也可用 `title` 单独指定标题。仅增加词典项不会注册新的 Callout 类型。
+
 ## 引用
 
 | 写法 | 含义 |

@@ -41,12 +41,12 @@ fn t01_ordinary_markdown_code_protection_table_raw_tex_and_html_text() {
     }
     assert!(found_norm, "must retain raw table TeX \\|x\\|");
 
-    // Raw HTML `<script>alert(1)</script>` is preserved strictly as InlineKind::Text.
+    // Markup is an untrusted source token, kept separate from escaped prose (ADR 0063).
     assert!(res.ast.blocks.iter().any(|b| matches!(
         &b.value,
         Block::Paragraph { children } if children.iter().any(|i| matches!(
             &i.value,
-            InlineKind::Text { text } if text.contains("<script>alert(1)</script>")
+            InlineKind::Markup { text } if text == "<script>alert(1)</script>"
         ))
     )));
 }

@@ -8,7 +8,9 @@
 ## 1. 词法与兼容
 
 - UTF-8 编码，同时支持 CRLF/LF；所有诊断 span 指原始字节范围。
-- 兼容 CommonMark + GFM（表格、任务列表、删除线、脚注）；正文中 raw HTML 默认作为纯文本转义。
+- 兼容 CommonMark + GFM（表格、任务列表、删除线、脚注）。正文支持配对、无属性的 `mark`、`kbd`、`sup`、`sub`、`u` 行内标记和 `br` 换行。块级 `details` 仅允许可选的 `open`，要求首个子元素为无属性的纯文本 `summary`。用空行隔开摘要、Markdown 正文和闭标签。其他原始标签及不受支持的属性按文本转义。转义文本、代码块和行内代码不参与匹配。见 [ADR 0063](../adr/0063-reader-semantics.md)。
+- 脚注按页内首次引用顺序编号。重复引用复用编号，各自有独立的回跳目标。
+- 尖括号邮箱自动链接如 `<notes@example.org>` 生成 `mailto:` 目标。任务项开头的 `[ ]`、`[x]` 或 `[X]` 对应只读的未完成或已完成状态。参见[语法对照示例](../../examples/playground/books/syntax/index.md)。
 - 所有 Texel 扩展语法必须在 fenced code、inline code、数学公式与转义字符之外识别。
 - 自定义 fenced block 仅允许出现在顶层及其他自定义块的直属内容中；列表/引用块内部嵌套自定义块报 `E0104`（普通 Markdown 列表与引用在自定义块内可正常使用）。
 - **解析约束**：先扫描保护区（code fence、inline code、math、转义），再由有栈扫描器切分自定义块，最后解析普通 Markdown 并映射原始字节偏移；禁止全局正则替换 Markdown。
@@ -73,6 +75,8 @@ $$ {#eq-ftc}
 
 ---
 
+所有数学环境含自定义环境均支持可选 `fold=none|open|closed`。默认 `none`。折叠只控制正文可见性，标题、编号和引用目标保持不变。
+
 ## 4. Callout 提示块
 
 支持两种等价语法，统一降级为语义 IR `BlockIr::Callout`：
@@ -104,7 +108,7 @@ npm install -D texel
 ::::
 ```
 
-- `tabs` 支持可选 `#id`、`sync="<组名>"`（同组联动并持久化）、`default=<1-based 序号或 key/title>`（默认首项）及关系属性；直接子块必须非空且全部为 `::: tab`。
+- `tabs` 支持可选 `#id`、`sync="<组名>"`（同组联动并持久化）、`default=<从 0 开始的整数或 key/title>`（默认首项）及关系属性。数字必须小于标签数，旧版数字减一。直接子块必须非空且全部为 `::: tab`。
 - `tab` 仅允许位于 `tabs` 内，必填非空 `title="..."`（支持行内格式与公式），可选 `key="..."`；内部支持任意块级内容（代码、公式、环境、表格、图片、引用与文献），空 `tabs`、孤立 `tab` 或非法属性均报 `E0103`。
 
 ---

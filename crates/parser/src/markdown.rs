@@ -393,11 +393,18 @@ impl Builder<'_> {
                         });
                     }
                     Tag::Link {
-                        dest_url, title, ..
+                        link_type,
+                        dest_url,
+                        title,
+                        ..
                     } => {
                         self.inlines.push(InlineFrame::Link {
                             start: abs.start,
-                            destination: dest_url.into_string(),
+                            destination: if link_type == pulldown_cmark::LinkType::Email {
+                                format!("mailto:{dest_url}")
+                            } else {
+                                dest_url.into_string()
+                            },
                             title: title.into_string(),
                             children: Vec::new(),
                         });
@@ -589,7 +596,7 @@ impl Builder<'_> {
                 } else {
                     self.push_inline(Inline {
                         span: self.span(abs),
-                        value: InlineKind::Text {
+                        value: InlineKind::Markup {
                             text: html.into_string(),
                         },
                     });
@@ -598,7 +605,7 @@ impl Builder<'_> {
             Event::InlineHtml(html) => {
                 self.push_inline(Inline {
                     span: self.span(abs),
-                    value: InlineKind::Text {
+                    value: InlineKind::Markup {
                         text: html.into_string(),
                     },
                 });
@@ -688,14 +695,14 @@ impl Builder<'_> {
                 });
             }
             BlockFrame::HtmlBlock { start, text } => {
-                // Raw HTML is treated strictly as literal text (never executable markup).
+                // Keep the token distinct from escaped text. It is never trusted.
                 let span = self.span(start..end);
                 self.push_block(AstNode {
                     span: span.clone(),
                     value: Block::Paragraph {
                         children: vec![Inline {
                             span,
-                            value: InlineKind::Text {
+                            value: InlineKind::Markup {
                                 text: text.trim_end_matches(['\r', '\n']).to_owned(),
                             },
                         }],
@@ -1062,7 +1069,9 @@ fn collect_inline_alt(inlines: &[Inline]) -> String {
     let mut out = String::new();
     for inline in inlines {
         match &inline.value {
-            InlineKind::Text { text } | InlineKind::Code { text } => out.push_str(text),
+            InlineKind::Text { text } | InlineKind::Code { text } | InlineKind::Markup { text } => {
+                out.push_str(text)
+            }
             InlineKind::Math { tex } => {
                 out.push('$');
                 out.push_str(tex);

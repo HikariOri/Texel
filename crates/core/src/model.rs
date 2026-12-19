@@ -189,6 +189,11 @@ pub struct Inline {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InlineKind {
+    /// Untrusted markup token, distinct from escaped prose.
+    Markup {
+        /// Original spelling.
+        text: String,
+    },
     /// Literal prose.
     Text {
         /// Decoded text.

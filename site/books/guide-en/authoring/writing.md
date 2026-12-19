@@ -105,7 +105,7 @@ Built-in types (case-insensitive): `note`, `tip` (`hint`), `info`, `important`, 
 
 ## Multi-tab blocks {#sec-tabs}
 
-Group alternative code samples, commands, or proofs with an outer `:::: tabs` container and inner `::: tab {title="..."}` panels. Outer attributes include `#id`, `sync="<group>"` (syncs matching tabs across the page and persists the selection in `localStorage`), and `default=<1-based-index | key | title>`. Each `tab` requires a non-empty `title` and accepts an optional `key`:
+Group alternative code samples, commands, or proofs with an outer `:::: tabs` container and inner `::: tab {title="..."}` panels. Outer attributes include `#id`, `sync="<group>"` (syncs matching tabs across the page and persists the selection in `localStorage`), and `default=<0-based-index | key | title>`. Each `tab` requires a non-empty `title` and accepts an optional `key`:
 
 :::: tabs {#tabs-install-demo sync="pkg"}
 ::: tab {title="pnpm" key="pnpm"}
