@@ -47,7 +47,8 @@ jobs:
         run: pnpm --filter texel test
       - name: Install Windows PTY test driver
         if: runner.os == 'Windows'
-        run: python -m pip install --only-binary=:all: --no-deps pywinpty==3.0.2
+        run: |
+          python -m pip install --only-binary=:all: --no-deps pywinpty==3.0.2
       - name: Exercise interactive CLI in a real terminal
         env:
           PYTHONUTF8: "1"
