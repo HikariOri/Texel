@@ -1,0 +1,14 @@
+[data-preset=folio]     { --ink:#15223b; --paper:#fff; --dye:#3155d9; --night:#101626; --light:#9db4ff }
+@media (max-width:550px) {
+  [data-preset=folio] .tx-stories article p { display:none }
+}
+:root[data-preset=folio] {
+  --tx-motion-duration:210ms;
+  --tx-motion-ease:cubic-bezier(.25,.1,.25,1);
+  --tx-motion-in:tx-fade;
+  & .tx-prose h2 { border-bottom:1px solid var(--tx-border); padding-bottom:.28em }
+  & .tx-prose .tx-table-caption { color:var(--tx-accent) }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset=folio] .tx-stories article > a:hover { translate:3px 0 }
+}

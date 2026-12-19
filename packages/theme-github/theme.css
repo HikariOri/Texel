@@ -1,0 +1,61 @@
+[data-preset=github] { --ink:#1f2328; --paper:#fff; --dye:#0969da; --night:#0d1117; --light:#58a6ff; --round:6px }
+[data-preset=github] {
+  & .tx-topbar,.tx-sidebar-inner { background:var(--tx-surface-subtle) }
+  & .tx-nav-links a.is-active::after { background:#fd8c73; bottom:-1rem }
+  & .tx-journal { margin-top:2rem; grid-template-areas:"lead lead" "posts author" "shelf topics" "shelf ." ; gap:1.6rem 2rem }
+  & .tx-lead { min-height:0; padding-bottom:1.4rem }
+  & .tx-lead > div { display:flex; align-items:center; flex-wrap:wrap; width:100%; gap:1rem; padding:0 }
+  & .tx-lead h1 { font-size:1.25rem; color:var(--tx-accent) }
+  & .tx-lead nav { margin-left:auto }
+  & .tx-lead a { padding:.34rem .84rem; font-size:.88rem }
+  & .tx-lead a:first-child { color:#fff; background:#1f883d }
+  & .tx-lead p,.tx-journal :is(.tx-lead,.tx-volume,.tx-stories) img,.tx-stories :is(small span,em),.tx-volume p { display:none }
+  & .tx-repo-icon { display:block; flex-shrink:0; color:var(--tx-muted) }
+  & .tx-volume > a:first-child .tx-repo-icon { color:#54aeff; fill:currentColor }
+  & .tx-stories,& .tx-shelf { border:1px solid var(--tx-border); border-radius:6px; overflow:hidden }
+  & .tx-journal section > header { padding:.95rem; margin:0; background:var(--tx-surface-subtle); border-bottom:1px solid var(--tx-border) }
+  & .tx-journal h2 { font-size:1rem }
+  & .tx-journal h3 { font-size:.91rem; font-weight:500 }
+  & .tx-stories article a,.tx-volume > a:first-child,.tx-chapter-link[data-kind] { display:flex; gap:.7rem; padding:.65rem 1rem; align-items:center }
+  & .tx-chapter-link[data-kind] { margin:0; padding-inline-start:2.25rem; border-top:1px solid var(--tx-border-subtle) }
+  & .tx-stories article:last-child,.tx-volume:last-child { border:0 }
+  & .tx-stories article a:hover,.tx-volume a:hover { background:var(--tx-surface-subtle) }
+  & .tx-stories article div,.tx-volume a > div { flex:1; min-width:0; display:flex; justify-content:space-between; align-items:center; gap:1rem }
+  & .tx-stories article p { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0; font-size:.84rem }
+  & .tx-author { background:none; padding:0 }
+  & .tx-post-card,.tx-home,.tx-book-main .tx-prose { border:1px solid var(--tx-border); border-radius:6px }
+  & .tx-home { margin:2rem auto }
+  & .tx-book-main .tx-prose { padding:clamp(.85rem,2vw,2rem) }
+  & .tx-prose :is(h1,h2) { border-bottom:1px solid var(--tx-border); padding-bottom:.45em }
+  & .tx-prose :is(.tx-env,.tx-callout) { border-radius:0; background:none }
+  & .tx-post-header img { display:none }
+}
+[data-preset=github] .tx-post-card { padding:clamp(1rem,3.2vw,2.75rem) }
+@media (min-width:769px) {
+  [data-preset=github] .tx-nav-links a.is-active::after { bottom:-.45rem }
+}
+@media (max-width:1110px) {
+  [data-preset=github] .tx-stories article p { display:none }
+}
+@media (max-width:768px) {
+  [data-preset=github] .tx-lead > div { justify-content:center }
+}
+@media (max-width:768px) {
+  [data-preset=github] .tx-lead nav { margin:0 }
+}
+@media (max-width:768px) {
+  [data-preset=github] main.tx-post-main { padding:1rem .5rem 3rem }
+}
+@media (max-width:550px) {
+  [data-preset=github] .tx-stories article div { flex-wrap:wrap; gap:0 }
+}
+:root[data-preset=github] {
+  --tx-motion-duration:120ms;
+  --tx-motion-ease:cubic-bezier(.25,.1,.25,1);
+  --tx-motion-in:tx-fade;
+  & .tx-prose :is(h1,h2) { border-bottom:1px solid var(--tx-border); padding-bottom:.3em; font-weight:600 }
+  & .tx-prose tbody tr:nth-child(even) { background:var(--tx-surface-subtle) }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset=github] .tx-stories article > a:hover { background-color:var(--tx-surface-subtle) }
+}

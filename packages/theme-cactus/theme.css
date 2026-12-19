@@ -1,0 +1,38 @@
+[data-preset=cactus]    { --ink:#21312e; --paper:#fcfcfc; --dye:#057353; --night:#1b2020; --light:#52d6a4; --round:2px; --measure:46rem }
+:root[data-preset=cactus] { --tx-font-sans:var(--tx-font-mono),"Microsoft YaHei",sans-serif; --display:var(--tx-font-sans) }
+[data-preset=cactus] {
+  & .tx-journal { max-width:var(--tx-measure); grid-template-columns:minmax(0,1fr); grid-template-areas:"lead" "posts" "shelf" "author" "topics" }
+  & .tx-lead { min-height:auto }
+  & .tx-lead img,.tx-stories img,.tx-journal h2 svg,.tx-volume img,.tx-stories em { display:none }
+  & .tx-lead h1 { font-size:clamp(1.75rem,4vw,2.45rem) }
+  & .tx-stories article > a,.tx-volume > a:first-child { padding:1.05rem 0 }
+  & .tx-stories article > a > div,.tx-volume a > div { flex:1 }
+  & .tx-post-header img { display:none }
+}
+[data-preset=cactus] {
+  & .tx-topbar { border:none }
+  & .tx-lead nav,.tx-stories :is(p,span),.tx-volume p { display:none }
+  & .tx-lead { border:none }
+  & .tx-lead > div { padding:3rem 0 0 }
+  & .tx-lead h1 { font-size:1.65rem }
+  & .tx-lead p { margin-bottom:0 }
+  & .tx-journal h2 { color:var(--tx-accent); font-size:1.24rem }
+  & .tx-journal h3 { font-size:1rem; font-weight:500; text-decoration:underline; text-underline-offset:4px }
+  & .tx-stories article div,.tx-volume a > div { display:flex; align-items:baseline; gap:1.4rem }
+  & .tx-journal small { order:-1; min-width:6rem }
+  & .tx-stories article,.tx-volume { border:none }
+  & .tx-stories article > a,.tx-volume > a:first-child { padding:.46rem 0 }
+  & .tx-prose h2 { border:none; color:var(--tx-accent) }
+  & .tx-prose h2::before { content:"# " }
+  & .tx-author { padding:0; background:none }
+}
+:root[data-preset=cactus] {
+  --tx-motion-duration:115ms;
+  --tx-motion-ease:cubic-bezier(.22,.65,.28,1);
+  --tx-motion-in:tx-slide;
+  & .tx-prose h2::before { content:"> "; color:var(--tx-accent); font-family:monospace }
+  & .tx-prose .tx-env-kind { font-family:monospace }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset=cactus] .tx-stories article > a:hover { translate:2px 0 }
+}

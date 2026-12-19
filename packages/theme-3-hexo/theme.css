@@ -1,0 +1,49 @@
+[data-preset="3-hexo"]  { --ink:#263846; --paper:#fff; --dye:#127571; --night:#162327; --light:#76ded1; --round:3px }
+[data-preset="3-hexo"] {
+  & .tx-journal { max-width:none; width:100%; grid-template-columns:23rem minmax(0,1fr); grid-template-areas:"browser lead" "browser posts" "browser shelf" "browser author" "browser topics"; padding-inline-end:var(--gap) }
+  & .tx-browser { display:grid; grid-area:browser; grid-template-columns:6rem minmax(0,1fr); position:sticky; top:var(--tx-topbar-h); height:calc(100dvh - var(--tx-topbar-h)); border-right:1px solid var(--tx-border); font-size:.9rem }
+  & .tx-filters { background:#243545; padding-top:1rem; overflow:auto }
+  & .tx-filters button { width:100%; color:#fff; padding:.8rem .15rem; font-size:.84rem }
+  & .tx-filters [aria-pressed=true] { background:#0f766e }
+  & .tx-results { padding:1rem; overflow:auto; background:var(--tx-surface-subtle) }
+  & .tx-results input { width:100%; margin-bottom:.6rem; padding:.45rem .65rem; background:var(--tx-card); border:1px solid var(--tx-border) }
+  & .tx-results a:not([hidden]) { display:block; padding:.8rem .25rem; color:var(--tx-fg); border-bottom:1px solid var(--tx-border) }
+  & .tx-results :is(a[aria-current],a:hover) { color:var(--tx-accent); font-weight:600 }
+  & .tx-results time { display:block; color:var(--tx-muted); font-size:.78rem }
+  & .tx-shell-post .tx-browser { position:fixed; width:23rem; left:0 }
+  & .tx-shell-post:has(.tx-browser) .tx-post-main { margin-left:max(23rem,50% + 11.5rem - var(--tx-measure) / 2) }
+  & .tx-lead { min-height:14rem }
+  & .tx-lead img { width:36% }
+  & .tx-lead h1 { font-size:2rem }
+  & .tx-chapter-link[data-kind] { display:flex }
+}
+@media (max-width:1110px) {
+  [data-preset="3-hexo"] {
+    & .tx-journal { grid-template-columns:18rem minmax(0,1fr) }
+    & .tx-shell-post .tx-browser { width:18rem }
+    & .tx-shell-post:has(.tx-browser) .tx-post-main { margin-left:18rem }
+    & .tx-browser { grid-template-columns:4.7rem minmax(0,1fr) }
+    & .tx-lead img { display:none }
+  }
+}
+@media (max-width:768px) {
+  [data-preset="3-hexo"] {
+    & .tx-browser,& .tx-shell-post .tx-browser { display:block; position:static; width:100%; height:auto; border:none }
+    & .tx-filters { display:flex; padding:0 }
+    & .tx-results { max-height:15rem }
+    & .tx-shell-post:has(.tx-browser) .tx-post-main { margin-inline:auto }
+  }
+}
+@media (max-width:768px) {
+  :root[data-preset="3-hexo"] .tx-journal { grid-template-areas:"lead" "browser" "posts" "shelf" "author" "topics" }
+}
+:root[data-preset="3-hexo"] {
+  --tx-motion-duration:170ms;
+  --tx-motion-ease:cubic-bezier(.22,.65,.28,1);
+  --tx-motion-in:tx-slide;
+  & .tx-prose h2 { border-inline-start:2px solid var(--tx-accent); padding-inline-start:.5em }
+  & .tx-prose .tx-table-caption { text-align:left }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset="3-hexo"] .tx-stories article > a:hover { translate:3px 0 }
+}

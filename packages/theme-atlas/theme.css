@@ -1,0 +1,46 @@
+[data-preset=atlas]     { --ink:#112e32; --paper:#f4f7f6; --dye:#086b66; --night:#102124; --light:#61dfc5 }
+@media (min-width:1150px) {
+  [data-preset=atlas] {
+    & .tx-post-main:has(.tx-article-toc) { max-width:67rem; padding-right:18rem; position:relative }
+    & .tx-article-toc { position:absolute; right:1rem; top:3.25rem; width:15rem; background:var(--tx-card); box-shadow:var(--elevation) }
+    & .tx-article-toc li { font-size:.91rem }
+    & .tx-article-toc summary { font-weight:600 }
+  }
+}
+[data-preset=atlas] {
+  & .tx-stories > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; margin-top:1.25rem }
+  & .tx-stories article > a { display:block; padding:0 0 1.25rem }
+  & .tx-stories img { width:100%; margin-bottom:1rem; aspect-ratio:2 }
+  & .tx-stories em { display:none }
+}
+[data-preset=atlas] {
+  & .tx-lead { min-height:auto; border-bottom:3px solid var(--tx-fg) }
+  & .tx-lead > div { display:flex; align-items:center; flex-wrap:wrap; gap:1rem; width:100%; padding:2rem 0 }
+  & .tx-lead h1 { font-size:2rem }
+  & .tx-lead nav { margin-left:auto }
+  & .tx-lead :is(p,img) { display:none }
+  & .tx-stories article:first-child { grid-column:1/-1 }
+  & .tx-stories article:first-child h3 { font-size:1.65rem }
+  & .tx-shelf { padding:1.25rem; background:var(--tx-card); border-top:4px solid var(--tx-accent) }
+  & .tx-post-header .tx-cover { max-height:26rem }
+  & .tx-post-header h1 { font-size:clamp(1.75rem,4vw,3.2rem) }
+}
+@media (max-width:960px) {
+  [data-preset=atlas] .tx-stories > div { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:768px) {
+  [data-preset=atlas] .tx-lead > div { justify-content:center }
+}
+@media (max-width:768px) {
+  [data-preset=atlas] .tx-lead nav { margin:0 }
+}
+:root[data-preset=atlas] {
+  --tx-motion-duration:245ms;
+  --tx-motion-ease:cubic-bezier(.22,.65,.28,1);
+  --tx-motion-in:tx-slide;
+  & .tx-prose h2 { padding-inline-start:.6em; border-inline-start:.22em solid var(--tx-accent) }
+  & .tx-prose .tx-env-kind { letter-spacing:.06em }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset=atlas] .tx-stories article > a:hover { translate:4px 0 }
+}

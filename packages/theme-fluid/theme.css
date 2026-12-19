@@ -1,0 +1,39 @@
+[data-preset=fluid]     { --ink:#303c4c; --paper:#edf0f4; --dye:#3b6393; --night:#172030; --light:#9acaff }
+[data-preset=fluid] {
+  & .tx-journal { width:min(100% - 2rem,64rem); position:relative; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-areas:"lead lead" "posts posts" "shelf author" "shelf topics" }
+  & .tx-lead { min-height:24rem; text-align:center; justify-content:center; padding-bottom:4rem; border:none }
+  & .tx-lead::before { content:""; position:absolute; inset:0 calc(50% - 50vw); background:linear-gradient(160deg,#1e2944,#465678 55%,#a88280) }
+  & .tx-shell-home { overflow-x:clip }
+  & .tx-lead h1,.tx-lead p { color:#fff }
+  & .tx-lead h1::after { content:"_"; font-weight:400 }
+  & .tx-lead nav { justify-content:center }
+  & .tx-lead img { position:absolute; right:0; opacity:.2; filter:grayscale(1) }
+  & .tx-stories { margin-top:-6rem; position:relative; padding:clamp(1.2rem,4vw,3.5rem); border-radius:12px; background:var(--tx-card); box-shadow:0 6px 22px #12223326 }
+  & .tx-stories img { width:30% }
+  & .tx-post-card,.tx-home { background:var(--tx-card); border-radius:12px; box-shadow:var(--elevation) }
+  & .tx-home { margin-block:2rem }
+  & .tx-post-header { text-align:center }
+}
+[data-preset=fluid] .tx-post-card { padding:clamp(1rem,3.2vw,2.75rem) }
+@media (max-width:768px) {
+  [data-preset=fluid] .tx-lead { padding-top:2rem }
+}
+@media (max-width:768px) {
+  [data-preset=fluid] .tx-stories { margin-top:-4rem }
+}
+@media (max-width:768px) {
+  [data-preset=fluid] main.tx-post-main { padding:1rem .5rem 3rem }
+}
+@media (max-width:550px) {
+  [data-preset=fluid] .tx-stories article p { display:none }
+}
+:root[data-preset=fluid] {
+  --tx-motion-duration:350ms;
+  --tx-motion-ease:cubic-bezier(.35,0,.18,1);
+  --tx-motion-in:tx-mist;
+  & .tx-prose h1 { font-size:clamp(1.65rem,3vw,2.45rem); letter-spacing:-.035em }
+  & .tx-prose h2 { border-bottom:1px solid var(--tx-border-subtle); padding-bottom:.28em }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  [data-preset=fluid] .tx-stories article > a:hover { translate:0 -3px }
+}
