@@ -1,0 +1,140 @@
+# 10　主题参考与自定义实战
+
+[手册目录](README.md) · [输出与离线资源](07-output-themes.md) · [主题规范 v1](../spec/THEME_SPEC.md) · [实现文档](../design/THEME_IMPLEMENTATION.md)
+
+## 先选使用方式
+
+以下示例均写在项目根目录的 `texel.config.ts`。已存在的站点只需要合并 `theme` 部分。
+
+```ts
+import { defineConfig } from 'texel';
+
+export default defineConfig({
+  theme: {
+    preset: 'github',
+    switcher: true,
+    colorScheme: 'system',
+    fontFamily: 'sans',
+    code: { lineNumbers: true },
+    table: { style: 'three-line' },
+  },
+});
+```
+
+- 固定一种版式时移除 `switcher`，只生成所选布局及共享规则。17 套均可直接通过短 ID 使用，无需逐个安装。
+- 允许读者比较时打开 `switcher`。点击顶栏调色板，按 Tab 移动、Enter 选择、Esc 收起。刷新或打开另一页会沿用允许列表中的上次选择。若要测试站点初始值，可用新的浏览器上下文。
+- 只想调整基础阅读器时，省略 `preset` 和 `switcher`。明暗、字体、代码配色等仍可单独配置。
+- 独立包用于锁定某个布局版本或在项目内组合。当前源码仓库提供本地打包路径，见[打包说明](../design/THEME_IMPLEMENTATION.md)。注册表发布状态需要单独确认。
+
+## 17 套布局怎么选
+
+下表的 ID 可直接粘贴到 `preset`。时长是每套主题的基础值，按钮与文字反馈使用更短的时长。动效指在页首切换到这一布局和打开菜单的主效果。色片使用预设的浅色纸张、强调色和墨色。来源与归属见[实验站参考链接](../../examples/playground/README.md)。前九个同名项目有歧义，表中均为 Texel 独立设计。GitHub 参考 Primer 的信息层级，最后七套按对应 Hexo 项目的阅读方式实现。
+
+| ID | 首页和文章结构 | 章节、学术内容与选用建议 | 动效 |
+| --- | --- | --- | --- |
+| `folio` | 蓝白学术主页，重点介绍、文章列表与书架并列 | 小节细分隔线，表题用强调色。适合课程、论文笔记与个人页面混排 | 210 ms 淡入，文章轻移 |
+| `atlas` | 头条突出，次要文章双列，书架在侧 | 绿色节标题竖线与加宽的环境标签，宽屏文章目录在右。适合长篇专题 | 245 ms 横移 |
+| `kami` | 圆形缩略图、粉色圆角与交替图文 | 标题有浅色笔画，引用末端圆角。适合图解与轻量笔记 | 275 ms 上浮，悬停略微倾转 |
+| `codex` | 居中介绍，窄栏日期与标题索引 | 41rem 目标行宽，环境名斜体。适合连续短文和文本笔记 | 180 ms 淡入 |
+| `bloom` | 图片网格，右侧独立文章目录 | 叶形节标与曲线引用边缘。适合图片多、需要持续定位的长文 | 320 ms 上浮 |
+| `frost` | 左置书架，浅蓝模块和半透明面板 | 标签组细高光，阅读区轻阴影。适合示例、代码与文字并排 | 340 ms 短暂柔焦后清晰 |
+| `riso` | 双色印刷、错位阴影和反排图文 | 标题叠印，标签组硬边错版。适合视觉实验和小刊物 | 145 ms 横向揭示，悬停错位 |
+| `gazette` | 报头与双栏文章，黑白头图和衬线标题 | 双线分节，斜体表题，宽屏文章配图靠右。适合期刊和研究简报 | 195 ms 横向揭示 |
+| `claude` | 暖纸色窄栏、轻边线、文件树 | 44rem 目标行宽，衬线标题和引文。适合推导与写作 | 265 ms 淡入 |
+| `github` | 文件列表、章链接、右侧作者资料 | README 式标题细线与表格隔行底色，选中导航带暖色标识。适合技术文档 | 120 ms 淡入，行背景反馈 |
+| `next` | 黑白站名栏，宽屏文章目录在左 | 居中节标题下方短线。适合分节明确的教程 | 220 ms 横向揭示 |
+| `butterfly` | 大幅题图，作者侧栏，文章封面交替 | 亮蓝节标与浮层标签，宽屏文章目录在右。适合有丰富封面的博客 | 305 ms 上浮和投影 |
+| `3-hexo` | 分类、标题或标签过滤、文章正文联动 | 侧栏式节标，表题左对齐。适合频繁检索与跨文章阅读 | 170 ms 横移 |
+| `icarus` | 作者、文章流、书籍组件分栏 | 目录与表格分块，宽屏文章目录在右。适合并行维护多本书和文章 | 235 ms 轻抬卡片 |
+| `fluid` | 宽页眉，正文面板上叠 | 流式大标题与轻分隔线。适合有题图的叙事长文 | 350 ms 柔焦淡入 |
+| `cactus` | 等宽文本、紧凑索引、日期前置 | 提示符节标和等宽环境标签。适合开发日志 | 115 ms 短横移 |
+| `material` | 分块页头、通栏媒体卡片、高对比操作 | 标签面板分层阴影和强调色指示条。适合含交互与媒体的教程 | 260 ms 上浮，阴影随之加深 |
+
+首页根据内容生成。只有书籍时无需补写文章，只有博客时无需建立空书。需要看到封面差异时提供 `site.banner` 和作品封面。作者信息来自 `site.profile`。文章目录需要文章含可索引标题。3-hexo 的筛选基于博客标题、分类及标签。窄屏会收起部分辅助信息。
+
+## 用同一个例子对比
+
+在已构建 Rust 引擎的仓库根目录运行 `pnpm playground`，打开终端给出的本地地址。只需要发布目录时运行 `pnpm playground:build`。
+
+1. 进入“语法对照”，按 Markdown 或扩展类别筛选。进入例子后对照同一节的原文与渲染结果。`theme.exampleBook` 指向专门的样例书 slug，本仓库使用 `syntax`。
+2. 打开 `books/syntax/chapters/ch-callouts.html#fold-open`，切换 GitHub、Gazette、Frost，检查同一条提示的边框、行宽和折叠状态。滚动后换主题会尽量维持当前小节的位置。
+3. 在数学环境、引用、表格和图组分类中比较编号、表题、公式溢出和预览。用 Notebook 章节核对代码与已保存输出。代码高亮配色由 `theme.code.theme.light/dark` 独立控制。
+4. 进入文章 `blog/waves/index.html`，选中第二个标签，再切换 3-hexo 检查筛选栏。切到图谱检查深色下的节点和连线。
+5. 用系统的“减少动态效果”重新执行操作。此时不要求动画，所有入口、键盘选择和锚点仍应可用。
+
+## 从现有主题派生
+
+```ts
+import { defineConfig } from 'texel';
+
+export default defineConfig({
+  theme: {
+    preset: 'claude',
+    tokens: {
+      accent: '#70462a',
+      measure: '43rem',
+      'callout-note': '#22596c',
+      'motion-duration': '190ms',
+      'motion-in': 'tx-fade',
+    },
+    darkTokens: { accent: '#efb995', 'callout-note': '#95d6ef' },
+  },
+});
+```
+
+`tokens` 的普通值同时作用于明暗两种模式。浅色下加深颜色时请一并检查深色背景。要更改一类内容的外观，优先改对应组件变量。要改变标签层级、增加封面、重排站点主内容时可用下面的接口。
+
+## 写一个可复用的自定义主题
+
+[潮汐手记](../../examples/custom-theme/README.md) 是完整项目。先在仓库根目录执行以下命令。
+
+```sh
+pnpm --filter texel build
+node packages/texel/dist/cli.js build --project examples/custom-theme
+node packages/texel/dist/cli.js preview --project examples/custom-theme --port 4174
+```
+
+打开首页后查看第一章，核对绿色提示块、观测记录标题、三线表与公式。下面是从该项目抽出的最小写法。
+
+```ts
+// theme.ts
+import { defineTheme, h } from 'texel';
+
+export default defineTheme({
+  apiVersion: 1,
+  id: 'soundings',
+  preset: 'folio',
+  tokens: { accent: '#00695c' },
+  darkTokens: { accent: '#76e3c1' },
+  css: '[data-observation] .tx-callout { border-radius: 0 }',
+  slots: {
+    home: ({ children, site }) => h('div', null,
+      h('p', null, site.description), children),
+  },
+  components: {
+    callout: ({ block, children }) =>
+      h('div', { 'data-observation': block.callout_kind }, children),
+    table: ({ children }) => h('div', null, h('small', null, '观测记录'), children),
+  },
+});
+```
+
+```ts
+// texel.config.ts
+import { defineConfig } from 'texel';
+import theme from './theme';
+export default defineConfig({ theme });
+```
+
+`children` 保留原有交互。若自行重写块，请参照[组件契约](../spec/THEME_SPEC.md)检查编号、锚点与可访问性。`theme.ts` 属于构建时代码，只导入可信模块。
+
+## 常见问题
+
+| 现象 | 检查方法 |
+| --- | --- |
+| 刷新后显示上次选的布局 | 切换模式会读取同源 `texel-preset`。固定模式忽略此值，明暗与字体仍有独立偏好。 |
+| 自定义主题没有出现在选择器里 | `id` 标识整站扩展。选择器只包含预注册的 17 个 CSS 布局。切换后自定义组件与站点变量继续生效。 |
+| 改了布局包 CSS 没变化 | 使用短 ID 时重新构建 texel，再构建站点。若项目直接导入本地包，核对实际安装的包版本与 `presetCss`。 |
+| 深色对比不足 | 检查根节点 `data-theme`、`darkTokens`、组件自有色以及浏览器计算样式。 |
+| 没有整页动画 | 滚动后只过渡局部颜色。系统减少动态效果、隐藏页面、浏览器不支持视图过渡时直接切换。 |
+| 配置报 E0002 | 核对 `apiVersion`、`id`、预设拼写、组件键以及 CSS 中的外部资源引用。 |

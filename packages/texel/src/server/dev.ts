@@ -192,7 +192,7 @@ export async function startDevServer(
     const isConfigOnlyChange =
       changedRelPaths !== null &&
       changedRelPaths.length > 0 &&
-      changedRelPaths.every((p) => CONFIG_BASENAMES.has(path.basename(p)) && !p.includes('/'));
+      changedRelPaths.every(p => CONFIG_BASENAMES.has(p) || /^theme(?:\/[^/]+)*\.(?:[cm]?[jt]sx?|css)$/.test(p));
 
     let loaded;
     try {

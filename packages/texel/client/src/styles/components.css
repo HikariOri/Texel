@@ -606,6 +606,7 @@
   background: var(--tx-surface-subtle);
   border-bottom: 1px solid var(--tx-border);
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
 }
 
@@ -615,7 +616,7 @@
   appearance: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   padding: 0.58rem 0.85rem;
   background: transparent;
   color: var(--tx-muted);

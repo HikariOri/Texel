@@ -6,6 +6,10 @@ import './types';
   const SIDEBAR_COLLAPSE_KEY = 'texel-sidebar-collapsed';
   const SIDEBAR_WIDTH_KEY = 'texel-sidebar-width';
   const root = document.documentElement;
+  const PRESET_KEY = 'texel-preset';
+  const presets = root.dataset.presets?.split(' ');
+  const savedPreset = readStore(PRESET_KEY);
+  if (savedPreset && presets?.includes(savedPreset)) root.dataset.preset = savedPreset;
 
   function readStore(key: string): string | null {
     try {
@@ -88,8 +92,9 @@ import './types';
     document.dispatchEvent(new CustomEvent('tx-font-change', { detail: { font } }));
   }
 
-  root.setAttribute('data-theme', storedTheme() || systemTheme());
-  root.setAttribute('data-font', storedFont() || 'sans');
+  const configuredTheme = root.dataset.theme;
+  root.setAttribute('data-theme', storedTheme() || configuredTheme || systemTheme());
+  root.setAttribute('data-font', storedFont() || root.dataset.font || 'sans');
   if (readStore(SIDEBAR_COLLAPSE_KEY) === 'true') {
     root.setAttribute('data-sidebar', 'collapsed');
   }
@@ -100,16 +105,83 @@ import './types';
 
   if (mq && mq.addEventListener) {
     mq.addEventListener('change', () => {
-      if (!storedTheme()) applyTheme(systemTheme(), false);
+      if (!configuredTheme && !storedTheme()) applyTheme(systemTheme(), false);
     });
   }
 
+  // Only explicit user choices animate. Keep the visible passage still across reflow.
+  let transition: ViewTransition | undefined;
+  function changeAppearance(update: () => void) {
+    transition?.skipTransition();
+    const apply = () => {
+      const anchor = window.scrollY > 0 && Array.from(document.querySelectorAll<HTMLElement>(
+        'main [data-section-id], .tx-post-main .tx-prose > *'
+      )).find(el => {
+        const {top,bottom} = el.getBoundingClientRect();
+        return bottom > 90 && top < innerHeight;
+      });
+      const before = anchor && anchor.getBoundingClientRect().top;
+      update();
+      if (anchor && typeof before === 'number') {
+        const delta = anchor.getBoundingClientRect().top - before;
+        if (Math.abs(delta) >= 1) window.scrollBy({top:delta, behavior:'instant'});
+      }
+    };
+    // A root snapshot can detach the sticky toolbar while a dialog takes focus.
+    // In a scrolled document animate surfaces in place instead.
+    if (window.scrollY > 0 || !root.dataset.preset || !document.startViewTransition || document.hidden ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply();
+      return;
+    }
+    const active = transition = document.startViewTransition(apply);
+    active.finished.then(() => { if (transition === active) transition = undefined; });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    const trigger = document.querySelector<HTMLButtonElement>('.tx-preset-trigger');
+    const picker = document.querySelector<HTMLDialogElement>('.tx-presets');
+    if (trigger && picker && presets) {
+      const choices = picker.querySelectorAll<HTMLButtonElement>('[data-choice]');
+      const sync = () => {
+        for (const button of choices) {
+          const active = button.dataset.choice === root.dataset.preset;
+          button.setAttribute('aria-pressed', String(active));
+          if (active) trigger.querySelector('span')!.textContent = button.textContent;
+        }
+      };
+      sync();
+      trigger.addEventListener('click', () => {
+        transition?.skipTransition();
+        picker.showModal();
+        const selected = picker.querySelector<HTMLButtonElement>('[aria-pressed=true]');
+        selected?.focus({preventScroll:true});
+        if (selected) picker.scrollTop = selected.offsetTop - picker.clientHeight / 2;
+      });
+      picker.addEventListener('click', event => {
+        if (event.target === picker) {
+          const rect = picker.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right ||
+              event.clientY < rect.top || event.clientY > rect.bottom) picker.close();
+          return;
+        }
+        const choice = (event.target as Element).closest<HTMLElement>('[data-choice]')?.dataset.choice;
+        if (!choice || !presets.includes(choice)) return;
+        picker.close();
+        if (choice === root.dataset.preset) return;
+        changeAppearance(() => {
+          root.dataset.preset = choice;
+          writeStore(PRESET_KEY, choice);
+          sync();
+          document.dispatchEvent(new CustomEvent('tx-theme-change', { detail: {theme: currentTheme(), preset: choice} }));
+        });
+      });
+    }
     syncTheme();
     syncFont();
     document.querySelectorAll('.tx-theme-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
-        applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+        changeAppearance(() => applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true));
       });
     });
     document.querySelectorAll('.tx-font-toggle').forEach((btn) => {

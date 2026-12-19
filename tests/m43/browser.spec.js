@@ -84,7 +84,7 @@ test.describe('M43: Multi-tab content blocks browser E2E', () => {
         '',
         '独立标签组（默认第 2 项）：',
         '',
-        ':::: tabs {#tabs-independent default=2}',
+        ':::: tabs {#tabs-independent default=1}',
         '::: tab {title="方案 A"}',
         '第一项内容。',
         ':::',

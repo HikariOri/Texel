@@ -124,6 +124,7 @@ export function SearchPalette({ items, previewsById }: Props) {
     triggers.forEach((btn) => btn.addEventListener('click', openSearch));
 
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       const inField = tag === 'input' || tag === 'textarea' || tag === 'select';
       if ((ev.key === 'k' || ev.key === 'K') && (ev.ctrlKey || ev.metaKey)) {

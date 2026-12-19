@@ -1,5 +1,7 @@
 # 07 Output, Themes & Offline Rendering
 
+Set `theme: { preset: 'github', switcher: true }` for the 17-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
+
 [简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md)
 
 ## Output Structure
@@ -21,7 +23,7 @@ All visual styling lives in `texel.config.ts` (`theme.*`):
 - `theme.fontFamily`: `'sans'` | `'serif'` toggleable from the topbar.
 - `theme.table.style`: `'three-line'` (academic booktabs, default) or `'normal'` (full grid borders), overridable per table via `::: table {style="normal"}`.
 - `theme.tokens`: customize CSS variables (e.g. `{ accent: '#0f766e' }`).
-- Unified `45rem` minimalist single-column layout across home, bookshelf, blog feed, blog articles (inline collapsible TOC), archives, tags, and about; collapsible/resizable left sidebar + right outline on book chapters only.
+- Run `pnpm playground` from the repository root to compare [17 layouts](../../../examples/playground/README.md). Use the palette button or press Esc to dismiss the picker. Set `theme: { preset: 'github', switcher: true }` to offer readers the same choice. Omit `switcher` for a fixed preset. The browser remembers layout, light or dark mode and typeface independently.
 
 ## 100% Offline Math & Shiki Highlighting
 
@@ -30,4 +32,4 @@ Choose KaTeX or MathJax with math.renderer. Both run in the browser using local 
 
 ## Security & Strict CSP
 
-Every emitted HTML page carries a strict `'self'` CSP (`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`), escapes raw HTML, sanitizes SVGs and Notebook HTML outputs, rejects symlinks/path escapes, and never executes untrusted notebooks without explicit `texel trust` + `--execute`.
+Every emitted HTML page carries a strict `'self'` CSP (`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`), escapes HTML outside the supported formatting subset, sanitizes SVGs and Notebook HTML outputs, rejects symlinks/path escapes, and never executes untrusted notebooks without explicit `texel trust` + `--execute`.

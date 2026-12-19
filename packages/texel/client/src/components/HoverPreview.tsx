@@ -47,7 +47,7 @@ export function HoverPreview({ searchById, previewsById }: Props) {
   }, []);
 
   useLayoutEffect(() => {
-    const links = Array.from(document.querySelectorAll<HTMLElement>('.tx-ref[data-target], a.tx-cite'));
+    const links = Array.from(document.querySelectorAll<HTMLElement>('.tx-ref[data-target], a.tx-cite, a[data-note]'));
     if (links.length === 0) return;
 
     const cleanups: (() => void)[] = [];
@@ -55,7 +55,9 @@ export function HoverPreview({ searchById, previewsById }: Props) {
       const targetId = el.classList.contains('tx-cite')
         ? `bib:${el.dataset.bibKey || ''}`
         : el.dataset.target || '';
-      const item = searchById[targetId] || window.TEXEL_EXTERNAL?.[targetId];
+      const item: SearchItem | undefined = el.dataset.note
+        ? {id:el.dataset.note,kind:'footnote',kind_label:el.dataset.label,number:el.textContent ?? '',href:'#'+el.dataset.note}
+        : searchById[targetId] || window.TEXEL_EXTERNAL?.[targetId];
       if (!item) continue;
 
       const scheduleShow = () => {
@@ -124,8 +126,29 @@ export function HoverPreview({ searchById, previewsById }: Props) {
     };
 
     const stopAuto = autoUpdate(active.anchor, card, updatePos);
-    const richHtml = previewsById[active.item.id];
-    const hasContent = populateRichPreview(body, richHtml, active.item.preview, false);
+    const { note, citations } = active.anchor.dataset;
+    body.replaceChildren();
+    if (note) {
+      const content = document.getElementById(note)?.querySelector('.tx-note-content');
+      if (content) body.append(content.cloneNode(true));
+    } else if (citations) {
+      const entries: {key:string;label:string}[] = JSON.parse(citations);
+      for (const {key,label} of entries) {
+        const entry = document.createElement('div');
+        const id = 'bib:'+key;
+        populateRichPreview(entry,previewsById[id],searchById[id]?.preview ?? key,true);
+        if (label) {
+          const location = document.createElement('strong');
+          location.textContent = label;
+          entry.prepend(location);
+        }
+        body.append(entry);
+      }
+    } else {
+      populateRichPreview(body,previewsById[active.item.id],active.item.preview,true);
+    }
+    body.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    const hasContent = body.hasChildNodes();
     updatePos();
 
     if (hasContent) {
@@ -147,6 +170,7 @@ export function HoverPreview({ searchById, previewsById }: Props) {
   if (!active) return null;
 
   const { item } = active;
+  const source = active.anchor.dataset.source ?? '';
   const titleParts: string[] = [];
   if (item.kind_label) titleParts.push(item.kind_label);
   if (item.number) titleParts.push(item.number);
@@ -169,9 +193,9 @@ export function HoverPreview({ searchById, previewsById }: Props) {
     >
       <div className="tx-hover-card-header">
         {titleParts.join(' ') || item.id}
-        <span className="tx-hover-card-id">#{item.id}</span>
+        {document.body.dataset.previewIds === 'true' && <span className="tx-hover-card-id">#{item.id}</span>}
       </div>
-      {item.context && <div className="tx-hover-card-context">{item.context}</div>}
+      {source && <div className="tx-hover-card-context">{source}</div>}
       <div ref={bodyRef} className="tx-hover-card-body" />
     </div>
   );

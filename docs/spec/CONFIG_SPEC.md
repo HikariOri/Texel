@@ -48,6 +48,16 @@ export default defineConfig({
 
   // ── 主题与视觉样式（全部由前端消费） ─────────────────────────
   theme: {
+    // 自定义主题参照 THEME_SPEC.md。使用 css、slots 或 components 时声明下面两项。
+    // apiVersion: 1,
+    // id: 'field-notes',
+    // darkTokens: { accent: '#76e3c1' },
+    // preset: 'folio',                 // 可选阅读主题
+    // exampleBook: 'syntax',           // 语法对照书籍的 slug
+    // previewSource: 'auto',           // auto、always、never
+    // previewIds: false,               // 预览卡片是否显示内部 ID
+    // showRelations: false,            // 正文是否附加语义关系链接
+    // switcher: true,                  // 在顶栏提供全站主题选择器
     colorScheme: 'system',              // 'system' | 'light' | 'dark'
     fontFamily: 'sans',                 // 默认正文：'sans' | 'serif'
     table: {
@@ -138,6 +148,18 @@ site.profile 支持 location、avatarShape（circle、rounded、square）、stat
 - 外部链接仅允许 `https://`、`http://`、`mailto:`，拒绝 `javascript:`、`data:` 等不安全协议。
 
 ---
+
+### 阅读主题（ADR 0061）
+
+`theme.preset` 可选值为 `folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`。按小写 ID 校验。`theme.switcher` 是布尔值，默认关闭。无预设且选择器关闭时沿用默认页面。单独开启选择器时初始为 Folio。非法 ID 或类型报 E0002。
+
+`theme.exampleBook` 可选，取非空书籍 slug，允许 ASCII 字母、数字、下划线和短横线。默认关闭。匹配的书籍首页按分部、章节、节列出示例。各节首块为语言标识 `markdown` 的代码块时，左栏显示该块，右栏照常渲染剩余块。其他节保留正文。默认导航增加匹配的公开书籍入口，自定义 `site.nav` 仍由作者控制。详见 [ADR 0062](../adr/0062-syntax-comparison.md)。
+
+`theme.previewSource` 默认 `auto`。同章隐藏来源，同书跨章显示章名，跨作品显示书名与章名或博客标题。`always` 显示完整来源，`never` 隐藏来源。`theme.previewIds` 和 `theme.showRelations` 默认为 false。实验站单独打开关系展示。以上选项仅影响 Node 渲染，不改变引用解析和图谱。
+
+预设由前端渲染，启用时额外加载本地 `assets/presets.css`。首页用 `site.title` 作品牌，标题优先使用 `site.subtitle`，按发布日期展示至多六篇公开文章。3-hexo 可按一级分类、标题或标签检索全部公开文章。读者选择存入同源 `localStorage` 的 `texel-preset`，仅在启用选择器且值在白名单内时读取。切换更新根元素的 `data-preset` 并通知图谱重绘。固定主题忽略存储。明暗与正文字体分别以读者保存值、配置、默认值为优先顺序。页面路由与引擎输入不随预设变化。
+
+主题字段的版本校验、CSS 变量优先级、页面插槽、React 块组件与独立包见[主题规范 v1](THEME_SPEC.md)。[主题参考](../manual/10-theme-reference.md)列出每个布局的内容要求与动效。
 
 ## 2. 项目目录约定与 Markdown / YAML Frontmatter 组织
 

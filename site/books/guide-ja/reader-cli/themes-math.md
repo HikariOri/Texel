@@ -12,6 +12,8 @@ id: ch-themes-math
 
 ## 既定テーマ、ダークモードと書体切替
 
+`theme: { preset: 'github', switcher: true }` で 17 種類のレイアウトを比較できます。固定する場合は `switcher` を省略します。`examples/custom-theme` では `defineTheme`、明暗別の変数、ページのスロットと React ブロックの使い方を確認できます。API v1 の仕様は `docs/spec/THEME_SPEC.md` にあります。
+
 Texel v2 は React 19 SSG と Tailwind CSS 4 で構築された統一の組み込みテーマ `default` を提供します。ライトモードは純白（`#ffffff`）と亜鉛ニュートラル＋ブルーアクセント（`#2563eb`）、ダークモードは深いニュートラルダーク（`#0c0c0e`）を採用しています。全ページで共通の `76rem` ミニマル・トップバー、永続グローバルナビ、上部読書プログレスバー、モバイル用 1 行トップバー＋引き出しメニューを備えます。ホーム・書籍一覧・記事一覧・記事本文・アーカイブ・タグ・プロフィールはすべて統一された `45rem` の 1 カラム構成（記事は折りたたみ式インライン目次付き）とし、書籍本文のみ開閉・幅調整可能な章ツリーサイドバーと広幅画面用「このページの目次」を備えます。明暗（`texel-theme`）と書体（`texel-font`）は切り替え可能です。
 
 ## コードコピーと Shiki ハイライト
@@ -35,4 +37,4 @@ pnpm exec texel build --project examples/textbook
 pnpm exec texel build --project examples/textbook --renderer mathjax
 ```
 
-`examples/textbook/dist/index.html` を開きます。数式・グラフ・検索データはすべてローカルに配置され、厳格な CSP を出力します。本文の生 HTML はエスケープされ、SVG と Notebook HTML は Rust エンジンで安全処理されます。`--execute` で Notebook を実行する際は、現在のユーザー権限で動作するため事前にコードを確認してください。
+`examples/textbook/dist/index.html` を開きます。数式・グラフ・検索データはすべてローカルに配置され、厳格な CSP を出力します。本文では許可された書式タグ以外の HTML がエスケープされ、SVG と Notebook HTML は Rust エンジンで安全処理されます。`--execute` で Notebook を実行する際は、現在のユーザー権限で動作するため事前にコードを確認してください。

@@ -26,8 +26,28 @@ dist/
   - `theme.fontFamily`：`'sans'`（默认） | `'serif'`，支持顶栏一键切换正文无衬线/衬线字体。
   - `theme.table.style`：`'three-line'`（学术三线表，默认） | `'normal'`（完整网格边框表），且任意单个表格均可通过 `::: table {style="normal"}` 或 `style="three-line"` 独立覆写。
   - `theme.tokens`：可覆盖任意三层 CSS 变量（如 `{ accent: '#0f766e' }`）。
-- 首页、书架、博客列表、博客文章（内置可折叠目录）、归档、标签与关于页全部统一为 `45rem` 居中极简单栏；仅书籍正文提供可折叠/拖宽左侧章节树与宽屏右侧吸顶目录。
+- 默认布局以居中单栏为主，书籍正文提供可拖宽的章节树与宽屏目录。启用预设后，首页、文章、书架、书籍与图谱会采用对应主题的版式和配色。
 - 在 `texel dev` 运行期间，修改 `theme.*`、`site.*` 或 `i18n.*` 会直接跳过 Rust 引擎实现毫秒级重渲染。
+
+## 试用 17 套布局
+
+[主题参考与自定义实战](10-theme-reference.md)逐套介绍首页、章节排版、动效与适用内容。[潮汐手记](../../examples/custom-theme/README.md)演示了独立的页面插槽与块渲染组件。接口约定见[主题规范 v1](../spec/THEME_SPEC.md)。
+
+在仓库根目录运行 `pnpm playground`，打开终端打印的网址。点右上角调色板，在同一页比较主题，按 Esc 关闭。手机上也能从顶栏打开选择器。选择保存在同源浏览器，禁用存储时仅本页生效。详见[实验站、参考来源与阅读路线](../../examples/playground/README.md)。
+
+在自己的 `texel.config.ts` 里使用 `theme: { preset: 'github', switcher: true }` 即可默认展示 GitHub 版式。只写 `theme: { preset: 'github' }` 可固定主题。预设沿用同一份内容、公式引擎和地址。图谱页展开“图谱布局”可以调整连线距离等参数。
+
+## 逐例对照排版
+
+在仓库根运行 `pnpm playground`，打开顶栏“语法对照”。输入 `[!tip]`、`@ref` 或“三线表”筛选。点类别名进入整章，点具体示例直达该节。左侧可复制源码，右侧可折叠提示块、切换标签页和查看引用。手机上先显示源码，随后显示结果。勾选“仅看效果”可用整行宽度看表格、长公式或图组。
+
+自己的书可设置 `theme.exampleBook` 为书籍目录名。每节先用四个反引号围出 `markdown` 代码块，再紧接相同的正文。对照页以书稿中的代码块为准，改动时要同步两处。一级、二级标题分别由章名和节名显示。含公式宏、文献或跨章引用的例子需要保留相应项目配置与目标。参见[示例书稿](../../examples/playground/books/syntax/index.md)。
+
+## 引用卡片和关系
+
+默认 `theme.previewSource: 'auto'` 在同章隐藏来源、同书显示章名、跨书显示书名与章名，引用博客时显示文章标题。改成 `'always'` 总是显示完整来源，`'never'` 总是隐藏。调试时可打开 `theme.previewIds`。打开 `theme.showRelations` 可在对象下方展示依赖、相关、证明等链接。
+
+脚注在正文末尾依次编号，可悬停预览、点击跳转或使用 ↩ 返回。数字引文可能被 CSL 压缩成区间，悬浮卡片仍按原输入列出每一条及定位信息。若希望更换正文引文格式，可通过 `bibliography.style` 选择 `apa`、`ieee` 或指定本地 CSL 文件。
 
 ## 全离线数学渲染（零强制 CDN）
 
@@ -36,10 +56,10 @@ dist/
 ## Shiki 双主题代码高亮
 
 - 构建期通过 `shiki` 为带语言标记的围栏代码块与 Notebook 代码单元静态生成 `--shiki-light` / `--shiki-dark` 双主题配色（默认 `github-light` / `github-dark`，可在 `theme.code.theme` 配置），零客户端高亮脚本。
-- 客户端自动为代码块右上角挂载“复制”按钮（Notebook 终端输出除外）。
+- 客户端在代码块顶部显示语言和“复制”按钮，未标明语言时显示 text。可设置 `theme.code.lineNumbers: true` 在代码左侧显示行号。复制结果不带行号。Notebook 终端输出保留原样。
 
 ## 严格安全与 CSP
 
 - 静态页面默认输出严格 `'self'` CSP（`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`），零外网脚本、样式或字体依赖。
-- 原始 HTML 按纯文本转义，`javascript:` 等危险协议被拒绝，SVG 与 Notebook HTML 输出均经白名单净化。
+- 正文仅支持[写作手册](03-writing.md)列出的安全标记，其余原始 HTML 按纯文本转义。`javascript:` 等危险协议被拒绝，SVG 与 Notebook HTML 输出均经白名单净化。
 - 编译器除显式 `texel format --write` 外绝不修改用户源文件，拒绝符号链接与项目根越界访问。

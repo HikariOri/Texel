@@ -2,6 +2,8 @@
  * Pure-data IR v3 and Texel v2 configuration types (`docs/spec/IR_SPEC.md`, `CONFIG_SPEC.md`).
  */
 
+import type { ThemeExtension } from './theme.js';
+
 export const IR_V3_SCHEMA_VERSION = 3 as const;
 
 export type TableStyle = 'three-line' | 'normal';
@@ -74,7 +76,22 @@ export interface I18nConfig {
   locales?: Record<string, LocaleDictionaryOverride>;
 }
 
-export interface ThemeConfig {
+export const themePresets = {
+  folio: 'Folio', atlas: 'Atlas', kami: 'Kami', codex: 'Codex',
+  bloom: 'Bloom', frost: 'Frost', riso: 'Riso', gazette: 'Gazette', claude: 'Claude',
+  github: 'GitHub',
+  next: 'NexT', butterfly: 'Butterfly', '3-hexo': '3-hexo', icarus: 'Icarus',
+  fluid: 'Fluid', cactus: 'Cactus', material: 'Material',
+} as const;
+export type ThemePreset = keyof typeof themePresets;
+
+export interface ThemeConfig extends ThemeExtension {
+  preset?: ThemePreset;
+  switcher?: boolean;
+  exampleBook?: string;
+  previewSource?: 'auto' | 'always' | 'never';
+  previewIds?: boolean;
+  showRelations?: boolean;
   colorScheme?: ColorScheme;
   fontFamily?: FontFamily;
   table?: {
@@ -182,8 +199,14 @@ export interface ResolvedTexelConfig {
     defaultLocale: string;
     locales: Record<string, LocaleDictionaryOverride>;
   };
-  theme: {
+  theme: ThemeExtension & {
     colorScheme: ColorScheme;
+    preset?: ThemePreset;
+    switcher: boolean;
+    exampleBook?: string;
+    previewSource: 'auto' | 'always' | 'never';
+    previewIds: boolean;
+    showRelations: boolean;
     fontFamily: FontFamily;
     table: {
       style: TableStyle;
@@ -592,6 +615,7 @@ export interface ResolvedRefItemV3 {
 }
 
 export type InlineIrV3 =
+  | { kind: 'markup'; value: string }
   | { kind: 'text'; value: string }
   | { kind: 'emphasis'; children: InlineIrV3[] }
   | { kind: 'strong'; children: InlineIrV3[] }
@@ -604,7 +628,8 @@ export type InlineIrV3 =
   | { kind: 'inline_image'; asset_id: string; alt: string }
   | { kind: 'footnote_ref'; id: string }
   | { kind: 'ref'; items: ResolvedRefItemV3[]; format: string; custom_text?: string | null }
-  | { kind: 'citation'; keys: string[]; anchors: string[]; rendered: StyledSpanV3[] };
+  | { kind: 'citation'; keys: string[]; anchors: string[]; rendered: StyledSpanV3[];
+      locators?: ({kind: 'page' | 'chapter'; value: string} | null)[] };
 
 export interface SectionIrV3 {
   id: string;

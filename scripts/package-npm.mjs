@@ -146,7 +146,7 @@ function copyDirRecursive(src, dst) {
   }
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   fs.mkdirSync(opts.outDir, { recursive: true });
 
@@ -206,6 +206,10 @@ function main() {
     }
     fs.copyFileSync(rootLicense, path.join(createDir, 'LICENSE'));
     packed.push(packWorkspacePackage(createDir, opts.outDir));
+    const {themePresets} = await import('../packages/texel/dist/types.js');
+    for (const id of Object.keys(themePresets)) {
+      packed.push(packWorkspacePackage(path.join(ROOT, 'packages', 'theme-'+id), opts.outDir));
+    }
   }
 
   console.log('Packed npm tarballs:');
@@ -215,4 +219,4 @@ function main() {
   }
 }
 
-main();
+await main();

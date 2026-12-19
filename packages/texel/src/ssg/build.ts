@@ -1,4 +1,5 @@
 import { publicationFeeds } from './publication.js';
+import { readerIndex } from './reading.js';
 import { blogIndex } from './blog.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { extractEngineConfig, loadConfig } from '../config.js';
+import { themePresets } from '../types.js';
 import { invokeEngine } from '../engine.js';
 import { createI18n, resolveLocale } from '../i18n.js';
 import type {
@@ -174,7 +176,21 @@ export async function renderSiteFromIr(
   try {
     // Copy static UI assets (theme.css, theme.js, texel.js, graph.js, graph-canvas.js, favicon.svg)
     for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
+      if (file === 'presets.css') {
+        const {preset, switcher, presetCss} = config.theme;
+        if (!preset) continue;
+        const shared = fs.readFileSync(path.join(PKG_ASSETS_DIR,file),'utf8');
+        const styles = (switcher ? Object.keys(themePresets) : [preset]).map(id =>
+          id === preset && presetCss !== undefined ? presetCss :
+            fs.readFileSync(path.join(PKG_ASSETS_DIR,'../themes',id+'.css'),'utf8'));
+        fs.writeFileSync(path.join(stagingDir,'assets',file),
+          shared.replace('/* @texel-presets */', () => styles.join('\n')));
+        continue;
+      }
       fs.copyFileSync(path.join(PKG_ASSETS_DIR, file), path.join(stagingDir, 'assets', file));
+    }
+    if (config.theme.css) {
+      fs.writeFileSync(path.join(stagingDir,'assets','custom-theme.css'),config.theme.css);
     }
 
     // Copy content-hashed media & sanitized SVG assets from `.texel/ir/assets/`
@@ -199,6 +215,7 @@ export async function renderSiteFromIr(
       qrAssets.set(item.qrcode, copySiteMediaAsset(absRoot, item.qrcode, stagingDir, true)!);
     }
     const env: PageRenderEnv = {
+      reader: readerIndex(siteIr, config.theme.exampleBook),
       blog: blogIndex(siteIr),
       qrAssets,
       siteIr,
@@ -424,7 +441,7 @@ function emitSearchAndPreviewData(
   const previewItems: Record<string, Pick<(typeof items)[number],
     'id' | 'kind' | 'kind_label' | 'title' | 'number' | 'href'>> = {};
   const previews: Record<string, string> = {};
-  for (const [id, prev] of Object.entries(siteIr.previews)) {
+  for (const [id, prev] of env.reader.previews) {
     const prevEnv = workEnvById.get(prev.work_id) ?? env;
     if (!indexed.has(id)) {
       previewItems[id] = {
@@ -483,6 +500,9 @@ function emitSearchAndPreviewData(
     const workI18n = workEnvById.get(work.id)?.i18n ?? i18n;
     if (work.kind === 'book') {
       addBibEntries(work.bibliography, `books/${work.slug}/references.html`, work.meta.title, workI18n);
+      for (const ch of [...work.chapters,...work.parts.flatMap(p=>p.chapters),...work.appendices]) {
+        addBibEntries(ch.bibliography,router.pagePath(work.id,ch.id),ch.title,workI18n);
+      }
     } else {
       addBibEntries(work.bibliography, `blog/${work.slug}/index.html`, work.meta.title, workI18n);
     }

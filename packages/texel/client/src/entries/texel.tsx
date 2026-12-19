@@ -17,6 +17,7 @@ import {
   initTabs,
 } from '../lib/dom';
 import type { SearchItem } from '../types';
+import { initExamples } from '../lib/examples';
 
 window.texelRenderPreview = populateRichPreview;
 window.texelRenderMath = renderMathInContainer;
@@ -41,6 +42,29 @@ function ReaderIslands({
 }
 
 function initArticleControls() {
+  const browser = document.querySelector<HTMLElement>('.tx-browser');
+  if (browser) {
+    const input = browser.querySelector('input')!;
+    const filters = browser.querySelectorAll<HTMLButtonElement>('[data-category]');
+    const posts = browser.querySelectorAll<HTMLAnchorElement>('a[data-section]');
+    let category = '';
+    const filter = () => {
+      const query = input.value.trim().toLowerCase();
+      let count = 0;
+      for (const post of posts) {
+        const text = post.textContent + ' ' + post.dataset.keywords;
+        post.hidden = !!(category && category !== post.dataset.section) || !text.toLowerCase().includes(query);
+        if (!post.hidden) count++;
+      }
+      browser.querySelector<HTMLElement>('[role=status]')!.hidden = count > 0;
+    };
+    input.addEventListener('input',filter);
+    for (const button of filters) button.addEventListener('click', () => {
+      category = button.dataset.category!;
+      for (const item of filters) item.setAttribute('aria-pressed', String(item === button));
+      filter();
+    });
+  }
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-copy-link]')) {
     const label = link.textContent;
     let timer: number | undefined;
@@ -112,6 +136,7 @@ async function boot(): Promise<void> {
 
   const initialHashId = decodeHashId(window.location.hash);
   initArticleControls();
+  initExamples();
   const errorCount = await renderMathInContainer(document);
   body.dataset.mathErrors = String(errorCount);
   body.dataset.mathReady = 'true';

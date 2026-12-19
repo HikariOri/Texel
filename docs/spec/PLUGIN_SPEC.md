@@ -44,10 +44,11 @@ export default defineConfig({
 
 ## 2. 主题与前端组件扩展（Node / React 层）
 
-因为所有页面渲染都在 Node.js + React 19 SSG 层完成，未来扩展（M41+）可直接利用标准 TypeScript / React 生态：
-- **Token 覆盖**：在 `texel.config.ts` 的 `theme.tokens` 覆写三层 CSS 变量；
-- **组件覆写**：支持通过配置提供自定义 React 块渲染组件（如自定义 `<TableBlock>`、`<CalloutBlock>`、`<KnowledgeGraph>`）；
-- **独立主题包**：遵循同一 `SiteIr` v3 契约发布 `@texel/theme-*` npm 包。
+前端扩展遵循[主题规范 v1](THEME_SPEC.md)，由可信配置在构建时导入。
+
+- `theme.tokens` 与 `theme.darkTokens` 覆盖三层变量，`theme.css` 附加站点样式。
+- `theme.slots` 控制布局与图谱等页面，`theme.components` 按 IR 块类型覆盖 React 渲染。
+- `@texel/theme-*` 与主包共享布局源码。独立包的本地构建和校验见[实现文档](../design/THEME_IMPLEMENTATION.md)。
 
 ## 3. 安全边界
 

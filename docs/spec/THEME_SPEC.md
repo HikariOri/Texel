@@ -1,0 +1,106 @@
+# Texel 主题规范 v1
+
+[ADR 0064](../adr/0064-theme-api.md) · [配置](CONFIG_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [实现与测试](../design/THEME_IMPLEMENTATION.md)
+
+本规范适用于 Node 构建端的 `texel.config.ts`。输入仍是 [SiteIr v3](IR_SPEC.md)。主题版本与 IR 版本各自独立。公开类型以 [theme.ts](../../packages/texel/src/theme.ts) 和 [types.ts](../../packages/texel/src/types.ts) 为准。
+
+## 1　加载与组合
+
+```ts
+import { defineConfig, defineTheme, h } from 'texel';
+
+const theme = defineTheme({
+  apiVersion: 1,
+  id: 'field-notes',
+  preset: 'folio',
+  tokens: { accent: '#11604b', measure: '46rem' },
+  darkTokens: { accent: '#81dfb2' },
+  css: '[data-texel-theme="field-notes"] .tx-prose h2 { font-weight: 600 }',
+  slots: {
+    footer: ({ children, href }) => h('div', null,
+      children, h('a', { href: href('index.html') }, '返回首页')),
+  },
+  components: {
+    callout: ({ block, children }) =>
+      h('div', { 'data-note': block.callout_kind }, children),
+  },
+});
+
+export default defineConfig({ theme });
+```
+
+`defineTheme` 提供类型提示并返回原对象。`defineConfig` 接受整个 `theme` 对象。校验发生在 `validateAndNormalizeConfig`。允许把定义放在本地模块、工作区或显式安装的 npm 包中。没有从文档、Frontmatter 或任意主题名自动加载代码的路径。
+
+| 字段 | 约定 |
+| --- | --- |
+| `apiVersion`、`id` | 独立定义两者必填，版本为数字 `1`。ID 匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。一旦使用任一身份字段、`css`、`presetCss`、`slots` 或 `components`，必须提供完整身份。 |
+| `preset` | 可选，必须是 `themePresets` 的键，区分大小写。省略时保留基础页面。只开选择器时采用 `folio`。自定义 ID 无需加入预设表。 |
+| `switcher` | 默认 `false`。为真时预加载所有内置样式，允许在同一文档内切换，保持站点级插槽、组件与配置。自定义 ID 不会自动加入菜单。 |
+| `tokens`、`darkTokens` | 字符串字典。前者适用于两种颜色模式，后者补充或替换深色值。可独立用于原配置。 |
+| `css` | 可信 CSS 字符串，写入 `assets/custom-theme.css`，在预设之后引入。建议用 `[data-texel-theme="…"]` 限定站点范围。 |
+| `presetCss` | 独立布局包的完整预设 CSS，必须显式指定 `preset`。替换该 ID 的内置样式，选择器模式下其他 ID 仍用内置版。一般定制应使用 `css`。 |
+| `slots`、`components` | 以表中公开名称为键的同步 React 函数字典。未知名称和非函数值报错。SSR 无浏览器对象或客户端事件。 |
+
+配置格式错误报告 `E0002`。扩展字段不会传给 Rust、写入浏览器设置或成为可执行的搜索索引内容。已有 `theme.preset`、`theme.tokens` 与未选主题的配置不要求补充身份。没有默认合并两个主题对象的过程。用对象展开组合时，嵌套表也要显式合并。
+
+## 2　变量、状态与优先级
+
+| 层 | 例子 | 用途 |
+| --- | --- | --- |
+| 基础 | `--tx-p-zinc-50`、`--tx-p-blue-600`、`--tx-font-sans`、`--tx-measure` | 原色、字体、版心与尺寸 |
+| 语义 | `--tx-bg`、`--tx-fg`、`--tx-prose`、`--tx-card`、`--tx-accent`、`--tx-border` | 表达用途。预设可能直接定义语义色，调整原色时应检查计算值。 |
+| 组件 | `--tx-callout-note`、`--tx-env-result-bg`、`--tx-table-head-bg`、`--tx-g-node` | 覆盖局部组件，保留其他语义色 |
+
+短键 `accent` 展开为 `--tx-accent`。以 `--` 开头的完整键保持原样。去掉可选前缀后首字符为 ASCII 字母或数字，其余允许字母、数字、下划线与连字符。值不得含分号、尖括号、花括号、注释起始符或 `url(`。CSS 文件内容拒绝直接写入 `@import`、`url(` 或闭合 style 标签。限制用于防止误配，无法隔离恶意模块。变量仍遵循 CSS 继承和选择器优先级。基础样式、预设、站点 CSS、站点变量依次应用，深色变量仅匹配深色根节点。避免使用 `!important` 或在组件内重复定义全局变量。
+
+根节点 `data-texel-theme` 为站点定义 ID。省略 ID 时分别使用 `switcher`、固定预设 ID 或 `default`。`data-preset` 指当前布局，`data-presets` 是允许切换的 ID 列表。`data-theme` 表示 light/dark，`data-font` 表示 sans/serif。前两者与明暗偏好相互独立。内置布局应只在 `[data-preset=…]` 下生效，数字开头的值须加引号。菜单色片也使用该属性，页面级变量宜使用 `:root[data-preset=…]`。
+
+## 3　渲染契约
+
+`h` 即 React 的 `createElement`。`LayoutProps` 和 `BlockProps<K>` 共享下列值。
+
+| 参数 | 含义 |
+| --- | --- |
+| `children` | 当前渲染位置的默认 React 节点，可包裹或完整替换。通常输出一次。 |
+| `site`、`locale`、`t(key)` | 已解析站点配置、当前语言及内置界面词条函数。主题自有文案应按 locale 提供翻译。 |
+| `pagePath`、`href(path, anchor?)` | 当前站点相对 HTML 路径及相对链接助手。传入如 `books/tides/index.html` 的目标路径，锚点单独传，不带井号。 |
+
+页面函数还接收 `slot` 和只读 `siteIr`。按具体页面先选一个插槽，再交给 `layout`，页脚单独执行。站点头部、资源、搜索和客户端入口由 PageShell 持有。
+
+| 插槽 | 作用位置 |
+| --- | --- |
+| `home` | 根首页 `index.html`，默认子树含主内容 |
+| `post` | 博客详情，含正文及文章辅助信息 |
+| `chapter` | 普通章节、附录与语法示例章，含侧栏和章节导航 |
+| `graph` | `graph.html`。保留原挂载点及控件才能驱动现有图谱 |
+| `layout` | 所有 PageShell 页的主内容，包括索引、分部、档案、关于与参考文献 |
+| `footer` | 站点页脚，未配置 `site.footer` 时子节点为空，仍可自定义 |
+
+块函数按 `block.kind` 分发，获得对应的判别联合分支及 `renderBlocks(blocks)`、`renderInlines(inlines)`。递归渲染只传入子节点，传回当前块会无限递归。块覆盖适用于进入 RenderBlock 的节点。章节标题、目录、脚注列表、反链与引用预览等组合结构可能由单独的渲染路径生成。
+
+| 分类 | 可用键 |
+| --- | --- |
+| 正文 | `paragraph`、`heading`、`list`、`quote`、`thematic_break` |
+| 学术 | `environment`、`equation`、`footnote`、`bibliography_slot` |
+| 交互 | `callout`、`tabs` |
+| 图表 | `table`、`figure`、`figure_group` |
+| 代码与 Notebook | `code`、`output` |
+
+```ts
+components: {
+  quote: ({ block, renderBlocks }) => h('blockquote', { className: 'pull' }, renderBlocks(block.body)),
+  table: ({ children }) => h('div', { className: 'ledger' }, children),
+}
+```
+
+保留默认子树即可复用锚点、编号、引用、标题、复制、公式、表格横向滚动、折叠、键盘操作及辅助技术语义。完全替换时由作者维护这些行为。不得改写 IR、重新编号、执行 Notebook、拼接未净化 HTML，或将私有路径、密钥注入页面。
+
+## 4　动效与可访问性
+
+预设声明 `--tx-motion-duration`、`--tx-motion-ease` 与 `--tx-motion-in`。后者取已定义关键帧名 `tx-fade`、`tx-slide`、`tx-lift`、`tx-mist`、`tx-print`，也可在自定义 CSS 中声明新名字。时间值应带单位。选择器、目录和组件状态使用这些参数派生的快慢时长。未配置预设时基础样式使用 `--tx-dur-base`、`--tx-dur-fast` 和 `--tx-ease-out`。
+
+交互必须能用键盘完成，焦点可见。不得用动画延迟导航或依赖动画结束事件提交内容。系统减少动态效果时直接应用布局。缺少视图过渡或自动尺寸插值的浏览器使用普通状态切换。主题须验证深浅两种模式、窄屏、长公式、宽表和无外部网络下的阅读。
+
+## 5　分发
+
+主题包默认导出 `ThemeDefinition` 兼容对象。纯布局包可直接提供结构类型和 CSS，无须在浏览器导入 React。`@texel/theme-<id>` 为本仓库的 17 个包，独立作者请使用自己的包名。建议声明兼容的 texel 版本并随包提供许可证、类型、使用示例和 CSS。升级接口主版本前保留 v1 校验与迁移说明。

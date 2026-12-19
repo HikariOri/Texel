@@ -33,6 +33,9 @@ export function highlightAnchorTarget(id: string, shouldScroll: boolean): boolea
   const el = document.getElementById(id);
   if (!el) return false;
   revealAnchorTab(el);
+  for (let ancestor: HTMLElement | null = el; ancestor; ancestor = ancestor.parentElement) {
+    if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
+  }
   if (activeHighlightTimer) {
     clearTimeout(activeHighlightTimer);
     activeHighlightTimer = null;
@@ -61,6 +64,16 @@ export function highlightAnchorTarget(id: string, shouldScroll: boolean): boolea
 }
 
 export function initAnchorHighlight(): void {
+  let collapsed: HTMLDetailsElement[] = [];
+  window.addEventListener('beforeprint', () => {
+    if (collapsed.length) return;
+    collapsed = Array.from(document.querySelectorAll<HTMLDetailsElement>('main details:not([open])'));
+    collapsed.forEach(el=>{ el.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    collapsed.forEach(el=>{ el.open = false; });
+    collapsed = [];
+  });
   window.addEventListener('hashchange', () => {
     const id = decodeHashId(window.location.hash);
     if (id) highlightAnchorTarget(id, false);
@@ -131,7 +144,31 @@ export function initCodeCopy(): void {
       }, 2000);
     });
     pre.replaceWith(block);
-    block.append(pre, button);
+    if (block.closest('.tx-source')) {
+      block.append(pre, button);
+      return;
+    }
+    const bar = document.createElement('div');
+    bar.className = 'tx-code-bar';
+    const language = document.createElement('span');
+    language.className = 'tx-code-language';
+    language.textContent = pre.dataset.lang || block.closest<HTMLElement>('[data-lang]')?.dataset.lang || 'text';
+    bar.append(language,button);
+    block.append(bar,pre);
+    if (document.body.dataset.lineNumbers === 'true') {
+      if (!code.childElementCount) {
+        const lines = (code.textContent ?? '').split('\n');
+        code.replaceChildren();
+        lines.forEach((value,i)=>{
+          if (i) code.append('\n');
+          const line = document.createElement('span');
+          line.className = 'line';
+          line.textContent = value;
+          code.append(line);
+        });
+      }
+      code.classList.add('tx-numbered');
+    }
   });
 }
 

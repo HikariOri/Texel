@@ -12,6 +12,8 @@ Copy the entire output directory (`dist/` by default). `index.html` is the entry
 
 ## Default theme, dark mode and font toggle
 
+Use `theme: { preset: 'github', switcher: true }` to compare 17 layouts. Omit `switcher` to ship a single layout. The `examples/custom-theme` project demonstrates `defineTheme`, light and dark tokens, page slots and React block components. Theme API v1 is documented in `docs/spec/THEME_SPEC.md`.
+
 Texel v2 renders pages via React 19 SSG and Tailwind CSS 4 with a unified `default` theme. Light mode pairs a crisp pure-white canvas (`#ffffff`) with zinc neutrals and a refined blue accent (`#2563eb`); dark mode uses a deep zinc canvas (`#0c0c0e`) with soft blue accents (`#60a5fa`). Every page shares one minimalist sticky topbar (`76rem`) with persistent navigation, a top reading-progress bar, and a single-row mobile drawer. Home, bookshelf, blog feed, blog posts, archives, tags, and about pages share a unified single-column (`45rem`) minimalist reading layout (with a collapsible inline outline on blog posts), while book chapters add a collapsible, resizable chapter tree sidebar and a wide-screen "On this page" outline. Light/dark mode follows the system until toggled (`texel-theme`), and readers can switch between sans-serif and serif body fonts (`texel-font`).
 
 ## Copy code & Shiki highlighting
@@ -35,4 +37,4 @@ pnpm exec texel build --project examples/textbook
 pnpm exec texel build --project examples/textbook --renderer mathjax
 ```
 
-Open `examples/textbook/dist/index.html`. All math, graph, and search assets stay local. Pages emit a strict Content Security Policy; raw HTML in prose is escaped; SVG and notebook HTML are sanitized by the Rust engine. Review code before executing notebooks with `--execute`, which runs with your user permissions.
+Open `examples/textbook/dist/index.html`. All math, graph, and search assets stay local. Pages emit a strict Content Security Policy; only a small set of formatting tags is supported and other HTML is escaped; SVG and notebook HTML are sanitized by the Rust engine. Review code before executing notebooks with `--execute`, which runs with your user permissions.

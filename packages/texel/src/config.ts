@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
+import { themePresets } from './types.js';
+import { validateTheme } from './theme.js';
 import type {
   EngineConfigPayload,
   EngineDiagnosticV3,
@@ -140,6 +142,31 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     throw invalidEnum('theme.table.style', String(tableStyle), ['three-line', 'normal']);
   }
 
+  validateTheme(user.theme ?? {}, field => {
+    throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
+      params:{field}, fallback_message:'Invalid '+field});
+  });
+  const switcher = user.theme?.switcher ?? false;
+  if (typeof switcher !== 'boolean') {
+    throw invalidEnum('theme.switcher', String(switcher), ['true', 'false']);
+  }
+  const preset = user.theme?.preset ?? (switcher ? 'folio' : undefined);
+  const exampleBook = user.theme?.exampleBook;
+  const previewSource = user.theme?.previewSource ?? 'auto';
+  if (!['auto','always','never'].includes(previewSource)) {
+    throw invalidEnum('theme.previewSource', String(previewSource), ['auto','always','never']);
+  }
+  for (const key of ['previewIds','showRelations'] as const) {
+    if (user.theme?.[key] !== undefined && typeof user.theme[key] !== 'boolean') {
+      throw invalidEnum('theme.'+key, String(user.theme[key]), ['true','false']);
+    }
+  }
+  if (exampleBook !== undefined && (typeof exampleBook !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(exampleBook))) {
+    throw invalidEnum('theme.exampleBook', String(exampleBook), ['book slug']);
+  }
+  if (preset !== undefined && (typeof preset !== 'string' || !Object.hasOwn(themePresets, preset))) {
+    throw invalidEnum('theme.preset', String(preset), Object.keys(themePresets));
+  }
   const colorScheme = user.theme?.colorScheme ?? 'system';
   if (colorScheme !== 'system' && colorScheme !== 'light' && colorScheme !== 'dark') {
     throw invalidEnum('theme.colorScheme', String(colorScheme), ['system', 'light', 'dark']);
@@ -267,6 +294,19 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       locales: user.i18n?.locales ?? {},
     },
     theme: {
+      apiVersion: user.theme?.apiVersion,
+      id: user.theme?.id,
+      css: user.theme?.css,
+      presetCss: user.theme?.presetCss,
+      darkTokens: user.theme?.darkTokens,
+      slots: user.theme?.slots,
+      components: user.theme?.components,
+      preset,
+      switcher,
+      exampleBook,
+      previewSource,
+      previewIds: user.theme?.previewIds ?? false,
+      showRelations: user.theme?.showRelations ?? false,
       colorScheme,
       fontFamily,
       table: {

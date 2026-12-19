@@ -31,6 +31,13 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       series: '系列',
       pinned: '置顶',
       readPost: '阅读全文',
+      choosePreset: '切换主题', latest: '最新文章', shelf: '书架', seeAll: '查看全部',
+      syntax: '语法对照', findSyntax: '查找标题或源码，如 @ref、[!tip]、三线表',
+      samples: '{n} 例', source: 'Markdown 源码', result: '渲染效果', resultOnly: '仅看效果',
+      footnotes: '脚注', backToNote: '返回引用', locatorPage: '第 {n} 页', locatorChapter: '第 {n} 章',
+      depends_on: '依赖', related_to: '相关', derives_from: '推导自', generalizes: '推广自', specializes: '特例源自', illustrates: '举例说明', contradicts: '反驳', of: '证明对象',
+      startReading: '开始阅读', chaptersCount: '{n} 章', findPost: '按标题或标签筛选',
+      noMatches: '没有匹配的文章', layouts: '原创改编', hexoLayouts: 'Hexo 改编',
       newer: '较新文章', older: '较早文章', relatedPosts: '相关文章', copyLink: '复制链接', subscribe: '订阅', blogTotal: '博客合计', siteTotal: '全站合计',
       prevPost: '上一篇',
       nextPost: '下一篇',
@@ -76,6 +83,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphAll: '全部',
       graphContains: '包含边',
       graphFit: '适应画布',
+      graphLayout: '图谱布局', graphCenter: '中心引力', graphRepel: '节点斥力', graphLink: '连接拉力',
+      graphDistance: '连接距离', graphArrows: '显示方向箭头', graphReset: '重置布局',
       graphZoomIn: '放大',
       graphZoomOut: '缩小',
       tabGroup: '内容标签页',
@@ -183,6 +192,13 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       series: 'Series',
       pinned: 'Pinned',
       readPost: 'Read more',
+      choosePreset: 'Change theme', latest: 'Latest posts', shelf: 'Bookshelf', seeAll: 'View all',
+      syntax: 'Syntax', findSyntax: 'Find a title or source, e.g. @ref or [!tip]',
+      samples: '{n} examples', source: 'Markdown source', result: 'Result', resultOnly: 'Result only',
+      footnotes: 'Footnotes', backToNote: 'Back to reference', locatorPage: 'p. {n}', locatorChapter: 'Chapter {n}',
+      depends_on: 'Depends on', related_to: 'Related to', derives_from: 'Derived from', generalizes: 'Generalizes', specializes: 'Specializes', illustrates: 'Illustrates', contradicts: 'Contradicts', of: 'Proves',
+      startReading: 'Start reading', chaptersCount: '{n} chapters', findPost: 'Filter by title or tag',
+      noMatches: 'No matching posts', layouts: 'Interpretations', hexoLayouts: 'Hexo adaptations',
       newer: 'Newer post', older: 'Older post', relatedPosts: 'Related posts', copyLink: 'Copy link', subscribe: 'Subscribe', blogTotal: 'Blog total', siteTotal: 'Site total',
       prevPost: 'Previous',
       nextPost: 'Next',
@@ -228,6 +244,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphAll: 'All',
       graphContains: 'contains',
       graphFit: 'Fit',
+      graphLayout: 'Graph layout', graphCenter: 'Center force', graphRepel: 'Repulsion', graphLink: 'Link force',
+      graphDistance: 'Link distance', graphArrows: 'Show arrows', graphReset: 'Reset layout',
       graphZoomIn: 'Zoom in',
       graphZoomOut: 'Zoom out',
       tabGroup: 'Content tabs',
@@ -331,6 +349,13 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       series: 'シリーズ',
       pinned: '固定',
       readPost: '続きを読む',
+      choosePreset: 'テーマを変更', latest: '最新記事', shelf: '本棚', seeAll: 'すべて見る',
+      syntax: '構文一覧', findSyntax: '見出しやソースを検索（@ref、[!tip] など）',
+      samples: '{n} 例', source: 'Markdown ソース', result: '表示結果', resultOnly: '結果のみ',
+      footnotes: '脚注', backToNote: '参照に戻る', locatorPage: '{n} ページ', locatorChapter: '第 {n} 章',
+      depends_on: '前提', related_to: '関連', derives_from: '導出元', generalizes: '一般化', specializes: '特殊化', illustrates: '例示', contradicts: '反証', of: '証明対象',
+      startReading: '読み始める', chaptersCount: '全{n}章', findPost: 'タイトル・タグで絞り込む',
+      noMatches: '該当する記事がありません', layouts: 'オリジナル版', hexoLayouts: 'Hexo アレンジ版',
       newer: '新しい記事', older: '古い記事', relatedPosts: '関連記事', copyLink: 'リンクをコピー', subscribe: '購読', blogTotal: 'ブログ合計', siteTotal: 'サイト合計',
       prevPost: '前の記事',
       nextPost: '次の記事',
@@ -376,6 +401,8 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
       graphAll: 'すべて',
       graphContains: '包含辺',
       graphFit: '全体表示',
+      graphLayout: 'グラフの配置', graphCenter: '中心への引力', graphRepel: 'ノードの斥力', graphLink: 'リンクの引力',
+      graphDistance: 'リンクの距離', graphArrows: '矢印を表示', graphReset: '配置をリセット',
       graphZoomIn: '拡大',
       graphZoomOut: '縮小',
       tabGroup: 'タブ切替',
@@ -512,7 +539,7 @@ export function createI18n(
 
   const tUi = (key: string) => dict.ui[key] ?? BUILTIN_LOCALES.en.ui[key] ?? key;
   const tEnv = (env: string) => dict.env[env] ?? BUILTIN_LOCALES.en.env[env] ?? env;
-  const tKind = (kind: string) => dict.kind[kind] ?? dict.env[kind] ?? kind;
+  const tKind = (kind: string) => dict.kind[kind] ?? dict.kind[kind.replaceAll('-', '_')] ?? dict.env[kind] ?? kind;
   const tCallout = (kind: string) => dict.callout[kind] ?? BUILTIN_LOCALES.en.callout[kind] ?? kind;
 
   const formatPartLabel = (number?: string | null): string =>

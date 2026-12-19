@@ -15,6 +15,8 @@ export class SiteRouter {
       if (w.kind === 'book') {
         this.bookSlugs.set(w.id, w.slug);
         this.setPage(w.id, 'index', `books/${w.slug}/index.html`);
+        // The engine groups appendices under a logical part with no separate page.
+        if (w.appendices.length) this.setPage(w.id, 'part-texel-appendices', `books/${w.slug}/index.html`);
         this.setPage(w.id, 'references', `books/${w.slug}/references.html`);
         for (const p of w.parts) {
           this.setPage(w.id, p.id, `books/${w.slug}/parts/${p.id}.html`);

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { BlockProps } from '../theme.js';
 import type { I18nContext } from '../i18n.js';
 import type {
   Alignment,
@@ -12,8 +13,12 @@ import type {
 import { codeKey, type HighlightMap } from './highlight.js';
 import { mediaLinks } from './media.js';
 import type { SiteRouter } from './router.js';
+import type { collectFootnotes, readerIndex } from './reading.js';
+import { disclosures, safeInlines } from './markup.js';
 
 export interface RenderCtx {
+  reader?: ReturnType<typeof readerIndex>;
+  footnotes?: ReturnType<typeof collectFootnotes>;
   currentHtmlPath: string;
   currentWorkId: string;
   router: SiteRouter;
@@ -47,11 +52,33 @@ export function StyledSpans({ spans }: { spans: StyledSpanV3[] }) {
   );
 }
 
+function previewSource(ctx: RenderCtx, work: string, page: string) {
+  const mode = ctx.config.theme.previewSource;
+  if (!ctx.reader || mode === 'never') return '';
+  const title = ctx.reader.works.get(work);
+  const chapter = ctx.reader.titles.get(work+'::'+page);
+  if (mode === 'always' || ctx.currentWorkId !== work) return [title,chapter].filter(Boolean).join(' / ');
+  return ctx.router.pagePath(work,page) === ctx.currentHtmlPath ? '' : chapter ?? '';
+}
+
+export function Footnotes({ctx}: {ctx: RenderCtx}) {
+  const notes = ctx.footnotes?.notes;
+  if (!notes?.length) return null;
+  return <aside className="tx-footnotes">
+    <h2>{ctx.i18n.tUi('footnotes')}</h2>
+    <ol>{notes.map(note=><li key={note.id} id={'fn-'+note.id} className="tx-footnote">
+      <div className="tx-note-content"><RenderBlocks blocks={note.body} ctx={ctx}/></div>
+      {note.returns.map((anchor,i)=><a key={anchor} href={'#'+anchor} className="tx-fn-back"
+        aria-label={ctx.i18n.tUi('backToNote')+' '+note.number+'.'+(i+1)}>↩{note.returns.length>1 && <sup>{i+1}</sup>}</a>)}
+    </li>)}</ol>
+  </aside>;
+}
+
 export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: RenderCtx }) {
   const sep = ctx.i18n.locale.startsWith('zh') || ctx.i18n.locale.startsWith('ja') ? '、' : ', ';
   return (
     <>
-      {inlines.map((item, idx) => {
+      {safeInlines(inlines,(item, idx) => {
         switch (item.kind) {
           case 'text':
             return <React.Fragment key={idx}>{item.value}</React.Fragment>;
@@ -103,12 +130,15 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
                 data-tx-asset={`assets/${item.asset_id}`}
               />
             );
-          case 'footnote_ref':
+          case 'footnote_ref': {
+            const note = ctx.footnotes?.positions.get(item);
+            if (!note) return <sup key={idx}>[{item.id}]</sup>;
             return (
-              <sup key={idx} className="tx-fn-ref">
-                <a href={`#fn-${item.id}`}>[{item.id}]</a>
+              <sup key={idx} className="tx-fn-ref" id={note.anchor}>
+                <a href={`#fn-${item.id}`} data-note={'fn-'+item.id} data-label={ctx.i18n.tUi('footnotes')}>{note.number}</a>
               </sup>
             );
+          }
           case 'ref':
             return (
               <React.Fragment key={idx}>
@@ -119,6 +149,7 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
                       ? (refItem.number ?? refItem.target_id)
                       : ctx.i18n.tRefLabel(refItem.target_kind, refItem.number, refItem.title);
                   const destPath = ctx.router.pagePath(refItem.target_work, refItem.target_page);
+                  const source = previewSource(ctx,refItem.target_work,refItem.target_page);
                   const href = ctx.router.relativeHref(ctx.currentHtmlPath, destPath, refItem.target_anchor);
                   return (
                     <React.Fragment key={rIdx}>
@@ -128,11 +159,12 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
                           className="tx-ref tx-unavailable"
                           tabIndex={0}
                           data-target={refItem.target_id}
+                          data-source={source}
                         >
                           {label}
                         </span>
                       ) : (
-                        <a className="tx-ref" href={href} data-target={refItem.target_id}>
+                        <a className="tx-ref" href={href} data-target={refItem.target_id} data-source={source}>
                           {label}
                         </a>
                       )}
@@ -146,8 +178,13 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
             const firstAnchor = item.anchors[0] ?? '';
             const destPath = ctx.bibTargetHtmlPath ?? ctx.currentHtmlPath;
             const href = ctx.router.relativeHref(ctx.currentHtmlPath, destPath, firstAnchor);
+            const entries = item.keys.map((key,i)=>{
+              const loc = item.locators?.[i];
+              const label = loc ? ctx.i18n.tUi(loc.kind === 'page' ? 'locatorPage' : 'locatorChapter').replace('{n}',()=>loc.value) : '';
+              return {key,label};
+            });
             return (
-              <a key={idx} className="tx-cite" href={href} data-bib-key={firstKey}>
+              <a key={idx} className="tx-cite" href={href} data-bib-key={firstKey} data-citations={JSON.stringify(entries)}>
                 <StyledSpans spans={item.rendered} />
               </a>
             );
@@ -205,17 +242,46 @@ function plainTextInlines(inlines: InlineIrV3[]): string {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
+function Relations({block,ctx}: {block: BlockIrV3; ctx: RenderCtx}) {
+  if (!ctx.reader || !ctx.config.theme.showRelations || !('meta' in block) || !block.meta.relations?.length) return null;
+  const reader = ctx.reader;
+  const links = block.meta.relations.map(({target,kind})=>{
+    const ref = reader.previews.get(target);
+    if (!ref) return null;
+    const href = ctx.router.relativeHref(ctx.currentHtmlPath,ctx.router.pagePath(ref.work_id,ref.page_id),ref.anchor);
+    return <span key={kind+target}>{ctx.i18n.tUi(kind)} <a className="tx-ref" href={href} data-target={target}
+      data-source={previewSource(ctx,ref.work_id,ref.page_id)}>{ref.title || ctx.i18n.tRefLabel(ref.kind,ref.number)}</a></span>;
+  });
+  return links.some(Boolean) ? <div className="tx-relations">{links}</div> : null;
+}
+
 export function RenderBlocks({ blocks, ctx }: { blocks: BlockIrV3[]; ctx: RenderCtx }) {
   return (
     <>
-      {blocks.map((block, idx) => (
-        <RenderBlock key={idx} block={block} ctx={ctx} />
+      {disclosures(blocks,(block, idx) => (
+        <React.Fragment key={idx}>
+          <RenderBlock block={block} ctx={ctx} />
+          <Relations block={block} ctx={ctx}/>
+        </React.Fragment>
       ))}
     </>
   );
 }
 
 export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
+  // The lookup key is the discriminant of this very block.
+  const Component = ctx.config.theme.components?.[block.kind] as React.FC<BlockProps> | undefined;
+  const child = <DefaultBlock block={block} ctx={ctx}/>;
+  if (!Component) return child;
+  return <Component block={block} site={ctx.config.site} pagePath={ctx.currentHtmlPath}
+    locale={ctx.i18n.locale} t={ctx.i18n.tUi}
+    href={(path, anchor) => ctx.router.relativeHref(ctx.currentHtmlPath,path,anchor)}
+    renderBlocks={blocks => <RenderBlocks blocks={blocks} ctx={ctx}/>}
+    renderInlines={inlines => <RenderInlines inlines={inlines} ctx={ctx}/>}
+  >{child}</Component>;
+}
+
+function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
   switch (block.kind) {
     case 'paragraph':
       return (
@@ -235,13 +301,17 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
     case 'environment': {
       const envLabel = ctx.i18n.tEnv(block.env);
       const isProof = block.env === 'proof' || block.env === 'solution';
+      const fold = block.meta.attrs?.fold;
+      const collapsible = fold === 'open' || fold === 'closed';
+      const Container = collapsible ? 'details' : 'section';
+      const Header = collapsible ? 'summary' : 'div';
       return (
-        <section
+        <Container open={collapsible ? fold === 'open' : undefined}
           id={block.meta.anchor}
           className={`tx-env tx-env-${block.env}`}
           data-env={block.env}
         >
-          <div className="tx-env-header">
+          <Header className="tx-env-header">
             <span className="tx-env-kind">
               {envLabel}
               {block.meta.number ? ` ${block.meta.number}` : ''}
@@ -252,12 +322,12 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
                 <RenderInlines inlines={block.meta.title} ctx={ctx} />
               </span>
             ) : null}
-          </div>
+          </Header>
           <div className="tx-env-body">
             <RenderBlocks blocks={block.body} ctx={ctx} />
-            {isProof ? <span className="tx-qed" aria-hidden="true">□</span> : null}
+            {isProof ? <span className="tx-qed" aria-hidden="true"/> : null}
           </div>
-        </section>
+        </Container>
       );
     }
     case 'callout': {
@@ -426,7 +496,7 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
       return (
         <figure
           id={block.meta.anchor}
-          className={`tx-figure${alignAttr ? ` tx-align-${alignAttr}` : ''}`}
+          className={`tx-figure${alignAttr ? ` tx-figure-align-${alignAttr}` : ''}`}
           style={widthAttr ? { width: widthAttr } : undefined}
         >
           {media ? (
@@ -485,8 +555,8 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
           : undefined,
       };
       return (
-        <figure id={block.meta.anchor} className="tx-fig-group">
-          <div className="tx-fig-grid" style={gridStyle}>
+        <figure id={block.meta.anchor} className="tx-fig-group tx-figure-group">
+          <div className="tx-fig-grid tx-figure-group-grid" style={gridStyle}>
             {block.figures.map((sub, sIdx) => {
               const assetRel = `assets/${sub.asset_id}`;
               const area = typeof sub.meta.attrs?.area === 'string' ? sub.meta.attrs.area : undefined;
@@ -513,7 +583,7 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
             })}
           </div>
           {block.meta.number || block.caption.length > 0 ? (
-            <figcaption className="tx-fig-group-caption">
+            <figcaption className="tx-fig-group-caption tx-figure-group-caption">
               {block.meta.number ? (
                 <strong className="tx-caption-label">
                   {figLabel} {block.meta.number}
@@ -577,24 +647,15 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
           })}
         </div>
       );
-    case 'list':
-      return block.ordered ? (
-        <ol start={block.start !== 1 ? block.start : undefined}>
-          {block.items.map((it, i) => (
-            <li key={i}>
-              <RenderBlocks blocks={it.blocks} ctx={ctx} />
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <ul>
-          {block.items.map((it, i) => (
-            <li key={i}>
-              <RenderBlocks blocks={it.blocks} ctx={ctx} />
-            </li>
-          ))}
-        </ul>
-      );
+    case 'list': {
+      const items = block.items.map((it, i) => (
+        <li key={i} className={it.checked != null ? 'tx-task' : undefined}>
+          {it.checked != null && <input type="checkbox" disabled checked={it.checked}/>}
+          <RenderBlocks blocks={it.blocks} ctx={ctx} />
+        </li>
+      ));
+      return block.ordered ? <ol start={block.start !== 1 ? block.start : undefined}>{items}</ol> : <ul>{items}</ul>;
+    }
     case 'quote':
       return (
         <blockquote>
@@ -602,12 +663,7 @@ export function RenderBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }
         </blockquote>
       );
     case 'footnote':
-      return (
-        <aside id={`fn-${block.id}`} className="tx-footnote">
-          <span className="tx-footnote-label">[{block.id}]</span>
-          <RenderBlocks blocks={block.body} ctx={ctx} />
-        </aside>
-      );
+      return null;
     case 'bibliography_slot':
       return ctx.bibliography && ctx.bibliography.length > 0 ? (
         <BibliographyList entries={ctx.bibliography} title={ctx.i18n.tUi('references')} />

@@ -104,4 +104,15 @@ for (const file of await fs.readdir(staticDir)) {
   await fs.copyFile(path.resolve(staticDir, file), path.resolve(outDir, file));
 }
 
+const {themePresets} = await import('../dist/types.js');
+const themesDir = path.resolve(outDir,'../themes');
+await fs.mkdir(themesDir,{recursive:true});
+for (const id of Object.keys(themePresets)) {
+  const {default: theme} = await import(`../../theme-${id}/index.js`);
+  if (theme.apiVersion !== 1 || theme.id !== id || theme.preset !== id || !theme.presetCss) {
+    throw new Error('Invalid bundled theme '+id);
+  }
+  await fs.writeFile(path.join(themesDir,id+'.css'),theme.presetCss);
+}
+
 console.log('Built Texel client assets into', outDir);
