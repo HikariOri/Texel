@@ -50,3 +50,43 @@ test('blog options, deterministic series, draft exclusion and invalid metadata',
     assert.equal(html('blog/index.html'),feed);
   }
 });
+
+test('publication uses dated public posts, escapes XML and preserves subpaths', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'texel-public-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const configure = (site: object) => fs.writeFileSync(path.join(root,'texel.config.ts'),
+    'export default '+JSON.stringify({site:{title:'A & B',...site}}));
+  const read = (file: string) => fs.readFileSync(path.join(root,'dist',file),'utf8');
+  for (const [slug, fields] of Object.entries({
+    old:'date: 2025-01-01\npinned: true', recent:'date: 2026-01-01\nupdated: 2026-02-02',
+    undated:'', private:'draft: true\ndate: 2027-01-01',
+  })) {
+    const dir = path.join(root,'blogs',slug);
+    fs.mkdirSync(dir,{recursive:true});
+    fs.writeFileSync(path.join(dir,'index.md'),
+      ['---','title: '+slug,'tags: [shared]','summary: "A & <B>"',fields,'---','# '+slug,'','中文 English 日本語'].join('\n'));
+  }
+  configure({url:'https://example.org',base:'/notes/',license:'CC-BY-SA-4.0'});
+  assert.ok((await buildSite(root,{includeDrafts:true,jobs:1})).ok);
+  const feeds = ['rss.xml','atom.xml'].map(read);
+  for (const xml of feeds) {
+    assert.match(xml,/A &amp; &lt;B&gt;/);
+    assert.ok(xml.includes('https://example.org/notes/blog/recent/index.html'));
+    assert.ok(xml.indexOf('/recent/') < xml.indexOf('/old/'));
+    assert.doesNotMatch(xml,/private|undated/);
+  }
+  assert.match(feeds[1],/2026-02-02T00:00:00Z/);
+  const article = read('blog/recent/index.html');
+  assert.match(article,/og:url/);
+  assert.match(article,/creativecommons.org\/licenses\/by-sa\/4.0/);
+  assert.doesNotMatch(article,/private\/index/);
+  assert.match(read('blog/private/index.html'),/noindex/);
+  assert.ok((await buildSite(root,{jobs:3})).ok);
+  assert.deepEqual(['rss.xml','atom.xml'].map(read),feeds);
+  configure({});
+  assert.ok((await buildSite(root)).ok);
+  assert.doesNotMatch(read('blog/recent/index.html'),/og:url|creativecommons|rss.xml/);
+  assert.ok(!fs.existsSync(path.join(root,'dist','atom.xml')));
+  configure({license:'unknown'});
+  await assert.rejects(buildSite(root));
+});

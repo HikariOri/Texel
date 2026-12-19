@@ -38,6 +38,8 @@ export interface NavItem {
   href: string;
 }
 
+export type BlogLicense = 'CC-BY-4.0' | 'CC-BY-SA-4.0' | 'CC-BY-ND-4.0' | 'CC-BY-NC-4.0' | 'CC-BY-NC-SA-4.0' | 'CC-BY-NC-ND-4.0';
+
 export interface SiteConfig {
   title?: string;
   subtitle?: string;
@@ -48,6 +50,7 @@ export interface SiteConfig {
   profile?: SiteProfileConfig;
   description?: string;
   url?: string;
+  license?: BlogLicense;
   nav?: 'auto' | NavItem[];
   footer?: string;
 }
@@ -171,6 +174,7 @@ export interface ResolvedTexelConfig {
     profile?: SiteProfileConfig;
     description?: string;
     url?: string;
+    license?: BlogLicense;
     nav: 'auto' | NavItem[];
     footer?: string;
   };

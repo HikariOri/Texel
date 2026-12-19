@@ -61,3 +61,9 @@ export default {
   },
 };
 ~~~
+
+## Publish feeds and share links
+
+Set `url: 'https://example.org'` and `base: '/notes/'` under `site` in `texel.config.ts` for canonical URLs, Open Graph and link copying. If copying fails, copy the selected URL manually. Set `license: 'CC-BY-4.0'` only if you want that license displayed on all public posts.
+
+Once a public post has a `date`, the blog sidebar links to `/notes/rss.xml` and `/notes/atom.xml`. Undated posts remain readable. The sidebar totals blog words and reading time. Enable `profile.stats` for site totals on the homepage. Article footers show chronological neighbors and recommendations based on shared tags and categories.

@@ -1,5 +1,7 @@
 import { type blogIndex, GroupList, PostInfo, ProfileDetails, SeriesNav } from './blog.js';
 import React from 'react';
+import { publicUrl } from './publication.js';
+import { PostFooter, ReadingSidebar } from './blog.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { I18nContext } from '../i18n.js';
 import type {
@@ -88,6 +90,7 @@ function PageShell({
   graphFocus,
   includeGraphScripts,
   blocks = [],
+  article,
   children,
 }: {
   env: PageRenderEnv;
@@ -100,9 +103,12 @@ function PageShell({
   graphFocus?: string;
   includeGraphScripts?: boolean;
   blocks?: BlockIrV3[];
+  article?: BlogWorkIrV3;
   children: React.ReactNode;
 }) {
   const { router, config, i18n, math } = env;
+  const canonical = article?.meta.draft ? undefined : publicUrl(env,currentHtmlPath);
+  const cover = article?.meta.cover_asset_id;
   const rootPrefix = router.rootPrefix(currentHtmlPath);
   const navItems = buildNavItems(env);
   const graphHref =
@@ -131,8 +137,20 @@ function PageShell({
         <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP + framePolicy(blocks)} />
         <title>{title}</title>
         {(description || config.site.description) && <meta name="description" content={description || config.site.description}/>}
-        {config.site.url && <link rel="canonical" href={new URL(config.site.url).origin + '/' +
-          [config.site.base.replace(/^\/+|\/+$/g,''), currentHtmlPath].filter(Boolean).join('/')}/>}
+        {article?.meta.draft && <meta name="robots" content="noindex,nofollow"/>}
+        {canonical && <>
+          <link rel="canonical" href={canonical}/>
+          <meta property="og:url" content={canonical}/>
+          <meta property="og:type" content={article ? 'article' : 'website'}/>
+          <meta property="og:site_name" content={config.site.title}/>
+          <meta property="og:title" content={article?.meta.title ?? title}/>
+          {(description || config.site.description) && <meta property="og:description" content={description || config.site.description}/>}
+          {cover && <meta property="og:image" content={publicUrl(env,'assets/'+cover)}/>}
+          {env.blog.dated.length > 0 && <>
+            <link rel="alternate" type="application/rss+xml" title="RSS" href={publicUrl(env,'rss.xml')}/>
+            <link rel="alternate" type="application/atom+xml" title="Atom" href={publicUrl(env,'atom.xml')}/>
+          </>}
+        </>}
         <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
@@ -397,6 +415,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
     >
       <main className="tx-home">
         <h1>{env.i18n.tUi('blog')}</h1>
+        <div className="tx-blog-layout">
         <div className="tx-work-list">
           {blogs.map((post) => (
             <article key={post.id} className="tx-work-item tx-feed-item">
@@ -416,6 +435,8 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
               <a className="tx-read" href={env.router.relativeHref(current,'blog/'+post.slug+'/index.html')}>{env.i18n.tUi('readPost')} →</a>
             </article>
           ))}
+        </div>
+        <ReadingSidebar env={env} current={current}/>
         </div>
       </main>
     </PageShell>,
@@ -442,6 +463,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
       env={env}
       currentHtmlPath={current}
       description={post.meta.summary ?? undefined}
+      article={post}
       blocks={post.blocks}
       title={`${post.meta.title} · ${env.config.site.title}`}
       shellClass="tx-shell-post"
@@ -493,6 +515,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
             <BibliographyList entries={post.bibliography} title={env.i18n.tUi('references')} />
           ) : null}
           <SeriesNav env={env} current={current} post={post}/>
+          <PostFooter env={env} current={current} post={post}/>
           <BacklinksSection items={backlinks} ctx={ctx} />
         </article>
       </main>

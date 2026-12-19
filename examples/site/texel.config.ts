@@ -5,6 +5,7 @@ export default defineConfig({
     title: '数学札记',
     description: '从线性代数到实时渲染的图解笔记。',
     url: 'https://example.org',
+    license: 'CC-BY-4.0',
     subtitle: '线性代数读书笔记与短文',
     output: 'dist',
     logo: 'assets/logo.svg',

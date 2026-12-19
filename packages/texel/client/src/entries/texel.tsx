@@ -41,6 +41,26 @@ function ReaderIslands({
 }
 
 function initArticleControls() {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-copy-link]')) {
+    const label = link.textContent;
+    let timer: number | undefined;
+    link.addEventListener('click', async event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      try {
+        await navigator.clipboard.writeText(link.href);
+        link.textContent = link.dataset.copied!;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { link.textContent = label; }, 1800);
+      } catch {
+        link.textContent = link.href;
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+      }
+    });
+  }
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-qr]')) {
     button.addEventListener('click', () => {
       const dialog = document.getElementById(button.dataset.qr!);

@@ -266,3 +266,11 @@ my-site/
 
 - 项目根下存在 `about/index.md` 或 `about.md`（二者同时存在时报错 `E0002`）即自动生成关于页，走完整 Markdown、数学、Callout、跨作品引用与反链编译管线。
 - YAML Frontmatter 支持可选 `title`（若正文有 `#` 标题须一致，否则报 `E0105`；两者都省略时由前端 i18n 回退为“关于 / About / このサイトについて”）。
+
+## M46 博客阅读与订阅
+
+- 博客侧栏汇总非草稿文章。首页开启 `site.profile.stats` 时，再计入公开书籍的章节、附录和关于页。以 IR 的 word_count、reading_minutes 分别求和。引擎对中日韩指定字区逐字计数，其他连续字母数字计一次，代码和公式按源码文本计入。每篇或章按 220 词/分钟向下取整，最少 1 分钟。
+- 时间导航按日期降序、无日期最后、ID 升序排列，独立于置顶和系列。共同标签去重计数，加共同分类前缀层数，正分降序取前三，同分沿用时间顺序。
+- `site.url` 启用 canonical、Open Graph 与文章复制链接。部署路径由 `site.base` 提供，不接受查询、片段、反斜线、空白或点路径段。文章有封面时输出 og:image。草稿页 noindex，不输出公开分享元数据。
+- 仅设置 site.url 且存在带 date 的非草稿博客时，在输出根生成 rss.xml、atom.xml，并提供自动发现链接。订阅按时间导航排序，使用公开绝对地址和纯文本摘要。日期取 UTC 零点，Atom 更新时间取 updated 或 date 的最大值。即使 --include-drafts 也过滤草稿。
+- `site.license` 默认未设置，可选 CC-BY-4.0、CC-BY-SA-4.0、CC-BY-ND-4.0、CC-BY-NC-4.0、CC-BY-NC-SA-4.0、CC-BY-NC-ND-4.0。在公开博客文末展示对应链接。

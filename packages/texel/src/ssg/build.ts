@@ -1,3 +1,4 @@
+import { publicationFeeds } from './publication.js';
 import { blogIndex } from './blog.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -298,6 +299,9 @@ export async function renderSiteFromIr(
       pages.push(['about/index.html', renderAboutPage(env, siteIr.about)]);
     }
 
+    for (const [file, xml] of publicationFeeds(env)) {
+      fs.writeFileSync(path.join(stagingDir, file), xml, 'utf8');
+    }
     for (const [relPath, html] of pages) {
       const full = path.join(stagingDir, relPath);
       fs.mkdirSync(path.dirname(full), { recursive: true });

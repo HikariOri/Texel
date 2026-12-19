@@ -1,3 +1,4 @@
+import { publicUrl } from './publication.js';
 import React from 'react';
 import { createHash } from 'node:crypto';
 import { CodeXml, Mail, QrCode, MapPin, ArrowUpRight, Pin } from 'lucide-react';
@@ -35,7 +36,13 @@ export function blogIndex(site: SiteIrV3) {
     group.posts.sort((a,b) => (a.options.series_order ?? Infinity) - (b.options.series_order ?? Infinity)
       || compare(a.meta.date ?? '~', b.meta.date ?? '~') || compare(a.id,b.id));
   }
-  return { categories, series, posts };
+  const timeline = posts.filter(p => !p.meta.draft).sort((a,b) =>
+    compare(b.meta.date ?? '', a.meta.date ?? '') || compare(a.id,b.id));
+  const dated = timeline.filter(p => p.meta.date);
+  const totals = timeline.reduce((sum,p) => ({
+    words: sum.words + p.word_count, minutes: sum.minutes + p.reading_minutes,
+  }), {words: 0, minutes: 0});
+  return { categories, series, posts, timeline, dated, totals };
 }
 
 type Props = {env: PageRenderEnv; current: string};
@@ -87,6 +94,18 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
 export function ProfileDetails({env}: {env: PageRenderEnv}) {
   const p = env.config.site.profile!;
   const {categories,posts} = env.blog;
+  const siteTotal = {...env.blog.totals};
+  function add(item: {word_count: number; reading_minutes: number}) {
+    siteTotal.words += item.word_count;
+    siteTotal.minutes += item.reading_minutes;
+  }
+  if (env.siteIr.about) add(env.siteIr.about);
+  for (const work of env.siteIr.works) {
+    if (work.kind !== 'book' || work.meta.draft) continue;
+    work.chapters.forEach(add);
+    work.parts.forEach(part => part.chapters.forEach(add));
+    work.appendices.forEach(add);
+  }
   const stats = [
     ['postsCount',posts.length,'blog'], ['books',env.siteIr.works.length-posts.length,'books'],
     ['categories',categories.size,'categories'], ['tags',new Set(posts.flatMap(b=>b.meta.tags)).size,'tags'],
@@ -107,5 +126,59 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
     })}</div>
     {p.stats && <div className="tx-stats">{stats.map(([label,count,path]) =>
       <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{env.i18n.tUi(label)}</a>)}</div>}
+    {p.stats && <p className="tx-site-total">{env.i18n.tUi('siteTotal')} · {env.i18n.formatReadingMeta(siteTotal.words,siteTotal.minutes)}</p>}
   </>;
+}
+
+export function ReadingSidebar({env,current}: Props) {
+  const {profile,url} = env.config.site;
+  const {totals,dated} = env.blog;
+  const {tUi,formatReadingMeta} = env.i18n;
+  return <aside className="tx-reading-side">
+    {profile && <>
+      {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape}
+        src={env.router.assetHref(current,env.avatarAssetRel)} alt=""/>}
+      <strong>{profile.name}</strong>
+      {profile.bio && <p>{profile.bio}</p>}
+      {profile.links?.map(link => <a key={link.url} href={link.url}>{link.label}</a>)}
+    </>}
+    <div><small>{tUi('blogTotal')}</small><br/>{formatReadingMeta(totals.words,totals.minutes)}</div>
+    {url && dated.length > 0 && <nav aria-label={tUi('subscribe')}>
+      {tUi('subscribe')} <a href={env.router.relativeHref(current,'rss.xml')}>RSS</a>
+      {' · '}<a href={env.router.relativeHref(current,'atom.xml')}>Atom</a>
+    </nav>}
+  </aside>;
+}
+
+export function PostFooter({env,current,post}: Props & {post: Post}) {
+  if (post.meta.draft) return null;
+  const {timeline} = env.blog;
+  const i = timeline.findIndex(p => p.id === post.id);
+  const tags = new Set(post.meta.tags);
+  const related = timeline.filter(p => p.id !== post.id).map(p => {
+    let depth = 0;
+    while (depth < p.options.categories.length &&
+      p.options.categories[depth] === post.options.categories[depth]) depth++;
+    return {p, score: depth + [...new Set(p.meta.tags)].filter(tag => tags.has(tag)).length};
+  }).filter(r => r.score > 0).sort((a,b) => b.score - a.score).slice(0,3);
+  const {license} = env.config.site;
+  const href = (p: Post) => env.router.relativeHref(current,url(p));
+  const share = publicUrl(env,current);
+  const {tUi} = env.i18n;
+  return <footer className="tx-post-end">
+    {(license || share) && <div className="tx-publication">
+      {license && <a rel="license" href={'https://creativecommons.org/licenses/'+license.slice(3,-4).toLowerCase()+'/4.0/'}>{license}</a>}
+      {share && <a href={share} data-copy-link="" data-copied={tUi('copied')}>{tUi('copyLink')}</a>}
+    </div>}
+    {timeline.length > 1 && <nav className="tx-post-neighbors" aria-label={tUi('blog')}>
+      {[-1,1].map(d => {
+        const p = timeline[i+d];
+        return p && <a key={d} href={href(p)}><small>{tUi(d < 0 ? 'newer' : 'older')}</small>{p.meta.title}</a>;
+      })}
+    </nav>}
+    {related.length > 0 && <section className="tx-related">
+      <h2>{tUi('relatedPosts')}</h2>
+      <ul>{related.map(({p}) => <li key={p.id}><a href={href(p)}>{p.meta.title}</a></li>)}</ul>
+    </section>}
+  </footer>;
 }

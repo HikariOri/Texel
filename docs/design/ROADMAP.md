@@ -5,7 +5,7 @@
 
 ---
 
-## Texel v2 演进路线（当前主线：M35–M45）
+## Texel v2 演进路线（当前主线：M35–M46）
 
 Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ Node.js/React 19 SSG 渲染前端（`texel` npm 包）+ Markdown/YAML Frontmatter 书博组织 + `texel.config.ts` 全前端样式配置**。
 
@@ -22,8 +22,9 @@ Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ N
 | **M43** ✓ | **多标签页内容块（Multi-Tab / `tabs`）** | - Rust 解析器新增 `:::: tabs` / `::: tab {title="..."}` 容器语法与纯数据 `BlockIrV3::Tabs`（支持嵌套公式、代码块、表格、引用与 `sync` 分组同步）<br>- React 19 SSG + 客户端交互岛实现 WAI-ARIA `tablist` 键盘导航、同组 `localStorage` 持久化、跨 Tab 锚点跳转自动切换与打印全展开，详见 [ADR 0053](../adr/0053-v2-multi-tab-blocks.md) | 已验收（见 [M43 报告](../milestones/m43/REPORT.md)） |
 | **M44** | **博客元数据、个人资料与内容导航** | 扩展 Frontmatter 与 site.profile，增加 Sketchfab、Desmos 与 YouTube 按需嵌入，详见 [M44 计划](../milestones/m44/PLAN.md) | 已实现，见 [本地验收](../milestones/m44/REPORT.md)。外部平台在线验收待复测 |
 | **M45** | **Ink 交互终端与项目反馈** | 清单文件树、诊断筛选、分阶段构建统计与跨平台 PTY | [本地验收](../milestones/m45/REPORT.md)，远端 CI 待核实 |
+| **M46** | **博客阅读与公开发布** | 资料侧栏、全站统计、时间导航、相关文章、许可、分享与订阅 | [本地验收](../milestones/m46/REPORT.md) |
 
-**依赖顺序**：`M35 → M36 → M37 → M38 → M39 → M40 → M41 → M42 → M43 → M44 → M45`。
+**依赖顺序**：`M35 → M36 → M37 → M38 → M39 → M40 → M41 → M42 → M43 → M44 → M45 → M46`。
 
 ---
 

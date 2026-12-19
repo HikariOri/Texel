@@ -94,3 +94,9 @@ export default {
   },
 };
 ~~~
+
+## 发布订阅与分享链接
+
+在 `texel.config.ts` 的 `site` 中设置 `url: 'https://example.org'` 和 `base: '/notes/'`。公开博客的复制链接、canonical 和 Open Graph 会使用该地址。复制失败时可手动复制选中的网址。若希望为所有公开博文声明许可，可显式设置 `license: 'CC-BY-4.0'`。
+
+至少一篇非草稿文章填写 `date` 后，读者可从博客侧栏订阅 `/notes/rss.xml` 和 `/notes/atom.xml`。无日期文章仍可阅读。侧栏汇总博客字数和阅读时间，首页开启 `profile.stats` 可查看全站合计。文末的前后篇按日期排列，相关文章依据共同标签和分类推荐。

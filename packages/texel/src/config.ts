@@ -170,7 +170,11 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
       params:{field}, fallback_message: 'Invalid ' + field});
   };
+  const license = user.site?.license;
+  if (license !== undefined && (typeof license !== 'string' || !/^CC-BY(-NC)?(-SA|-ND)?-4\.0$/.test(license))) invalidSite('site.license');
   if (user.site?.url !== undefined) {
+    const base = user.site.base ?? '/';
+    if (typeof base !== 'string' || /[?#\\\s]/.test(base) || base.split('/').some(segment => /^(?:\.|%2e){1,2}$/i.test(segment))) invalidSite('site.base');
     const origin = URL.parse(user.site.url);
     if (!origin || !/^https?:$/.test(origin.protocol) || origin.username || origin.password ||
         origin.pathname !== '/' || origin.search || origin.hash) invalidSite('site.url');
@@ -254,6 +258,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       profile: user.site?.profile,
       description: user.site?.description,
       url: user.site?.url,
+      license,
       nav: user.site?.nav ?? 'auto',
       footer: user.site?.footer,
     },
