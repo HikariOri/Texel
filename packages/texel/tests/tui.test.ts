@@ -13,8 +13,8 @@ test('tui rejects pipes without starting a command', () => {
 import { menuKey, matchRows } from '../dist/tui.js';
 
 test('menu wraps, selects by number and requires confirmation', () => {
-  assert.equal(menuKey(0, { name: 'up' }), 8);
-  assert.equal(menuKey(8, { name: 'down' }), 0);
+  assert.equal(menuKey(0, { name: 'up' }), 9);
+  assert.equal(menuKey(9, { name: 'down' }), 0);
   assert.equal(menuKey(0, { name: '3' }), 2);
   assert.equal(menuKey(2, { name: 'return' }), 'select');
   assert.equal(menuKey(0, { name: 'up' }, 12), 11);
@@ -66,7 +66,7 @@ test('home refreshes directory counts and offers flat books and parts in order',
 });
 
 test('menu supports Vim keys and new authoring shortcuts', () => {
-  assert.equal(menuKey(0, { name: 'k' }), 8);
+  assert.equal(menuKey(0, { name: 'k' }), 9);
   assert.equal(menuKey(0, { name: 'j' }), 1);
   assert.equal(menuKey(0, { name: '8' }), 7);
 });
@@ -91,4 +91,52 @@ test('filter preserves command identity for translated and ASCII searches', () =
   const labels = ['check 检查', 'blog 新建博客'];
   for (const term of ['博客', 'BLOG', '2']) assert.equal(matchRows(labels, term)[0].i, 1);
   assert.deepEqual(matchRows(labels, 'unmatched'), []);
+});
+
+import { projectTree } from '../dist/overview.js';
+import { filterDiagnostics, stageClock } from '../dist/tui.js';
+
+test('tree honors manifests, omits orphan parts and marks missing leaves', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-tree-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  function write(file: string, fields = '') {
+    const dest = path.join(root, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, '---\n' + fields + '\n---\n');
+  }
+  write('books/a/index.md', 'parts: [z, b, missing]\nappendices: [last.md]');
+  for (const id of ['b','z','orphan']) write('books/a/' + id + '/index.md', 'chapters: [one.md]');
+  write('books/f/index.md', 'chapters:\n  - two.ipynb\n  - one.md\n  - ../bad.md');
+  write('books/f/two.ipynb');
+  write('blogs/post/index.md');
+  assert.deepEqual(inspectProject(root).parents, ['a/z','a/b','f']);
+  assert.deepEqual(projectTree(root).map(n => [n.name,n.missing]), [
+    ['a',false],['z',false],['one.md',true],['b',false],['one.md',true],
+    ['missing',true],['last.md',true],['f',false],['two.ipynb',false],['one.md',true],['post',false],
+  ]);
+});
+
+test('severity filter and partial stage durations', () => {
+  const items = [{severity:'warning' as const}, {severity:'error' as const}];
+  assert.deepEqual(filterDiagnostics(items,'error'), [items[1]]);
+  assert.deepEqual(filterDiagnostics(items,'warning'), [items[0]]);
+  assert.deepEqual(filterDiagnostics([], 'all'), []);
+  const clock = stageClock();
+  clock.mark('compile', 10);
+  clock.mark('prepare', 17);
+  assert.deepEqual(clock.finish(30), [['compile',7],['prepare',13]]);
+});
+
+test('linked part directories cannot supply chapter targets', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-linked-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const book = path.join(root, 'books', 'notes');
+  const other = path.join(root, 'other');
+  fs.mkdirSync(book, { recursive: true });
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(book, 'index.md'), '---\nparts: [link]\n---\n');
+  fs.writeFileSync(path.join(other, 'index.md'), '---\nchapters: [secret.md]\n---\n');
+  fs.symlinkSync(other, path.join(book, 'link'), process.platform === 'win32' ? 'junction' : 'dir');
+  assert.deepEqual(inspectProject(root).parents, []);
+  assert.deepEqual(projectTree(root).map(n => [n.name, n.missing]), [['notes', false], ['link', true]]);
 });

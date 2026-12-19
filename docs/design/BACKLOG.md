@@ -5,7 +5,7 @@
 
 ---
 
-## 当前主线待办（M35–M44）
+## 当前主线待办（M35–M45）
 
 | 编号 | 事项 | 目标阶段 | 重要性 | 验收目标 |
 | --- | --- | --- | --- | --- |
@@ -21,6 +21,7 @@
 | V2-10 | 多标签页内容块（`tabs` / `tab` 容器与 `sync` 联动） | M43 ✓ | 高 | 支持 `:::: tabs` + `::: tab {title="..."}` 嵌套公式/代码/表格/引用；Rust 仅输出纯数据 `BlockIrV3::Tabs`，前端支持 WAI-ARIA 键盘切换、同组 `sync` 同步、跨 Tab 锚点自动切换与打印全展开（见 [ADR 0053](../adr/0053-v2-multi-tab-blocks.md) 与 [M43 报告](../milestones/m43/REPORT.md)） |
 | V2-12 | [博客元数据、个人资料与内容导航](../milestones/m44/PLAN.md) | M44 ✓ | 高 | 分类、系列、摘要别名、封面与展示开关通过解析及页面验收，社交链接与二维码可用，旧站兼容 |
 | V2-13 | [交互媒体嵌入](../adr/0055-provider-embeds.md) | M44-F | 高 | Sketchfab、Desmos 二维与三维、YouTube 按需加载，验证真实交互、CSP 和离线回退 |
+| V2-14 | [Ink 终端浏览与反馈](../milestones/m45/REPORT.md) | M45 | 高 | Windows 和 Linux 真实终端验证清单、筛选、构建、退出与服务清理 |
 
 ---
 
@@ -42,4 +43,4 @@
 
 ## TUI 后续工作
 
-参见[执行计划](../milestones/tui/PLAN.md)与[任务清单](../milestones/tui/TODO.md)。优先完成跨平台验收，再推进项目文件树、诊断面板、构建仪表盘和配置向导。
+参见[执行计划](../milestones/tui/PLAN.md)与[任务清单](../milestones/tui/TODO.md)。M45 已覆盖项目文件树、诊断面板和构建仪表盘。配置向导留在 P2，需先明确配置写回边界。

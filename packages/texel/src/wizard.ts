@@ -1,7 +1,6 @@
-import { PassThrough } from 'node:stream';
+import { ask } from './terminal.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { initProject } from './init.js';
 import { createBook, createChapter, createBlog, createPart } from './new.js';
 
@@ -34,24 +33,7 @@ const prompts = {
 };
 
 export async function wizard(kind: Kind, root: string, locale: string, parent?: string) {
-  const input = new PassThrough();
-  const rl = createInterface({ input, output: process.stderr, terminal: true });
-  rl.on('SIGINT', () => { process.exitCode = 130; rl.close(); });
-  process.stdin.pipe(input);
-  const lines = rl[Symbol.asyncIterator]();
-  try {
-    return await runWizard(kind, root, locale, async prompt => {
-      process.stderr.write(prompt + ' › ');
-      const line = await lines.next();
-      return line.done ? undefined : line.value;
-    }, line => console.error(line), parent);
-  } finally {
-    rl.close();
-    process.stdin.unpipe(input);
-    input.destroy();
-    process.stdin.pause();
-
-  }
+  return runWizard(kind, root, locale, ask, line => console.error(line), parent);
 }
 
 export async function runWizard(

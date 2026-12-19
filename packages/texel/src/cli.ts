@@ -8,8 +8,7 @@ import { ConfigError, extractEngineConfig, loadConfig } from './config.js';
 import { invokeEngine } from './engine.js';
 import { createI18n, formatDiagnosticTerminal, resolveLocale } from './i18n.js';
 import { initProject } from './init.js';
-import { wizard } from './wizard.js';
-import { buildPanel, chooseCommand, chooseParent, waitForServer } from './tui.js';
+import type { buildPanel } from './tui.js';
 import { createBlog, createBook, createChapter, createPart } from './new.js';
 import { startDevServer } from './server/dev.js';
 import { startPreviewServer } from './server/preview.js';
@@ -38,6 +37,8 @@ program.command('tui')
   .action(async (opts: { project: string; locale?: string }) => {
     const locale = resolveLocale(opts.locale);
     let root = path.resolve(opts.project);
+    const { browseTree, diagnosticPanel, buildPanel, chooseCommand, chooseParent, waitForServer, closeScreen } = await import('./tui.js');
+    const { wizard } = await import('./wizard.js');
     const wasRaw = process.stdin.isRaw;
     try {
       for (;;) {
@@ -46,7 +47,10 @@ program.command('tui')
         const { action } = choice;
         const parents = action === 'part' ? choice.partBooks : choice.parents;
         try {
-          if (action === 'init' || action === 'book' || action === 'chapter' || action === 'part' || action === 'blog') {
+          if (action === 'tree') {
+            const node = await browseTree(root, locale);
+            if (node?.create) await wizard(node.create, root, locale, node.parent);
+          } else if (action === 'init' || action === 'book' || action === 'chapter' || action === 'part' || action === 'blog') {
             const parent = (action === 'chapter' || action === 'part') && parents.length ? await chooseParent(locale, parents, action === 'part') : '';
             if (parent !== undefined) root = await wizard(action, root, locale, parent || undefined) ?? root;
           } else if (action === 'build') {
@@ -59,7 +63,7 @@ program.command('tui')
             if (!fs.existsSync(rootDir)) throw new Error('texel build → texel preview');
             await waitForServer(locale, await startPreviewServer({ rootDir, host: '127.0.0.1', port: 4173 }));
           } else {
-            await program.parseAsync(['check', '--project', root], { from: 'user' });
+            await runCheck({ project: root, locale, cache: true, execute: false, includeDrafts: false, json: false }, diagnosticPanel);
           }
         } catch (error) {
           console.error(pc.red(error instanceof Error ? error.message.replaceAll(root, '.') : String(error)));
@@ -68,10 +72,9 @@ program.command('tui')
         process.exitCode = 0;
       }
     } finally {
+      await closeScreen();
       if (process.stdin.isTTY && process.stdin.isRaw !== wasRaw) process.stdin.setRawMode(wasRaw);
     }
-    // Windows can keep the console open after switching from raw keys to readline.
-    if (process.platform === 'win32') process.stderr.write('', () => process.exit());
   });
 
 // ---------------------------------------------------------------------------
@@ -195,15 +198,20 @@ async function runBuild(opts: {
   const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
   const i18n = createI18n(locale, loaded.config.i18n.locales);
 
-  const res = await buildSite(projectRoot, {
-    onStage: panel?.stage,
-    outDir: opts.output,
-    execute: opts.execute,
-    noCache: !opts.cache,
-    includeDrafts: opts.includeDrafts,
-    jobs: parsedJobs,
-    locale: opts.locale,
-  }).finally(() => panel?.stop());
+  let res: Awaited<ReturnType<typeof buildSite>> | undefined;
+  try {
+    res = await buildSite(projectRoot, {
+      onStage: panel?.stage,
+      outDir: opts.output,
+      execute: opts.execute,
+      noCache: !opts.cache,
+      includeDrafts: opts.includeDrafts,
+      jobs: parsedJobs,
+      locale: opts.locale,
+    });
+  } finally {
+    panel?.stop(res);
+  }
 
   if (opts.json) {
     const rendered = res.diagnostics.diagnostics.map((d) => ({
@@ -229,15 +237,15 @@ async function runBuild(opts: {
     for (const diag of res.diagnostics.diagnostics) {
       console.error(formatDiagnosticTerminal(diag, projectRoot, i18n));
     }
-    if (res.ok) {
+    if (res.ok && !panel) {
       console.log(
         pc.green(
-          `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer} -> ${panel ? path.relative(projectRoot, res.outDir) : res.outDir})`,
+          `build: ok (${res.pageCount} pages, ${res.assetCount} assets, math=${res.mathRenderer} -> ${res.outDir})`,
         ),
       );
     }
   }
-  process.exitCode = res.exitCode;
+  if (!panel || Number(process.exitCode) !== 130) process.exitCode = res.exitCode;
 }
 
 // ---------------------------------------------------------------------------
@@ -345,48 +353,52 @@ program
   .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics', false)
   .option('--locale <locale>', 'Override diagnostic language (zh-CN, en, ja, or custom)')
-  .action(
-    async (opts: {
-      project: string;
-      execute: boolean;
-      cache: boolean;
-      includeDrafts: boolean;
-      jobs?: string;
-      json: boolean;
-      locale?: string;
-    }) => {
-      const parsedJobs = parseJobsFlag(opts.jobs);
-      if (parsedJobs === 'invalid') {
-        console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
-        process.exitCode = 2;
-        return;
-      }
-      const projectRoot = path.resolve(opts.project);
-      let loaded;
-      try {
-        loaded = await loadConfig(projectRoot);
-      } catch (err) {
-        handleConfigFailure(err, projectRoot, opts.json, opts.locale);
-        return;
-      }
+  .action(opts => runCheck(opts));
 
-      const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
-      const i18n = createI18n(locale, loaded.config.i18n.locales);
-      const engineCfg = extractEngineConfig({
-        ...loaded.config,
-        includeDrafts: loaded.config.includeDrafts || opts.includeDrafts,
-      });
+async function runCheck(opts: {
+  project: string;
+  execute: boolean;
+  cache: boolean;
+  includeDrafts: boolean;
+  jobs?: string;
+  json: boolean;
+  locale?: string;
+}, panel?: typeof import('./tui.js').diagnosticPanel) {
+  const parsedJobs = parseJobsFlag(opts.jobs);
+  if (parsedJobs === 'invalid') {
+    console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
+    process.exitCode = 2;
+    return;
+  }
+  const projectRoot = path.resolve(opts.project);
+  let loaded;
+  try {
+    loaded = await loadConfig(projectRoot);
+  } catch (err) {
+    handleConfigFailure(err, projectRoot, opts.json, opts.locale);
+    return;
+  }
 
-      const args = ['check', '--project', projectRoot, '--config-stdin', '--json'];
-      if (opts.execute) args.push('--execute');
-      if (!opts.cache) args.push('--no-cache');
-      if (parsedJobs !== undefined) args.push('--jobs', String(parsedJobs));
+  const locale = resolveLocale(opts.locale, loaded.config.i18n.defaultLocale);
+  const i18n = createI18n(locale, loaded.config.i18n.locales);
+  const engineCfg = extractEngineConfig({
+    ...loaded.config,
+    includeDrafts: loaded.config.includeDrafts || opts.includeDrafts,
+  });
 
-      const res = await invokeEngine(args, engineCfg);
-      emitDiagnostics(res.ok, res.diagnostics.diagnostics, projectRoot, i18n, opts.json);
-      process.exitCode = res.exitCode;
-    },
-  );
+  const args = ['check', '--project', projectRoot, '--config-stdin', '--json'];
+  if (opts.execute) args.push('--execute');
+  if (!opts.cache) args.push('--no-cache');
+  if (parsedJobs !== undefined) args.push('--jobs', String(parsedJobs));
+
+  const res = await invokeEngine(args, engineCfg);
+  if (panel) {
+    if (Number(process.exitCode) !== 130) await panel(projectRoot, i18n, locale, res.diagnostics.diagnostics);
+    return;
+  }
+  emitDiagnostics(res.ok, res.diagnostics.diagnostics, projectRoot, i18n, opts.json);
+  process.exitCode = res.exitCode;
+}
 
 // ---------------------------------------------------------------------------
 // `texel graph`

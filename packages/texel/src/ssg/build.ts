@@ -305,6 +305,8 @@ export async function renderSiteFromIr(
     }
 
     // Atomic swap staging -> outDir (preserving previous output on error, with transient Windows EBUSY retry)
+    // Let pending terminal interrupts reach the panel before the atomic swap.
+    if (opts.onStage) await new Promise<void>(resolve => setImmediate(resolve));
     opts.onStage?.('publish');
     const hadPrev = fs.existsSync(outDir);
     if (hadPrev) {

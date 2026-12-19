@@ -28,22 +28,24 @@
     "test:build": "tsc -p tsconfig.test.json"
   },
   "optionalDependencies": {
-    "@texel/engine-win32-x64": "workspace:0.2.0-alpha.0",
     "@texel/engine-darwin-arm64": "workspace:0.2.0-alpha.0",
     "@texel/engine-darwin-x64": "workspace:0.2.0-alpha.0",
+    "@texel/engine-linux-arm64-gnu": "workspace:0.2.0-alpha.0",
     "@texel/engine-linux-x64-gnu": "workspace:0.2.0-alpha.0",
-    "@texel/engine-linux-arm64-gnu": "workspace:0.2.0-alpha.0"
+    "@texel/engine-win32-x64": "workspace:0.2.0-alpha.0"
   },
   "dependencies": {
     "@mathjax/mathjax-tex-font": "4.1.3",
     "commander": "^14.0.0",
+    "ink": "7.1.1",
     "jiti": "^2.6.0",
     "katex": "0.19.1",
     "mathjax": "4.1.3",
     "picocolors": "^1.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "shiki": "^3.4.0"
+    "shiki": "^3.4.0",
+    "yaml": "2.8.3"
   },
   "devDependencies": {
     "@floating-ui/dom": "^1.8.0",
