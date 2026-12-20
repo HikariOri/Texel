@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const base = 'http://127.0.0.1:18765/examples/playground/dist/';
-const presets = 'folio atlas kami codex bloom frost riso gazette claude next butterfly 3-hexo icarus fluid cactus github material'.split(' ');
+const presets = 'folio atlas kami codex bloom frost riso gazette claude next butterfly 3-hexo icarus fluid cactus github source material'.split(' ');
 test.beforeAll(() => {
   execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', 'examples/playground']);
 });
@@ -17,7 +17,7 @@ async function choose(page, id) {
 test('preset picker, responsive layouts and shared page state', async ({page}) => {
   await page.goto(base + 'index.html');
   await expect(page.locator('.tx-preset-trigger')).toBeVisible({timeout:2000});
-  await expect(page.locator('[data-choice]')).toHaveCount(17);
+  await expect(page.locator('[data-choice]')).toHaveCount(18);
   for (const width of [1366, 375]) {
     await page.setViewportSize({width,height:850});
     for (const id of presets) {
@@ -131,4 +131,18 @@ test('locale, tables, callouts, embeds and mobile reader', async ({page}) => {
   await expect(page.locator('[data-frame-src]').first()).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-preset','material');
+});
+
+test('GitHub profile and Source list', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'index.html');
+  await choose(page,'github');
+  const boxes = () => page.locator('.tx-stories article').evaluateAll(nodes =>
+    nodes.slice(0,2).map(n => n.getBoundingClientRect().x));
+  const [first,second] = await boxes();
+  expect(second).toBeGreaterThan(first);
+  expect((await page.locator('.tx-author').boundingBox()).x).toBeLessThan(first);
+  await choose(page,'source');
+  const [a,b] = await boxes();
+  expect(a).toBe(b);
 });

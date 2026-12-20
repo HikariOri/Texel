@@ -80,6 +80,7 @@ export const themePresets = {
   folio: 'Folio', atlas: 'Atlas', kami: 'Kami', codex: 'Codex',
   bloom: 'Bloom', frost: 'Frost', riso: 'Riso', gazette: 'Gazette', claude: 'Claude',
   github: 'GitHub',
+  source: 'Source',
   next: 'NexT', butterfly: 'Butterfly', '3-hexo': '3-hexo', icarus: 'Icarus',
   fluid: 'Fluid', cactus: 'Cactus', material: 'Material',
 } as const;

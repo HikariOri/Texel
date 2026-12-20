@@ -122,7 +122,7 @@ test('all reader themes retain the selected callout on narrow screens', async ({
   await page.goto(base+'books/syntax/chapters/ch-callouts.html#fold-open');
   await page.locator('.tx-theme-toggle').click();
   const choices = page.locator('[data-choice]');
-  await expect(choices).toHaveCount(17);
+  await expect(choices).toHaveCount(18);
   for (const choice of await choices.all()) {
     await page.locator('.tx-preset-trigger').click();
     await choice.click();

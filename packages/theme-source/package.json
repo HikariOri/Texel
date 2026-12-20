@@ -1,0 +1,27 @@
+{
+  "name": "@texel/theme-source",
+  "version": "0.2.0-alpha.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HikariOri/Texel.git",
+    "directory": "packages/theme-source"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./theme.css": "./theme.css"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "theme.css",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

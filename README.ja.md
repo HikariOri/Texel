@@ -34,7 +34,7 @@ pnpm dev
 
 [オンライン Playground](https://hikariori.github.io/Texel/playground/) でテーマを切り替えたり、[構文の例](https://hikariori.github.io/Texel/playground/books/syntax/)を比較したりできます。
 
-`pnpm playground` で 17 種類を比較できます。既定のレイアウトは GitHub です。`theme: { switcher: true }` で切り替えを有効にできます。[テーマ一覧](docs/manual/10-theme-reference.md)・[API v1](docs/spec/THEME_SPEC.md)・[実装とパッケージ](docs/design/THEME_IMPLEMENTATION.md)・[サンプル](examples/custom-theme/README.md)を参照してください。
+`pnpm playground` で 18 種類を比較できます。既定のレイアウトは GitHub です。`theme: { switcher: true }` で切り替えを有効にできます。[テーマ一覧](docs/manual/10-theme-reference.md)・[API v1](docs/spec/THEME_SPEC.md)・[実装とパッケージ](docs/design/THEME_IMPLEMENTATION.md)・[サンプル](examples/custom-theme/README.md)を参照してください。
 
 ## ライセンス
 

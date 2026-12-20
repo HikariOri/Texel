@@ -24,7 +24,7 @@ texel.config.ts → loadConfig → validateAndNormalizeConfig
 | [types.ts](../../packages/texel/src/types.ts) | `themePresets` 同时决定合法 ID、菜单顺序和打包次序。`ThemeConfig` 是用户输入，`ResolvedTexelConfig` 是规范化结果。 |
 | [theme.ts](../../packages/texel/src/theme.ts) · [index.ts](../../packages/texel/src/index.ts) | 版本、类型、校验、React `h` 与 npm 导出。`Record<BlockIrV3['kind'],true>` 使新增块时必须同步校验键。 |
 | [config.ts](../../packages/texel/src/config.ts) | jiti 读取可信配置，禁用配置模块缓存。`texel` 别名解析到 CLI 自身入口。提取引擎参数时按字段选择。 |
-| [build-client.mjs](../../packages/texel/scripts/build-client.mjs) | tsc 完成后构建 Vite 浏览器包，复制共享资源，校验主题包版本和身份，将 17 份 CSS 带入主包。 |
+| [build-client.mjs](../../packages/texel/scripts/build-client.mjs) | tsc 完成后构建 Vite 浏览器包，复制共享资源，校验主题包版本和身份，将 18 份 CSS 带入主包。 |
 | [build.ts](../../packages/texel/src/ssg/build.ts) | 按模式生成 CSS，使用函数形式替换共享样式标记，避免 CSS 中的美元符号被解释为替换模式。资源与页面一起在暂存目录原子提交。 |
 | [pages.tsx](../../packages/texel/src/ssg/pages.tsx) · [presets.tsx](../../packages/texel/src/ssg/presets.tsx) | PageShell 分派插槽，Journal 生成首页，PostBrowser 提供 3-hexo 的分类和文章栏，选择器采用原生 dialog。 |
 | [blocks.tsx](../../packages/texel/src/ssg/blocks.tsx) | RenderBlock 依据 kind 查找组件，DefaultBlock 渲染原子树。父级 RenderBlocks 负责折叠分组和语义关系。 |
@@ -39,7 +39,7 @@ texel.config.ts → loadConfig → validateAndNormalizeConfig
 | --- | --- |
 | 省略主题或仅设置变量 | 解析为 `github`。`theme.css` 提供所有布局共用的组件样式，`presets.css` 提供共享布局和 GitHub 规则。 |
 | `preset: 'github'` | `presets.css` 包含共享规则和 GitHub 包。根节点没有可切换列表。 |
-| `switcher: true` | `presets.css` 按注册顺序合并 17 个布局。无保存偏好时使用显式 `preset` 或 GitHub。 |
+| `switcher: true` | `presets.css` 按注册顺序合并 18 个布局。无保存偏好时使用显式 `preset` 或 GitHub。 |
 | `theme: importedTheme` | `presetCss` 替换对应的内置文件。需要扩展时通过 `css` 和 `tokens` 叠加，避免复制基础规则。 |
 
 预设共用 `.tx-journal` 的 `lead`、`posts`、`shelf`、`author`、`topics` 网格区。3-hexo 还使用 `browser`。书籍站可能没有文章、作者或横幅，列表也可能没有封面。为缺失区域保留合理的单列布局。宽屏独立目录设置在文章级，书籍保留章树和小节目录。嵌套 CSS 的作用域包含菜单色片，因此布局规则需要约束后代，根级配置须限定 `:root`。

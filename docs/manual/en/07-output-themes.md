@@ -1,6 +1,6 @@
 # 07 Output, Themes & Offline Rendering
 
-GitHub is the default layout for all sites. Set `theme: { preset: 'github', switcher: true }` for the 17-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
+GitHub is the default layout for all sites. Set `theme: { preset: 'github', switcher: true }` for the 18-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
 
 [简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md)
 
@@ -23,7 +23,7 @@ All visual styling lives in `texel.config.ts` (`theme.*`):
 - `theme.fontFamily`: `'sans'` | `'serif'` toggleable from the topbar.
 - `theme.table.style`: `'three-line'` (academic booktabs, default) or `'normal'` (full grid borders), overridable per table via `::: table {style="normal"}`.
 - `theme.tokens`: customize CSS variables (e.g. `{ accent: '#0f766e' }`).
-- Run `pnpm playground` from the repository root to compare [17 layouts](../../../examples/playground/README.md). Use the palette button or press Esc to dismiss the picker. Set `theme: { preset: 'github', switcher: true }` to offer readers the same choice. Omit `switcher` for a fixed preset. The browser remembers layout, light or dark mode and typeface independently.
+- Run `pnpm playground` from the repository root to compare [18 layouts](../../../examples/playground/README.md). Use the palette button or press Esc to dismiss the picker. Set `theme: { preset: 'github', switcher: true }` to offer readers the same choice. Omit `switcher` for a fixed preset. The browser remembers layout, light or dark mode and typeface independently.
 
 ## 100% Offline Math & Shiki Highlighting
 

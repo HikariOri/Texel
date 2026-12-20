@@ -8,7 +8,7 @@ const base = 'http://127.0.0.1:18765/examples/';
 const build = name => execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project','examples/'+name]);
 test('official packages own their CSS and export v1 definitions', async () => {
   expect(existsSync('packages/theme-github/theme.css')).toBe(true);
-  expect(Object.keys(texel.themePresets)).toHaveLength(17);
+  expect(Object.keys(texel.themePresets)).toHaveLength(18);
   for (const id of Object.keys(texel.themePresets)) {
     const {default: spec} = await import('../../packages/theme-'+id+'/index.js');
     expect(spec).toMatchObject({apiVersion:1,id,preset:id});

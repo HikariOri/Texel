@@ -45,9 +45,9 @@ pnpm preview
 
 [Open the online Playground](https://hikariori.github.io/Texel/playground/) to compare themes and browse [syntax examples](https://hikariori.github.io/Texel/playground/books/syntax/).
 
-Run `pnpm playground` in a built workspace to open the [theme playground](examples/playground/README.md). The palette button switches between 17 layouts on the same page. Use `pnpm playground:build` to generate the static site only.
+Run `pnpm playground` in a built workspace to open the [theme playground](examples/playground/README.md). The palette button switches between 18 layouts on the same page. Use `pnpm playground:build` to generate the static site only.
 
-GitHub is the default layout. Set `theme: { switcher: true }` to enable all 17 layouts. See the [theme reference](docs/manual/10-theme-reference.md), [API v1](docs/spec/THEME_SPEC.md), [implementation and packaging](docs/design/THEME_IMPLEMENTATION.md) and [custom theme example](examples/custom-theme/README.md).
+GitHub is the default layout. Set `theme: { switcher: true }` to enable all 18 layouts. See the [theme reference](docs/manual/10-theme-reference.md), [API v1](docs/spec/THEME_SPEC.md), [implementation and packaging](docs/design/THEME_IMPLEMENTATION.md) and [custom theme example](examples/custom-theme/README.md).
 
 ```bash
 # Build all four v2 examples and the official website from the monorepo root

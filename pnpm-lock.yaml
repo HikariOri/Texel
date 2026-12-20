@@ -160,6 +160,8 @@ importers:
 
   packages/theme-gazette: {}
 
+  packages/theme-source: {}
+
   packages/theme-github: {}
 
   packages/theme-icarus: {}

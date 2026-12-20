@@ -10,7 +10,7 @@
 | Actions → Release → Run workflow | 在选中版本运行 CI，构建五个平台引擎及所有 JS 包，验证完整集合 | 无。手动运行即使选择标签也不发布 |
 | 推送匹配版本的 `v*` 标签 | 完成上面的验证，再检查 npm 已有版本并发布 | npm 全部成功后创建 GitHub Release 并附上包和摘要 |
 
-[CI](../../.github/workflows/ci.yml) 在普通验证中打包当前平台的引擎、两个 CLI 与 17 个主题，合计 20 个包。上传的就是测试使用的归档。完整发行包含 24 个压缩包和 24 个同名 `.sha256` 文件。引擎目标为 Windows x64、macOS arm64 与 x64、Linux glibc x64 与 arm64。GitHub 的现行 [runner 标签](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 区分 macOS Intel 与 Apple Silicon。
+[CI](../../.github/workflows/ci.yml) 在普通验证中打包当前平台的引擎、两个 CLI 与 18 个主题，合计 21 个包。上传的就是测试使用的归档。完整发行包含 25 个压缩包和 25 个同名 `.sha256` 文件。引擎目标为 Windows x64、macOS arm64 与 x64、Linux glibc x64 与 arm64。GitHub 的现行 [runner 标签](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 区分 macOS Intel 与 Apple Silicon。
 
 ## 本地验收
 
