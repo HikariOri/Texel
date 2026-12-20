@@ -1,7 +1,17 @@
 import { defineConfig } from 'texel';
 
+const pages = process.env.TEXEL_PAGES_URL ? new URL(process.env.TEXEL_PAGES_URL) : undefined;
+
 export default defineConfig({
   site: {
+    url: pages?.origin,
+    base: pages?.pathname,
+    nav: pages ? [
+      { label: '首页', href: 'index.html' },
+      { label: '书籍', href: 'books/index.html' },
+      { label: '标签', href: 'tags/index.html' },
+      { label: 'Playground', href: 'playground/index.html' },
+    ] : 'auto',
     title: 'Texel',
     subtitle: '把 Markdown 与 Jupyter Notebook 编译成可交叉引用的数学笔记站点',
     output: 'dist',

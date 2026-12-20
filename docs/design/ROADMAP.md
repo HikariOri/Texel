@@ -28,6 +28,12 @@ Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ N
 
 ---
 
+## 已收录，暂缓实施
+
+按[后续计划](../milestones/deferred-features/PLAN.md)与[待办清单](../milestones/deferred-features/TODO.md)跟踪第三方主题注册、视觉回归、导出和知识图谱增强。
+
+---
+
 ## v1 历史里程碑归档（M0–M34，已完成）
 
 以下为 Texel v1（Rust 单二进制 + `render-html` + TOML 清单时代）的完整历史交付记录，供追溯核心编译器算法与早期决策（M35 起由 v2 架构演进接管）：

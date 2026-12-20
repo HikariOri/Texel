@@ -28,19 +28,17 @@ jobs:
           cargo fetch --locked
           npm install --global pnpm@10.34.10
           pnpm install --frozen-lockfile --config.manage-package-manager-versions=false
-      - name: Build texel-engine & Node SSG CLI
-        run: |
-          cargo build --release -p texel-engine --locked
-          pnpm --filter texel build
-      - name: Check and build documentation site
-        run: |
-          node packages/texel/dist/cli.js check --project site
-          node packages/texel/dist/cli.js build --project site
-          touch site/dist/.nojekyll
+      - name: Build texel-engine
+        run: cargo build --release -p texel-engine --locked
       - uses: actions/configure-pages@v5
+        id: pages
+      - name: Check and build docs and Playground together
+        env:
+          TEXEL_PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: pnpm pages:build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site/dist
+          path: target/pages
 
   deploy:
     needs: build

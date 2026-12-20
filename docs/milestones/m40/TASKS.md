@@ -11,7 +11,8 @@
 - [x] 覆盖所有包清单、标签、预发布渠道及失败重试的校验。
 - [x] 在隔离环境验证真实主题包、主包内置样式和按包名导入构建。
 - [x] 复用 CI，区分手动演练和标签发布，记录验证结果。
-- [ ] 在远端演练五平台打包，核实 npm 权限并按发布计划发布。
+- [x] 在远端完成[五平台演练](https://github.com/HikariOri/Texel/actions/runs/50591117988)，校验 24 个包并确认外部发布步骤跳过。
+- [ ] 正式发行前核实 npm 权限，按发布计划推送版本标签。
 
 ### 原始交付
 - [x] 创建 5 个平台原生引擎 npm 子包（`packages/engine-{win32-x64,darwin-arm64,darwin-x64,linux-x64-gnu,linux-arm64-gnu}`），严格声明 `os`、`cpu`、`libc`（Linux `glibc`）、`files` 与 MIT 许可，并在 `packages/texel/package.json` 的 `optionalDependencies` 中锁定版本引用；同步配置 `workers/python` 随 `texel` 主包打包并自动解析默认 `TEXEL_WORKER_DIR`。

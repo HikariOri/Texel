@@ -44,9 +44,22 @@ node scripts/release-npm.mjs artifacts
 4. 使用 Release 的手动入口验证待发布提交。正式发行时标签必须与 npm 版本完全匹配，例如版本 `0.2.0-alpha.0` 对应 `v0.2.0-alpha.0`。带预发布后缀的版本使用 npm `next`，同时标记为 GitHub 预发布。正式版本使用 `latest`。见 [npm publish](https://docs.npmjs.com/cli/v11/commands/npm-publish/)。
 5. 发布脚本先验证全部文件，再按平台包、`texel`、`create-texel`、主题的顺序发布。包名从工作区清单和目录核对，主题清单由自动测试与实际注册表比较。所有包使用 public 和 provenance，关闭 npm 生命周期脚本。
 
+## 官网与 Playground
+
+每次推送到 `main`，[Pages 工作流](../../.github/workflows/pages.yml)从同一提交构建[官网](https://hikariori.github.io/Texel/)与 [Playground](https://hikariori.github.io/Texel/playground/)。官网顶栏提供入口。GitHub 提供的站点地址包含项目路径，发布脚本据此设置两个项目各自的 `site.url` 与 `site.base`。任一项目检查或构建失败时，保留上一次部署。
+
+本地安装依赖并构建引擎后，在仓库根目录执行以下命令。
+
+```sh
+pnpm pages:build
+node packages/texel/dist/cli.js preview --dir target/pages
+```
+
+默认预览根地址为 `http://localhost:4173/`。验证项目子路径下的分享和订阅地址时，可在构建前设置环境变量 `TEXEL_PAGES_URL` 为完整官网地址。单独运行 `pnpm playground` 仍使用示例配置。
+
 ## 失败处理
 
 - **缺包、额外文件或摘要不匹配**　核对同一次运行的构建产物。请勿合并来自不同标签的文件，也不要手动补写校验值。
 - **标签错误或缺少权限**　检查标签与所有包版本、仓库名称、npm 凭据和作用域权限。修正配置后再运行失败的任务。
 - **只发布了部分包**　npm 的多包发布无法原子回滚。优先保留原始构建产物，重跑失败的任务。脚本先查每个精确版本的公开注册表记录，完整性值相同则跳过。任一已存在版本的内容不同会中止整批发布。发生版本冲突时应核实原因，再决定是否统一升版。
-- **官网仍显示旧版**　[Pages 工作流](../../.github/workflows/pages.yml) 在主分支推送后单独构建 `site/`。本地预览、CI 验收、npm 发布和线上部署分别检查。
+- **官网仍显示旧版**　检查同一提交的 Pages 构建与部署，确认 `target/pages/index.html` 和 `target/pages/playground/index.html` 均已生成。npm 发布与官网部署相互独立。

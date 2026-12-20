@@ -9,6 +9,7 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "pages:build": "pnpm --filter texel build && node scripts/build-pages.mjs",
     "playground:build": "pnpm --filter texel build && node packages/texel/dist/cli.js build --project examples/playground",
     "playground": "pnpm playground:build && node packages/texel/dist/cli.js preview --project examples/playground",
     "test": "playwright test"

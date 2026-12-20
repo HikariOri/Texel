@@ -1,5 +1,7 @@
 import { defineConfig } from 'texel';
 
+const pages = process.env.TEXEL_PAGES_URL ? new URL(process.env.TEXEL_PAGES_URL) : undefined;
+
 export default defineConfig({
   site: {
     title: 'Texel',
@@ -7,7 +9,8 @@ export default defineConfig({
     description: '对照 Markdown 源码与排版效果，切换主题阅读数学、代码与图形学札记。',
     logo: 'assets/logo.svg',
     banner: 'assets/banner.svg',
-    url: 'https://example.org',
+    url: pages?.origin ?? 'https://example.org',
+    base: pages?.pathname,
     license: 'CC-BY-4.0',
     footer: '© 2026 林知 · 用 Texel 编写',
     profile: {

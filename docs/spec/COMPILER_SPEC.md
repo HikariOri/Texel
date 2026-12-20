@@ -145,6 +145,10 @@ Texel v2 采用 **`optionalDependencies` 平台原生二进制包** 方案（与
 2. 已安装的对应平台 `@texel/engine-<platform>-<arch>` 包内二进制；
 3. 找不到时输出清晰的跨平台安装诊断（含当前 `process.platform` / `process.arch`）。
 
+## 官网部署
+
+按 [ADR 0068](../adr/0068-pages-playground.md)，官网和 Playground 独立编译。Pages 产物根目录为官网，`playground/` 为实验站。公开链接使用各自的站点源与部署子路径。联合构建仅用于本仓库的 Pages 发布，不改变普通项目的编译输出。
+
 ## 博客索引与发布
 
 索引按可见作品生成。博客列表先置顶，再按发布日期降序、ID 升序，归档不置顶。分类父节点包含每篇后代文章一次。系列先按显式序号升序，未编号文章随后按发布日期升序，无日期最后，以 ID 升序破同序。分类与系列分别输出 categories/index.html、series/index.html，仅非空时发布。详情路由见 [ADR 0054](../adr/0054-blog-metadata-and-profile.md)。

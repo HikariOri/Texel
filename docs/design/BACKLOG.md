@@ -41,6 +41,10 @@
 | E08 ✓ M46 | NexT 阅读体验与资料侧栏 | 中 | M44 | 验证跨语言阅读统计、全博客前后篇与相关文章 |
 | E09 ✓ M46 | 许可、分享与订阅 | 中 | M44 | 校验 CC、Open Graph 及 RSS / Atom 的公开链接和草稿过滤 |
 | E10 | 可选评论、打赏与访问统计 | 低 | M44 | 显式启用，逐项验证隐私与 CSP |
+| E13 | 第三方主题包注册到切换器 | 暂缓 | E01 | [注册方案](../milestones/deferred-features/PLAN.md)覆盖第三方主题的加载、选择与回退 |
+| E14 | 主题视觉回归测试 | 暂缓 | E02 | [截图矩阵](../milestones/deferred-features/PLAN.md)覆盖每套主题的明暗模式、桌面及移动端 |
+
+E13、E14、V2-11（导出）与 E03（知识图谱）均[暂缓实施](../milestones/deferred-features/TODO.md)。
 
 ## TUI 后续工作
 

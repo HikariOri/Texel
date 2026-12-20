@@ -1,5 +1,7 @@
 # Texel 排版实验室
 
+[在线体验](https://hikariori.github.io/Texel/playground/) · [语法对照](https://hikariori.github.io/Texel/playground/books/syntax/index.html) · [官网联合构建与部署](../../docs/manual/11-release.md)
+
 [逐套主题参考](../../docs/manual/10-theme-reference.md) · [主题规范 v1](../../docs/spec/THEME_SPEC.md) · [实现与打包](../../docs/design/THEME_IMPLEMENTATION.md) · [独立主题示例](../custom-theme/README.md)
 
 实验站默认使用 GitHub，通过 `switcher: true` 合并 17 份布局。普通项目可以只配置 `theme: { preset: 'github' }`。两个入口直接使用同一套主题包里的 CSS。切换时保留原页面，滚动阅读时只做局部颜色过渡。
