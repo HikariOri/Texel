@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
+import { verifyPackages } from '../../scripts/release-npm.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,42 +24,31 @@ function extractTarball(tgzPath, destDir) {
   execFileSync('tar', ['-xzf', tgzPath, '-C', destDir], { stdio: 'pipe' });
 }
 
-function verifySha256(tgzPath) {
-  const expected = fs.readFileSync(`${tgzPath}.sha256`, 'utf8').trim().split(/\s+/)[0];
-  const actual = crypto.createHash('sha256').update(fs.readFileSync(tgzPath)).digest('hex');
-  assert.equal(actual, expected, `SHA-256 mismatch for ${path.basename(tgzPath)}`);
-}
-
 async function main() {
   const target = hostTarget();
   const exe = process.platform === 'win32' ? 'texel-engine.exe' : 'texel-engine';
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m40-cleanroom-'));
-  const packDir = path.join(workDir, 'tarballs');
+  const packDir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(workDir,'tarballs');
 
   try {
-    // 1. Pack all 3 tarballs (`@texel/engine-<host>`, `texel`, `create-texel`) into isolated packDir
-    execFileSync(
-      process.execPath,
-      [path.join(ROOT, 'scripts', 'package-npm.mjs'), '--target', target, '--out-dir', packDir],
-      { stdio: 'inherit' },
-    );
+    // CI reuses the archives it uploads. Direct invocation can also build a fresh set.
+    if (!process.argv[2]) {
+      execFileSync(process.execPath,
+        [path.join(ROOT, 'scripts', 'package-npm.mjs'), '--target', target, '--out-dir', packDir],
+        { stdio: 'inherit' });
+    }
+    const verified = verifyPackages(packDir, target);
+    const [engine, texel, create, ...themes] = verified;
 
-    const files = fs.readdirSync(packDir);
-    const engineTgz = files.find((f) => f.startsWith(`texel-engine-${target}-`) && f.endsWith('.tgz'));
-    const texelTgz = files.find((f) => /^texel-\d/.test(f) && f.endsWith('.tgz'));
-    const createTgz = files.find((f) => f.startsWith('create-texel-') && f.endsWith('.tgz'));
-
-    assert.ok(engineTgz, `Missing engine tarball in ${files.join(', ')}`);
-    assert.ok(texelTgz, `Missing texel tarball in ${files.join(', ')}`);
-    assert.ok(createTgz, `Missing create-texel tarball in ${files.join(', ')}`);
-
-    const engineTgzPath = path.join(packDir, engineTgz);
-    const texelTgzPath = path.join(packDir, texelTgz);
-    const createTgzPath = path.join(packDir, createTgz);
-
-    verifySha256(engineTgzPath);
-    verifySha256(texelTgzPath);
-    verifySha256(createTgzPath);
+    // A host bundle must never qualify for a full five-platform release.
+    assert.throws(() => verifyPackages(packDir), /Missing or unexpected release files/);
+    const brokenDir = path.join(workDir, 'incomplete');
+    fs.cpSync(packDir, brokenDir, { recursive: true });
+    const last = path.join(brokenDir, path.basename(themes.at(-1).file));
+    fs.appendFileSync(last, 'corruption');
+    assert.throws(() => verifyPackages(brokenDir, target), /Invalid checksum/);
+    fs.renameSync(last, last+'.missing');
+    assert.throws(() => verifyPackages(brokenDir, target), /Missing or unexpected release files/);
 
     // 2. Unpack into clean-room `node_modules` completely outside the Texel repository
     const cleanRoot = path.join(workDir, 'installed');
@@ -78,9 +67,24 @@ async function main() {
     const installedTexelDir = path.join(nm, 'texel');
     const installedCreateDir = path.join(nm, 'create-texel');
 
-    unpackTo(engineTgzPath, installedEngineDir);
-    unpackTo(texelTgzPath, installedTexelDir);
-    unpackTo(createTgzPath, installedCreateDir);
+    unpackTo(engine.file, installedEngineDir);
+    unpackTo(texel.file, installedTexelDir);
+    unpackTo(create.file, installedCreateDir);
+    const { themePresets } = await import(pathToFileURL(path.join(installedTexelDir, 'dist/types.js')).href);
+    assert.deepEqual(themes.map(pkg => pkg.name), Object.keys(themePresets).sort().map(id => '@texel/theme-'+id));
+    for (const pkg of themes) {
+      const id = pkg.name.slice('@texel/theme-'.length);
+      const dest = path.join(nm,pkg.name);
+      unpackTo(pkg.file, dest);
+      for (const filename of ['LICENSE','README.md','index.d.ts','theme.css']) {
+        assert.ok(fs.existsSync(path.join(dest,filename)), pkg.name+' is missing '+filename);
+      }
+      const {default: theme} = await import(pathToFileURL(path.join(dest,'index.js')).href);
+      assert.equal(theme.apiVersion,1);
+      assert.equal(theme.id,id);
+      assert.equal(theme.preset,id);
+      assert.equal(theme.presetCss,fs.readFileSync(path.join(installedTexelDir,'dist/themes',id+'.css'),'utf8'));
+    }
 
     // Verify licenses, third-party inventory, workers, assets, and NO `workspace:` protocol leaks!
     const unpackedBin = path.join(installedEngineDir, 'bin', exe);
@@ -159,7 +163,7 @@ async function main() {
     }
 
     // 4. Clean-room CLI E2E: `create-texel` -> `texel new book/blog` -> `texel check` -> `texel build`
-    const userProject = path.join(workDir, 'my-clean-site');
+    const userProject = path.join(cleanRoot, 'my-clean-site');
     execFileSync(process.execPath, [path.join(installedCreateDir, 'dist', 'cli.js'), userProject], {
       cwd: workDir,
       env: cleanEnv,
@@ -197,6 +201,18 @@ async function main() {
     assert.ok(fs.existsSync(path.join(userProject, 'dist', 'graph.html')));
     const homeHtml = fs.readFileSync(path.join(userProject, 'dist', 'index.html'), 'utf8');
     assert.ok(!homeHtml.includes('cdn.jsdelivr.net'));
+    assert.match(homeHtml, /data-preset="github"/);
+    const configPath = path.join(userProject,'texel.config.ts');
+    const config = fs.readFileSync(configPath,'utf8');
+    assert.match(config, /preset: 'github'/);
+    // Exercise a named import from the installed package, including its own CSS.
+    fs.writeFileSync(configPath, "import gazette from '@texel/theme-gazette';\n"+
+      config.replace("preset: 'github'", "...gazette"));
+    execFileSync(process.execPath, [installedTexelBin,'build','--project',userProject],
+      { cwd:workDir, env:cleanEnv, encoding:'utf8' });
+    const css = fs.readFileSync(path.join(userProject,'dist/assets/presets.css'),'utf8');
+    assert.ok(css.includes(fs.readFileSync(path.join(nm,'@texel/theme-gazette/theme.css'),'utf8')));
+    assert.ok(!css.includes('[data-preset=github]'));
 
     // 5. Verify exit codes (E0105 content error -> exit code 1)
     fs.writeFileSync(
@@ -217,17 +233,10 @@ async function main() {
     assert.equal(errStatus, 1, `Expected exit code 1 on E0105, got ${errStatus}`);
 
     console.log(
-      `M40 clean-room npm tarball E2E PASSED (target=${target}, pages=${buildJson.pages}, zero TEXEL_ENGINE_BIN override)`,
+      `M40 clean-room npm tarball E2E PASSED (target=${target}, packages=${verified.length}, pages=${buildJson.pages}, zero TEXEL_ENGINE_BIN override)`,
     );
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
-    // Clean staged files in workspace packages
-    fs.rmSync(path.join(ROOT, 'packages', `engine-${target}`, 'bin'), { recursive: true, force: true });
-    fs.rmSync(path.join(ROOT, 'packages', `engine-${target}`, 'LICENSE'), { force: true });
-    fs.rmSync(path.join(ROOT, 'packages', `engine-${target}`, 'THIRD-PARTY-LICENSES.md'), { force: true });
-    fs.rmSync(path.join(ROOT, 'packages', 'texel', 'workers'), { recursive: true, force: true });
-    fs.rmSync(path.join(ROOT, 'packages', 'texel', 'LICENSE'), { force: true });
-    fs.rmSync(path.join(ROOT, 'packages', 'create-texel', 'LICENSE'), { force: true });
   }
 }
 

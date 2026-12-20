@@ -3,6 +3,11 @@
   "version": "0.2.0-alpha.0",
   "description": "Create a new Texel v2 structured math notes, books, and blog project",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HikariOri/Texel.git",
+    "directory": "packages/create-texel"
+  },
   "type": "module",
   "bin": {
     "create-texel": "./dist/cli.js"

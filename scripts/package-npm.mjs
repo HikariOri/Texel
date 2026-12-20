@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build & pack Texel v2 multi-platform npm tarballs (`@texel/engine-*`, `texel`, `create-texel`)
+ * Build & pack Texel v2 npm tarballs (`@texel/engine-*`, `texel`, `create-texel`, `@texel/theme-*`)
  * together with `LICENSE`, `THIRD-PARTY-LICENSES.md`, `workers/python`, and `.sha256` checksums.
  *
  * Usage:
@@ -12,7 +12,6 @@
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,7 +53,8 @@ function parseArgs(argv) {
     else if (a === '--js-only') opts.jsOnly = true;
     else throw new Error(`Unknown option: ${a}`);
   }
-  if (!TARGET_MAP[opts.target]) {
+  if (opts.engineOnly && opts.jsOnly) throw new Error('Choose --engine-only or --js-only');
+  if (!Object.hasOwn(TARGET_MAP,opts.target)) {
     throw new Error(`Unknown target '${opts.target}'. Expected one of: ${Object.keys(TARGET_MAP).join(', ')}`);
   }
   return opts;
@@ -160,7 +160,7 @@ async function main() {
     const candidates = [
       opts.binary,
       path.join(ROOT, 'target', meta.rustTriple, 'release', meta.exe),
-      path.join(ROOT, 'target', 'release', meta.exe),
+      opts.target === detectHostTarget() && path.join(ROOT, 'target', 'release', meta.exe),
     ].filter(Boolean);
     const binSrc = candidates.find((p) => fs.existsSync(p));
     if (!binSrc) {

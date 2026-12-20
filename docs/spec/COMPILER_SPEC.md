@@ -130,6 +130,7 @@ Texel v2 采用 **`optionalDependencies` 平台原生二进制包** 方案（与
 | npm 包名 | `os` / `cpu` | 包含内容 |
 | --- | --- | --- |
 | `create-texel` | 跨平台 | 轻量项目初始化脚手架，支持 `pnpm create texel` / `npm create texel` |
+| `@texel/theme-<id>` | 跨平台 | 独立布局、类型声明和 CSS。主包内置同一份样式，默认采用 GitHub。 |
 | `texel` | 跨平台 | 主 CLI 包（暴露 `texel` 命令）、React 19 SSG 引擎、默认主题、前端依赖（`vite`、`react`、`tailwindcss`、`katex`、`mathjax`、`shiki` 等） |
 | `@texel/engine-win32-x64` | `win32` / `x64` | `bin/texel-engine.exe` + 许可与第三方声明 |
 | `@texel/engine-darwin-arm64` | `darwin` / `arm64` | `bin/texel-engine` |
@@ -137,7 +138,9 @@ Texel v2 采用 **`optionalDependencies` 平台原生二进制包** 方案（与
 | `@texel/engine-linux-x64-gnu` | `linux` / `x64` (`glibc`) | `bin/texel-engine` |
 | `@texel/engine-linux-arm64-gnu` | `linux` / `arm64` (`glibc`) | `bin/texel-engine` |
 
-解析优先级：
+统一发布遵循 [ADR 0066](../adr/0066-npm-theme-release.md)。引擎、CLI、脚手架和官方主题包的 npm 版本必须一致。发布流程校验完整包集、SHA-256、包内元数据和标签。详见[发布手册](../manual/11-release.md)。
+
+引擎解析优先级如下。
 1. 环境变量 `TEXEL_ENGINE_BIN`（本地开发或自定义源码构建时覆盖）；
 2. 已安装的对应平台 `@texel/engine-<platform>-<arch>` 包内二进制；
 3. 找不到时输出清晰的跨平台安装诊断（含当前 `process.platform` / `process.arch`）。

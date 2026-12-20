@@ -5,4 +5,4 @@
 - [x] 博客资料侧栏、全站阅读量合计、时间导航和相关度排序。
 - [x] 许可声明、Open Graph、复制链接、RSS 与 Atom。
 - [x] 三语界面、手册、配置规范、示例与 Playwright 验收。
-- [ ] 核实远端 CI。
+- [x] [提交 7300720 的 Windows/Linux CI](https://github.com/HikariOri/Texel/actions/runs/50519455147) 四项任务通过。

@@ -49,7 +49,13 @@
 
 ---
 
-## 3. 限制与后续规划
+## 3. 主题包与发布流程补充
+
+见 [ADR 0066](../../adr/0066-npm-theme-release.md) 与[发布手册](../../manual/11-release.md)。最初四项发布测试均失败，CLI 与主题包缺少仓库元数据，旧工作流只会发布平台包和两个 CLI。补全后 `node --test tests/m40/release.test.mjs` 通过四项，发布计划包含 24 包。手动演练不上传至注册表，版本标签使用显式发布渠道。
+
+本地 Windows x64 使用 `cargo build --release -p texel-engine --locked` 的真实引擎、CLI 和全部 17 个布局打包。`node tests/m40/test_npm_tarball_e2e.mjs target/npm-ci-host` 通过，验证 20 个包、14 页脚手架站点、默认 GitHub 与独立 Gazette 布局。测试确认缺包、损坏归档与不完整平台集合会被拒绝。尚未在远端执行新工作流的五平台演练或实际发布。
+
+## 4. 限制与后续规划
 
 - **跨平台实机覆盖说明**：本机（Windows x64）已完成 `win32-x64` 全量本地 tarball 与干净环境验收；`darwin-arm64`、`darwin-x64`、`linux-x64-gnu` 与 `linux-arm64-gnu` 的原生编译与发布将在推送至 GitHub 后由 `.github/workflows/ci.yml` 与 `release.yml` 在各目标 runner 上执行最终构建与 npm 发布（需在仓库 Secrets 中配置 `NPM_TOKEN`）。
 - **Texel v2 主线收官**：M35–M40 全部 6 个里程碑均已交付验收；后续可按 [BACKLOG.md](../../design/BACKLOG.md) 的 `E01–E07` 按需开展主题插件扩展、LSP 或 PDF 导出等增强特性。

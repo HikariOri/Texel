@@ -5,6 +5,15 @@
 - 对应待办：`V2-07`
 
 ## 任务项
+
+### 主题分发补充 · [ADR 0066](../../adr/0066-npm-theme-release.md)
+
+- [x] 覆盖所有包清单、标签、预发布渠道及失败重试的校验。
+- [x] 在隔离环境验证真实主题包、主包内置样式和按包名导入构建。
+- [x] 复用 CI，区分手动演练和标签发布，记录验证结果。
+- [ ] 在远端演练五平台打包，核实 npm 权限并按发布计划发布。
+
+### 原始交付
 - [x] 创建 5 个平台原生引擎 npm 子包（`packages/engine-{win32-x64,darwin-arm64,darwin-x64,linux-x64-gnu,linux-arm64-gnu}`），严格声明 `os`、`cpu`、`libc`（Linux `glibc`）、`files` 与 MIT 许可，并在 `packages/texel/package.json` 的 `optionalDependencies` 中锁定版本引用；同步配置 `workers/python` 随 `texel` 主包打包并自动解析默认 `TEXEL_WORKER_DIR`。
 - [x] 升级打包脚本 `scripts/package-npm.mjs`：按目标平台将编译好的 `texel-engine(.exe)`、MIT `LICENSE` 与自动生成的 `THIRD-PARTY-LICENSES.md` 装入对应 `@texel/engine-*` 子包，生成可发布的 `.tgz` tarball 与 `.sha256` 校验文件（替代旧 v1 `scripts/package.py`）。
 - [x] 更新 `.github/workflows/`：`ci.yml`（Windows + Linux 全量 Rust / Node / Python / Playwright v2 验收）、`pages.yml`（用 Texel v2 构建 `site/` 发布至 GitHub Pages）与 `release.yml`（5 平台交叉/原生编译 `texel-engine`、打包并按顺序发布 `@texel/engine-*` → `texel` → `create-texel` 至 npm 与 GitHub Releases）。

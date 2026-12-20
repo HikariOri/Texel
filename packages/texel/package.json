@@ -3,6 +3,11 @@
   "version": "0.2.0-alpha.0",
   "description": "Structured academic notes, books, and blog static site compiler powered by Rust + React SSG",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HikariOri/Texel.git",
+    "directory": "packages/texel"
+  },
   "type": "module",
   "bin": {
     "texel": "./dist/cli.js"

@@ -5,10 +5,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build-engine:
     strategy:
       fail-fast: false
@@ -18,10 +24,10 @@ jobs:
             os: windows-latest
             rust_triple: x86_64-pc-windows-msvc
           - target: darwin-arm64
-            os: macos-14
+            os: macos-15
             rust_triple: aarch64-apple-darwin
           - target: darwin-x64
-            os: macos-13
+            os: macos-15-intel
             rust_triple: x86_64-apple-darwin
           - target: linux-x64-gnu
             os: ubuntu-24.04
@@ -49,8 +55,9 @@ jobs:
         run: node scripts/package-npm.mjs --engine-only --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: engine-${{ matrix.target }}
+          name: release-engine-${{ matrix.target }}
           path: dist/npm/*
+          if-no-files-found: error
 
   pack-js:
     runs-on: ubuntu-24.04
@@ -65,42 +72,45 @@ jobs:
           pnpm install --frozen-lockfile --config.manage-package-manager-versions=false
           pnpm --filter texel build
           pnpm --filter create-texel build
-      - name: Pack texel and create-texel tarballs
+      - name: Pack texel, create-texel and all registered themes
         run: node scripts/package-npm.mjs --js-only
       - uses: actions/upload-artifact@v4
         with:
-          name: js-packages
+          name: release-js-packages
           path: dist/npm/*
+          if-no-files-found: error
 
   publish:
-    needs: [build-engine, pack-js]
+    needs: [ci, build-engine, pack-js]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
       - uses: actions/download-artifact@v4
         with:
+          pattern: release-*
           path: artifacts
           merge-multiple: true
-      - name: Verify checksums
-        working-directory: artifacts
-        run: sha256sum -c *.sha256
+      - name: Verify complete package set, checksums, manifests and release version
+        run: node scripts/release-npm.mjs artifacts
+      - name: Publish engines, CLIs and themes to npm
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/release-npm.mjs artifacts --publish
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
-      - name: Publish to npm (platform engines first, then texel & create-texel)
-        if: startsWith(github.ref, 'refs/tags/v') && env.NODE_AUTH_TOKEN != ''
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          for tgz in artifacts/texel-engine-*.tgz; do
-            npm publish "$tgz" --access public --provenance
-          done
-          npm publish artifacts/texel-0.*.tgz --access public --provenance
-          npm publish artifacts/create-texel-*.tgz --access public --provenance

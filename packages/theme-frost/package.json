@@ -2,6 +2,11 @@
   "name": "@texel/theme-frost",
   "version": "0.2.0-alpha.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HikariOri/Texel.git",
+    "directory": "packages/theme-frost"
+  },
   "type": "module",
   "exports": {
     ".": {

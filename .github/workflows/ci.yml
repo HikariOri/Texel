@@ -4,6 +4,10 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   rust-node-python:
@@ -45,6 +49,8 @@ jobs:
           pnpm --filter create-texel build
       - name: Run Node integration tests (M36-M38)
         run: pnpm --filter texel test
+      - name: Check npm release inventory, versions and retry policy
+        run: node --test tests/m40/release.test.mjs
       - name: Install Windows PTY test driver
         if: runner.os == 'Windows'
         run: |
@@ -59,14 +65,15 @@ jobs:
           python -m unittest discover -s tests/m41 -v
           python -m unittest discover -s tests/m42 -v
           python scripts/sync_site_demo.py --check
-      - name: Pack npm tarballs & run clean-room tarball E2E (M40)
-        run: |
-          node scripts/package-npm.mjs
-          node tests/m40/test_npm_tarball_e2e.mjs
+      - name: Pack the host engine, CLIs and all themes
+        run: node scripts/package-npm.mjs
+      - name: Verify and exercise the exact archives to be uploaded
+        run: node tests/m40/test_npm_tarball_e2e.mjs dist/npm
       - uses: actions/upload-artifact@v4
         with:
           name: npm-tarballs-${{ matrix.os }}
           path: dist/npm/*
+          if-no-files-found: error
 
   browser:
     strategy:
