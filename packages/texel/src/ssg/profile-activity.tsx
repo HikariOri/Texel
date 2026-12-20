@@ -1,6 +1,9 @@
+import { githubUi } from './ui-language.js';
 import React from 'react';
 import { BookOpen, CalendarDays, FileText } from 'lucide-react';
 import type { PageRenderEnv } from './pages.js';
+
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 function Quarters({values,label}: {values:number[]; label:string}) {
   const scale = 84 / Math.max(1,...values);
@@ -18,7 +21,8 @@ function Quarters({values,label}: {values:number[]; label:string}) {
 }
 
 export function ProfileActivity({env}: {env: PageRenderEnv}) {
-  const {blog:{timeline}, i18n:{tUi}, router} = env;
+  const {blog:{timeline}, router} = env;
+  const {tUi} = githubUi;
   const years = new Map<string,Map<string,typeof timeline>>();
   for (const post of timeline) {
     const day = post.meta.date?.slice(0,10);
@@ -47,17 +51,22 @@ export function ProfileActivity({env}: {env: PageRenderEnv}) {
           title={day+' · '+posts.map(p=>p.meta.title).join(' / ')} aria-label={day+' · '+posts.length+' '+tUi('blog')}/> :
           <i key={day} title={day}/>);
       }
+      const dates = [...days.keys()].sort().reverse();
       const count = quarters.reduce((sum,n)=>sum+n,0);
       return <React.Fragment key={year}>
         <label><input type="radio" name="tx-gh-year" defaultChecked={!index}/>{year}</label>
         <div className="tx-gh-year">
-          <h2>{year} · {tUi('activity')} ({count})</h2>
+          <h2>{tUi('activity')} · {count} {count === 1 ? 'post' : 'posts'} in {year}</h2>
           <div className="tx-gh-chart">
-            <div className="tx-gh-months">{Array.from({length:12},(_,i)=><span key={i}>{i+1}</span>)}</div>
-            <div className="tx-gh-days" data-offset={start.getUTCDay()}>{cells}</div>
-            <div className="tx-gh-key">{tUi('less')}<i/><i data-level="1"/><i data-level="2"/><i data-level="3"/><i data-level="4"/>{tUi('moreActivity')}</div>
+            <div className="tx-gh-calendar">
+              <div className="tx-gh-months">{months.map(month=><span key={month}>{month}</span>)}</div>
+              <div className="tx-gh-weekdays"><span>Mon</span><span>Wed</span><span>Fri</span></div>
+              <div className="tx-gh-days" data-offset={start.getUTCDay()}>{cells}</div>
+            </div>
+            <div className="tx-gh-key"><a href="blog/archives/index.html">{tUi('archives')}</a>{tUi('less')}<i/><i data-level="1"/><i data-level="2"/><i data-level="3"/><i data-level="4"/>{tUi('moreActivity')}</div>
           </div>
           <div className="tx-gh-summary">
+            <a className="tx-gh-site" href="blog/index.html"><BookOpen size={16}/>{env.config.site.title}</a>
             <div>
               <strong>{tUi('quarters')}</strong>
               <a href="blog/index.html"><BookOpen size={16}/>{tUi('blog')} · {count}</a>
@@ -66,10 +75,13 @@ export function ProfileActivity({env}: {env: PageRenderEnv}) {
             <Quarters values={quarters} label={tUi('quarters')}/>
           </div>
           <h2>{tUi('archives')}</h2>
-          {[...days.keys()].sort().reverse().map(day=><div className="tx-gh-event" id={'posts-'+day} key={day}>
+          {dates.map((day,i)=><React.Fragment key={day}>
+            {day.slice(0,7)!==dates[i-1]?.slice(0,7) && <h3 className="tx-gh-month">{months[Number(day.slice(5,7))-1]} {year}</h3>}
+            <div className="tx-gh-event" id={'posts-'+day}>
             <FileText size={16}/><time>{day}</time>
             {days.get(day)!.map(p=><a key={p.id} href={router.pagePath(p.id,'blog')}>{p.meta.title}</a>)}
-          </div>)}
+            </div>
+          </React.Fragment>)}
         </div>
       </React.Fragment>;
     })}

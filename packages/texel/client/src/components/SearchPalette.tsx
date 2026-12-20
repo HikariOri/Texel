@@ -4,7 +4,7 @@ import Fuse from 'fuse.js';
 import clsx from 'clsx';
 import { Search, X } from 'lucide-react';
 import { populateRichPreview, renderMathInContainer, resolveHrefFromRoot } from '../lib/math';
-import { kindLabel, t } from '../lib/i18n';
+import { detectLang, kindLabel, t } from '../lib/i18n';
 import type { SearchItem } from '../types';
 
 interface Props {
@@ -40,6 +40,7 @@ export function SearchPalette({ items, previewsById }: Props) {
   const resultsRef = useRef<HTMLUListElement>(null);
   const renderSeqRef = useRef(0);
 
+  const language = detectLang();
   const kinds = useMemo(() => {
     const map: Record<string, string> = Object.create(null);
     for (const it of items) {
@@ -48,7 +49,7 @@ export function SearchPalette({ items, previewsById }: Props) {
     return Object.keys(map)
       .sort()
       .map((k) => ({ key: k, label: `${map[k]} (${k})` }));
-  }, [items]);
+  }, [items, language]);
 
   const kindFiltered = useMemo(
     () => (kind === 'all' ? items : items.filter((it) => it.kind === kind)),

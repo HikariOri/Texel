@@ -1,3 +1,4 @@
+import { pageLanguage } from './ui-language.js';
 import { publicationFeeds } from './publication.js';
 import { readerIndex } from './reading.js';
 import { blogIndex } from './blog.js';
@@ -142,7 +143,9 @@ export async function renderSiteFromIr(
 ): Promise<BuildResult> {
   const absRoot = path.resolve(projectRoot);
   const locale = resolveLocale(opts.locale, config.i18n.defaultLocale);
-  const i18n = createI18n(locale, config.i18n.locales);
+  const language = (tag: string) => pageLanguage(createI18n(tag, config.i18n.locales),
+    config.theme.preset === 'github', config.theme.switcher);
+  const i18n = language(locale);
   const outDir = path.resolve(absRoot, opts.outDir ?? config.site.output);
   const diagnostics: DiagnosticsReportV3 = opts.diagnostics ?? {
     schema_version: 3,
@@ -234,7 +237,7 @@ export async function renderSiteFromIr(
     for (const work of siteIr.works) {
       if (work.meta.lang && work.meta.lang.trim()) {
         const workLocale = resolveLocale(work.meta.lang.trim(), config.i18n.defaultLocale);
-        const workI18n = createI18n(workLocale, config.i18n.locales);
+        const workI18n = language(workLocale);
         workEnvById.set(work.id, { ...env, i18n: workI18n });
       } else {
         workEnvById.set(work.id, env);

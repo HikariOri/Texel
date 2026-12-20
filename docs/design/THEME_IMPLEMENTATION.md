@@ -2,6 +2,8 @@
 
 [ADR 0064](../adr/0064-theme-api.md) · [规范](../spec/THEME_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [验收记录](../milestones/m37/PRESETS.md)
 
+GitHub 主题的参考源码、首页实测尺寸和文章排版验收方法见 [GitHub 与 Primer 设计对照](GITHUB_THEME.md)。
+
 ## 构建数据流
 
 ```text

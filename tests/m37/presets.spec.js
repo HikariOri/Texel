@@ -159,3 +159,55 @@ test('GitHub activity reflects public dates and stays scoped', async ({page}) =>
   await choose(page,'source');
   await expect(page.locator('.tx-gh-activity')).toBeHidden();
 });
+
+test('GitHub uses English UI without translating author content', async ({page}) => {
+  await page.goto(base+'index.html');
+  const home = page.locator('[data-nav=home]');
+  const author = page.locator('.tx-author h2');
+  await expect(home).toHaveText('Overview');
+  await expect(page.locator('[data-nav=blog]')).toContainText('Posts');
+  await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('Search');
+  await expect(page.locator('.tx-stories h2')).toHaveText('Latest posts');
+  await expect(page.locator('.tx-gh-year h2').first()).toContainText('Publishing activity');
+  await expect(author).toHaveText('林知');
+  await choose(page,'source');
+  await expect(home).toHaveText('首页');
+  await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('搜索');
+  await expect(page.locator('.tx-stories h2')).toHaveText('最新文章');
+  await page.reload();
+  await expect(home).toHaveText('首页');
+  await choose(page,'github');
+  await expect(home).toHaveText('Overview');
+  await expect(author).toHaveText('林知');
+});
+
+test('graph controls follow preset language without losing filters', async ({page}) => {
+  await page.goto(base+'graph.html');
+  await expect(page.locator('#tx-graph-status')).toContainText('Showing');
+  await page.locator('#tx-graph-kind').selectOption({index:1});
+  const kind = await page.locator('#tx-graph-kind').inputValue();
+  await choose(page,'source');
+  await expect(page.locator('#tx-graph-status')).toContainText('显示');
+  await expect(page.locator('#tx-graph-kind')).toHaveValue(kind);
+  await choose(page,'github');
+  await expect(page.locator('#tx-graph-status')).toContainText('Showing');
+});
+
+test('GitHub desktop geometry and navigation match the profile layout', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1200});
+  await page.goto(base+'index.html');
+  await choose(page,'github');
+  const box = selector => page.locator(selector).first().boundingBox();
+  const avatar = await box('.tx-author > img');
+  expect([avatar.x,avatar.y,avatar.width,avatar.height].map(Math.round)).toEqual([112,140,296,296]);
+  const card = await box('.tx-stories article');
+  expect(Math.round(card.x)).toBe(432);
+  expect(Math.round(card.y)).toBe(164);
+  expect(Math.round(card.width)).toBe(440);
+  await expect(page.locator('.tx-gh-weekdays')).toHaveText('MonWedFri');
+  const menu = page.locator('.tx-nav-menu-toggle');
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+});

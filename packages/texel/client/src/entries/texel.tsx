@@ -128,11 +128,11 @@ async function boot(): Promise<void> {
   mountEl.id = 'tx-react-islands';
   document.body.appendChild(mountEl);
   const root = createRoot(mountEl);
-  flushSync(() => {
-    root.render(
-      <ReaderIslands items={items} searchById={searchById} previewsById={previewsById} />,
-    );
-  });
+  const renderIslands = () => root.render(
+    <ReaderIslands items={items} searchById={searchById} previewsById={previewsById} />,
+  );
+  flushSync(renderIslands);
+  document.addEventListener('tx-ui-language', renderIslands);
 
   const initialHashId = decodeHashId(window.location.hash);
   initArticleControls();

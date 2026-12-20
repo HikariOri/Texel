@@ -1,3 +1,4 @@
+import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
 import React from 'react';
 import { createHash } from 'node:crypto';
@@ -67,7 +68,7 @@ export function PostInfo({env,current,post}: Props & {post: Post}) {
   const {categories,series,pinned} = post.options;
   const href = (group: Group) => env.router.relativeHref(current,group.route);
   return <div className="tx-post-info">
-    {pinned && <strong><Pin size={13}/> {env.i18n.tUi('pinned')}</strong>}
+    {pinned && <strong><Pin size={13}/> {ui(env.i18n,'pinned')}</strong>}
     {categories.map((name,i) => <React.Fragment key={i}>{i>0 && ' / '}
       <a href={href(env.blog.categories.get(key(categories.slice(0,i+1)))!)}>{name}</a>
     </React.Fragment>)}
@@ -80,12 +81,12 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
   const group = env.blog.series.get(key([post.options.series]))!;
   const i = group.posts.indexOf(post);
   const href = (route: string) => env.router.relativeHref(current,route);
-  return <nav className="tx-series-nav" aria-label={env.i18n.tUi('series')}>
+  return <nav className="tx-series-nav" {...uiAttr(env.i18n,'aria-label','series')}>
     <a href={href(group.route)}>{post.options.series} · {i+1} / {group.posts.length}</a>
     <div>{[-1,1].map(d => {
       const other = group.posts[i+d];
       return other && <a key={d} rel={d<0?'prev':'next'} href={href(url(other))}>
-        <small>{env.i18n.tUi(d<0?'prevPost':'nextPost')}</small>{other.meta.title}
+        <small>{ui(env.i18n,d<0?'prevPost':'nextPost')}</small>{other.meta.title}
       </a>;
     })}</div>
   </nav>;
@@ -112,7 +113,7 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
   ] as const;
   return <>
     {p.location && <p className="tx-location"><MapPin size={14}/> {p.location}</p>}
-    <div className="tx-social">{p.social?.map((item,i) => {
+    <div className="tx-social">{!!p.social?.length && (env.config.theme.switcher || env.config.theme.preset === 'github') && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
       const Icon = item.icon === 'mail' ? Mail : item.icon === 'github' ? CodeXml :
         item.icon === 'qrcode' || item.icon === 'wechat' ? QrCode : ArrowUpRight;
       return item.qrcode ? <React.Fragment key={i}>
@@ -120,20 +121,20 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
         <dialog id={'qr-'+i} aria-label={item.name}>
           <strong>{item.name}</strong>
           <img src={env.qrAssets.get(item.qrcode)} alt={item.name} width="240" height="240"/>
-          <form method="dialog"><button>{env.i18n.tUi('closeQr')}</button></form>
+          <form method="dialog"><button>{ui(env.i18n,'closeQr')}</button></form>
         </dialog>
       </React.Fragment> : <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
     })}</div>
     {p.stats && <div className="tx-stats">{stats.map(([label,count,path]) =>
-      <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{env.i18n.tUi(label)}</a>)}</div>}
-    {p.stats && <p className="tx-site-total">{env.i18n.tUi('siteTotal')} · {env.i18n.formatReadingMeta(siteTotal.words,siteTotal.minutes)}</p>}
+      <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
+    {p.stats && <p className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
   </>;
 }
 
 export function ReadingSidebar({env,current}: Props) {
   const {profile,url} = env.config.site;
   const {totals,dated} = env.blog;
-  const {tUi,formatReadingMeta} = env.i18n;
+
   return <aside className="tx-reading-side">
     {profile && <>
       {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape}
@@ -142,9 +143,9 @@ export function ReadingSidebar({env,current}: Props) {
       {profile.bio && <p>{profile.bio}</p>}
       {profile.links?.map(link => <a key={link.url} href={link.url}>{link.label}</a>)}
     </>}
-    <div><small>{tUi('blogTotal')}</small><br/>{formatReadingMeta(totals.words,totals.minutes)}</div>
-    {url && dated.length > 0 && <nav aria-label={tUi('subscribe')}>
-      {tUi('subscribe')} <a href={env.router.relativeHref(current,'rss.xml')}>RSS</a>
+    <div><small>{ui(env.i18n,'blogTotal')}</small><br/>{ui(env.i18n,l=>l.formatReadingMeta(totals.words,totals.minutes))}</div>
+    {url && dated.length > 0 && <nav {...uiAttr(env.i18n,'aria-label','subscribe')}>
+      {ui(env.i18n,'subscribe')} <a href={env.router.relativeHref(current,'rss.xml')}>RSS</a>
       {' · '}<a href={env.router.relativeHref(current,'atom.xml')}>Atom</a>
     </nav>}
   </aside>;
@@ -164,20 +165,19 @@ export function PostFooter({env,current,post}: Props & {post: Post}) {
   const {license} = env.config.site;
   const href = (p: Post) => env.router.relativeHref(current,url(p));
   const share = publicUrl(env,current);
-  const {tUi} = env.i18n;
   return <footer className="tx-post-end">
     {(license || share) && <div className="tx-publication">
       {license && <a rel="license" href={'https://creativecommons.org/licenses/'+license.slice(3,-4).toLowerCase()+'/4.0/'}>{license}</a>}
-      {share && <a href={share} data-copy-link="" data-copied={tUi('copied')}>{tUi('copyLink')}</a>}
+      {share && <a href={share} data-copy-link="" {...uiAttr(env.i18n,'data-copied','copied')}>{ui(env.i18n,'copyLink')}</a>}
     </div>}
-    {timeline.length > 1 && <nav className="tx-post-neighbors" aria-label={tUi('blog')}>
+    {timeline.length > 1 && <nav className="tx-post-neighbors" {...uiAttr(env.i18n,'aria-label','blog')}>
       {[-1,1].map(d => {
         const p = timeline[i+d];
-        return p && <a key={d} href={href(p)}><small>{tUi(d < 0 ? 'newer' : 'older')}</small>{p.meta.title}</a>;
+        return p && <a key={d} href={href(p)}><small>{ui(env.i18n,d < 0 ? 'newer' : 'older')}</small>{p.meta.title}</a>;
       })}
     </nav>}
     {related.length > 0 && <section className="tx-related">
-      <h2>{tUi('relatedPosts')}</h2>
+      <h2>{ui(env.i18n,'relatedPosts')}</h2>
       <ul>{related.map(({p}) => <li key={p.id}><a href={href(p)}>{p.meta.title}</a></li>)}</ul>
     </section>}
   </footer>;

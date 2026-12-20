@@ -280,6 +280,16 @@ function initGraph(): void {
   function refresh(): void {
     const sub = computeSubgraph();
     renderer.setGraph(sub);
+    updateLabels(sub);
+  }
+
+  document.addEventListener('tx-ui-language', () => {
+    for (const opt of Array.from(kindEl.options)) if (opt.value !== 'all') opt.textContent = kindLabel(opt.value);
+    for (const opt of Array.from(relEl.options)) if (opt.value !== 'all') opt.textContent = relationLabel(opt.value);
+    updateLabels(computeSubgraph());
+  });
+
+  function updateLabels(sub: ReturnType<typeof computeSubgraph>): void {
     statusEl.dataset.truncated = sub.truncated ? 'true' : 'false';
     statusEl.dataset.nodeCount = String(sub.nodes.length);
     statusEl.dataset.edgeCount = String(sub.edges.length);

@@ -1,3 +1,4 @@
+import { ui, uiAttr } from './ui-language.js';
 import React from 'react';
 import type { BlockProps } from '../theme.js';
 import type { I18nContext } from '../i18n.js';
@@ -65,7 +66,7 @@ export function Footnotes({ctx}: {ctx: RenderCtx}) {
   const notes = ctx.footnotes?.notes;
   if (!notes?.length) return null;
   return <aside className="tx-footnotes">
-    <h2>{ctx.i18n.tUi('footnotes')}</h2>
+    <h2>{ui(ctx.i18n,'footnotes')}</h2>
     <ol>{notes.map(note=><li key={note.id} id={'fn-'+note.id} className="tx-footnote">
       <div className="tx-note-content"><RenderBlocks blocks={note.body} ctx={ctx}/></div>
       {note.returns.map((anchor,i)=><a key={anchor} href={'#'+anchor} className="tx-fn-back"
@@ -249,7 +250,7 @@ function Relations({block,ctx}: {block: BlockIrV3; ctx: RenderCtx}) {
     const ref = reader.previews.get(target);
     if (!ref) return null;
     const href = ctx.router.relativeHref(ctx.currentHtmlPath,ctx.router.pagePath(ref.work_id,ref.page_id),ref.anchor);
-    return <span key={kind+target}>{ctx.i18n.tUi(kind)} <a className="tx-ref" href={href} data-target={target}
+    return <span key={kind+target}>{ui(ctx.i18n,kind)} <a className="tx-ref" href={href} data-target={target}
       data-source={previewSource(ctx,ref.work_id,ref.page_id)}>{ref.title || ctx.i18n.tRefLabel(ref.kind,ref.number)}</a></span>;
   });
   return links.some(Boolean) ? <div className="tx-relations">{links}</div> : null;
@@ -368,7 +369,7 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
         block.default_index >= 0 && block.default_index < block.items.length
           ? block.default_index
           : 0;
-      const tabGroupLabel = ctx.i18n.tUi('tabGroup');
+
       return (
         <div
           id={block.meta.id ? block.meta.anchor : undefined}
@@ -377,7 +378,7 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
           data-tab-sync={block.sync ?? undefined}
           data-default-tab={String(activeIdx)}
         >
-          <div className="tx-tabs-bar" role="tablist" aria-label={tabGroupLabel}>
+          <div className="tx-tabs-bar" role="tablist" {...uiAttr(ctx.i18n,'aria-label','tabGroup')}>
             {block.items.map((item, idx) => {
               const isActive = idx === activeIdx;
               const tabKey = item.key ?? plainTextInlines(item.title);
@@ -504,11 +505,11 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
               <div className="tx-media-stage">
                 <strong>{block.alt}</strong>
                 <button hidden type="button" data-frame-src={media.src} data-frame-title={block.alt}>
-                  {ctx.i18n.tUi('loadMedia')} {media.label}
+                  {ui(ctx.i18n,'loadMedia')} {media.label}
                 </button>
               </div>
               <a href={media.href} target="_blank" rel="noopener noreferrer">
-                {media.label} · {ctx.i18n.tUi('openMedia')} ↗
+                {media.label} · {ui(ctx.i18n,'openMedia')} ↗
               </a>
             </div>
           ) : block.embed?.kind === 'video' ? (
@@ -666,7 +667,7 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
       return null;
     case 'bibliography_slot':
       return ctx.bibliography && ctx.bibliography.length > 0 ? (
-        <BibliographyList entries={ctx.bibliography} title={ctx.i18n.tUi('references')} />
+        <BibliographyList entries={ctx.bibliography} title={ui(ctx.i18n,'references')} />
       ) : null;
     case 'thematic_break':
       return <hr />;
@@ -678,7 +679,7 @@ export function BibliographyList({
   title,
 }: {
   entries: BibliographyEntryV3[];
-  title: string;
+  title: React.ReactNode;
 }) {
   if (entries.length === 0) return null;
   return (
@@ -705,7 +706,7 @@ export function BacklinksSection({
   if (items.length === 0) return null;
   return (
     <section className="tx-backlinks">
-      <h2>{ctx.i18n.tUi('backlinks')}</h2>
+      <h2>{ui(ctx.i18n,'backlinks')}</h2>
       <ul className="tx-backlink-list">
         {items.map((b, idx) => {
           const destPath = ctx.router.pagePath(b.work_id, b.page_id);

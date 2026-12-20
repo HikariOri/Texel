@@ -110,7 +110,10 @@ export function initAnchorHighlight(): void {
 }
 
 export function initCodeCopy(): void {
-  const labels = [
+  document.addEventListener('tx-ui-language', () => {
+    document.querySelectorAll('.tx-code-copy').forEach(button => { button.textContent = labels()[0]; });
+  });
+  const labels = () => [
     t('复制', 'Copy', 'コピー'),
     t('已复制', 'Copied', 'コピー済み'),
     t('复制失败', 'Copy failed', 'コピー失敗'),
@@ -123,7 +126,7 @@ export function initCodeCopy(): void {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'tx-code-copy';
-    button.textContent = labels[0];
+    button.textContent = labels()[0];
     button.setAttribute('aria-live', 'polite');
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;
@@ -131,16 +134,16 @@ export function initCodeCopy(): void {
       if (pending) return;
       pending = true;
       clearTimeout(timer);
-      button.textContent = labels[0];
+      button.textContent = labels()[0];
       try {
         await navigator.clipboard.writeText(code.textContent || '');
-        button.textContent = labels[1];
+        button.textContent = labels()[1];
       } catch {
-        button.textContent = labels[2];
+        button.textContent = labels()[2];
       }
       pending = false;
       timer = setTimeout(() => {
-        button.textContent = labels[0];
+        button.textContent = labels()[0];
       }, 2000);
     });
     pre.replaceWith(block);

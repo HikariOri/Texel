@@ -483,6 +483,7 @@ const BUILTIN_LOCALES: Record<'zh-CN' | 'en' | 'ja', LocaleDictionary> = {
 };
 
 export interface I18nContext {
+  alternateUi?: I18nContext;
   locale: string;
   dict: LocaleDictionary;
   tUi: (key: string) => string;

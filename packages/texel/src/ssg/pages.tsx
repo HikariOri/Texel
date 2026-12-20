@@ -1,3 +1,4 @@
+import { ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
 import { Archive, BookOpen, Library, FileText, Folder, Tags, Layers, User, Code, Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
@@ -94,10 +95,16 @@ function buildNavItems(env: PageRenderEnv): { label: string; toHtml: string; act
   return items;
 }
 
+function i18nForTitle(env: PageRenderEnv, key: string, site: string) {
+  const alt = env.i18n.alternateUi;
+  return alt ? alt.tUi(key)+' · '+site : undefined;
+}
+
 function PageShell({
   env,
   currentHtmlPath,
   title,
+  alternateTitle,
   description,
   shellClass,
   activeNav,
@@ -111,6 +118,7 @@ function PageShell({
   env: PageRenderEnv;
   currentHtmlPath: string;
   title: string;
+  alternateTitle?: string;
   description?: string;
   shellClass: string;
   activeNav: string;
@@ -128,6 +136,7 @@ function PageShell({
   const navItems = buildNavItems(env);
   const { preset, switcher } = config.theme;
   const github = switcher || preset === 'github';
+  const profileLink = github && config.site.profile?.social?.find(item=>item.icon==='github' && item.url);
   const graphHref =
     router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
   const tokenCss = buildTokenOverrideCss(config.theme.tokens) +
@@ -169,7 +178,7 @@ function PageShell({
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP + framePolicy(blocks)} />
-        <title>{title}</title>
+        <title data-ui-text={alternateTitle}>{title}</title>
         {(description || config.site.description) && <meta name="description" content={description || config.site.description}/>}
         {article?.meta.draft && <meta name="robots" content="noindex,nofollow"/>}
         {canonical && <>
@@ -198,13 +207,13 @@ function PageShell({
       <body className={shellClass} {...bodyDataset}>
         <header className="tx-topbar">
           <div className="tx-reading-progress" aria-hidden="true" />
-          <nav className="tx-nav tx-topbar-inner" aria-label={i18n.tUi('primaryNav')}>
+          <nav className="tx-nav tx-topbar-inner" {...uiAttr(env.i18n,'aria-label','primaryNav')}>
             <div className="tx-topbar-left">
               {hasSidebar ? (
                 <button
                   type="button"
                   className="tx-sidebar-toggle"
-                  aria-label={i18n.tUi('toggleSidebar')}
+                  {...uiAttr(env.i18n,'aria-label','toggleSidebar')}
                   aria-expanded="true"
                 >
                   <PanelLeft size={18}/>
@@ -213,11 +222,16 @@ function PageShell({
               <button
                 type="button"
                 className="tx-nav-menu-toggle"
-                aria-label={i18n.tUi('toggleNavMenu')}
+                {...uiAttr(env.i18n,'aria-label','toggleNavMenu')}
                 aria-expanded="false"
               >
                 <Menu size={19}/>
               </button>
+              {profileLink && <a className="tx-gh-only tx-gh-mark" href={profileLink.url} aria-label={profileLink.name}>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/>
+                </svg>
+              </a>}
               <a className="tx-brand" href={router.relativeHref(currentHtmlPath, 'index.html')}>
                 {env.logoAssetRel ? (
                   <img
@@ -245,7 +259,7 @@ function PageShell({
                       rel={isExternal ? 'noopener noreferrer' : undefined}
                     >
                       {Icon && <Icon className="tx-gh-only" size={16}/>}
-                      {item.label}
+                      {item.activeKey.startsWith('custom-') ? item.label : ui(i18n,item.activeKey)}
                       {github && count !== undefined && <span className="tx-gh-only tx-gh-count">{count}</span>}
                     </a>
                   );
@@ -254,19 +268,20 @@ function PageShell({
             </div>
 
             <div className="tx-nav-tools">
-              <button type="button" className="tx-search-trigger" aria-label={i18n.tUi('search')}>
+              <button type="button" className="tx-search-trigger" {...uiAttr(env.i18n,'aria-label','search')}>
                 <Search size={16}/>
-                <span className="tx-btn-label">{i18n.tUi('search')}</span>
+                {github && <span className="tx-gh-only tx-gh-hint">Type <kbd>/</kbd> to search</span>}
+                <span className="tx-btn-label">{ui(env.i18n,'search')}</span>
                 <kbd className="tx-kbd">/</kbd>
               </button>
-              <a className="tx-graph-link" href={graphHref} title={i18n.tUi('graph')} aria-label={i18n.tUi('graph')}>
-                <span className="tx-btn-label">{i18n.tUi('graph')}</span>
+              <a className="tx-graph-link" href={graphHref} {...uiAttr(env.i18n,'title','graph')} {...uiAttr(env.i18n,'aria-label','graph')}>
+                <span className="tx-btn-label">{ui(env.i18n,'graph')}</span>
                 <Network size={18}/>
               </a>
-              <button type="button" className="tx-font-toggle" aria-label={i18n.tUi('serifFont')}>
+              <button type="button" className="tx-font-toggle" {...uiAttr(env.i18n,'aria-label','serifFont')}>
                 <Type size={18}/><span className="tx-btn-label"/>
               </button>
-              <button type="button" className="tx-theme-toggle" aria-label={i18n.tUi('darkMode')}>
+              <button type="button" className="tx-theme-toggle" {...uiAttr(env.i18n,'aria-label','darkMode')}>
                 <span className="tx-btn-label"/>
                 <span className="tx-icon-moon" aria-hidden="true"><Moon size={18}/></span>
                 <span className="tx-icon-sun" aria-hidden="true"><Sun size={18}/></span>
@@ -338,11 +353,12 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('books')} · ${env.config.site.title}`}
+      alternateTitle={i18nForTitle(env,'books',env.config.site.title)}
       shellClass="tx-shell-home"
       activeNav="books"
     >
       <main className="tx-home">
-        <h1>{env.i18n.tUi('books')}</h1>
+        <h1>{ui(env.i18n,'books')}</h1>
         <div className="tx-work-list">
           {books.map((b) => (
             <article key={b.id} className="tx-work-item">
@@ -378,10 +394,11 @@ export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series'
   const label = env.i18n.tUi(kind);
   const title = group?.path.join(' / ') ?? label;
   return renderHtmlDocument(<PageShell env={env} currentHtmlPath={current} title={title+' · '+env.config.site.title}
+    alternateTitle={group ? undefined : i18nForTitle(env,kind,env.config.site.title)}
     shellClass="tx-shell-home" activeNav={kind}>
     <main className="tx-home">
-      {group && <a href="../index.html">← {label}</a>}
-      <h1>{title}</h1>
+      {group && <a href="../index.html">← {ui(env.i18n,kind)}</a>}
+      <h1>{group ? title : ui(env.i18n,kind)}</h1>
       <GroupList env={env} kind={kind} current={current} group={group}/>
     </main>
   </PageShell>);
@@ -395,11 +412,12 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('blog')} · ${env.config.site.title}`}
+      alternateTitle={i18nForTitle(env,'blog',env.config.site.title)}
       shellClass="tx-shell-home"
       activeNav="blog"
     >
       <main className="tx-home">
-        <h1>{env.i18n.tUi('blog')}</h1>
+        <h1>{ui(env.i18n,'blog')}</h1>
         <div className="tx-blog-layout">
         <div className="tx-work-list">
           {blogs.map((post) => (
@@ -414,10 +432,10 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
               <div className="tx-meta-line">
                 {post.meta.author ? <span>{post.meta.author}</span> : null}
                 {post.meta.date ? <time>{post.meta.date}</time> : null}
-                <span>{env.i18n.formatReadingMeta(post.word_count, post.reading_minutes)}</span>
+                <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
               </div>
               {post.meta.summary ? <p>{post.meta.summary}</p> : null}
-              <a className="tx-read" href={env.router.relativeHref(current,'blog/'+post.slug+'/index.html')}>{env.i18n.tUi('readPost')} →</a>
+              <a className="tx-read" href={env.router.relativeHref(current,'blog/'+post.slug+'/index.html')}>{ui(env.i18n,'readPost')} →</a>
             </article>
           ))}
         </div>
@@ -466,7 +484,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
               {post.meta.author ? <span>{post.meta.author}</span> : null}
               {post.meta.date ? <time>{post.meta.date}</time> : null}
               {post.meta.updated ? <time>{post.meta.updated}</time> : null}
-              <span>{env.i18n.formatReadingMeta(post.word_count, post.reading_minutes)}</span>
+              <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
             </div>
             {post.meta.tags.length > 0 ? (
               <ul className="tx-tag-list">
@@ -479,7 +497,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
 
           {post.options.show_toc && post.toc.length > 0 ? (
             <details className="tx-article-toc" open>
-              <summary>{env.i18n.tUi('toc')}</summary>
+              <summary>{ui(env.i18n,'toc')}</summary>
               <ul>
                 {post.toc.map((t) => (
                   <li key={t.anchor} data-level={t.level}>
@@ -499,7 +517,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
           </div>
 
           {!hasExplicitBib && post.bibliography.length > 0 ? (
-            <BibliographyList entries={post.bibliography} title={env.i18n.tUi('references')} />
+            <BibliographyList entries={post.bibliography} title={ui(env.i18n,'references')} />
           ) : null}
           <SeriesNav env={env} current={current} post={post}/>
           <PostFooter env={env} current={current} post={post}/>
@@ -516,7 +534,7 @@ export function renderArchivesPage(env: PageRenderEnv): string {
   );
   const byYear = new Map<string, BlogWorkIrV3[]>();
   for (const p of blogs) {
-    const year = p.meta.date ? p.meta.date.slice(0, 4) : env.i18n.tUi('undated');
+    const year = p.meta.date ? p.meta.date.slice(0, 4) : '';
     if (!byYear.has(year)) byYear.set(year, []);
     byYear.get(year)!.push(p);
   }
@@ -526,14 +544,15 @@ export function renderArchivesPage(env: PageRenderEnv): string {
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('archives')} · ${env.config.site.title}`}
+      alternateTitle={i18nForTitle(env,'archives',env.config.site.title)}
       shellClass="tx-shell-home"
       activeNav="archives"
     >
       <main className="tx-home">
-        <h1>{env.i18n.tUi('archives')}</h1>
+        <h1>{ui(env.i18n,'archives')}</h1>
         {Array.from(byYear.entries()).map(([year, posts]) => (
           <section key={year} className="tx-archive-group">
-            <h2>{year}</h2>
+            <h2>{year || ui(env.i18n,'undated')}</h2>
             <ul className="tx-archive-list">
               {posts.map((p) => (
                 <li key={p.id}>
@@ -558,11 +577,12 @@ export function renderTagsPage(env: PageRenderEnv): string {
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('tags')} · ${env.config.site.title}`}
+      alternateTitle={i18nForTitle(env,'tags',env.config.site.title)}
       shellClass="tx-shell-home"
       activeNav="tags"
     >
       <main className="tx-home">
-        <h1>{env.i18n.tUi('tags')}</h1>
+        <h1>{ui(env.i18n,'tags')}</h1>
         <div className="tx-tag-cloud">
           {env.siteIr.tags.map((entry) => (
             <a key={entry.slug} className="tx-tag-pill" href={`#${entry.slug}`}>
@@ -619,7 +639,7 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
           <h1 id="sec-texel-post">{displayTitle}</h1>
           <RenderBlocks blocks={about.blocks} ctx={ctx} />
           <Footnotes ctx={ctx}/>
-          <BibliographyList entries={about.bibliography} title={env.i18n.tUi('references')} />
+          <BibliographyList entries={about.bibliography} title={ui(env.i18n,'references')} />
         </article>
       </main>
     </PageShell>,
@@ -644,7 +664,7 @@ function BookSidebar({
   const bookIndex = `books/${book.slug}/index.html`;
   return (
     <>
-      <aside id="tx-book-sidebar" className="tx-book-sidebar" aria-label={env.i18n.tUi('bookNav')}>
+      <aside id="tx-book-sidebar" className="tx-book-sidebar" {...uiAttr(env.i18n,'aria-label','bookNav')}>
         <div className="tx-sidebar-inner">
           <a className="tx-sidebar-title" href={env.router.relativeHref(currentHtmlPath, bookIndex)}>
             {book.meta.title}
@@ -705,13 +725,13 @@ function BookSidebar({
           {book.bibliography.length > 0 ? (
             <li>
               <a href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/references.html`)}>
-                {env.i18n.tUi('references')}
+                {ui(env.i18n,'references')}
               </a>
             </li>
           ) : null}
         </ul>
       </div>
-        <div className="tx-sidebar-resizer" role="separator" aria-orientation="vertical" aria-label={env.i18n.tUi('resizeSidebar')} tabIndex={0} />
+        <div className="tx-sidebar-resizer" role="separator" aria-orientation="vertical" {...uiAttr(env.i18n,'aria-label','resizeSidebar')} tabIndex={0} />
       </aside>
       <div className="tx-sidebar-backdrop" hidden />
     </>
@@ -891,17 +911,17 @@ export function renderBookChapterPage(
 
             <Footnotes ctx={ctx}/>
             {chapter.bibliography.length > 0 ? (
-              <BibliographyList entries={chapter.bibliography} title={env.i18n.tUi('references')} />
+              <BibliographyList entries={chapter.bibliography} title={ui(env.i18n,'references')} />
             ) : null}
             <BacklinksSection items={backlinks} ctx={ctx} />
           </article>
 
           {prev || next ? (
-            <nav className="tx-pager" aria-label={env.i18n.tUi('chapterPagination')}>
+            <nav className="tx-pager" {...uiAttr(env.i18n,'aria-label','chapterPagination')}>
               {prev ? (
                 <a
                   href={env.router.relativeHref(current, `books/${book.slug}/chapters/${prev.id}.html`)}
-                  title={env.i18n.tUi('prevChapter')}
+                  {...uiAttr(env.i18n,'title','prevChapter')}
                 >
                   <span className="tx-pager-arrow">←</span>
                   <span>{prev.title}</span>
@@ -912,7 +932,7 @@ export function renderBookChapterPage(
               {next ? (
                 <a
                   href={env.router.relativeHref(current, `books/${book.slug}/chapters/${next.id}.html`)}
-                  title={env.i18n.tUi('nextChapter')}
+                  {...uiAttr(env.i18n,'title','nextChapter')}
                 >
                   <span>{next.title}</span>
                   <span className="tx-pager-arrow">→</span>
@@ -925,9 +945,9 @@ export function renderBookChapterPage(
         </main>
 
         {!examples && chapter.toc.length > 0 ? (
-          <aside className="tx-book-aside" aria-label={env.i18n.tUi('outline')}>
+          <aside className="tx-book-aside" {...uiAttr(env.i18n,'aria-label','outline')}>
             <nav className="tx-outline">
-              <div className="tx-outline-title">{env.i18n.tUi('outline')}</div>
+              <div className="tx-outline-title">{ui(env.i18n,'outline')}</div>
               <ul>
                 {chapter.toc.map((item: TocItemV3) => (
                   <li key={item.anchor} data-level={item.level}>
@@ -953,6 +973,7 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('references')} · ${book.meta.title}`}
+      alternateTitle={i18nForTitle(env,'references',book.meta.title)}
       shellClass="tx-shell-book"
       activeNav={book.slug === env.config.theme.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
@@ -961,7 +982,7 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
         <main className="tx-book-main">
           <article className="tx-prose">
-            <h1>{env.i18n.tUi('references')}</h1>
+            <h1>{ui(env.i18n,'references')}</h1>
             <BibliographyList entries={book.bibliography} title={book.meta.title} />
           </article>
         </main>
@@ -981,26 +1002,27 @@ export function renderGraphPage(env: PageRenderEnv): string {
       env={env}
       currentHtmlPath="graph.html"
       title={`${i18n.tUi('graph')} · ${config.site.title}`}
+      alternateTitle={i18nForTitle(env,'graph',config.site.title)}
       shellClass="tx-shell-graph"
       activeNav="graph"
       includeGraphScripts={true}
     >
       <main className="tx-graph-main">
-        <h1>{i18n.tUi('graph')}</h1>
+        <h1>{ui(env.i18n,'graph')}</h1>
         <div className="tx-graph-toolbar">
           <label>
-            {i18n.tUi('graphMode')}
+            {ui(env.i18n,'graphMode')}
             <select id="tx-graph-mode">
-              <option value="local">{i18n.tUi('graphLocal')}</option>
-              <option value="global">{i18n.tUi('graphGlobal')}</option>
+              <option value="local" {...uiAttr(i18n,'text','graphLocal')} />
+              <option value="global" {...uiAttr(i18n,'text','graphGlobal')} />
             </select>
           </label>
           <label>
-            {i18n.tUi('graphFocus')}
+            {ui(env.i18n,'graphFocus')}
             <select id="tx-graph-focus" />
           </label>
           <label>
-            {i18n.tUi('graphDepth')}
+            {ui(env.i18n,'graphDepth')}
             <select id="tx-graph-depth" defaultValue="2">
               <option value="1">1</option>
               <option value="2">2</option>
@@ -1008,44 +1030,44 @@ export function renderGraphPage(env: PageRenderEnv): string {
             </select>
           </label>
           <label>
-            {i18n.tUi('graphKind')}
+            {ui(env.i18n,'graphKind')}
             <select id="tx-graph-kind" defaultValue="all">
-              <option value="all">{i18n.tUi('graphAll')}</option>
+              <option value="all" {...uiAttr(i18n,'text','graphAll')} />
             </select>
           </label>
           <label>
-            {i18n.tUi('graphRelation')}
+            {ui(env.i18n,'graphRelation')}
             <select id="tx-graph-relation" defaultValue="all">
-              <option value="all">{i18n.tUi('graphAll')}</option>
+              <option value="all" {...uiAttr(i18n,'text','graphAll')} />
             </select>
           </label>
           <label>
-            {i18n.tUi('graphPart')}
+            {ui(env.i18n,'graphPart')}
             <select id="tx-graph-part" defaultValue="all">
-              <option value="all">{i18n.tUi('graphAll')}</option>
+              <option value="all" {...uiAttr(i18n,'text','graphAll')} />
             </select>
           </label>
           <label>
-            {i18n.tUi('graphFilter')}
+            {ui(env.i18n,'graphFilter')}
             <input
               id="tx-graph-search"
               type="search"
-              placeholder={i18n.tUi('graphFilterPlaceholder')}
+              {...uiAttr(env.i18n,'placeholder','graphFilterPlaceholder')}
             />
           </label>
           <label>
-            <input id="tx-graph-contains" type="checkbox" /> {i18n.tUi('graphContains')}
+            <input id="tx-graph-contains" type="checkbox" /> {ui(env.i18n,'graphContains')}
           </label>
-          <button type="button" id="tx-graph-zoom-in" aria-label={i18n.tUi('graphZoomIn')}>+</button>
-          <button type="button" id="tx-graph-zoom-out" aria-label={i18n.tUi('graphZoomOut')}>-</button>
-          <button type="button" id="tx-graph-fit">{i18n.tUi('graphFit')}</button>
+          <button type="button" id="tx-graph-zoom-in" {...uiAttr(env.i18n,'aria-label','graphZoomIn')}>+</button>
+          <button type="button" id="tx-graph-zoom-out" {...uiAttr(env.i18n,'aria-label','graphZoomOut')}>-</button>
+          <button type="button" id="tx-graph-fit">{ui(env.i18n,'graphFit')}</button>
         </div>
         <p id="tx-graph-status" className="tx-graph-status" aria-live="polite" />
         <div className="tx-graph-layout">
           <div id="tx-graph-canvas" className="tx-graph-canvas" />
           <aside className="tx-graph-sidebar">
             <details className="tx-graph-card tx-graph-settings">
-              <summary>{i18n.tUi('graphLayout')}</summary>
+              <summary>{ui(env.i18n,'graphLayout')}</summary>
               <div className="tx-graph-controls">
                 {([
                   ['center', 'graphCenter', 0.1, 2.5, 0.1, 1],
@@ -1054,13 +1076,13 @@ export function renderGraphPage(env: PageRenderEnv): string {
                   ['distance', 'graphDistance', 40, 240, 1, 100],
                 ] as const).map(([key,label,min,max,step,value]) =>
                   <label key={key}>
-                    <span>{i18n.tUi(label)}<output id={'tx-graph-'+key+'-val'}>{value}</output></span>
+                    <span>{ui(env.i18n,label)}<output id={'tx-graph-'+key+'-val'}>{value}</output></span>
                     <input id={'tx-graph-'+key} type="range" min={min} max={max} step={step} defaultValue={value}/>
                   </label>)}
                 <label className="tx-graph-toggle">
-                  <input id="tx-graph-arrows" type="checkbox" defaultChecked/>{i18n.tUi('graphArrows')}
+                  <input id="tx-graph-arrows" type="checkbox" defaultChecked/>{ui(env.i18n,'graphArrows')}
                 </label>
-                <button id="tx-graph-reset" className="tx-graph-reset-btn">{i18n.tUi('graphReset')}</button>
+                <button id="tx-graph-reset" className="tx-graph-reset-btn">{ui(env.i18n,'graphReset')}</button>
               </div>
             </details>
             <section id="tx-graph-preview" className="tx-graph-panel" />

@@ -8,6 +8,7 @@ import './types';
   const root = document.documentElement;
   const PRESET_KEY = 'texel-preset';
   const presets = root.dataset.presets?.split(' ');
+  const renderedGithub = root.dataset.preset === 'github';
   const savedPreset = readStore(PRESET_KEY);
   if (savedPreset && presets?.includes(savedPreset)) root.dataset.preset = savedPreset;
 
@@ -42,11 +43,13 @@ import './types';
   const currentTheme = (): 'light' | 'dark' => (root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
   const currentFont = (): 'sans' | 'serif' => (root.getAttribute('data-font') === 'serif' ? 'serif' : 'sans');
 
-  const lang = (root.lang || '').toLowerCase();
-  const zh = lang.startsWith('zh');
-  const ja = lang.startsWith('ja');
+  function language() {
+    const lang = root.dataset.preset === 'github' ? 'en' : root.lang.toLowerCase();
+    return { zh: lang.startsWith('zh'), ja: lang.startsWith('ja') };
+  }
 
   function syncTheme(): void {
+    const {zh,ja} = language();
     const dark = currentTheme() === 'dark';
     const label = dark ? (zh ? '浅色' : ja ? 'ライト' : 'Light') : (zh ? '深色' : ja ? 'ダーク' : 'Dark');
     const aria = dark
@@ -63,6 +66,7 @@ import './types';
   }
 
   function syncFont(): void {
+    const {zh,ja} = language();
     const serif = currentFont() === 'serif';
     const label = serif ? (zh ? '无衬线' : ja ? 'ゴシック' : 'Sans') : (zh ? '衬线' : ja ? '明朝' : 'Serif');
     const aria = serif
@@ -142,6 +146,25 @@ import './types';
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Swap only the text/attributes emitted by the UI renderer. Leave author DOM intact.
+    let showingGithub = renderedGithub;
+    function syncLanguage() {
+      const github = root.dataset.preset === 'github';
+      if (github === showingGithub) return;
+      showingGithub = github;
+      for (const name of ['text','aria-label','placeholder','title','data-copied']) {
+        const attr = 'data-ui-'+name;
+        document.querySelectorAll('['+attr+']').forEach(el => {
+          const next = el.getAttribute(attr)!;
+          const current = name === 'text' ? el.textContent : el.getAttribute(name);
+          el.setAttribute(attr,current ?? '');
+          if (name === 'text') el.textContent = next;
+          else el.setAttribute(name,next);
+        });
+      }
+      document.dispatchEvent(new Event('tx-ui-language'));
+    }
+    syncLanguage();
     const trigger = document.querySelector<HTMLButtonElement>('.tx-preset-trigger');
     const picker = document.querySelector<HTMLDialogElement>('.tx-presets');
     if (trigger && picker && presets) {
@@ -174,6 +197,9 @@ import './types';
         if (choice === root.dataset.preset) return;
         changeAppearance(() => {
           root.dataset.preset = choice;
+          syncLanguage();
+          syncTheme();
+          syncFont();
           writeStore(PRESET_KEY, choice);
           sync();
           document.dispatchEvent(new CustomEvent('tx-theme-change', { detail: {theme: currentTheme(), preset: choice} }));

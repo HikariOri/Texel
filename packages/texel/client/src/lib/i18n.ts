@@ -1,6 +1,7 @@
 export type UiLang = 'zh' | 'ja' | 'en';
 
 export function detectLang(): UiLang {
+  if (document.documentElement.dataset.preset === 'github') return 'en';
   const raw = (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0];
   if (raw === 'zh') return 'zh';
   if (raw === 'ja') return 'ja';
