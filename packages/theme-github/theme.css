@@ -26,6 +26,7 @@
   --gh-control:#f6f8fa;
   --gh-control-hover:#eff2f5;
   --gh-header:#f6f8fa;
+  --gh-tooltip:var(--fgColor-default);
   --gh-selected:#fd8c73;
   --gh-empty:#eff2f5;
   --gh-one:#9be9a8;
@@ -38,6 +39,7 @@
     --gh-control:#212830;
     --gh-control-hover:#262c36;
     --gh-header:#010409;
+    --gh-tooltip:var(--borderColor-default);
     --gh-empty:#151b23;
     --gh-one:#033a16;
     --gh-two:#196c2e;
@@ -46,6 +48,7 @@
   }
   & .tx-gh-only { display:inline-flex }
   & .tx-topbar { background:var(--gh-header); border-bottom:1px solid var(--tx-border); backdrop-filter:none }
+  & .tx-reading-progress { display:none }
   & .tx-nav.tx-topbar-inner { height:64px; max-width:none; padding:0 16px; gap:8px; line-height:21px }
   & .tx-topbar-left { gap:12px }
   & .tx-brand { overflow:hidden }
@@ -121,7 +124,15 @@
   & .tx-journal h3 { font-size:14px; line-height:21px; font-weight:600; color:var(--tx-accent) }
   & .tx-stories h3 { display:flex; align-items:start; justify-content:space-between; gap:8px; margin-right:8px }
   /* Keep grayscale text antialiasing local to the six profile titles in Chromium. */
-  & .tx-stories h3 > span:first-child { transform:translateZ(0) }
+  & .tx-stories [data-gh-title] { position:relative; transform:translateZ(0) }
+  & .tx-stories :is([data-gh-title]:hover, a:focus-visible [data-gh-title]) { z-index:1 }
+  & .tx-stories :is([data-gh-title]:hover, a:focus-visible [data-gh-title])::before {
+    content:attr(data-gh-title) / "";
+    position:absolute; bottom:calc(100% + 4px); left:50%; transform:translateX(-50%);
+    width:max-content; max-width:min(320px,100% + 24px); padding:4px 8px; border-radius:6px;
+    background:var(--gh-tooltip); color:white; font:400 12px/19.5px var(--tx-font-sans);
+    text-align:center; overflow-wrap:anywhere; pointer-events:none;
+  }
   & .tx-gh-badge { flex:none; margin-top:2.5px; padding:0 6px; font:500 12px/18px var(--tx-font-sans); color:var(--tx-muted); border:1px solid var(--tx-border); border-radius:999px }
   & .tx-stories article p { font-size:12px; line-height:18px; margin:8px 0 0; color:var(--tx-muted) }
   & .tx-stories .tx-gh-path { display:block; margin:-8px 0 16px }
@@ -183,7 +194,6 @@
   & .tx-gh-year { display:none; min-width:0; grid-column:1; grid-row:1 / span 100; align-self:start }
   & label:has(:checked) + .tx-gh-year { display:block }
   & .tx-gh-year h2 { margin-bottom:8px; scroll-margin-top:calc(var(--tx-topbar-h) + 16px) }
-  & .tx-gh-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 8px }
   & .tx-gh-year button[popovertarget] {
     display:inline-flex; align-items:center; gap:4px; background:none; border:0; padding:0;
     color:var(--tx-muted); font:400 12px/18px var(--tx-font-sans);
@@ -193,20 +203,16 @@
     background:var(--tx-bg); color:var(--tx-fg); border:1px solid var(--tx-border); border-radius:6px;
     padding:12px 16px; box-shadow:0 8px 24px #0003; max-width:min(290px,100vw - 32px); font:400 14px/21px var(--tx-font-sans);
   }
-  & .tx-gh-year [popover] label { display:flex; align-items:center; gap:8px; cursor:pointer }
-  @supports (position-area:bottom span-left) {
-    & .tx-gh-year [popover] { inset:auto; position-area:bottom span-left; margin:6px 0; position-try-fallbacks:flip-block }
-    & .tx-gh-key [popover] { position-area:bottom span-right }
+  @supports (position-area:bottom span-right) {
+    & .tx-gh-key [popover] { inset:auto; position-area:bottom span-right; margin:6px 0; position-try-fallbacks:flip-block }
   }
-  & .tx-gh-heading:has(input:not(:checked)) ~ .tx-gh-summary { display:none }
-  & .tx-gh-heading:has(input:not(:checked)) + .tx-gh-chart { border-radius:6px; margin-bottom:32px }
-  & .tx-gh-chart { padding:15px 8px 12px; border:1px solid var(--tx-border); border-radius:6px 6px 0 0 }
+  & .tx-gh-chart { padding:15px 8px 12px; margin-bottom:32px; border:1px solid var(--tx-border); border-radius:6px }
   & .tx-gh-scroll { overflow-x:auto; scrollbar-width:thin }
   & .tx-gh-calendar {
     display:grid; grid-template-columns:31px max-content; width:max-content; margin:auto;
-    font:400 12px/18px var(--tx-font-sans);
+    font:400 12px/18px var(--tx-font-sans); transform:translateZ(0);
   }
-  & .tx-gh-weekdays { display:grid; grid-template-rows:repeat(7,10px); row-gap:3px; line-height:0; align-items:center }
+  & .tx-gh-weekdays { display:grid; grid-template-rows:repeat(7,10px); row-gap:3px; align-items:center; position:relative; top:-1px }
   & .tx-gh-weekdays span:nth-child(1) { grid-row:2 }
   & .tx-gh-weekdays span:nth-child(2) { grid-row:4 }
   & .tx-gh-weekdays span:nth-child(3) { grid-row:6 }
@@ -225,24 +231,8 @@
   & .tx-gh-chart [data-level="3"] { background:var(--gh-three) }
   & .tx-gh-chart [data-level="4"] { background:var(--gh-four) }
   & .tx-gh-days a:hover { outline:2px solid var(--tx-fg) }
-  & .tx-gh-key { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:7px 32px 0; color:var(--tx-muted); font-size:12px; line-height:18px }
+  & .tx-gh-key { display:flex; flex-wrap:wrap; align-items:center; column-gap:4px; margin:7px 32px 0; color:var(--tx-muted); font-size:12px; line-height:18px }
   & .tx-gh-key > span { display:flex; align-items:center; gap:4px; margin-left:auto }
-  & .tx-gh-summary {
-    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:16px 0;
-    padding:16px; border:1px solid var(--tx-border); border-top:0; border-radius:0 0 6px 6px; margin-bottom:28px;
-  }
-  & .tx-gh-summary > div { align-self:stretch; min-width:0; color:var(--tx-fg) }
-  & .tx-gh-summary h3 { font:400 14px/21px var(--tx-font-sans); margin:0 0 16px; color:inherit }
-  & .tx-gh-summary .tx-gh-site { grid-column:1/-1; display:flex; width:fit-content; max-width:100%; align-items:center; gap:6px; min-height:32px; padding:3px 8px 3px 4px; border:1px solid var(--tx-border); border-radius:6px; color:var(--tx-fg); font:500 12px/20px var(--tx-font-sans); overflow-wrap:anywhere }
-  & .tx-gh-site img { border-radius:6px; object-fit:contain }
-  & .tx-gh-summary p { position:relative; padding:0 32px 0 24px; margin:0; color:var(--tx-fg); font:400 14px/21px var(--tx-font-sans); overflow-wrap:anywhere }
-  & .tx-gh-summary p svg { position:absolute; left:0; top:4px; color:var(--tx-muted) }
-  & .tx-gh-summary p a { color:var(--tx-accent); font-weight:600 }
-  & .tx-gh-summary p a[title] { display:inline-block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom }
-  & .tx-gh-summary a:hover { text-decoration:underline }
-  & .tx-gh-plot { display:grid; place-items:center; border-left:1px solid var(--tx-border); padding-left:32px }
-  & .tx-gh-quarters { display:block; width:min(310px,100%); height:261px; font:400 12px var(--tx-font-sans); color:var(--gh-four) }
-  & .tx-gh-quarters polygon { fill:#40c463; stroke:#40c463 }
   & .tx-gh-year .tx-gh-month { display:flex; align-items:center; gap:16px; font-size:12px; color:var(--tx-fg); padding:16px 8px }
   & .tx-gh-month::after { content:""; flex:1; border-top:1px solid var(--tx-border) }
   & .tx-gh-event { position:relative; padding:12px 20px; margin-left:16px; border-left:2px solid var(--tx-border-subtle); scroll-margin-top:calc(var(--tx-topbar-h) + 16px) }
@@ -250,13 +240,6 @@
   & .tx-gh-event time { color:var(--tx-muted); font-size:12px }
   & .tx-gh-event a { display:block; color:var(--tx-accent); font-weight:600 }
   & .tx-gh-event:is(:target,.tx-jump-highlight) { background:var(--tx-accent-soft) }
-}
-@media (1012px <= width < 1220px) {
-  :root[data-preset=github] {
-    & .tx-gh-summary { grid-template-columns:minmax(0,1fr) 56% }
-    & .tx-gh-summary p { padding-right:12px }
-    & .tx-gh-plot { padding-left:8px }
-  }
 }
 @media (width < 1012px) {
   :root[data-preset=github] {
@@ -267,9 +250,6 @@
     & .tx-gh-activity > label { margin:0 }
     & .tx-gh-activity > label:only-of-type { display:none }
     & .tx-gh-year { order:1; flex:0 0 100% }
-    & .tx-gh-summary { grid-template-columns:minmax(0,1fr) }
-    & .tx-gh-summary p { padding-right:0 }
-    & .tx-gh-plot { border:0; padding:0 }
     & .tx-gh-key { margin-inline:4px }
     & .tx-gh-calendar { margin-left:3px }
   }

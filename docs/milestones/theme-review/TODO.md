@@ -15,7 +15,7 @@
 | ☐ | [Riso](../../../packages/theme-riso/theme.css) | 待审 | — | — | — | — |
 | ☐ | [Gazette](../../../packages/theme-gazette/theme.css) | 待审 | — | — | — | — |
 | ☐ | [Claude](../../../packages/theme-claude/theme.css) | 待审 | — | — | — | — |
-| ☐ | [GitHub](../../../packages/theme-github/theme.css) | 打磨中 | 已核对首页断点、导航、字体、卡片、跨年热力图和发文概览 | [Primer 调研与验收清单](../../design/GITHUB_THEME.md) | 暂无新增配置，保留 `source` | 待对照同文 README 和 Linux CI |
+| ☐ | [GitHub](../../../packages/theme-github/theme.css) | 打磨中 | 已核对首页断点、导航、字体、卡片、跨年热力图和发文时间线 | [Primer 调研与验收清单](../../design/GITHUB_THEME.md) | 暂无新增配置，保留 `source` | 待对照同文 README 和 Linux CI |
 | ☐ | [NexT](../../../packages/theme-next/theme.css) | 待审 | — | — | — | — |
 | ☐ | [Butterfly](../../../packages/theme-butterfly/theme.css) | 待审 | — | — | — | — |
 | ☐ | [3-hexo](../../../packages/theme-3-hexo/theme.css) | 待审 | — | — | — | — |

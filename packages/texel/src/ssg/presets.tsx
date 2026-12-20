@@ -81,7 +81,10 @@ export function Journal({env}: {env: PageRenderEnv}) {
             <FileText className="tx-repo-icon" size={16}/>
             {p.meta.cover_asset_id && <img src={'assets/'+p.meta.cover_asset_id} alt=""/>}
             <div>
-              <h3><span>{p.meta.title}</span>{github && <span className="tx-gh-only tx-gh-badge">Post</span>}</h3>
+              <h3>
+                <span data-gh-title={github ? p.meta.title : undefined}>{p.meta.title}</span>
+                {github && <span className="tx-gh-only tx-gh-badge">Post</span>}
+              </h3>
               {p.meta.summary && <p>
                 {github && p.options.categories.length > 0 && <span className="tx-gh-only tx-gh-path">{p.options.categories.join(' / ')}</span>}
                 {p.meta.summary}

@@ -156,11 +156,6 @@ test('GitHub activity reflects public dates and stays scoped', async ({page}) =>
   await expect(page.locator('.tx-gh-days > *').last()).toHaveAttribute('title',/^2026-12-18/);
   await expect(page.locator('.tx-gh-months span')).toHaveText('Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '));
   await expect(page.locator('.tx-gh-days a')).toHaveCount(8);
-  await expect(page.locator('.tx-gh-quarters')).toHaveAccessibleName('Posts by quarter · Q1 2, Q2 2, Q3 0, Q4 4');
-  await expect(page.locator('.tx-gh-quarters .tx-gh-percent')).toHaveText(['25%','25%','0%','50%']);
-  await expect(page.locator('.tx-gh-summary h3')).toHaveText('Activity overview');
-  await expect(page.locator('.tx-gh-summary p a').first()).toHaveAttribute('href','blog/knots/index.html');
-  await expect(page.locator('.tx-gh-summary p')).toContainText('8 active days');
   await expect(page.locator('.tx-gh-activity input[type=radio]')).toHaveCount(1);
   await page.locator('.tx-gh-days a[title^="2026-12-18"]').click();
   await expect(page).toHaveURL(/#posts-2026-12-18$/);
@@ -190,30 +185,26 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(author).toHaveText('林知');
 });
 
-test('GitHub activity settings and calendar key work on desktop and mobile', async ({page}) => {
+test('GitHub calendar leads directly to publishing activity on desktop and mobile', async ({page}) => {
   await page.goto(base+'index.html');
-  const summary = page.locator('.tx-gh-summary');
+  await expect(page.locator('.tx-gh-summary, .tx-gh-quarters, [id^=activity-settings-]')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Activity settings'})).toHaveCount(0);
+  const timeline = page.locator('.tx-gh-chart + h2');
+  await expect(timeline).toHaveText('Publishing activity');
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({width,height:900});
-    const settings = page.getByRole('button',{name:'Activity settings'});
-    await settings.click();
-    const checkbox = page.getByRole('checkbox',{name:'Show activity overview'});
-    await expect(checkbox).toBeInViewport({ratio:1});
-    await checkbox.uncheck();
-    await expect(summary).toBeHidden();
-    await checkbox.check();
-    await page.keyboard.press('Escape');
-    await expect(checkbox).toBeHidden();
-    await expect(summary).toBeVisible();
     await page.getByRole('button',{name:'Learn how we count posts'}).click();
     await expect(page.getByText(/Only public posts/)).toBeInViewport({ratio:1});
     await page.keyboard.press('Escape');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (width === 1440) {
-      const chart = await page.locator('.tx-gh-chart').boundingBox();
-      expect(Math.round(chart.height)).toBe(161);
-      expect(Math.round((await summary.boundingBox()).height)).toBe(342);
-    }
+    const chart = await page.locator('.tx-gh-chart').boundingBox();
+    expect(Math.round(chart.height)).toBe(width===320 ? 179 : 161);
+    const rows = await page.locator('.tx-gh-weekdays span').evaluateAll(labels => {
+      const top = document.querySelector('.tx-gh-days').getBoundingClientRect().top;
+      return labels.map(label=>label.getBoundingClientRect().top-top);
+    });
+    expect(rows).toEqual([8,34,60]);
+    expect(Math.round((await timeline.boundingBox()).y-chart.y-chart.height)).toBe(32);
   }
 });
 
@@ -370,6 +361,40 @@ test('GitHub keeps mobile controls and the current tab in reach', async ({page})
   await expect(current).toBeInViewport({ratio:0.99});
   await page.setViewportSize({width:320,height:810});
   await expect(current).toBeInViewport({ratio:0.99});
+});
+
+test('GitHub shows a title hint only over the post title or on keyboard focus', async ({page}) => {
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(base+'index.html');
+  const card = page.locator('.tx-stories article').first();
+  const title = card.locator('h3 > span').first();
+  const hint = () => title.evaluate(el=>getComputedStyle(el,'::before').content);
+  await card.locator('time').hover();
+  expect(await hint()).toBe('none');
+  await title.hover();
+  expect(await hint()).toContain(await title.innerText());
+  expect(await title.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe('rgb(61, 68, 77)');
+  await card.locator('time').hover();
+  expect(await hint()).toBe('none');
+  await page.locator('.tx-stories header a').focus();
+  await page.keyboard.press('Tab');
+  await expect(card.locator('a')).toBeFocused();
+  expect(await hint()).toContain(await title.innerText());
+  await choose(page,'source');
+  await title.hover();
+  expect(await hint()).toBe('none');
+});
+
+test('GitHub hides the reading progress bar while scrolling', async ({page}) => {
+  await page.goto(base+'index.html');
+  await page.evaluate(()=>window.scrollTo(0,600));
+  await expect(page.locator('.tx-back-to-top')).toBeVisible();
+  const progress = page.locator('.tx-reading-progress');
+  await expect(progress).toBeHidden();
+  await choose(page,'source');
+  await expect(progress).toBeVisible();
+  await choose(page,'github');
+  await expect(progress).toBeHidden();
 });
 
 test('GitHub colors take precedence over the shared reader palette', async ({page}) => {
