@@ -5,13 +5,14 @@ export default defineConfig({
     title: 'Texel',
     subtitle: '把 Markdown 与 Jupyter Notebook 编译成可交叉引用的数学笔记站点',
     output: 'dist',
-    logo: 'assets/logo.svg',
+    logo: 'assets/favicon.svg',
     footer: '© 2026 Texel contributors · MIT License',
   },
   i18n: {
     defaultLocale: 'zh-CN',
   },
   theme: {
+    preset: 'github',
     table: { style: 'three-line' },
   },
   math: {

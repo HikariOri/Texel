@@ -26,10 +26,12 @@ dist/
   - `theme.fontFamily`：`'sans'`（默认） | `'serif'`，支持顶栏一键切换正文无衬线/衬线字体。
   - `theme.table.style`：`'three-line'`（学术三线表，默认） | `'normal'`（完整网格边框表），且任意单个表格均可通过 `::: table {style="normal"}` 或 `style="three-line"` 独立覆写。
   - `theme.tokens`：可覆盖任意三层 CSS 变量（如 `{ accent: '#0f766e' }`）。
-- 默认布局以居中单栏为主，书籍正文提供可拖宽的章节树与宽屏目录。启用预设后，首页、文章、书架、书籍与图谱会采用对应主题的版式和配色。
+- 默认 GitHub 布局在首页按文件列表展示文章与书架。书籍正文提供可拖宽的章节树与宽屏目录。首页、文章、书架、书籍与图谱共享所选布局和配色。
 - 在 `texel dev` 运行期间，修改 `theme.*`、`site.*` 或 `i18n.*` 会直接跳过 Rust 引擎实现毫秒级重渲染。
 
 ## 试用 17 套布局
+
+官网、脚手架和未指定布局的项目都使用 GitHub。实验站首次打开也使用 GitHub，之后沿用读者已保存的有效选择。原先使用 `theme.name` 的项目请改用 `theme.preset`，可从主题参考中选取布局。
 
 [主题参考与自定义实战](10-theme-reference.md)逐套介绍首页、章节排版、动效与适用内容。[潮汐手记](../../examples/custom-theme/README.md)演示了独立的页面插槽与块渲染组件。接口约定见[主题规范 v1](../spec/THEME_SPEC.md)。
 

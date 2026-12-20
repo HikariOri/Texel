@@ -105,6 +105,7 @@ export default defineConfig({
     defaultLocale: ${JSON.stringify(locale)},
   },
   theme: {
+    preset: 'github',
     colorScheme: 'system',
     fontFamily: 'sans',
     table: {

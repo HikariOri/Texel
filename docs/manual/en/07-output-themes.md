@@ -1,6 +1,6 @@
 # 07 Output, Themes & Offline Rendering
 
-Set `theme: { preset: 'github', switcher: true }` for the 17-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
+GitHub is the default layout for all sites. Set `theme: { preset: 'github', switcher: true }` for the 17-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
 
 [简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md)
 

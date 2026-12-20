@@ -37,9 +37,9 @@ texel.config.ts → loadConfig → validateAndNormalizeConfig
 
 | 站点配置 | 加载方式 |
 | --- | --- |
-| 空主题 | 保留基础 `theme.css`。不引入预设样式或菜单。 |
+| 省略主题或仅设置变量 | 解析为 `github`。`theme.css` 提供所有布局共用的组件样式，`presets.css` 提供共享布局和 GitHub 规则。 |
 | `preset: 'github'` | `presets.css` 包含共享规则和 GitHub 包。根节点没有可切换列表。 |
-| `switcher: true` | `presets.css` 按注册顺序合并全部布局。初始值 Folio，允许显式 `preset`。 |
+| `switcher: true` | `presets.css` 按注册顺序合并 17 个布局。无保存偏好时使用显式 `preset` 或 GitHub。 |
 | `theme: importedTheme` | `presetCss` 替换对应的内置文件。需要扩展时通过 `css` 和 `tokens` 叠加，避免复制基础规则。 |
 
 预设共用 `.tx-journal` 的 `lead`、`posts`、`shelf`、`author`、`topics` 网格区。3-hexo 还使用 `browser`。书籍站可能没有文章、作者或横幅，列表也可能没有封面。为缺失区域保留合理的单列布局。宽屏独立目录设置在文章级，书籍保留章树和小节目录。嵌套 CSS 的作用域包含菜单色片，因此布局规则需要约束后代，根级配置须限定 `:root`。

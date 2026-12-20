@@ -18,6 +18,24 @@ test('official packages own their CSS and export v1 definitions', async () => {
   }
 });
 
+test('documentation site ships GitHub only and keeps chapter navigation on mobile', async ({page})=>{
+  test.setTimeout(90000);
+  const output = 'target/m37/docs-'+process.pid;
+  execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project','site','--output',resolve(output)]);
+  const css = readFileSync(output+'/assets/presets.css','utf8');
+  expect(css).toContain('[data-preset=github]');
+  expect(css).not.toContain('[data-preset=folio]');
+  await page.setViewportSize({width:360,height:740});
+  await page.goto('http://127.0.0.1:18765/'+output+'/index.html');
+  await expect(page.locator('html')).toHaveAttribute('data-preset','github');
+  await expect(page.locator('.tx-home-cards,.tx-preset-trigger')).toHaveCount(0);
+  await expect(page.locator('.tx-shelf .tx-volume').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.locator('.tx-chapter-link').first().click();
+  await expect(page.locator('html')).toHaveAttribute('data-preset','github');
+  await expect(page.locator('main .tx-prose h1')).toBeVisible();
+});
+
 test('fixed theme sites use a single package and support book-only layouts',async ({page})=>{
   test.setTimeout(90000);
   build('custom-theme');
@@ -46,7 +64,7 @@ test('keyboard selection triggers the destination animation and Escape restores 
   await page.goto(base+'playground/dist/index.html');
   const trigger = page.locator('.tx-preset-trigger');
   await trigger.press('Enter');
-  await expect(page.locator('[data-choice=folio]')).toBeFocused();
+  await expect(page.locator('[data-choice=github]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await page.evaluate(()=>{
@@ -91,8 +109,9 @@ test('motion follows the selected theme and reduced motion retains navigation',a
   const position = () => page.locator('#fold-open').evaluate(el => el.getBoundingClientRect().top);
   const top = await position();
   await page.locator('.tx-preset-trigger').click();
-  await page.locator('[data-choice=github]').click();
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
+  await page.locator('[data-choice=folio]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-preset','folio');
   expect(await current()).not.toBe(first);
   await expect(page.locator('#fold-open')).toBeInViewport();
   expect(Math.abs(await position() - top)).toBeLessThan(2);

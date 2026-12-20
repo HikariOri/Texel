@@ -14,7 +14,7 @@ export function PresetPicker({env}: {env: PageRenderEnv}) {
   return <>
     <button type="button" className="tx-preset-trigger" aria-haspopup="dialog"
       aria-label={tUi('choosePreset')} title={tUi('choosePreset')}>
-      <Palette size={17}/><span>{themePresets[env.config.theme.preset!]}</span><ChevronDown size={14}/>
+      <Palette size={17}/><span>{themePresets[env.config.theme.preset]}</span><ChevronDown size={14}/>
     </button>
     <dialog className="tx-presets" aria-labelledby="tx-presets-title">
       <header><strong id="tx-presets-title">{tUi('choosePreset')}</strong>
@@ -80,7 +80,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
       </div>
       {env.bannerAssetRel && <img src={env.bannerAssetRel} alt=""/>}
     </div>
-    <PostBrowser env={env} current="index.html"/>
+    {(env.config.theme.switcher || env.config.theme.preset === '3-hexo') && <PostBrowser env={env} current="index.html"/>}
     {posts.length > 0 && <section className="tx-stories">
       <header><h2><FileText/>{tUi('latest')}</h2>{more('blog/index.html')}</header>
       <div>{posts.slice(0,6).map(p =>
@@ -122,9 +122,9 @@ export function Journal({env}: {env: PageRenderEnv}) {
       })}
     </section>}
     {profile && <section className="tx-author">
-      {env.avatarAssetRel && <img src={env.avatarAssetRel} alt=""/>}
+      {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape} src={env.avatarAssetRel} alt={profile.name}/>}
       <h2>{profile.name}</h2><p>{profile.bio}</p>
-      {profile.links?.map(l => <a key={l.url} href={l.url}>{l.label}</a>)}
+      {profile.links?.map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
       <ProfileDetails env={env}/>
     </section>}
     <nav className="tx-topics">

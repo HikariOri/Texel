@@ -150,7 +150,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
   if (typeof switcher !== 'boolean') {
     throw invalidEnum('theme.switcher', String(switcher), ['true', 'false']);
   }
-  const preset = user.theme?.preset ?? (switcher ? 'folio' : undefined);
+  const preset = user.theme?.preset === undefined ? 'github' : user.theme.preset;
   const exampleBook = user.theme?.exampleBook;
   const previewSource = user.theme?.previewSource ?? 'auto';
   if (!['auto','always','never'].includes(previewSource)) {
@@ -164,7 +164,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
   if (exampleBook !== undefined && (typeof exampleBook !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(exampleBook))) {
     throw invalidEnum('theme.exampleBook', String(exampleBook), ['book slug']);
   }
-  if (preset !== undefined && (typeof preset !== 'string' || !Object.hasOwn(themePresets, preset))) {
+  if (typeof preset !== 'string' || !Object.hasOwn(themePresets, preset)) {
     throw invalidEnum('theme.preset', String(preset), Object.keys(themePresets));
   }
   const colorScheme = user.theme?.colorScheme ?? 'system';

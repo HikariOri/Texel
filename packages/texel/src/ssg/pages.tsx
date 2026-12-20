@@ -1,4 +1,4 @@
-import { type blogIndex, GroupList, PostInfo, ProfileDetails, SeriesNav } from './blog.js';
+import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
 import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
@@ -157,7 +157,7 @@ function PageShell({
   return (
     <html lang={i18n.locale} data-theme={config.theme.colorScheme === 'system' ? undefined : config.theme.colorScheme}
       data-font={config.theme.fontFamily} data-preset={preset}
-      data-texel-theme={config.theme.id ?? (switcher ? 'switcher' : preset) ?? 'default'}
+      data-texel-theme={config.theme.id ?? (switcher ? 'switcher' : preset)}
       data-presets={switcher ? Object.keys(themePresets).join(' ') : undefined}>
       <head>
         <meta charSet="utf-8" />
@@ -182,7 +182,7 @@ function PageShell({
         <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
-        {preset && <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/presets.css')} />}
+        <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/presets.css')} />
         {config.theme.css && <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/custom-theme.css')} />}
         {needsKatexCss ? (
           <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/katex/katex.min.css')} />
@@ -201,7 +201,7 @@ function PageShell({
                   aria-label={i18n.tUi('toggleSidebar')}
                   aria-expanded="true"
                 >
-                  {preset ? <PanelLeft size={18}/> : '☰'}
+                  <PanelLeft size={18}/>
                 </button>
               ) : null}
               <button
@@ -210,7 +210,7 @@ function PageShell({
                 aria-label={i18n.tUi('toggleNavMenu')}
                 aria-expanded="false"
               >
-                {preset ? <Menu size={19}/> : '☰'}
+                <Menu size={19}/>
               </button>
               <a className="tx-brand" href={router.relativeHref(currentHtmlPath, 'index.html')}>
                 {env.logoAssetRel ? (
@@ -229,7 +229,7 @@ function PageShell({
                   return (
                     <a
                       key={item.activeKey}
-                      data-nav={preset ? item.activeKey : undefined}
+                      data-nav={item.activeKey}
                       href={href}
                       className={activeNav === item.activeKey ? 'is-active' : undefined}
                       target={isExternal ? '_blank' : undefined}
@@ -244,21 +244,21 @@ function PageShell({
 
             <div className="tx-nav-tools">
               <button type="button" className="tx-search-trigger" aria-label={i18n.tUi('search')}>
-                {preset && <Search size={16}/>}
-                <span className={preset ? 'tx-btn-label' : undefined}>{i18n.tUi('search')}</span>
+                <Search size={16}/>
+                <span className="tx-btn-label">{i18n.tUi('search')}</span>
                 <kbd className="tx-kbd">/</kbd>
               </button>
               <a className="tx-graph-link" href={graphHref} title={i18n.tUi('graph')} aria-label={i18n.tUi('graph')}>
                 <span className="tx-btn-label">{i18n.tUi('graph')}</span>
-                {preset ? <Network size={18}/> : '◎'}
+                <Network size={18}/>
               </a>
               <button type="button" className="tx-font-toggle" aria-label={i18n.tUi('serifFont')}>
-                {preset ? <><Type size={18}/><span className="tx-btn-label"/></> : 'T'}
+                <Type size={18}/><span className="tx-btn-label"/>
               </button>
               <button type="button" className="tx-theme-toggle" aria-label={i18n.tUi('darkMode')}>
-                {preset && <span className="tx-btn-label"/>}
-                <span className="tx-icon-moon" aria-hidden="true">{preset ? <Moon size={18}/> : '☾'}</span>
-                <span className="tx-icon-sun" aria-hidden="true">{preset ? <Sun size={18}/> : '☀'}</span>
+                <span className="tx-btn-label"/>
+                <span className="tx-icon-moon" aria-hidden="true"><Moon size={18}/></span>
+                <span className="tx-icon-sun" aria-hidden="true"><Sun size={18}/></span>
               </button>
               {switcher && <PresetPicker env={env}/>}
             </div>
@@ -266,7 +266,7 @@ function PageShell({
         </header>
         <div className="tx-nav-backdrop" hidden />
 
-        {preset && article && (switcher || preset === '3-hexo') && <PostBrowser env={env} current={currentHtmlPath}/>}
+        {article && (switcher || preset === '3-hexo') && <PostBrowser env={env} current={currentHtmlPath}/>}
         {slot('layout',page)}
 
         {slot('footer',config.site.footer ? (
@@ -300,14 +300,11 @@ export function renderHtmlDocument(element: React.ReactElement): string {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Unified Single-Column Pages (Home, Bookshelf, Blog Feed, Archives, Tags, About)
+// 1. Journal and index pages (Home, Bookshelf, Blog Feed, Archives, Tags, About)
 // ---------------------------------------------------------------------------
 
 export function renderHomePage(env: PageRenderEnv): string {
-  const { siteIr, config, router, i18n } = env;
-  const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
-  const blogs = siteIr.works.filter((w): w is BlogWorkIrV3 => w.kind === 'blog');
-
+  const { config } = env;
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -316,68 +313,7 @@ export function renderHomePage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="home"
     >
-      {config.theme.preset ? <Journal env={env}/> : <main className="tx-home">
-        {env.bannerAssetRel ? (
-          <div className="tx-home-banner">
-            <img src={router.assetHref('index.html', env.bannerAssetRel)} alt="" />
-          </div>
-        ) : null}
-        <header className="tx-home-hero">
-          <h1>{config.site.title}</h1>
-          {config.site.subtitle ? <p className="tx-home-subtitle">{config.site.subtitle}</p> : null}
-        </header>
-
-        {config.site.profile ? (
-          <section className="tx-profile">
-            {env.avatarAssetRel ? (
-              <img
-                className="tx-profile-avatar" data-shape={config.site.profile.avatarShape}
-                src={router.assetHref('index.html', env.avatarAssetRel)}
-                alt={config.site.profile.name}
-              />
-            ) : null}
-            <div className="tx-profile-body">
-              <div className="tx-profile-name">{config.site.profile.name}</div>
-              {config.site.profile.bio ? <p className="tx-profile-bio">{config.site.profile.bio}</p> : null}
-              {config.site.profile.links && config.site.profile.links.length > 0 ? (
-                <div className="tx-profile-links">
-                  {config.site.profile.links.map((l, i) => (
-                    <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
-                      {l.label}
-                    </a>
-                  ))}
-                </div>
-              ) : null}
-              <ProfileDetails env={env}/>
-            </div>
-          </section>
-        ) : null}
-
-        <section className="tx-home-cards">
-          {books.length > 0 ? (
-            <a className="tx-home-card" href="books/index.html">
-              <strong>{i18n.tUi('books')}</strong>
-              <span>{books.length}</span>
-            </a>
-          ) : null}
-          {blogs.length > 0 ? (
-            <a className="tx-home-card" href="blog/index.html">
-              <strong>{i18n.tUi('blog')}</strong>
-              <span>{blogs.length}</span>
-            </a>
-          ) : null}
-          {siteIr.about ? (
-            <a className="tx-home-card" href="about/index.html">
-              <strong>{i18n.tUi('about')}</strong>
-              <span>→</span>
-            </a>
-          ) : null}
-          <a className="tx-home-card" href="graph.html">
-            <strong>{i18n.tUi('graph')}</strong>
-            <span>→</span>
-          </a>
-        </section>
-      </main>}
+      <Journal env={env}/>
     </PageShell>,
   );
 }
@@ -398,7 +334,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
         <div className="tx-work-list">
           {books.map((b) => (
             <article key={b.id} className="tx-work-item">
-              {env.config.theme.preset && b.meta.cover_asset_id &&
+              {b.meta.cover_asset_id &&
                 <img className="tx-book-cover" src={env.router.assetHref(current,'assets/'+b.meta.cover_asset_id)} alt=""/>}
               <h2>
                 <a href={env.router.relativeHref(current, `books/${b.slug}/index.html`)}>{b.meta.title}</a>
@@ -530,7 +466,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
           </header>
 
           {post.options.show_toc && post.toc.length > 0 ? (
-            <details className="tx-article-toc" open={env.config.theme.preset ? true : undefined}>
+            <details className="tx-article-toc" open>
               <summary>{env.i18n.tUi('toc')}</summary>
               <ul>
                 {post.toc.map((t) => (
@@ -805,11 +741,11 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
         <main className="tx-book-main">
           <article className="tx-prose">
-            <h1 id={book.appendices.length && !env.config.theme.preset ? 'part-texel-appendices' : undefined}>{book.meta.title}</h1>
+            <h1>{book.meta.title}</h1>
             {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
             <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
             <Footnotes ctx={ctx}/>
-            {env.config.theme.preset && <ol className="tx-contents">
+            <ol className="tx-contents">
               {(book.has_parts ? book.parts : book.chapters).map(item =>
                 <li key={item.id}><a href={env.router.relativeHref(current, env.router.pagePath(book.id,item.id))}>
                   {item.title}
@@ -817,7 +753,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
               {book.appendices.map((item,i) => <li key={item.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
                 <a href={env.router.relativeHref(current,env.router.pagePath(book.id,item.id))}>{item.title}</a>
               </li>)}
-            </ol>}
+            </ol>
           </article>
         </main>
       </div>
@@ -1096,7 +1032,7 @@ export function renderGraphPage(env: PageRenderEnv): string {
         <div className="tx-graph-layout">
           <div id="tx-graph-canvas" className="tx-graph-canvas" />
           <aside className="tx-graph-sidebar">
-            {config.theme.preset && <details className="tx-graph-card tx-graph-settings">
+            <details className="tx-graph-card tx-graph-settings">
               <summary>{i18n.tUi('graphLayout')}</summary>
               <div className="tx-graph-controls">
                 {([
@@ -1114,7 +1050,7 @@ export function renderGraphPage(env: PageRenderEnv): string {
                 </label>
                 <button id="tx-graph-reset" className="tx-graph-reset-btn">{i18n.tUi('graphReset')}</button>
               </div>
-            </details>}
+            </details>
             <section id="tx-graph-preview" className="tx-graph-panel" />
             <section className="tx-graph-panel">
               <ul id="tx-graph-list" className="tx-graph-list" />

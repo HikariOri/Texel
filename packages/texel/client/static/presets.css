@@ -1,4 +1,4 @@
-/* Opt-in journal layouts. The colour swatches inherit each preset's own inks. */
+/* Shared reader layouts. The colour swatches inherit each preset's own inks. */
 
 :root[data-preset] {
   --tx-bg:var(--paper);
@@ -126,7 +126,7 @@ button { cursor:pointer }
 .tx-chapter-link[data-kind=markdown] { display:none }
 .tx-chapter-link[data-kind=notebook] { margin-bottom:1.1rem; color:var(--tx-accent) }
 .tx-author { padding:1.35rem; background:var(--tx-surface-subtle); border-radius:var(--tx-radius-md); font-size:.88rem }
-.tx-author > img { width:3.4rem; float:left; border-radius:50%; margin:0 1rem .8rem 0 }
+.tx-author > img { width:3.4rem; height:3.4rem; float:left; margin:0 1rem .8rem 0 }
 .tx-author h2 { font-size:1.13rem }
 .tx-author .tx-stats { justify-content:space-between; gap:.8rem }
 .tx-author .tx-social { clear:both }

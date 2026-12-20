@@ -51,7 +51,8 @@ export default defineConfig({
     defaultLocale: 'zh-CN',
   },
   theme: {
-    name: 'default',          // 唯一内置主题（浅/深色切换 + 无衬线/衬线字体切换）
+    preset: 'github',         // 省略时也使用 GitHub
+    switcher: false,          // 开启后允许读者切换 17 套布局
     table: {
       style: 'three-line',    // 'three-line'（默认学术三线表）| 'normal'（普通边框表格）
     },

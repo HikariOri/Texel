@@ -67,7 +67,7 @@ $$ {#eq-limit}
 | `site.profile` | オブジェクト | — | 管理者 `name`・`bio`・`avatar`・外部 `links` |
 | `site.nav` | 配列 | `[]` | 任意のカスタム上部ナビ項目（`label`, `href`） |
 | `i18n.defaultLocale` | 文字列 | `'zh-CN'` | サイト全体の UI ロケール |
-| `theme.name` | 文字列 | `'default'` | 組み込みテーマ（明暗・書体切替に対応） |
+| `theme.preset` | 文字列 | `'github'` | 既定のレイアウト。`theme.switcher` を有効にすると 17 種類から選べます。 |
 | `theme.table.style` | 文字列 | `'three-line'` | `'three-line'`（三線表）または `'normal'`（枠線付き通常表）。個別の表は `::: table {style="..."}` で上書き可 |
 | `theme.code` | オブジェクト | github light/dark | Shiki の `themeLight` / `themeDark` |
 | `math.renderer` | 文字列 | `'katex'` | `'katex'` または `'mathjax'`（いずれもビルド時に静的組版） |

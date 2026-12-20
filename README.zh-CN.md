@@ -45,7 +45,7 @@ pnpm preview
 
 在已构建引擎的仓库根目录执行 `pnpm playground`，打开[阅读主题实验站](examples/playground/README.md)。用顶栏调色板在同一页切换 17 套版式。只生成静态文件可执行 `pnpm playground:build`。
 
-普通站点可用 `theme: { preset: 'github' }` 固定版式。参见[主题参考](docs/manual/10-theme-reference.md)、[自定义主题规范](docs/spec/THEME_SPEC.md)、[实现与打包](docs/design/THEME_IMPLEMENTATION.md)和[潮汐手记示例](examples/custom-theme/README.md)。
+所有站点默认使用 GitHub 版式。设置 `theme: { switcher: true }` 可开启选择器。参见[主题参考](docs/manual/10-theme-reference.md)、[自定义主题规范](docs/spec/THEME_SPEC.md)、[实现与打包](docs/design/THEME_IMPLEMENTATION.md)和[潮汐手记示例](examples/custom-theme/README.md)。
 
 ```bash
 node packages/texel/dist/cli.js build --project examples/minimal-book

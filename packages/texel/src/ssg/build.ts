@@ -178,7 +178,6 @@ export async function renderSiteFromIr(
     for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
       if (file === 'presets.css') {
         const {preset, switcher, presetCss} = config.theme;
-        if (!preset) continue;
         const shared = fs.readFileSync(path.join(PKG_ASSETS_DIR,file),'utf8');
         const styles = (switcher ? Object.keys(themePresets) : [preset]).map(id =>
           id === preset && presetCss !== undefined ? presetCss :

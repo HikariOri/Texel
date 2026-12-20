@@ -34,7 +34,7 @@ export default defineConfig({ theme });
 | 字段 | 约定 |
 | --- | --- |
 | `apiVersion`、`id` | 独立定义两者必填，版本为数字 `1`。ID 匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。一旦使用任一身份字段、`css`、`presetCss`、`slots` 或 `components`，必须提供完整身份。 |
-| `preset` | 可选，必须是 `themePresets` 的键，区分大小写。省略时保留基础页面。只开选择器时采用 `folio`。自定义 ID 无需加入预设表。 |
+| `preset` | 可选，必须是 `themePresets` 的键，区分大小写。省略时统一采用 `github`，包括只开启选择器和自定义主题未声明基础布局的情况。`default` 不是合法 ID。自定义 ID 无需加入预设表。 |
 | `switcher` | 默认 `false`。为真时预加载所有内置样式，允许在同一文档内切换，保持站点级插槽、组件与配置。自定义 ID 不会自动加入菜单。 |
 | `tokens`、`darkTokens` | 字符串字典。前者适用于两种颜色模式，后者补充或替换深色值。可独立用于原配置。 |
 | `css` | 可信 CSS 字符串，写入 `assets/custom-theme.css`，在预设之后引入。建议用 `[data-texel-theme="…"]` 限定站点范围。 |
@@ -53,7 +53,7 @@ export default defineConfig({ theme });
 
 短键 `accent` 展开为 `--tx-accent`。以 `--` 开头的完整键保持原样。去掉可选前缀后首字符为 ASCII 字母或数字，其余允许字母、数字、下划线与连字符。值不得含分号、尖括号、花括号、注释起始符或 `url(`。CSS 文件内容拒绝直接写入 `@import`、`url(` 或闭合 style 标签。限制用于防止误配，无法隔离恶意模块。变量仍遵循 CSS 继承和选择器优先级。基础样式、预设、站点 CSS、站点变量依次应用，深色变量仅匹配深色根节点。避免使用 `!important` 或在组件内重复定义全局变量。
 
-根节点 `data-texel-theme` 为站点定义 ID。省略 ID 时分别使用 `switcher`、固定预设 ID 或 `default`。`data-preset` 指当前布局，`data-presets` 是允许切换的 ID 列表。`data-theme` 表示 light/dark，`data-font` 表示 sans/serif。前两者与明暗偏好相互独立。内置布局应只在 `[data-preset=…]` 下生效，数字开头的值须加引号。菜单色片也使用该属性，页面级变量宜使用 `:root[data-preset=…]`。
+根节点 `data-texel-theme` 为站点定义 ID。省略 ID 时使用 `switcher` 或固定布局 ID（缺省为 `github`）。`data-preset` 指当前布局，`data-presets` 是允许切换的 ID 列表。`data-theme` 表示 light/dark，`data-font` 表示 sans/serif。前两者与明暗偏好相互独立。内置布局应只在 `[data-preset=…]` 下生效，数字开头的值须加引号。菜单色片也使用该属性，页面级变量宜使用 `:root[data-preset=…]`。
 
 ## 3　渲染契约
 
@@ -97,7 +97,7 @@ components: {
 
 ## 4　动效与可访问性
 
-预设声明 `--tx-motion-duration`、`--tx-motion-ease` 与 `--tx-motion-in`。后者取已定义关键帧名 `tx-fade`、`tx-slide`、`tx-lift`、`tx-mist`、`tx-print`，也可在自定义 CSS 中声明新名字。时间值应带单位。选择器、目录和组件状态使用这些参数派生的快慢时长。未配置预设时基础样式使用 `--tx-dur-base`、`--tx-dur-fast` 和 `--tx-ease-out`。
+预设声明 `--tx-motion-duration`、`--tx-motion-ease` 与 `--tx-motion-in`。后者取已定义关键帧名 `tx-fade`、`tx-slide`、`tx-lift`、`tx-mist`、`tx-print`，也可在自定义 CSS 中声明新名字。时间值应带单位。选择器、目录和组件状态使用这些参数派生的快慢时长。共享组件使用 `--tx-dur-base`、`--tx-dur-fast` 和 `--tx-ease-out`。
 
 交互必须能用键盘完成，焦点可见。不得用动画延迟导航或依赖动画结束事件提交内容。系统减少动态效果时直接应用布局。缺少视图过渡或自动尺寸插值的浏览器使用普通状态切换。主题须验证深浅两种模式、窄屏、长公式、宽表和无外部网络下的阅读。
 

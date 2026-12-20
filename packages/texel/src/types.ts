@@ -201,7 +201,7 @@ export interface ResolvedTexelConfig {
   };
   theme: ThemeExtension & {
     colorScheme: ColorScheme;
-    preset?: ThemePreset;
+    preset: ThemePreset;
     switcher: boolean;
     exampleBook?: string;
     previewSource: 'auto' | 'always' | 'never';

@@ -67,7 +67,7 @@ Books are discovered automatically from `books/<slug>/index.md`, and blog posts 
 | `site.profile` | object | — | Owner `name`, `bio`, `avatar`, and external `links` |
 | `site.nav` | array | `[]` | Optional custom top-bar links (`label`, `href`) |
 | `i18n.defaultLocale` | string | `'zh-CN'` | Global UI locale |
-| `theme.name` | string | `'default'` | Built-in theme (light/dark + sans/serif toggles) |
+| `theme.preset` | string | `'github'` | Initial layout. Set `theme.switcher` to true to offer all 17 layouts. |
 | `theme.table.style` | string | `'three-line'` | `'three-line'` (booktabs) or `'normal'` (grid borders); per-table override via `::: table {style="..."}` |
 | `theme.code` | object | github light/dark | Shiki `themeLight` and `themeDark` names |
 | `math.renderer` | string | `'katex'` | `'katex'` or `'mathjax'` (both pre-rendered at build time) |

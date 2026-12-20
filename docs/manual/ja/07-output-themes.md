@@ -1,6 +1,6 @@
 # 07 出力・テーマ・完全オフライン描画
 
-`theme: { preset: 'github', switcher: true }` で 17 種類のレイアウトを切り替えられます。`switcher` を省略すると指定したレイアウトのみを出力します。中国語の[実装例](../../../examples/custom-theme/README.md)、[テーマ一覧](../10-theme-reference.md)、[API v1](../../spec/THEME_SPEC.md)も参照してください。
+既定のレイアウトは GitHub です。`theme: { preset: 'github', switcher: true }` で 17 種類のレイアウトを切り替えられます。`switcher` を省略すると指定したレイアウトのみを出力します。中国語の[実装例](../../../examples/custom-theme/README.md)、[テーマ一覧](../10-theme-reference.md)、[API v1](../../spec/THEME_SPEC.md)も参照してください。
 
 [简体中文](../07-output-themes.md) · [English](../en/07-output-themes.md) · **日本語**
 

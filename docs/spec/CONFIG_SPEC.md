@@ -52,7 +52,7 @@ export default defineConfig({
     // apiVersion: 1,
     // id: 'field-notes',
     // darkTokens: { accent: '#76e3c1' },
-    // preset: 'folio',                 // 可选阅读主题
+    preset: 'github',                   // 默认布局，省略时也使用 GitHub
     // exampleBook: 'syntax',           // 语法对照书籍的 slug
     // previewSource: 'auto',           // auto、always、never
     // previewIds: false,               // 预览卡片是否显示内部 ID
@@ -151,7 +151,7 @@ site.profile 支持 location、avatarShape（circle、rounded、square）、stat
 
 ### 阅读主题（ADR 0061）
 
-`theme.preset` 可选值为 `folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`。按小写 ID 校验。`theme.switcher` 是布尔值，默认关闭。无预设且选择器关闭时沿用默认页面。单独开启选择器时初始为 Folio。非法 ID 或类型报 E0002。
+`theme.preset` 可选值为 `folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`。按小写 ID 校验。`theme.switcher` 是布尔值，默认关闭。省略布局时采用 GitHub。只有开启切换器后才读取同源已保存的布局。非法 ID 或类型报 E0002。
 
 `theme.exampleBook` 可选，取非空书籍 slug，允许 ASCII 字母、数字、下划线和短横线。默认关闭。匹配的书籍首页按分部、章节、节列出示例。各节首块为语言标识 `markdown` 的代码块时，左栏显示该块，右栏照常渲染剩余块。其他节保留正文。默认导航增加匹配的公开书籍入口，自定义 `site.nav` 仍由作者控制。详见 [ADR 0062](../adr/0062-syntax-comparison.md)。
 

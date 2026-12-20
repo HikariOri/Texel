@@ -28,10 +28,15 @@
   & .tx-book-main .tx-prose { padding:clamp(.85rem,2vw,2rem) }
   & .tx-prose :is(h1,h2) { border-bottom:1px solid var(--tx-border); padding-bottom:.45em }
   & .tx-prose :is(.tx-env,.tx-callout) { border-radius:0; background:none }
-  & .tx-post-header img { display:none }
+  & .tx-post-header .tx-cover { width:100%; object-fit:contain; border:1px solid var(--tx-border) }
 }
 [data-preset=github] .tx-post-card { padding:clamp(1rem,3.2vw,2.75rem) }
 @media (min-width:769px) {
+  :root[data-preset=github] .tx-journal:not(:has(.tx-author)) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"lead" "posts" "shelf" "topics";
+    max-width:64rem;
+  }
   [data-preset=github] .tx-nav-links a.is-active::after { bottom:-.45rem }
 }
 @media (max-width:1110px) {

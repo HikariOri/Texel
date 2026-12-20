@@ -29,7 +29,7 @@ export default defineConfig({
     locales: { 'zh-CN': { env: { technique: '技巧' } } },
   },
   theme: {
-    preset: 'folio',
+    preset: 'github',
     switcher: true,
     exampleBook: 'syntax',
     previewSource: 'auto',

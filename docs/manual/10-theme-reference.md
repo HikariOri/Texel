@@ -23,7 +23,7 @@ export default defineConfig({
 
 - 固定一种版式时移除 `switcher`，只生成所选布局及共享规则。17 套均可直接通过短 ID 使用，无需逐个安装。
 - 允许读者比较时打开 `switcher`。点击顶栏调色板，按 Tab 移动、Enter 选择、Esc 收起。刷新或打开另一页会沿用允许列表中的上次选择。若要测试站点初始值，可用新的浏览器上下文。
-- 只想调整基础阅读器时，省略 `preset` 和 `switcher`。明暗、字体、代码配色等仍可单独配置。
+- 省略 `preset` 和 `switcher` 时固定使用 GitHub。要保持以前的 Folio 版式，请显式指定 `preset: 'folio'`。明暗、字体和代码配色仍可单独配置。
 - 独立包用于锁定某个布局版本或在项目内组合。当前源码仓库提供本地打包路径，见[打包说明](../design/THEME_IMPLEMENTATION.md)。注册表发布状态需要单独确认。
 
 ## 17 套布局怎么选

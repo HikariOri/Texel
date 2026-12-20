@@ -111,6 +111,10 @@ import './types';
 
   // Only explicit user choices animate. Keep the visible passage still across reflow.
   let transition: ViewTransition | undefined;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  reducedMotion?.addEventListener?.('change', event => {
+    if (event.matches) transition?.skipTransition();
+  });
   function changeAppearance(update: () => void) {
     transition?.skipTransition();
     const apply = () => {
@@ -129,8 +133,7 @@ import './types';
     };
     // A root snapshot can detach the sticky toolbar while a dialog takes focus.
     // In a scrolled document animate surfaces in place instead.
-    if (window.scrollY > 0 || !root.dataset.preset || !document.startViewTransition || document.hidden ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.scrollY > 0 || !document.startViewTransition || document.hidden || reducedMotion?.matches) {
       apply();
       return;
     }

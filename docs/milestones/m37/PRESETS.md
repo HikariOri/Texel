@@ -2,6 +2,14 @@
 
 [决策及清单](../../adr/0061-reader-theme-playground.md) · [实验站](../../../examples/playground/README.md) · [浏览器验收](../../../tests/m37/presets.spec.js)
 
+## 默认 GitHub 布局（[ADR 0067](../../adr/0067-github-default-theme.md)）
+
+本地构建核对官网 53 页、Playground 59 页，所有 HTML 根节点均为 `data-preset="github"`。两个项目执行 `texel check` 均为零警告。29 项 Node 测试和 37 项 Edge 浏览器测试通过。上述结果来自 Windows 本地工作区。
+
+空配置最初返回未定义的布局。切换为 GitHub 后去掉了旧首页的渲染分支和专用样式。主站、两个脚手架与 Playground 默认使用 GitHub。固定布局只带一套布局样式，选择器仍有 17 项。自定义站点的显式布局继续生效。
+
+Edge 测试覆盖官网 360 px 书架与章节跳转。首次全量回归发现 GitHub 布局隐藏文章封面，已恢复封面并保留原有可见性断言。切换到减少动态效果时原有过渡可能继续播放，现会取消运行中的过渡，相关用例连续运行四次通过。
+
 ## 主题 API v1 补充验收（Windows x64、Edge）
 
 [ADR 0064](../../adr/0064-theme-api.md) · [接口测试](../../../packages/texel/tests/theme-api.test.ts) · [真实站点测试](../../../tests/m37/themes.spec.js)

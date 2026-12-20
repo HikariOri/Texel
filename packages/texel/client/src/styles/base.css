@@ -170,9 +170,9 @@ hr {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Remove running transitions too when the preference changes mid-switch. */
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 
