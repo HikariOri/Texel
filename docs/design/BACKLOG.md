@@ -41,6 +41,8 @@
 | E08 ✓ M46 | NexT 阅读体验与资料侧栏 | 中 | M44 | 验证跨语言阅读统计、全博客前后篇与相关文章 |
 | E09 ✓ M46 | 许可、分享与订阅 | 中 | M44 | 校验 CC、Open Graph 及 RSS / Atom 的公开链接和草稿过滤 |
 | E10 | 可选评论、打赏与访问统计 | 低 | M44 | 显式启用，逐项验证隐私与 CSP |
+| E11 | 逐套审查与打磨主题（[计划](../milestones/theme-review/PLAN.md) · [清单](../milestones/theme-review/TODO.md)） | 待定 | E02 | 维护者逐套决定去留，可独立重做布局与交互，记录破坏性变更并验证迁移 |
+| E12 | 清理旧文档与代码，审查全部 Markdown 扩展（[计划](../milestones/cleanup-syntax/PLAN.md) · [清单](../milestones/cleanup-syntax/TODO.md)） | 待定 | — | 清理冗余实现与文档，逐项评估扩展，可对接口和语法做破坏性变更并提供迁移示例 |
 | E13 | 第三方主题包注册到切换器 | 暂缓 | E01 | [注册方案](../milestones/deferred-features/PLAN.md)覆盖第三方主题的加载、选择与回退 |
 | E14 | 主题视觉回归测试 | 暂缓 | E02 | [截图矩阵](../milestones/deferred-features/PLAN.md)覆盖每套主题的明暗模式、桌面及移动端 |
 

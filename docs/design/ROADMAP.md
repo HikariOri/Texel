@@ -28,6 +28,13 @@ Texel v2 将架构重构为 **纯数据 Rust 编译引擎（`texel-engine`）+ N
 
 ---
 
+## 后续计划（待排期）
+
+两项工作都允许破坏性变更（breaking changes）。实施时在发布说明中列出受影响的用户、旧用法和迁移步骤。
+
+- [E11 逐套审查与打磨主题](../milestones/theme-review/PLAN.md)允许各主题独立设计页面布局、导航、组件与动效。
+- [E12 清理旧文档与代码，审查全部 Markdown 扩展](../milestones/cleanup-syntax/PLAN.md)可精简公开接口、删除旧兼容层或重新设计扩展语法。
+
 ## 已收录，暂缓实施
 
 按[后续计划](../milestones/deferred-features/PLAN.md)与[待办清单](../milestones/deferred-features/TODO.md)跟踪第三方主题注册、视觉回归、导出和知识图谱增强。
