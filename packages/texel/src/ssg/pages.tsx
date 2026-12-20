@@ -1,6 +1,6 @@
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
-import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
+import { Archive, BookOpen, Library, FileText, Folder, Tags, Layers, User, Code, Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
 import { ExampleCatalog, ExampleControls, ExampleBlocks } from './examples.js';
 import { themePresets } from '../types.js';
@@ -56,6 +56,11 @@ function buildTokenOverrideCss(tokens: Record<string, string>, dark = false): st
   const selector = ':root[data-font][data-texel-theme]' + (dark ? '[data-theme=dark]' : '');
   return safePairs.length ? `${selector} { ${safePairs.join(' ')} }` : '';
 }
+
+const navIcons: Record<string, typeof BookOpen> = {
+  home: BookOpen, syntax: Code, books: Library, blog: FileText, archives: Archive,
+  categories: Folder, tags: Tags, series: Layers, about: User,
+};
 
 function buildNavItems(env: PageRenderEnv): { label: string; toHtml: string; activeKey: string }[] {
   if (Array.isArray(env.config.site.nav)) {
@@ -122,6 +127,7 @@ function PageShell({
   const rootPrefix = router.rootPrefix(currentHtmlPath);
   const navItems = buildNavItems(env);
   const { preset, switcher } = config.theme;
+  const github = switcher || preset === 'github';
   const graphHref =
     router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
   const tokenCss = buildTokenOverrideCss(config.theme.tokens) +
@@ -224,6 +230,9 @@ function PageShell({
               </a>
               <div className="tx-nav-links">
                 {navItems.map((item) => {
+                  const Icon = github && navIcons[item.activeKey];
+                  const count = item.activeKey === 'blog' ? env.blog.timeline.length :
+                    item.activeKey === 'books' ? env.siteIr.works.filter(w=>w.kind==='book' && !w.meta.draft).length : undefined;
                   const isExternal = item.toHtml.startsWith('http://') || item.toHtml.startsWith('https://');
                   const href = isExternal ? item.toHtml : router.relativeHref(currentHtmlPath, item.toHtml);
                   return (
@@ -235,7 +244,9 @@ function PageShell({
                       target={isExternal ? '_blank' : undefined}
                       rel={isExternal ? 'noopener noreferrer' : undefined}
                     >
+                      {Icon && <Icon className="tx-gh-only" size={16}/>}
                       {item.label}
+                      {github && count !== undefined && <span className="tx-gh-only tx-gh-count">{count}</span>}
                     </a>
                   );
                 })}
@@ -261,6 +272,7 @@ function PageShell({
                 <span className="tx-icon-sun" aria-hidden="true"><Sun size={18}/></span>
               </button>
               {switcher && <PresetPicker env={env}/>}
+              {github && env.avatarAssetRel && <img className="tx-gh-only tx-gh-avatar" src={router.assetHref(currentHtmlPath,env.avatarAssetRel)} alt=""/>}
             </div>
           </nav>
         </header>

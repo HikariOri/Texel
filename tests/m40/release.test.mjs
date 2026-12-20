@@ -25,7 +25,7 @@ test('release inventory includes every registered theme, after the CLI and engin
     ...Object.keys(manifest('texel').optionalDependencies).sort(),
     'texel','create-texel',...themes.map(dir=>'@texel/'+dir),
   ]);
-  assert.equal(packages.length,24);
+  assert.equal(packages.length, 5 + 2 + themes.length); // Platform engines, CLIs, registered themes
 });
 
 test('only an exact version tag can publish, and previews stay off latest', async () => {

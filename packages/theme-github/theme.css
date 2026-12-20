@@ -2,12 +2,6 @@
 [data-preset=github] {
   & .tx-topbar,.tx-sidebar-inner { background:var(--tx-surface-subtle) }
   & .tx-nav-links a.is-active::after { background:#fd8c73; bottom:-.45rem }
-  & .tx-lead { min-height:0; padding-bottom:1.4rem }
-  & .tx-lead > div { display:flex; align-items:center; flex-wrap:wrap; width:100%; gap:1rem; padding:0 }
-  & .tx-lead h1 { font-size:1.25rem; color:var(--tx-accent) }
-  & .tx-lead nav { margin-left:auto }
-  & .tx-lead a { padding:.34rem .84rem; font-size:.88rem }
-  & .tx-lead a:first-child { color:#fff; background:#1f883d }
   & .tx-post-card,.tx-home,.tx-book-main .tx-prose { border:1px solid var(--tx-border); border-radius:6px }
   & .tx-home { margin:2rem auto }
   & .tx-book-main .tx-prose { padding:clamp(.85rem,2vw,2rem) }
@@ -27,7 +21,6 @@
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   [data-preset=github] .tx-stories article > a:hover { background-color:var(--tx-surface-subtle) }
 }
-
 :root[data-preset=github] {
   --tx-border:#d1d9e0;
   --tx-muted:#59636e;
@@ -40,16 +33,11 @@
     & .tx-topbar { background:#010409 }
   }
   & .tx-journal { margin-top:2.5rem; font-size:14px }
-  & .tx-lead :is(img,p), & .tx-stories img { display:none }
-  & .tx-lead { padding:0 }
-  & .tx-lead h1 { font-size:1rem; color:var(--tx-fg) }
-  & .tx-lead a { background:var(--tx-surface); color:var(--tx-fg); border:1px solid var(--tx-border); border-radius:6px; font-size:13px }
   & .tx-author { background:none; padding:0 }
   & .tx-author > img { float:none; width:100%; height:auto; aspect-ratio:1; object-fit:cover; border:1px solid var(--tx-border); margin:0 0 1rem }
   & .tx-journal h2 { font-size:1rem; font-weight:500 }
   & .tx-author h2 { font-size:1.5rem; font-weight:600 }
   & .tx-author .tx-social { border-top:1px solid var(--tx-border); padding-top:1rem }
-  & .tx-journal section > header { margin-bottom:.6rem }
   & .tx-journal header a, & .tx-journal h3 { color:var(--tx-accent) }
   & .tx-journal h3 { font-size:14px; font-weight:600 }
   & .tx-journal a:hover h3 { text-decoration:underline }
@@ -57,34 +45,134 @@
   & .tx-stories article, & .tx-volume { border:1px solid var(--tx-border); border-radius:6px; overflow:hidden }
   & .tx-stories article > a { padding:1rem; height:100%; align-items:stretch }
   & .tx-stories article a > div { display:flex; flex-direction:column; width:100%; min-width:0 }
-  & .tx-stories article p { font-size:13px; line-height:1.55; margin:.5rem 0 0 }
-  & .tx-stories small { margin-top:auto; padding-top:1rem; gap:.55rem; font-size:12px }
-  & .tx-stories small span { border-radius:2em; border:1px solid var(--tx-border); color:var(--tx-muted); background:none }
+  & .tx-stories article p { font-size:12px; line-height:1.55; margin:1rem 0 0 }
+  & .tx-stories small { margin-top:auto; padding-top:1rem; gap:1rem; font-size:12px }
+  & .tx-stories small span { border:0; padding:0; color:var(--tx-muted); background:none }
   & .tx-stories time::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:#f778a1; margin-right:5px }
   & .tx-stories article:nth-child(even) time::before { background:#e3b341 }
   & .tx-volume { margin-bottom:1rem }
   & .tx-volume > a:first-child { padding:1rem }
-  & .tx-chapter-link[data-kind] { margin:0; padding:.65rem 1rem; border-top:1px solid var(--tx-border-subtle) }
+  & .tx-chapter-link[data-kind] { display:flex; margin:0; padding:.65rem 1rem; border-top:1px solid var(--tx-border-subtle) }
   & .tx-volume a:hover { background:var(--tx-surface-subtle) }
 }
 @media (min-width:769px) {
   :root[data-preset=github] .tx-journal {
     width:min(100% - 4rem,76rem);
     grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"lead" "posts" "shelf" "topics";
+    grid-template-areas:"lead" "posts" "activity" "shelf" "topics";
     gap:1.5rem;
     &:has(.tx-author) {
       grid-template-columns:24.34% minmax(0,1fr);
-      grid-template-areas:"author lead" "author posts" "author shelf" "author topics";
+      grid-template-areas:"author lead" "author posts" "author activity" "author shelf" "author topics";
     }
   }
 }
 @media (max-width:768px) {
   :root[data-preset=github] .tx-journal {
     margin-top:1.25rem;
-    grid-template-areas:"lead" "author" "posts" "shelf" "topics";
+    grid-template-areas:"lead" "author" "posts" "activity" "shelf" "topics";
     & .tx-author > img { width:5rem; float:left; margin:0 1rem .75rem 0 }
-    & .tx-lead > div { justify-content:center }
-    & .tx-lead nav { margin:0 }
   }
 }
+:root[data-preset=github] {
+  --gh-empty:#eff2f5;
+  --gh-one:#9be9a8;
+  --gh-two:#40c463;
+  --gh-three:#30a14e;
+  --gh-four:#216e39;
+  &[data-theme=dark] {
+    --gh-empty:#151b23;
+    --gh-one:#033a16;
+    --gh-two:#196c2e;
+    --gh-three:#2ea043;
+    --gh-four:#56d364;
+  }
+  & .tx-gh-only { display:inline-flex }
+  & .tx-stories img, & .tx-journal:has(.tx-stories) .tx-lead { display:none }
+  & .tx-journal:has(.tx-stories) { grid-template-areas:"posts" "activity" "shelf" "topics"; row-gap:2.5rem }
+  & .tx-journal section > header { line-height:1; margin:0 0 .5rem }
+  & .tx-journal section > header svg { display:none }
+  & .tx-journal header a { font-size:12px }
+  & .tx-stories h3 { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem }
+  & .tx-gh-badge { flex:none; border:1px solid var(--tx-border); border-radius:2em; color:var(--tx-muted); font-size:12px; line-height:18px; padding:0 7px }
+  & .tx-author > img[data-shape=circle] { border-radius:50% }
+  & .tx-author .tx-stats { display:flex; flex-wrap:wrap; gap:.65rem; justify-content:start; padding:1rem 0; border-block:1px solid var(--tx-border) }
+  & .tx-stats a { display:flex; gap:.25rem; align-items:center; font-size:12px; color:var(--tx-muted) }
+  & .tx-stats b { font-size:14px; color:var(--tx-fg) }
+  & .tx-author .tx-location { color:var(--tx-fg); font-size:14px }
+  & .tx-author .tx-social { gap:.75rem; margin-block:1rem }
+  & .tx-author > a { display:block; text-align:center; background:var(--tx-surface); border:1px solid var(--tx-border); border-radius:6px; font-weight:600; padding:.3rem; margin-block:.5rem; color:var(--tx-fg) }
+  & .tx-gh-count { background:var(--tx-surface); border-radius:2em; padding:0 7px; font-size:12px; line-height:20px }
+  & .tx-nav-links svg { color:var(--tx-muted); vertical-align:middle }
+  & .tx-gh-avatar { width:32px; height:32px; object-fit:cover; border-radius:50%; border:1px solid var(--tx-border) }
+  & .tx-gh-activity { display:grid; grid-area:activity; grid-template-columns:minmax(0,1fr) 13%; gap:0 2rem; align-content:start }
+  & .tx-gh-activity label { grid-column:2; margin-bottom:8px; position:relative; padding:8px 16px; border-radius:6px; font-size:12px; line-height:18px; cursor:pointer; align-self:start }
+  & .tx-gh-activity input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer }
+  & .tx-gh-activity label:hover { background:var(--tx-surface) }
+  & .tx-gh-activity label:has(:checked) { background:#1f6feb; color:white }
+  & .tx-gh-activity label:focus-within { outline:2px solid var(--tx-accent) }
+  & .tx-gh-year { display:none; min-width:0; grid-column:1; grid-row:1 / span 100; align-self:start }
+  & label:has(:checked) + .tx-gh-year { display:block }
+  & .tx-gh-year h2 { line-height:2rem }
+  & .tx-gh-chart { padding:1rem; border:1px solid var(--tx-border); border-radius:6px 6px 0 0; overflow-x:auto }
+  & .tx-gh-days, & .tx-gh-months { min-width:580px }
+  & .tx-gh-months { display:flex; justify-content:space-around; font-size:12px; margin-bottom:4px }
+  & .tx-gh-days { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,1fr); gap:3px }
+  & .tx-gh-days[data-offset="1"] > :first-child { grid-row:2 }
+  & .tx-gh-days[data-offset="2"] > :first-child { grid-row:3 }
+  & .tx-gh-days[data-offset="3"] > :first-child { grid-row:4 }
+  & .tx-gh-days[data-offset="4"] > :first-child { grid-row:5 }
+  & .tx-gh-days[data-offset="5"] > :first-child { grid-row:6 }
+  & .tx-gh-days[data-offset="6"] > :first-child { grid-row:7 }
+  & .tx-gh-days > *, & .tx-gh-key i { background:var(--gh-empty); aspect-ratio:1; border-radius:2px }
+  & .tx-gh-chart [data-level="1"] { background:var(--gh-one) }
+  & .tx-gh-chart [data-level="2"] { background:var(--gh-two) }
+  & .tx-gh-chart [data-level="3"] { background:var(--gh-three) }
+  & .tx-gh-chart [data-level="4"] { background:var(--gh-four) }
+  & .tx-gh-days a:hover { outline:2px solid var(--tx-fg) }
+  & .tx-gh-key, & .tx-gh-summary { display:flex; align-items:center; font-size:12px; gap:4px; color:var(--tx-muted) }
+  & .tx-gh-key { margin-top:.6rem; justify-content:end }
+  & .tx-gh-key i { width:10px }
+  & .tx-gh-summary { gap:.55rem; padding:1rem; border:1px solid var(--tx-border); border-top:0; border-radius:0 0 6px 6px; margin-bottom:1.5rem }
+  & .tx-gh-summary > div { flex:1; align-self:stretch; padding:1rem 0; font-size:14px; color:var(--tx-fg) }
+  & .tx-gh-summary a { display:flex; align-items:center; gap:.5rem; margin-top:1rem; color:var(--tx-accent) }
+  & .tx-gh-quarters { width:50%; height:256px; color:#2da44e; border-left:1px solid var(--tx-border) }
+  & .tx-author > a.tx-gh-only { display:block }
+  & .tx-author > a:hover { background:var(--tx-border-subtle) }
+  & .tx-gh-event { position:relative; padding:.75rem 1.25rem; margin-left:.5rem; border-left:1px solid var(--tx-border); scroll-margin-top:calc(var(--tx-topbar-h) + 1rem) }
+  & .tx-gh-event svg { position:absolute; left:-8px; top:1rem; background:var(--tx-bg); color:var(--tx-muted) }
+  & .tx-gh-event time { color:var(--tx-muted); font-size:12px }
+  & .tx-gh-event a { display:block; color:var(--tx-accent); font-weight:600 }
+  & .tx-gh-event:is(:target,.tx-jump-highlight) { background:var(--tx-accent-soft) }
+}
+@media (min-width:769px) {
+  :root[data-preset=github] {
+    --tx-topbar-h:100px;
+    & .tx-nav.tx-topbar-inner { height:64px; max-width:none; padding:0 16px }
+    & .tx-nav-links { position:absolute; left:16px; right:16px; bottom:0; margin:0; gap:8px; height:40px; padding:0; overflow:auto; scrollbar-width:none }
+    & .tx-nav-links a[data-nav] { display:inline-flex; gap:8px; align-items:center; padding:0 8px; height:32px; white-space:nowrap; font-size:14px; color:var(--tx-fg) }
+    & .tx-nav-links a:hover, & .tx-nav-tools button:hover { background:var(--tx-surface) }
+    & .tx-nav-links a.is-active::after { bottom:-4px; left:0; right:0; background:#fd8c73 }
+    & .tx-nav-tools { gap:8px }
+    & .tx-nav-tools > :is(button,a), & .tx-preset-trigger { border:1px solid var(--tx-border); height:32px; min-width:32px; border-radius:6px; background:none }
+    & .tx-search-trigger { width:clamp(9rem,18vw,14rem) }
+    & .tx-search-trigger .tx-kbd { margin-left:auto }
+    & .tx-brand-title { font-size:14px }
+    & .tx-journal:has(.tx-author):has(.tx-stories) { grid-template-areas:"author posts" "author activity" "author shelf" "author topics" }
+  }
+}
+@media (max-width:768px) {
+  :root[data-preset=github] {
+    & .tx-gh-avatar { display:none }
+    & .tx-gh-summary { flex-direction:column }
+    & .tx-gh-quarters { width:100%; border:0; height:auto }
+    & .tx-nav-links svg { margin-right:.5rem }
+    & .tx-gh-count { margin-left:.5rem }
+    & .tx-journal:has(.tx-stories) { grid-template-areas:"author" "posts" "activity" "shelf" "topics"; row-gap:1.5rem }
+    & .tx-gh-activity { grid-template-columns:minmax(0,1fr) 4rem; column-gap:.5rem }
+  }
+}
+@media (min-width:769px) and (max-width:960px) {
+  :root[data-preset=github] .tx-search-trigger { width:32px }
+}
+:root:not([data-preset=github]) .tx-gh-only { display:none !important }

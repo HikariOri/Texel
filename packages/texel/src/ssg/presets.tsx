@@ -1,3 +1,4 @@
+import { ProfileActivity } from './profile-activity.js';
 import React from 'react';
 import {
   ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Clock3, FileText, Folder,
@@ -67,6 +68,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
   const start = examples ? router.pagePath(examples.id,'index') : posts.length ? router.pagePath(posts[0].id,'blog') :
     books.length ? router.pagePath(books[0].id,'index') : undefined;
   const profile = site.profile;
+  const github = env.config.theme.switcher || env.config.theme.preset === 'github';
   const more = (href: string) => <a href={href}>{tUi('seeAll')} <ArrowRight size={15}/></a>;
   return <main className="tx-journal">
     <div className="tx-lead">
@@ -89,7 +91,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
             <FileText className="tx-repo-icon" size={16}/>
             {p.meta.cover_asset_id && <img src={'assets/'+p.meta.cover_asset_id} alt=""/>}
             <div>
-              <h3>{p.meta.title}</h3>
+              <h3>{p.meta.title}{github && <span className="tx-gh-only tx-gh-badge">{tUi('blog')}</span>}</h3>
               {p.meta.summary && <p>{p.meta.summary}</p>}
               <small><time>{p.meta.date}</time>
                 {p.meta.tags.slice(0,2).map(tag=><span key={tag}>{tag}</span>)}
@@ -99,6 +101,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
           </a>
         </article>)}</div>
     </section>}
+    {github && <ProfileActivity env={env}/>}
     {books.length > 0 && <section className="tx-shelf">
       <header><h2><LibraryBig/>{tUi('shelf')}</h2>{more('books/index.html')}</header>
       {books.map(b => {
@@ -124,6 +127,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
     {profile && <section className="tx-author">
       {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape} src={env.avatarAssetRel} alt={profile.name}/>}
       <h2>{profile.name}</h2><p>{profile.bio}</p>
+      {github && siteIr.about && <a className="tx-gh-only" href="about/index.html">{tUi('about')}</a>}
       {profile.links?.map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
       <ProfileDetails env={env}/>
     </section>}

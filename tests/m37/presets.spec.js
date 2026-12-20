@@ -146,3 +146,16 @@ test('GitHub profile and Source list', async ({page}) => {
   const [a,b] = await boxes();
   expect(a).toBe(b);
 });
+
+test('GitHub activity reflects public dates and stays scoped', async ({page}) => {
+  await page.goto(base+'index.html');
+  await choose(page,'github');
+  await expect(page.locator('.tx-gh-days > *')).toHaveCount(365);
+  await expect(page.locator('.tx-gh-days a')).toHaveCount(8);
+  await expect(page.locator('.tx-gh-quarters text')).toHaveText(['Q1 · 2','Q2 · 2','Q3 · 0','Q4 · 4']);
+  await page.locator('.tx-gh-days a[title^="2026-12-18"]').click();
+  await expect(page).toHaveURL(/#posts-2026-12-18$/);
+  await expect(page.locator('#posts-2026-12-18 a')).toHaveAttribute('href','blog/knots/index.html');
+  await choose(page,'source');
+  await expect(page.locator('.tx-gh-activity')).toBeHidden();
+});

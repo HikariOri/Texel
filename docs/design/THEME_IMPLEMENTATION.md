@@ -103,3 +103,5 @@ export default defineConfig({
 本地打包不发布。检查 tarball 包含 `index.js`、`index.d.ts`、`theme.css`、`package.json`、README、LICENSE。主包必须包含 `dist/themes` 和 `dist/assets/presets.css`。固定构建的 `assets/presets.css` 中只能查到一个具体 ID。切换构建必须能在离线环境选择所有 ID。重建后比较输出目录内相对路径、文件数和文件摘要。
 
 完整包集的版本校验、工作流演练、发布和重试见[发布手册](../manual/11-release.md)。
+
+开发前可参阅[前端主题技能迁移指南](THEME_SKILLS.md)，其中包含安装版本、可复用的 AGENTS.md 约定和浏览器验收清单。

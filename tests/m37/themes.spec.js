@@ -31,7 +31,9 @@ test('documentation site ships GitHub only and keeps chapter navigation on mobil
   await expect(page.locator('.tx-home-cards,.tx-preset-trigger')).toHaveCount(0);
   await expect(page.locator('.tx-shelf .tx-volume').first()).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await page.locator('.tx-chapter-link').first().click();
+  const chapter = page.locator('.tx-chapter-link[data-kind=markdown]').first();
+  await expect(chapter).toBeVisible();
+  await chapter.click();
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
   await expect(page.locator('main .tx-prose h1')).toBeVisible();
 });

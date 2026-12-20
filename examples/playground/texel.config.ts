@@ -17,7 +17,7 @@ export default defineConfig({
       name: '林知',
       location: '上海',
       bio: '用代码画出数学，写下图形背后的原理。',
-      avatar: 'assets/avatar.svg',
+      avatar: 'assets/profile.jpg',
       stats: true,
       social: [
         { name: 'GitHub', icon: 'github', url: 'https://github.com/HikariOri/Texel' },
