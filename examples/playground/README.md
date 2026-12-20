@@ -8,7 +8,7 @@
 
 在仓库根目录运行 `pnpm playground`。第一次开发先按[仓库说明](../../README.md#development)安装锁定依赖并构建 texel-engine。只需要静态文件时运行 `pnpm playground:build`，发布目录是本项目的 `dist/`。
 
-点顶栏右侧调色板选择主题，用 Tab 移动、Enter 选择、Esc 关闭。选择保存在同源浏览器。明暗和正文字体各自独立。这个站点的作者、邮箱和公开域名为演示数据。发布到自己的域名前请更新 `texel.config.ts` 的资料和 `site.url`，分享、RSS 与 Atom 都使用它。
+点顶栏右侧调色板选择主题，用 Tab 移动、Enter 选择、Esc 关闭。选择保存在同源浏览器。GitHub 使用固定的 Primer 字体，切回其他主题后恢复之前的字体偏好。这个站点的作者、邮箱和公开域名为演示数据。发布到自己的域名前请更新 `texel.config.ts` 的资料和 `site.url`，分享、RSS 与 Atom 都使用它。
 
 ## 语法对照
 

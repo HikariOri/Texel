@@ -16,7 +16,8 @@ test('public feeds, reading order and canonical sharing', async ({page,context})
   await page.goto(base+'index.html');
   await expect(page.locator('.tx-site-total')).toContainText(String(total));
   await page.goto(base+'blog/index.html');
-  await expect(page.locator('.tx-reading-side')).toContainText('博客合计');
+  await expect(page.locator('html')).toHaveAttribute('data-preset','github');
+  await expect(page.locator('.tx-reading-side')).toContainText('Blog total');
   for (const [name,tag] of [['rss','item'],['atom','entry']]) {
     const href = await page.locator('.tx-reading-side a',{hasText:name.toUpperCase()}).getAttribute('href');
     const response = await page.request.get(new URL(href,page.url()).href);

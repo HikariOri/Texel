@@ -1,3 +1,5 @@
+import { GitHubIcon } from './github-icon.js';
+import { ClockIcon, PaintbrushIcon, TriangleDownIcon, MarkGithubIcon } from '@primer/octicons-react';
 import { ui, uiAttr } from './ui-language.js';
 import { ProfileActivity } from './profile-activity.js';
 import React from 'react';
@@ -15,7 +17,7 @@ export function PresetPicker({env}: {env: PageRenderEnv}) {
   return <>
     <button type="button" className="tx-preset-trigger" aria-haspopup="dialog"
       {...uiAttr(env.i18n,'aria-label','choosePreset')} {...uiAttr(env.i18n,'title','choosePreset')}>
-      <Palette size={17}/><span>{themePresets[env.config.theme.preset]}</span><ChevronDown size={14}/>
+      <GitHubIcon icon={PaintbrushIcon}/><Palette size={17}/><span>{themePresets[env.config.theme.preset]}</span><GitHubIcon icon={TriangleDownIcon}/><ChevronDown size={14}/>
     </button>
     <dialog className="tx-presets" aria-labelledby="tx-presets-title">
       <header><strong id="tx-presets-title">{ui(env.i18n,'choosePreset')}</strong>
@@ -69,19 +71,8 @@ export function Journal({env}: {env: PageRenderEnv}) {
   const profile = site.profile;
   const github = env.config.theme.switcher || env.config.theme.preset === 'github';
   const more = (href: string) => <a href={href}>{ui(env.i18n,'seeAll')} <ArrowRight size={15}/></a>;
-  return <main className="tx-journal">
-    <div className="tx-lead">
-      <div>
-        <h1>{site.subtitle || site.title}</h1>
-        {site.description && <p>{site.description}</p>}
-        <nav>
-          {start && <a href={start}><BookOpen size={17}/>{ui(env.i18n,examples ? 'syntax' : 'startReading')}</a>}
-          <a href="graph.html"><Network size={17}/>{ui(env.i18n,'graph')}</a>
-        </nav>
-      </div>
-      {env.bannerAssetRel && <img src={env.bannerAssetRel} alt=""/>}
-    </div>
-    {(env.config.theme.switcher || env.config.theme.preset === '3-hexo') && <PostBrowser env={env} current="index.html"/>}
+  const account = github && env.avatarAssetRel && profile?.social?.find(item=>item.icon==='github' && item.url);
+  const column = <>
     {posts.length > 0 && <section className="tx-stories">
       <header><h2><FileText/>{ui(env.i18n,'latest')}</h2>{more('blog/index.html')}</header>
       <div>{posts.slice(0,6).map(p =>
@@ -90,11 +81,14 @@ export function Journal({env}: {env: PageRenderEnv}) {
             <FileText className="tx-repo-icon" size={16}/>
             {p.meta.cover_asset_id && <img src={'assets/'+p.meta.cover_asset_id} alt=""/>}
             <div>
-              <h3>{p.meta.title}{github && <span className="tx-gh-only tx-gh-badge">{ui(env.i18n,'blog')}</span>}</h3>
-              {p.meta.summary && <p>{p.meta.summary}</p>}
+              <h3><span>{p.meta.title}</span>{github && <span className="tx-gh-only tx-gh-badge">Post</span>}</h3>
+              {p.meta.summary && <p>
+                {github && p.options.categories.length > 0 && <span className="tx-gh-only tx-gh-path">{p.options.categories.join(' / ')}</span>}
+                {p.meta.summary}
+              </p>}
               <small><time>{p.meta.date}</time>
                 {p.meta.tags.slice(0,2).map(tag=><span key={tag}>{tag}</span>)}
-                <em><Clock3 size={13}/>{ui(env.i18n,l=>l.tUi('minRead').replace('{n}',String(p.reading_minutes)))}</em>
+                <em>{github && <GitHubIcon icon={ClockIcon}/>}<Clock3 size={13}/>{ui(env.i18n,l=>l.tUi('minRead').replace('{n}',String(p.reading_minutes)))}</em>
               </small>
             </div>
           </a>
@@ -123,18 +117,36 @@ export function Journal({env}: {env: PageRenderEnv}) {
         </div>;
       })}
     </section>}
-    {profile && <section className="tx-author">
-      {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape} src={env.avatarAssetRel} alt={profile.name}/>}
-      <h2>{profile.name}</h2><p>{profile.bio}</p>
-      {github && siteIr.about && <a className="tx-gh-only" href="about/index.html">{ui(env.i18n,'about')}</a>}
-      {profile.links?.map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
-      <ProfileDetails env={env}/>
-    </section>}
     <nav className="tx-topics">
       {blog.categories.size > 0 && <a href="categories/index.html">{ui(env.i18n,'categories')}</a>}
       {blog.series.size > 0 && <a href="series/index.html">{ui(env.i18n,'series')}</a>}
       {siteIr.tags.length > 0 && <a href="tags/index.html">{ui(env.i18n,'tags')}</a>}
       {site.url && blog.dated.length > 0 && <><a href="rss.xml">RSS</a><a href="atom.xml">Atom</a></>}
     </nav>
+  </>;
+  return <main className="tx-journal">
+    <div className="tx-lead">
+      <div>
+        <h1>{site.subtitle || site.title}</h1>
+        {site.description && <p>{site.description}</p>}
+        <nav>
+          {start && <a href={start}><BookOpen size={17}/>{ui(env.i18n,examples ? 'syntax' : 'startReading')}</a>}
+          <a href="graph.html"><Network size={17}/>{ui(env.i18n,'graph')}</a>
+        </nav>
+      </div>
+      {env.bannerAssetRel && <img src={env.bannerAssetRel} alt=""/>}
+    </div>
+    {(env.config.theme.switcher || env.config.theme.preset === '3-hexo') && <PostBrowser env={env} current="index.html"/>}
+    {github ? <div className="tx-gh-column">{column}</div> : column}
+    {profile && <section className="tx-author">
+      {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape} src={env.avatarAssetRel} alt={profile.name}/>}
+      {account && <a className="tx-gh-only tx-gh-status" href={account.url} aria-label={account.name} title={account.name}>
+        <GitHubIcon icon={MarkGithubIcon}/>
+      </a>}
+      <h2>{profile.name}</h2><p>{profile.bio}</p>
+      {github && siteIr.about && <a className="tx-gh-only" href="about/index.html">{ui(env.i18n,'about')}</a>}
+      {profile.links?.map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
+      <ProfileDetails env={env}/>
+    </section>}
   </main>;
 }

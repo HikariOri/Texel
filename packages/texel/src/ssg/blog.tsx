@@ -1,3 +1,5 @@
+import { GitHubIcon } from './github-icon.js';
+import { LocationIcon, PeopleIcon } from '@primer/octicons-react';
 import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
 import React from 'react';
@@ -94,6 +96,7 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
 
 export function ProfileDetails({env}: {env: PageRenderEnv}) {
   const p = env.config.site.profile!;
+  const github = env.config.theme.switcher || env.config.theme.preset === 'github';
   const {categories,posts} = env.blog;
   const siteTotal = {...env.blog.totals};
   function add(item: {word_count: number; reading_minutes: number}) {
@@ -112,20 +115,20 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
     ['categories',categories.size,'categories'], ['tags',new Set(posts.flatMap(b=>b.meta.tags)).size,'tags'],
   ] as const;
   return <>
-    {p.location && <p className="tx-location"><MapPin size={14}/> {p.location}</p>}
-    <div className="tx-social">{!!p.social?.length && (env.config.theme.switcher || env.config.theme.preset === 'github') && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
+    {p.location && <p className="tx-location">{github && <GitHubIcon icon={LocationIcon}/>}<MapPin size={14}/> {p.location}</p>}
+    <div className="tx-social">{github && !!p.social?.length && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
       const Icon = item.icon === 'mail' ? Mail : item.icon === 'github' ? CodeXml :
         item.icon === 'qrcode' || item.icon === 'wechat' ? QrCode : ArrowUpRight;
       return item.qrcode ? <React.Fragment key={i}>
-        <button type="button" data-qr={'qr-'+i} aria-haspopup="dialog"><Icon size={15}/>{item.name}</button>
+        <button type="button" title={item.name} data-qr={'qr-'+i} aria-haspopup="dialog"><Icon size={15}/>{item.name}</button>
         <dialog id={'qr-'+i} aria-label={item.name}>
           <strong>{item.name}</strong>
           <img src={env.qrAssets.get(item.qrcode)} alt={item.name} width="240" height="240"/>
           <form method="dialog"><button>{ui(env.i18n,'closeQr')}</button></form>
         </dialog>
-      </React.Fragment> : <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
+      </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
     })}</div>
-    {p.stats && <div className="tx-stats">{stats.map(([label,count,path]) =>
+    {p.stats && <div className="tx-stats">{github && <GitHubIcon icon={PeopleIcon}/>}{stats.map(([label,count,path]) =>
       <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
     {p.stats && <p className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
   </>;

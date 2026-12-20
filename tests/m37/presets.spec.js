@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const base = 'http://127.0.0.1:18765/examples/playground/dist/';
 const presets = 'folio atlas kami codex bloom frost riso gazette claude next butterfly 3-hexo icarus fluid cactus github source material'.split(' ');
@@ -60,8 +60,9 @@ test('real notebook, bibliography, search and graph controls survive switching',
   await expect(page.locator('.tx-prose .katex').first()).toBeVisible();
   await page.locator('.tx-prose .tx-ref').first().hover();
   await expect(page.locator('.tx-hover-card')).toBeVisible();
-  await page.locator('.tx-font-toggle').click();
+  await expect(page.locator('.tx-font-toggle')).toBeHidden();
   await choose(page,'gazette');
+  await page.locator('.tx-font-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-font','serif');
   await page.locator('.tx-search-trigger').click();
   await page.locator('.tx-search-input').fill('函数极限');
@@ -151,8 +152,16 @@ test('GitHub activity reflects public dates and stays scoped', async ({page}) =>
   await page.goto(base+'index.html');
   await choose(page,'github');
   await expect(page.locator('.tx-gh-days > *')).toHaveCount(365);
+  await expect(page.locator('.tx-gh-days > *').first()).toHaveAttribute('title','2025-12-19');
+  await expect(page.locator('.tx-gh-days > *').last()).toHaveAttribute('title',/^2026-12-18/);
+  await expect(page.locator('.tx-gh-months span')).toHaveText('Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '));
   await expect(page.locator('.tx-gh-days a')).toHaveCount(8);
-  await expect(page.locator('.tx-gh-quarters text')).toHaveText(['Q1 · 2','Q2 · 2','Q3 · 0','Q4 · 4']);
+  await expect(page.locator('.tx-gh-quarters')).toHaveAccessibleName('Posts by quarter · Q1 2, Q2 2, Q3 0, Q4 4');
+  await expect(page.locator('.tx-gh-quarters .tx-gh-percent')).toHaveText(['25%','25%','0%','50%']);
+  await expect(page.locator('.tx-gh-summary h3')).toHaveText('Activity overview');
+  await expect(page.locator('.tx-gh-summary p a').first()).toHaveAttribute('href','blog/knots/index.html');
+  await expect(page.locator('.tx-gh-summary p')).toContainText('8 active days');
+  await expect(page.locator('.tx-gh-activity input[type=radio]')).toHaveCount(1);
   await page.locator('.tx-gh-days a[title^="2026-12-18"]').click();
   await expect(page).toHaveURL(/#posts-2026-12-18$/);
   await expect(page.locator('#posts-2026-12-18 a')).toHaveAttribute('href','blog/knots/index.html');
@@ -168,7 +177,7 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(page.locator('[data-nav=blog]')).toContainText('Posts');
   await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('Search');
   await expect(page.locator('.tx-stories h2')).toHaveText('Latest posts');
-  await expect(page.locator('.tx-gh-year h2').first()).toContainText('Publishing activity');
+  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('8 posts in the last year');
   await expect(author).toHaveText('林知');
   await choose(page,'source');
   await expect(home).toHaveText('首页');
@@ -179,6 +188,56 @@ test('GitHub uses English UI without translating author content', async ({page})
   await choose(page,'github');
   await expect(home).toHaveText('Overview');
   await expect(author).toHaveText('林知');
+});
+
+test('GitHub activity settings and calendar key work on desktop and mobile', async ({page}) => {
+  await page.goto(base+'index.html');
+  const summary = page.locator('.tx-gh-summary');
+  for (const width of [1440, 375, 320]) {
+    await page.setViewportSize({width,height:900});
+    const settings = page.getByRole('button',{name:'Activity settings'});
+    await settings.click();
+    const checkbox = page.getByRole('checkbox',{name:'Show activity overview'});
+    await expect(checkbox).toBeInViewport({ratio:1});
+    await checkbox.uncheck();
+    await expect(summary).toBeHidden();
+    await checkbox.check();
+    await page.keyboard.press('Escape');
+    await expect(checkbox).toBeHidden();
+    await expect(summary).toBeVisible();
+    await page.getByRole('button',{name:'Learn how we count posts'}).click();
+    await expect(page.getByText(/Only public posts/)).toBeInViewport({ratio:1});
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1440) {
+      const chart = await page.locator('.tx-gh-chart').boundingBox();
+      expect(Math.round(chart.height)).toBe(161);
+      expect(Math.round((await summary.boundingBox()).height)).toBe(342);
+    }
+  }
+});
+
+test('GitHub activity keeps overlapping dates distinct and includes leap day', async ({page}) => {
+  mkdirSync('target/m37',{recursive:true});
+  const project = mkdtempSync('target/m37/activity-');
+  writeFileSync(project+'/texel.config.ts', "export default {site:{title:'Archive'},theme:{preset:'github'}};");
+  for (const [i,date] of ['2025-01-01','2024-02-29','2024-02-29','2024-02-29','2024-02-29','2024-01-01'].entries()) {
+    const dir = project+'/blogs/post-'+i;
+    mkdirSync(dir,{recursive:true});
+    writeFileSync(dir+'/index.md',`---\ntitle: Post ${i}\ndate: ${date}\n---\n\n# Post ${i}\n`);
+  }
+  execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project',project]);
+  await page.goto('http://127.0.0.1:18765/'+project.replaceAll('\\','/')+'/dist/index.html');
+  const selected = page.locator('.tx-gh-year:visible');
+  await expect(selected.locator('h2').first()).toHaveText('5 posts in the last year');
+  await expect(selected.locator('.tx-gh-days [data-level="4"]')).toHaveAttribute('href','#recent-posts-2024-02-29');
+  await expect(page.locator('#recent-posts-2024-02-29 a')).toHaveCount(4);
+  await page.getByRole('radio',{name:'2024'}).check();
+  await expect(selected.locator('h2').first()).toHaveText('5 posts in 2024');
+  await expect(selected.locator('.tx-gh-days > *')).toHaveCount(366);
+  await selected.locator('.tx-gh-days [data-level="4"]').click();
+  await expect(page).toHaveURL(/#posts-2024-02-29$/);
+  await expect(page.locator('#posts-2024-02-29')).toBeInViewport();
 });
 
 test('graph controls follow preset language without losing filters', async ({page}) => {
@@ -210,4 +269,118 @@ test('GitHub desktop geometry and navigation match the profile layout', async ({
   await expect(menu).toHaveAttribute('aria-expanded','true');
   await page.keyboard.press('Escape');
   await expect(menu).toHaveAttribute('aria-expanded','false');
+});
+
+test('GitHub uses Primer typography and Octicons only while active', async ({page}) => {
+  await page.goto(base+'blog/knots/index.html');
+  await choose(page,'github');
+  const icon = page.locator('[data-nav=home] .octicon');
+  await expect(icon).toBeVisible();
+  const prose = page.locator('main .tx-prose').first();
+  await expect(prose).toHaveCSS('font-size','16px');
+  await expect(prose).toHaveCSS('line-height','24px');
+  await choose(page,'source');
+  await expect(icon).toBeHidden();
+});
+
+test('GitHub uses Primer fonts without overwriting the saved reader font', async ({page}) => {
+  await page.goto(base+'books/syntax/chapters/ch-code.html');
+  const toggle = page.locator('.tx-font-toggle');
+  const prose = page.locator('main .tx-prose').first();
+  await choose(page,'source');
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-font','serif');
+  const serif = await prose.evaluate(el=>getComputedStyle(el).fontFamily);
+  await choose(page,'github');
+  await page.reload();
+  await expect(toggle).toBeHidden();
+  for (const selector of ['body','.tx-brand-title','main .tx-prose','main h1','.tx-theme-toggle']) {
+    await expect(page.locator(selector).first()).toHaveCSS('font-family',/^"Mona Sans VF",/);
+  }
+  await expect(page.locator('main pre code').first()).toHaveCSS('font-family',/^ui-monospace, SFMono-Regular,/);
+  await choose(page,'source');
+  await expect(toggle).toBeVisible();
+  await expect(prose).toHaveCSS('font-family',serif);
+  await expect(page.locator('html')).toHaveAttribute('data-font','serif');
+});
+
+test('GitHub selects the Simplified Chinese fallback only for matching pages', async ({page}) => {
+  await page.goto(base+'index.html');
+  const title = page.locator('.tx-stories h3 span').first();
+  await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
+  await expect(title).toHaveCSS('font-family',/"Noto Sans SC", sans-serif/);
+  await expect(title).toHaveCSS('font-weight','600');
+  await choose(page,'source');
+  await expect(title).not.toHaveCSS('font-family',/^"Mona Sans VF",/);
+  await choose(page,'github');
+  await page.goto(base+'blog/circle/index.html');
+  await expect(page.locator('html')).toHaveAttribute('lang','ja');
+  await expect(page.locator('main .tx-prose').first()).not.toHaveCSS('font-family',/Noto Sans SC/);
+});
+
+test('GitHub profile follows the captured breakpoints and type scale', async ({page}) => {
+  await page.goto(base+'index.html');
+  await choose(page,'github');
+  const rect = async selector => {
+    const {x,y,width,height} = await page.locator(selector).first().boundingBox();
+    return [x,y,width,height].map(Math.round);
+  };
+  for (const [width,avatar,x,w] of [
+    [1440,296,432,440], [1024,296,352,312], [1012,296,352,306],
+    [1011,256,296,338], [820,256,296,242], [768,256,296,216],
+    [767,123,16,735], [375,57,16,343],
+  ]) {
+    await page.setViewportSize({width,height:1100});
+    const mobile = width < 768;
+    expect(await rect('[data-nav=home]')).toMatchObject([16,60,expect.any(Number),32]);
+    expect((await rect('.tx-author > img')).slice(2)).toEqual([avatar,avatar]);
+    const card = await rect('.tx-stories article');
+    expect([card[0],card[2]],String(width)).toEqual([x,w]);
+    if (!mobile) expect(card[1]).toBe(164);
+    const badge = await rect('.tx-gh-badge');
+    expect(Math.abs(card[0]+w-badge[0]-badge[2]-25)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.tx-gh-days i').first()).toHaveCSS('width','10px');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await expect(page.locator('.tx-author h2')).toHaveCSS('letter-spacing','normal');
+  await expect(page.locator('.tx-author > a:not(.tx-gh-status)').first()).toHaveCSS('font-weight','500');
+  await expect(page.locator('.tx-gh-badge').first()).toHaveCSS('font-weight','500');
+  await expect(page.locator('[data-nav=home]')).toHaveCSS('border-radius','6px');
+  await page.locator('.tx-nav-menu-toggle').click();
+  await expect(page.locator('[data-nav=about]')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-nav=home]')).toBeVisible();
+  await choose(page,'source');
+  await expect(page.locator('[data-nav=home]')).toBeHidden();
+});
+
+test('GitHub keeps mobile controls and the current tab in reach', async ({page}) => {
+  await page.setViewportSize({width:375,height:810});
+  await page.goto(base+'index.html');
+  const picker = page.locator('.tx-preset-trigger');
+  await expect(picker.locator('.octicon').first()).toBeInViewport({ratio:1});
+  await page.locator('.tx-author [data-qr]').first().click();
+  await expect(page.locator('.tx-author dialog[open] img')).toBeInViewport({ratio:1});
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tx-author dialog[open]')).toHaveCount(0);
+  await page.goto(base+'about/index.html');
+  const current = page.locator('[data-nav=about][aria-current=page]');
+  await expect(current).toBeInViewport({ratio:0.99});
+  await page.setViewportSize({width:1440,height:810});
+  await expect(current).toBeInViewport({ratio:0.99});
+  await page.setViewportSize({width:320,height:810});
+  await expect(current).toBeInViewport({ratio:0.99});
+});
+
+test('GitHub colors take precedence over the shared reader palette', async ({page}) => {
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(base+'index.html');
+  const overview = page.locator('[data-nav=home]');
+  await expect(overview).toHaveCSS('color','rgb(240, 246, 252)');
+  expect(await overview.evaluate(el=>getComputedStyle(el,'::after').backgroundColor)).toBe('rgb(247, 129, 102)');
+  expect(await overview.evaluate(el=>getComputedStyle(el,'::after').borderRadius)).toBe('0px');
+  await expect(page.locator('.tx-stories h3').first()).toHaveCSS('color','rgb(68, 147, 248)');
+  await page.locator('.tx-theme-toggle').click();
+  await expect(overview).toHaveCSS('color','rgb(31, 35, 40)');
+  await expect(page.locator('.tx-stories h3').first()).toHaveCSS('color','rgb(9, 105, 218)');
 });

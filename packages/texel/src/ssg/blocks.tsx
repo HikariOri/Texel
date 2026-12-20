@@ -181,7 +181,8 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
             const href = ctx.router.relativeHref(ctx.currentHtmlPath, destPath, firstAnchor);
             const entries = item.keys.map((key,i)=>{
               const loc = item.locators?.[i];
-              const label = loc ? ctx.i18n.tUi(loc.kind === 'page' ? 'locatorPage' : 'locatorChapter').replace('{n}',()=>loc.value) : '';
+              // Citation locators belong to the work, even with an English-only UI.
+              const label = loc ? ctx.i18n.dict.ui[loc.kind === 'page' ? 'locatorPage' : 'locatorChapter'].replace('{n}',()=>loc.value) : '';
               return {key,label};
             });
             return (

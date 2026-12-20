@@ -99,6 +99,7 @@
     var nodeIndex = new Map(), groups = new Map(), lastSub = null;
     var width = 1, height = 1, scale = 1, ox = 0, oy = 0, selected = '', hovered = '';
     var frame = 0, colors = {}, pointers = new Map(), gesture = null, mode = 'local';
+    var labelFont = 'sans-serif';
     var forces = Object.assign({}, DEFAULT_FORCES);
     var showArrows = true;
     var alpha = 0, simulating = false;
@@ -107,6 +108,7 @@
     function color(name) { return colors[name] || colors['--tx-g-node']; }
     function palette() {
       var css = getComputedStyle(document.documentElement);
+      labelFont = css.getPropertyValue('--tx-graph-font').trim() || 'sans-serif';
       ['--tx-fg', '--tx-graph-bg', '--tx-g-node', '--tx-g-def', '--tx-g-bib', '--tx-g-proof', '--tx-g-struct',
         '--tx-g-sel', '--tx-g-edge', '--tx-g-edge-label', '--tx-g-dep', '--tx-g-cluster-bg',
         '--tx-g-cluster-border', '--tx-env-concept', '--tx-env-result', '--tx-env-example',
@@ -255,7 +257,7 @@
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.translate(ox, oy); ctx.scale(scale, scale);
-      ctx.font = '11px sans-serif';
+      ctx.font = '11px ' + labelFont;
       var pad = 90 / Math.max(0.02, scale);
       var vx1 = -ox / scale - pad, vy1 = -oy / scale - pad;
       var vx2 = (width - ox) / scale + pad, vy2 = (height - oy) / scale + pad;

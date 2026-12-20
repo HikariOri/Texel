@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import { loadConfig, renderSiteFromIr } from '../../packages/texel/dist/index.js';
 
 const root = process.cwd();
 const cliPath = path.join(root, 'packages', 'texel', 'dist', 'cli.js');
@@ -26,18 +27,25 @@ function buildProject(srcDir, outName) {
 
 test.describe('M41: Trilingual frontend i18n (zh-CN / en / ja) and work-level lang browser E2E', () => {
   test.beforeAll(async () => {
+    test.setTimeout(90000);
     await fs.rm(workDir, { recursive: true, force: true });
     await fs.mkdir(workDir, { recursive: true });
 
     // 1. Official site (guide = zh-CN, guide-en = en, guide-ja = ja, notes = inherits zh-CN)
-    buildProject(path.join(root, 'site'), 'official-site');
+    const site = path.join(root, 'site');
+    buildProject(site, 'official-site');
+    // GitHub keeps its UI in English. Render the same real books with Source
+    // to exercise work-level UI localization independently of the site default.
+    const { config } = await loadConfig(site);
+    await renderSiteFromIr(site, { ...config, theme: { ...config.theme, preset: 'source' } },
+      path.join(site, '.texel', 'ir'), { outDir: path.join(workDir, 'localized-site') });
 
     // 2. Minimal global-Japanese site to test Japanese Knowledge Graph end-to-end
     const jaProj = path.join(workDir, 'src-ja');
     await fs.mkdir(path.join(jaProj, 'books', 'alg'), { recursive: true });
     await fs.writeFile(
       path.join(jaProj, 'texel.config.ts'),
-      "export default { site: { title: '数学ノート' }, i18n: { defaultLocale: 'ja' }, math: { renderer: 'katex' } };\n",
+      "export default { site: { title: '数学ノート' }, theme: { preset: 'source' }, i18n: { defaultLocale: 'ja' }, math: { renderer: 'katex' } };\n",
       'utf8',
     );
     await fs.writeFile(
@@ -58,7 +66,18 @@ test.describe('M41: Trilingual frontend i18n (zh-CN / en / ja) and work-level la
     await fs.rm(path.join(root, 'site', '.texel'), { recursive: true, force: true });
   });
 
-  test('official site renders zh-CN, en, and ja books with matching prefixes and SearchPalette / copy-code islands', async ({
+  test('GitHub keeps English controls and localized chapter labels on the official site', async ({ page }) => {
+    for (const [book, lang] of [['guide','zh-CN'], ['guide-ja','ja']]) {
+      await page.goto(`${urlBase}/official-site/books/${book}/chapters/ch-quickstart.html`);
+      await expect(page.locator('html')).toHaveAttribute('lang',lang);
+      await expect(page.locator('article h1')).toContainText('第 2 章');
+      await expect(page.locator('.tx-code-copy').first()).toHaveText('Copy');
+      await page.locator('.tx-search-trigger').click();
+      await expect(page.locator('.tx-search-input')).toHaveAttribute('placeholder', /Fuzzy search/);
+    }
+  });
+
+  test('Source renders zh-CN, en, and ja books with matching prefixes and SearchPalette / copy-code islands', async ({
     page,
   }) => {
     const external = [];
@@ -77,7 +96,7 @@ test.describe('M41: Trilingual frontend i18n (zh-CN / en / ja) and work-level la
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    const siteBase = `${urlBase}/official-site`;
+    const siteBase = `${urlBase}/localized-site`;
 
     // 1. Chinese guide (`lang: zh-CN`)
     await page.goto(`${siteBase}/books/guide/chapters/ch-quickstart.html`, { waitUntil: 'load' });

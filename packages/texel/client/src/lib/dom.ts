@@ -316,8 +316,25 @@ export function initMobileNav(): void {
   const body = document.body;
   const mq = window.matchMedia?.('(max-width: 768px)') ?? null;
 
+  // GitHub keeps the tab strip on small screens. Reveal the current page
+  // horizontally without scrolling the reader away from an anchor.
+  function revealActiveTab() {
+    if (document.documentElement.dataset.preset !== 'github' || !nav) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current=page]');
+    if (!active) return;
+    const link = active.getBoundingClientRect();
+    const strip = nav.getBoundingClientRect();
+    if (link.right > strip.right) nav.scrollLeft += link.right - strip.right;
+    else if (link.left < strip.left) nav.scrollLeft += link.left - strip.left;
+  }
+
+  revealActiveTab();
+  new ResizeObserver(revealActiveTab).observe(nav);
+  document.addEventListener('tx-theme-change', revealActiveTab);
+
   function setOpen(open: boolean): void {
     body.classList.toggle('tx-nav-mobile-open', open);
+    if (!open) revealActiveTab();
     toggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (backdrop) backdrop.hidden = !open;
   }

@@ -1,6 +1,6 @@
 # GitHub 主题与 Primer 设计对照
 
-本文记录 [E11 主题审查](../milestones/theme-review/PLAN.md)的调研与实施候选方案。下文列出的依赖尚未选定。当前行为以[主题规范](../spec/THEME_SPEC.md)为准。
+本文记录 [E11 主题审查](../milestones/theme-review/PLAN.md)的调研、实现与浏览器验收。依赖选择见 [ADR 0073](../adr/0073-primer.md)，响应式布局见 [ADR 0074](../adr/0074-github-responsive.md)。当前行为以[主题规范](../spec/THEME_SPEC.md)为准。
 
 ## 按页面选择参照
 
@@ -23,7 +23,30 @@
 
 主体宽 1216px，作者栏和内容栏之间留 24px，两张卡片之间留 16px。比较时先叠加截图检查外框，再检查文字基线、图标轮廓、边框、悬停和焦点状态。单项尺寸相同不能证明整页视觉一致。
 
-## 待解决的差异
+## 第二轮对照结果
+
+在 Windows Edge 中按相同缩放和设备像素比打开离线快照和 Playground。快照禁用脚本与联网，仅保存本地验收结果。下表为 Playground 的 CSS 像素值，坐标和尺寸四舍五入。主栏的纵向位置取决于实际资料、标题和摘要换行。
+
+| 视口宽 | 头像边长 | 首张卡片左上角 | 首张卡片宽 × 高 | 日历栏宽 |
+| ---: | ---: | --- | --- | ---: |
+| 2560 | 296 | (992, 164) | 440 × 99 | 747 |
+| 1440 | 296 | (432, 164) | 440 × 99 | 747 |
+| 820 | 256 | (296, 164) | 242 × 118 | 500 |
+| 375 | 57 | (16, 415) | 343 × 99 | 343 |
+
+在 1440px 深色截图中逐像素比较菜单按钮、GitHub 标志、Overview 标签和首张卡片顶部 16px，四个区域均无差异。375px 下复测 Overview 标签与卡片顶部，结果相同。这个结论仅覆盖指定区域。头像沿用提供的 400px 图片，快照内的源图为 460px。820px 下实际中文标题换行，首排比快照高 19px。
+
+### 日历与活动概览
+
+按 [ADR 0076](../adr/0076-github-activity-overview.md)，在 1440px 深色视口下对照快照。标题行高 24px，底部留 8px。日历区域高 161px，方格 10px，间隔 3px，圆角 2px。月份与星期标签为 12px 常规字重。概览高 342px，分隔线高 261px，两条绿轴各长 184px，圆点为白心绿边。年份按钮高 34px，间距 8px。窄屏允许图例换行和日历独立滚动。
+
+最近一年以最后一篇公开文章为截止日。Playground 的 8 篇文章分布在 8 天，季度占比分别为 25%、25%、0%、50%。快照记录的是账号贡献，两者的截止日期、着色位置、年份数量和四轴图形状会随数据改变。验收时用跨年和闰年站点验证重叠日期、最高色阶和日期链接。
+
+共享阅读器的深色选择器曾覆盖 Primer 的前景色和链接色。复查时读取浏览器计算值，深色正文为 `#f0f6fc`，链接为 `#4493f8`，选中线为 `#f78166`。在 767/768px 和 1011/1012px 两侧检查列宽与溢出。缩小窗口时还要确认当前标签进入视口，页面保持原来的垂直滚动位置。
+
+Windows 本地 HTTP 服务上的 48 项 Playwright 测试通过。最后调整选中线圆角后，复跑了其中 9 项 GitHub 测试。多语言测试同时检查 GitHub 的英文界面和 Source 的作品语言界面。Linux CI 与同文 README 对照待验收。
+
+## 第一轮实施前的差异
 
 | 项目 | Texel 当前实现 | 核对方法 |
 | --- | --- | --- |
@@ -32,7 +55,7 @@
 | 图标与控件 | 共享导航主要使用 Lucide，控件由 Texel 自行排版 | 比较同尺寸图标的轮廓、视觉中心、按钮内边距、计数徽标和当前页下划线 |
 | 正文 | 共享 `.tx-prose` 与 GitHub 局部规则叠加 | 按[正文源码](https://github.com/primer/css/blob/main/src/markdown/markdown-body.scss)逐项核对段落、标题上下边距、列表缩进、引用、表格、代码块和首尾元素留白 |
 
-## 依赖评估顺序
+## 依赖评估与选择
 
 1. [@primer/primitives](https://github.com/primer/primitives) 用于核对颜色、字体与间距。先做一份 GitHub 专用变量映射，检查对其他预设的影响。
 2. [@primer/octicons-react](https://github.com/primer/octicons) 用于评估导航和工具栏图标。比较静态 SVG 输出大小、可访问名称及与现有图标的对齐情况。
@@ -43,8 +66,30 @@
 
 ## 下一轮验收
 
-- [ ] 在同一浏览器、系统字体、缩放和设备像素比下截图。保留 1440px 深色基线，再检查 375、820、2560px 与浅色模式。区分内容变化和样式偏差。
+- [x] 在同一浏览器、系统字体、缩放和设备像素比下截图。保留 1440px 深色基线，再检查 375、820、2560px 与浅色模式。区分内容变化和样式偏差。
 - [ ] 选同一篇 Markdown 样文分别在 GitHub 和 Texel 渲染，记录正文宽度、字号、行高、段间距及换行位置，再决定使用哪些 Primer 规则。
 - [ ] 在 Playground 验证长公式、定理编号、交叉引用、Shiki 双主题、宽表格、Callout 和真实 Notebook 输出。宽内容仅在自身容器滚动。
 - [ ] 检查固定 GitHub、固定 Source 和开启切换器三种构建。切换后保留阅读位置、图谱过滤条件与标签页选中状态，其他主题恢复原有语言和样式。
 - [ ] 先补失败用例，再运行 [主题浏览器测试](../../tests/m37/presets.spec.js)和[独立主题包测试](../../tests/m37/themes.spec.js)。记录 Windows、Linux 验证结果和剩余差异。
+
+## 第一轮实施记录
+
+- Texel 主包以 @primer/octicons-react 19.44.0 在 SSG 阶段生成导航、菜单、搜索和 GitHub 标志 SVG。禁用默认内联对齐样式。主题切换器保留其他布局使用的 Lucide 控件。
+- 构建工具使用 PostCSS 8.5.35 从 @primer/css 22.3.5 提取普通 Markdown 元素规则，从 @primer/primitives 11.10.1 提取字体、尺寸和浅深色变量。上述依赖均为 MIT 许可。输出保留 Primer 许可文本，独立主题包仍只需读取 theme.css。没有引入 @primer/react 或额外客户端组件。
+- 在 packages/texel 下执行 `node scripts/primer.mjs --write` 更新生成区，执行 `node scripts/primer.mjs` 校验。构建时也会校验。只在生成区标记之前手写规则，调整提取范围时修改 [primer.mjs](../../packages/texel/scripts/primer.mjs)。
+- Windows Edge 静态文件模式下，Playground 的 knots 文章正文为 16px/24px，二级标题为 24px/30px。10 项主题测试通过。尚待同文 GitHub README 逐项对照及 Linux CI 验证。
+
+## 固定字体
+
+[ADR 0075](../adr/0075-github-fonts.md) 将 GitHub 的正文和界面统一到 Primer 无衬线字体栈，代码和键帽使用 Primer 等宽字体栈。图谱画布在切换主题时重新读取标签字体。浏览器按系统可用字体回退，站点无需额外下载字体文件。验收时先在 Source 选择衬线，切到 GitHub 后刷新，检查按钮、正文、控件和代码的实际字体，再切回 Source 检查偏好。
+
+### 同文标题对照
+
+仅比较 CSS 的 `font-family` 无法判断实际字体。在同一台 Windows 设备的 Edge 中，将快照和预览的首张卡片标题临时替换为相同文本，通过开发者工具的 Rendered Fonts 或 `CSS.getPlatformFontsForNode` 核对实际字形，再比较同一位置的截图。快照保留英文页面语言，预览保留简体中文页面语言。
+
+| 样本 | 快照实测 | Texel 调整前 | 调整后 |
+| --- | --- | --- | --- |
+| Lumen | Segoe UI Semibold | Segoe UI Semibold | Segoe UI Semibold |
+| 用一条参数曲线画出三叶结 | Noto Sans SC Bold | Microsoft YaHei Bold | Noto Sans SC Bold |
+
+在简体中文页面，生成器把本地 Noto Sans SC 加在 Primer 的通用 `sans-serif` 之前。标题单独合成以匹配快照的灰度抗锯齿。在 1440px 深色视口、设备像素比 1 下，上述两组和混排样本「Lumen 三叶结」的 182 × 32px 截图均无像素差异。其他系统缺少该字体时继续回退。

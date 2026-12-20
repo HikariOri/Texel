@@ -28,7 +28,7 @@ test('documentation site ships GitHub only and keeps chapter navigation on mobil
   await page.setViewportSize({width:360,height:740});
   await page.goto('http://127.0.0.1:18765/'+output+'/index.html');
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
-  await expect(page.locator('.tx-home-cards,.tx-preset-trigger')).toHaveCount(0);
+  await expect(page.locator('.tx-home-cards,.tx-preset-trigger,.tx-font-toggle')).toHaveCount(0);
   await expect(page.locator('.tx-shelf .tx-volume').first()).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   const chapter = page.locator('.tx-chapter-link[data-kind=markdown]').first();
