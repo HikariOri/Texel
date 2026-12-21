@@ -16,7 +16,6 @@ export interface GitHubOptions {
     showStatus?:boolean; showStats?:boolean;
     username?:string; pronouns?:string; company?:string;
     timeZone?:string; website?:string; socialAccounts?:readonly string[];
-    followers?:number; following?:number;
     status?:GitHubStatus;
   };
   activity?: {enabled?:boolean; showCalendar?:boolean};

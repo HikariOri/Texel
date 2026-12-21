@@ -1,6 +1,6 @@
 import { GitHubIcon } from './github-icon.js';
-import { PeopleIcon } from '@primer/octicons-react';
-import { ProfileFacts, ProfileFollows } from '../themes/github/profile-details.js';
+import { GraphIcon } from '@primer/octicons-react';
+import { ProfileFacts } from '../themes/github/profile-details.js';
 import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
 import React from 'react';
@@ -98,8 +98,7 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
 export function ProfileDetails({env}: {env: PageRenderEnv}) {
   const p = env.config.site.profile!;
   const github = env.config.theme.github;
-  const follows = github?.profile.showStats && (github.profile.followers!==undefined || github.profile.following!==undefined);
-  const hideStats = github && (!github.profile.showStats || follows) || undefined;
+  const hideStats = github && !github.profile.showStats || undefined;
   const statsEnabled = p.stats && (!hideStats || env.config.theme.switcher);
   const {categories,posts} = env.blog;
   const siteTotal = {...env.blog.totals};
@@ -119,7 +118,6 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
     ['categories',categories.size,'categories'], ['tags',new Set(posts.flatMap(b=>b.meta.tags)).size,'tags'],
   ] as const;
   return <>
-    {follows && <ProfileFollows profile={github.profile}/>}
     {github && <ProfileFacts profile={github.profile} location={p.location}/>}
     {p.location && (!github || env.config.theme.switcher) && <p className="tx-location" data-gh-hidden={github ? true : undefined}><MapPin size={14}/> {p.location}</p>}
     <div className="tx-social">{github && !!p.social?.length && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
@@ -134,7 +132,7 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
         </dialog>
       </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
     })}</div>
-    {statsEnabled && <div data-gh-hidden={hideStats} className="tx-stats">{github && <GitHubIcon icon={PeopleIcon}/>}{stats.map(([label,count,path]) =>
+    {statsEnabled && <div data-gh-hidden={hideStats} className="tx-stats">{github && <GitHubIcon icon={GraphIcon}/>}{stats.map(([label,count,path]) =>
       <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
     {statsEnabled && <p data-gh-hidden={hideStats} className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
   </>;

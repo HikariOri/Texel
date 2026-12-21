@@ -4,7 +4,7 @@
 
 使用 [GitHub emoji 清单](https://api.github.com/emojis) 和 [gemoji](https://github.com/github/gemoji) 的 Unicode 数据。构建时本地解析，页面不加载远程资源。专用图片短码用本地图标或近似字符替代。静态站无组织身份验证，限定组织的内容不写入页面。公开状态的过期时间由浏览器判断，过期不代表删除公开源码。
 
-关注行按文字基线排版，Instagram 采用实心相机图标。
+统计行使用 Primer `GraphIcon` 并按 14px/21px 行内文字基线排版，Instagram 采用实心相机图标。
 
 对照 Windows 截图，状态 emoji 以 15px 字号在 20px 方框中居中，保留 38px 徽标外径。Edge 下 🏠 可见区域约为 16×14px。
 

@@ -49,9 +49,6 @@ function profileOptions(profile:GitHubOptions['profile'] = {}, fail:Fail) {
       case 'socialAccounts':
         if (!Array.isArray(value) || value.length>4 || !value.every(publicLink)) invalid();
         break;
-      case 'followers': case 'following':
-        if (typeof value!=='number' || !Number.isSafeInteger(value) || value<0) invalid();
-        break;
       default: invalid();
     }
   }

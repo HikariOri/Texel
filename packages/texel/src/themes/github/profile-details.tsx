@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClockIcon, LinkIcon, LocationIcon, OrganizationIcon, PeopleIcon, SmileyIcon } from '@primer/octicons-react';
+import { ClockIcon, LinkIcon, LocationIcon, OrganizationIcon, SmileyIcon } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import type { PageRenderEnv } from '../../ssg/pages.js';
 import type { ResolvedGitHubOptions } from '../github.js';
@@ -22,21 +22,6 @@ export function ProfileStatus({profile,href}:{profile:Profile;href?:string}) {
     {message && <span id="tx-gh-status-message" className="tx-gh-status-text">{message}</span>}
     {(!glyph || expiresAt) && <GitHubIcon icon={SmileyIcon}/>}
   </Tag>;
-}
-
-export function ProfileFollows({profile}:{profile:Profile}) {
-  const {username,followers,following} = profile;
-  function count(value:number, tab:'followers'|'following') {
-    const label = tab==='followers' && value===1 ? 'follower' : tab;
-    const content = <><b>{value}</b> {label}</>;
-    return username ? <a href={'https://github.com/'+username+'?tab='+tab}>{content}</a> : <span>{content}</span>;
-  }
-  return <div className="tx-gh-only tx-gh-follow">
-    <GitHubIcon icon={PeopleIcon}/>{' '}
-    {followers!==undefined && count(followers,'followers')}
-    {followers!==undefined && following!==undefined && ' · '}
-    {following!==undefined && count(following,'following')}
-  </div>;
 }
 
 function SocialAccount({href}:{href:string}) {

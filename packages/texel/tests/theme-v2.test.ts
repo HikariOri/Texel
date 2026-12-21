@@ -28,11 +28,11 @@ test('reader defaults and GitHub overrides are isolated and never reach Rust', (
 
 test('GitHub profile accepts public details and rejects invalid fields',()=>{
   const profile = {username:'test-user',pronouns:'they/them',company:'Texel',timeZone:'Asia/Shanghai',
-    website:'https://example.org',socialAccounts:['https://x.com/example'],followers:0,following:14};
+    website:'https://example.org',socialAccounts:['https://x.com/example']};
   const config = resolve({theme:github.configure({profile})});
   assert.deepEqual(config.theme.github?.profile,{showStats:true,showStatus:true,...profile});
   assert.deepEqual(extractEngineConfig(config),extractEngineConfig(resolve({})));
-  for (const bad of [{username:'../user'},{company:0},{pronouns:' '},{followers:-1},{following:1.5},
+  for (const bad of [{username:'../user'},{company:0},{pronouns:' '},{followers:10},{following:14},
     {timeZone:'Bad/Zone'},{timeZone:'+25:00'},{website:'javascript:alert(1)'},
     {socialAccounts:['https://abc:xyz@example.org/']},{socialAccounts:['data:text/plain,example']},
     {socialAccounts:Array(5).fill('https://example.org')},{socialAccounts:'not an array'},{unknown:'value'}]) {

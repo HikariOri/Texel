@@ -208,18 +208,15 @@
     font:500 14px/20px var(--tx-font-sans); color:var(--tx-fg); background:var(--gh-control);
   }
   & .tx-author > a:not(.tx-gh-status):hover, & .tx-author .tx-social :is(a,button):hover { background:var(--gh-control-hover) }
-  & .tx-author .tx-stats { display:flex; flex-wrap:wrap; align-items:center; gap:4px; justify-content:start; margin:0 0 16px; font-size:14px; color:var(--tx-muted); order:1 }
-  & .tx-author .tx-stats a { display:flex; gap:4px; align-items:center; color:inherit; font-size:12px }
-  & .tx-author .tx-stats a + a::before { content:"·" }
-  & .tx-author .tx-stats a:hover { color:var(--tx-accent) }
-  & .tx-author .tx-stats b { font-size:14px; font-weight:600 }
-  & .tx-author .tx-gh-follow {
-    order:1; display:block; margin:0 0 16px; font:400 14px/21px var(--tx-font-sans); color:var(--tx-fg);
+  & .tx-author .tx-stats {
+    order:1; display:block; margin:0 0 16px;
+    font:400 14px/21px var(--tx-font-sans); color:var(--tx-muted);
   }
-  & .tx-gh-follow svg { vertical-align:text-bottom }
-  & .tx-gh-follow :is(svg,a,span) { color:var(--tx-muted) }
-  & .tx-gh-follow b { color:var(--tx-fg); font-weight:600 }
-  & .tx-gh-follow a:hover, & .tx-gh-follow a:hover b { color:var(--tx-accent) }
+  & .tx-author .tx-stats > svg { vertical-align:text-bottom; margin-right:4px; color:var(--tx-muted) }
+  & .tx-author .tx-stats a { display:inline-flex; gap:4px; align-items:baseline; color:inherit; font:inherit }
+  & .tx-author .tx-stats a + a::before { content:"·"; margin-left:4px; color:var(--tx-muted); font-weight:400 }
+  & .tx-author .tx-stats a:hover, & .tx-author .tx-stats a:hover b { color:var(--tx-accent) }
+  & .tx-author .tx-stats b { display:inline; color:var(--tx-fg); font-size:inherit; font-weight:600 }
   & .tx-author .tx-gh-facts {
     order:2; display:flex; flex-direction:column; gap:4px; margin:0 0 16px; padding:0; list-style:none;
     font:400 14px/21px var(--tx-font-sans); color:var(--tx-fg); overflow-wrap:anywhere;
@@ -380,7 +377,6 @@
     & .tx-author > a:not(.tx-gh-status) { margin:0 0 8px }
     & .tx-author .tx-stats { margin:16px 0 0 }
     & .tx-author .tx-social { order:2; margin:8px 0 0; border:0; padding:0; gap:6px }
-    & .tx-author .tx-gh-follow { margin:8px 0 }
     & .tx-author .tx-gh-facts { margin:8px 0 0 }
     & .tx-author .tx-social > :is(a,button) { width:32px; height:32px; justify-content:center; padding:0; gap:0; font-size:0 }
     & .tx-author .tx-social .tx-gh-links { display:none }

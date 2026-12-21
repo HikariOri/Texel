@@ -70,7 +70,7 @@ export default github.configure({
 | cards.showCategory | true | 控制卡片的分类圆点、一级名称及摘要里的分类路径。关闭仍保留日期。 |
 | cards.showReadingTime | true | 控制时钟图标和预计分钟数。 |
 | profile.showStatus | true | 控制首页头像旁的状态徽标。需要 avatar，窄屏自动隐藏。如果 social 中有 icon 为 github 的 URL，徽标会链接到该地址。 |
-| profile.showStats | true | 显示配置的关注人数。未填人数时沿用 site.profile.stats 控制的文章、书籍、分类、标签和站点总量。 |
+| profile.showStats | true | 控制文章、书籍、分类、标签和站点总量统计，沿用 site.profile.stats 前提。 |
 | activity.enabled | true | 首页活动区总开关。公开文章和书籍均无有效日期时自动省略。 |
 | activity.showCalendar | true | 只控制热力图和图例，关闭后仍有按年、月组织的活动列表。enabled 为 false 时此项无效。 |
 
@@ -89,19 +89,16 @@ export default github.configure({
     status: { preset: 'home', busy: true },
     // pronouns: 'they/them',
     // company: 'Example Studio',
-    timeZone: '-12:00',
+    timeZone: 'Asia/Shanghai',
     website: 'https://hikariori.github.io/',
     socialAccounts: ['https://x.com/lemon20772', 'https://www.instagram.com/yaojie963/'],
-    followers: 10,
-    following: 14,
   },
 });
 ```
 
 - `username` 显示在姓名下方、顶栏和浏览器标签中，省略时使用 `site.title`。代词 `pronouns` 接在账号后，公司 `company` 单独占一行。不填就隐藏。
-- `timeZone` 设为固定偏移（如 `-12:00`）或时区名称（如 `Asia/Shanghai`）。浏览器按分钟更新当地时间，禁用脚本时只显示时区。省略字段即可关闭。
+- `timeZone` 设为时区名称（如 `Asia/Shanghai`）或固定偏移（如 `+08:00`）。浏览器按分钟更新当地时间，禁用脚本时只显示时区。省略字段即可关闭。
 - `website` 是个人网站，`socialAccounts` 按顺序列出最多四个公开 HTTP(S) 链接。X 和 Instagram 自动显示账号名，其他网站显示网址。原有的 `site.profile.social` 链接和二维码仍可使用。
-- `followers` 和 `following` 是手动填写的非负整数，分别表示关注者和正在关注的人数。设为 0 会显示零，省略则隐藏该项。站点不会请求 GitHub API。更改资料后重新构建即可。
 
 #### 头像状态
 

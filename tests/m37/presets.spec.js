@@ -118,7 +118,7 @@ test('static tab destinations work without JavaScript and outside GitHub', async
   try {
     await plain.goto(base+'index.html');
     await expect(plain).toHaveTitle('HikariOri (Yao J.)');
-    await expect(plain.locator('.tx-gh-facts time')).toHaveText('UTC -12:00');
+    await expect(plain.locator('.tx-gh-facts time')).toHaveText('Asia/Shanghai');
     await plain.locator('[data-nav=books]').click();
     await expect(plain).toHaveURL(base+'books/index.html');
     await expect(plain).toHaveTitle('Your Books');
@@ -906,13 +906,23 @@ test('GitHub profile shows configured accounts and a live clock in the author ti
   await expect(profile.locator('h2')).toHaveText('Yao J.');
   await expect(profile.locator('.tx-gh-account')).toHaveText('HikariOri');
   await expect(page.locator('.tx-brand-title')).toHaveText('HikariOri');
-  await expect(profile.locator('.tx-gh-follow a')).toHaveText(['10 followers','14 following']);
-  await expect(profile.locator('.tx-gh-follow a').first()).toHaveAttribute('href','https://github.com/HikariOri?tab=followers');
+  await expect(profile.locator('.tx-gh-follow')).toHaveCount(0);
+  const stats = profile.locator('.tx-stats');
+  await expect(stats).toBeVisible();
+  await expect(stats).toHaveCSS('display','block');
+  await expect(stats).toHaveCSS('font-size','14px');
+  await expect(stats).toHaveCSS('line-height','21px');
+  await expect(stats.locator('> svg.octicon-graph')).toHaveCSS('vertical-align','text-bottom');
+  await expect(stats.locator('a')).toHaveCount(4);
+  await expect(stats.locator('a').first()).toHaveCSS('font-size','14px');
+  const firstStat = await stats.locator('b').first().boundingBox();
+  const lastStat = await stats.locator('b').last().boundingBox();
+  expect(firstStat.y).toBe(lastStat.y);
   const facts = profile.locator('.tx-gh-facts');
   await expect(facts).toContainText('Shenzhen, China');
-  await expect(facts.locator('time')).toHaveText('03:15 (UTC -12:00)');
+  await expect(facts.locator('time')).toHaveText('23:15 (UTC +08:00)');
   await page.clock.fastForward(60000);
-  await expect(facts.locator('time')).toHaveText('03:16 (UTC -12:00)');
+  await expect(facts.locator('time')).toHaveText('23:16 (UTC +08:00)');
   await expect(facts.locator('a')).toHaveText(['https://hikariori.github.io/','@lemon20772','yaojie963']);
   await expect(facts.locator('a').nth(1)).toHaveAttribute('href','https://x.com/lemon20772');
   await expect(facts.locator('a').last()).toHaveAttribute('href','https://www.instagram.com/yaojie963/');
@@ -924,17 +934,8 @@ test('GitHub profile shows configured accounts and a live clock in the author ti
   expect(await instagram.locator('path').evaluate(path=>
     [[3,8],[8,8],[4.5,8],[12.67,3.33]].map(([x,y])=>path.isPointInFill(new DOMPoint(x,y)))
   )).toEqual([true,true,false,false]);
-  const follow = profile.locator('.tx-gh-follow');
-  await expect(follow.locator('svg')).toHaveCSS('vertical-align','text-bottom');
-  await expect(follow).toHaveCSS('display','block');
-  await expect(follow).toHaveText('10 followers · 14 following');
-  const first = await follow.locator('b').first().boundingBox();
-  const second = await follow.locator('b').last().boundingBox();
-  expect(first.y).toBe(second.y);
-  if (process.platform==='win32') expect(second.x-first.x).toBeCloseTo(83.78,0);
   await expect(facts.locator('li')).toHaveCount(5);
   expect((await facts.boundingBox()).height).toBe(141);
-  await expect(profile.locator('.tx-stats')).toBeHidden();
   await page.setViewportSize({width:320,height:850});
   await expect(facts).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
