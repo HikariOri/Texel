@@ -51,6 +51,7 @@
   }
   & .tx-gh-only { display:inline-flex }
   & .tx-topbar { background:var(--gh-header); border-bottom:1px solid var(--tx-border); backdrop-filter:none }
+  & .tx-topbar:has(~ main.tx-journal) { position:relative }
   & .tx-reading-progress { display:none }
   & .tx-tab-progress {
     position:fixed; inset:0 0 auto; height:3px; background:#0075ff;

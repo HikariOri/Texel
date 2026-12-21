@@ -27,11 +27,13 @@ test('documentation site ships GitHub only and keeps chapter navigation on mobil
   expect(css).not.toContain('[data-preset=folio]');
   await page.setViewportSize({width:360,height:740});
   await page.goto('http://127.0.0.1:18765/'+output+'/index.html');
+  await expect(page).toHaveTitle('Texel');
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
   await expect(page.locator('.tx-home-cards,.tx-preset-trigger,.tx-font-toggle')).toHaveCount(0);
   await expect(page.locator('.tx-shelf')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.locator('[data-nav=books]').click();
+  await expect(page).toHaveTitle('Your Books');
   await page.locator('.tx-work-item a[href="guide/index.html"]').click();
   const chapter = page.locator('.tx-contents a').first();
   await expect(chapter).toBeVisible();

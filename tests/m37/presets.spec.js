@@ -19,33 +19,40 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (!response.ok()) errors.push(response.url()); });
   await page.goto(base+'index.html');
+  await expect(page).toHaveTitle('Texel (林知)');
   const header = await page.locator('.tx-topbar').elementHandle();
   const tab = id => page.locator('[data-nav=' + id + ']');
   await tab('books').click();
   await expect(page).toHaveURL(base + 'books/index.html');
+  await expect(page).toHaveTitle('Your Books');
   await expect(tab('books')).toHaveAttribute('aria-current','page');
   expect(await header.evaluate(el => el.isConnected)).toBe(true);
   await tab('archives').click();
   await expect(page).toHaveURL(base + 'blog/archives/index.html');
-  await expect(page).toHaveTitle(/Archives/);
+  await expect(page).toHaveTitle('Your Archives');
   expect(await page.locator('.tx-graph-link').evaluate(el=>el.href)).toBe(base+'graph.html');
   expect(await page.locator('.tx-brand').evaluate(el=>el.href)).toBe(base+'index.html');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',/blog\/archives\//);
   await page.goBack();
+  await expect(page).toHaveTitle('Your Books');
   await expect(tab('books')).toHaveAttribute('aria-current','page');
   await page.goForward();
+  await expect(page).toHaveTitle('Your Archives');
   await expect(tab('archives')).toHaveAttribute('aria-current','page');
   await tab('syntax').click();
+  await expect(page).toHaveTitle('Syntax · Texel');
   const input = page.locator('.tx-catalog input');
   await input.fill('no-such-example-123');
   await expect(page.locator('.tx-catalog [role=status]')).toBeVisible();
   await page.setViewportSize({width:375,height:810});
   for (const id of ['categories','series','tags','about']) {
     await tab(id).click();
+    await expect(page).toHaveTitle(({categories:'Your Categories',series:'Your Series',tags:'Your Tags',about:'About · Texel'})[id]);
     await expect(tab(id)).toHaveAttribute('aria-current','page');
     await expect(tab(id)).toBeInViewport({ratio:.99});
   }
   await tab('home').click();
+  await expect(page).toHaveTitle('Texel (林知)');
   await expect(page.locator('.tx-journal')).toBeVisible();
   expect(await header.evaluate(el=>el.isConnected)).toBe(true);
   await page.locator('.tx-author [data-qr]').first().click();
@@ -56,7 +63,28 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
   await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
   await choose(page,'folio');
+  await expect(page).toHaveTitle('Texel');
   await expect(tab('blog')).not.toContainText('Posts');
+});
+
+test('GitHub browser titles track works and theme changes without changing sharing metadata', async ({page})=>{
+  await page.goto(base+'blog/index.html');
+  await expect(page).toHaveTitle('Your Posts');
+  await choose(page,'source');
+  await expect(page).toHaveTitle('文章 · Texel');
+  await page.goto(base+'blog/knots/index.html');
+  const title = '用一条参数曲线画出三叶结';
+  await expect(page).toHaveTitle(title+' · Texel');
+  await choose(page,'github');
+  await expect(page).toHaveTitle('Texel/knots: '+title);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',title);
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href',/assets\/favicon\.svg$/);
+  await page.goto(base+'books/algebra/index.html');
+  await expect(page).toHaveTitle('Texel/algebra: 线性代数');
+  await page.goto(base+'books/algebra/chapters/ch-ch-matrices.html');
+  await expect(page).toHaveTitle('矩阵 · Texel/algebra');
+  await choose(page,'source');
+  await expect(page).toHaveTitle('矩阵 · 线性代数');
 });
 
 test('GitHub tab loading, superseded clicks and static fallback', async ({page}) => {
@@ -89,8 +117,10 @@ test('static tab destinations work without JavaScript and outside GitHub', async
   const plain = await browser.newPage({javaScriptEnabled:false});
   try {
     await plain.goto(base+'index.html');
+    await expect(plain).toHaveTitle('Texel (林知)');
     await plain.locator('[data-nav=books]').click();
     await expect(plain).toHaveURL(base+'books/index.html');
+    await expect(plain).toHaveTitle('Your Books');
     await expect(plain.locator('main h1').first()).toBeVisible();
   } finally {
     await plain.close();
@@ -261,6 +291,28 @@ test('locale, tables, callouts, embeds and mobile reader', async ({page}) => {
   await expect(page.locator('[data-frame-src]').first()).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-preset','material');
+});
+
+test('GitHub profile scrolls both navigation rows together with the content', async ({page})=>{
+  for (const width of [2560,375]) {
+    await page.setViewportSize({width,height:width===2560 ? 1270 : 720});
+    await page.goto(base+'index.html');
+    await page.waitForSelector('body[data-math-ready]');
+    await page.evaluate(()=>document.fonts.ready);
+    const positions = () => page.evaluate(()=>['.tx-topbar','.tx-nav-links','.tx-author','.tx-stories']
+      .map(selector=>document.querySelector(selector).getBoundingClientRect().top));
+    const initial = await positions();
+    await page.mouse.move(width/2,300);
+    await page.mouse.wheel(0,180);
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(100);
+    const offset = await page.evaluate(()=>scrollY);
+    expect(await positions()).toEqual(initial.map(y=>y-offset));
+    await expect(page.locator('.tx-topbar')).not.toBeInViewport();
+    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+    expect(await positions()).toEqual(initial);
+  }
+  await choose(page,'source');
+  await expect(page.locator('.tx-topbar')).toHaveCSS('position','sticky');
 });
 
 test('GitHub profile and Source list', async ({page}) => {
@@ -885,6 +937,8 @@ test('GitHub hides the reading progress bar while scrolling', async ({page}) => 
   const progress = page.locator('.tx-reading-progress');
   await expect(progress).toBeHidden();
   await choose(page,'source');
+  // Reaching the non-sticky GitHub picker can return the document to the top.
+  await page.evaluate(()=>window.scrollTo({top:600,behavior:'instant'}));
   await expect(progress).toBeVisible();
   await choose(page,'github');
   await expect(progress).toBeHidden();
