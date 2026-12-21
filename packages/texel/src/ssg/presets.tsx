@@ -79,7 +79,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
       <StoryCards env={env} sharedCount={6}/>
     </section>}
     {github?.activity.enabled && <ProfileActivity env={env}/>}
-    {books.length > 0 && <section className="tx-shelf">
+    {books.length > 0 && (!github || env.config.theme.switcher) && <section className="tx-shelf">
       <header><h2><LibraryBig/>{ui(env.i18n,'shelf')}</h2>{more('books/index.html')}</header>
       {books.map(b => {
         const list = chapters(b);

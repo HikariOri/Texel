@@ -71,7 +71,16 @@ export function initGitHubActivity(signal:AbortSignal) {
     let lastMonth = panel.dataset.startMonth!;
     let selected:HTMLButtonElement | undefined;
 
+    // A shorter timeline can clamp scrollY and move the clicked day or summary
+    // away from the pointer. Reserve only the space the viewport still needs.
+    function keepScrollPosition() {
+      const remaining = document.documentElement.scrollHeight - innerHeight - scrollY;
+      panel.style.minHeight = Math.max(0,panel.getBoundingClientRect().height - remaining)+'px';
+    }
+
     function show(cell?:HTMLButtonElement) {
+      if (cell) keepScrollPosition();
+      else panel.style.removeProperty('min-height');
       selected?.setAttribute('aria-pressed','false');
       selected = cell;
       selected?.setAttribute('aria-pressed','true');
@@ -79,10 +88,13 @@ export function initGitHubActivity(signal:AbortSignal) {
       lastMonth = day?.slice(0,7) ?? panel.dataset.startMonth!;
       timeline.replaceChildren(periodFor(lastMonth,months.get(lastMonth),empty,day));
       clear.hidden = !day;
-      more.hidden = !!day || lastMonth <= oldest;
+      more.hidden = lastMonth <= oldest;
     }
     show();
     year.addEventListener('click',()=>show(),{signal});
+    timeline.addEventListener('click',event=>{
+      if (event.target instanceof Element && event.target.closest('details[open] > summary')) keepScrollPosition();
+    },{signal});
     more.addEventListener('click',()=>{
       lastMonth = previousMonth(lastMonth);
       timeline.append(periodFor(lastMonth,months.get(lastMonth),empty));

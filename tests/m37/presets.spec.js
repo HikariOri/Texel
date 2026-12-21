@@ -182,7 +182,9 @@ test('preset picker, responsive layouts and shared page state', async ({page}) =
 test('real notebook, bibliography, search and graph controls survive switching', async ({page}) => {
   await page.goto(base+'index.html');
   await choose(page,'github');
-  await page.locator('.tx-volume [data-kind=notebook]').click();
+  await page.locator('[data-nav=books]').click();
+  await page.locator('.tx-work-item a[href="notes/index.html"]').click();
+  await page.locator('.tx-sidebar-tree a[href$="integral.html"]').click();
   await expect(page.locator('.tx-nb-output').first()).toContainText('0.841471');
   await expect(page.locator('.tx-prose .katex').first()).toBeVisible();
   await page.locator('.tx-prose .tx-ref').first().hover();
@@ -267,12 +269,112 @@ test('GitHub profile and Source list', async ({page}) => {
   await choose(page,'github');
   const boxes = () => page.locator('.tx-stories article').evaluateAll(nodes =>
     nodes.slice(0,2).map(n => n.getBoundingClientRect().x));
+  await expect(page.locator('.tx-shelf')).toBeHidden();
   const [first,second] = await boxes();
   expect(second).toBeGreaterThan(first);
   expect((await page.locator('.tx-author').boundingBox()).x).toBeLessThan(first);
   await choose(page,'source');
+  await expect(page.locator('.tx-shelf')).toBeVisible();
   const [a,b] = await boxes();
   expect(a).toBe(b);
+});
+
+test('GitHub calendar distinguishes selection from keyboard focus', async ({page}) => {
+  for (const [colorScheme,blue] of [['dark','rgb(31, 111, 235)'],['light','rgb(9, 105, 218)']]) {
+    await page.emulateMedia({colorScheme});
+    await page.goto(base+'index.html');
+    const day = page.locator('[data-date="2026-12-18"]');
+    const empty = page.locator('[data-date="2026-12-17"]');
+    await day.click();
+    await page.mouse.move(1,1);
+    await expect(day).toHaveCSS('outline-style','none');
+    await expect(day).toHaveCSS('opacity','1');
+    await expect(empty).toHaveCSS('opacity','0.5');
+    await expect(page.locator('.tx-gh-key i').first()).toHaveCSS('opacity','1');
+    await day.click();
+    await expect(day).toHaveAttribute('aria-pressed','false');
+    await expect(empty).toHaveCSS('opacity','1');
+    await expect(page.locator('.tx-gh-month')).toHaveText('December 2026');
+    await page.keyboard.press('ArrowUp');
+    await expect(empty).toHaveCSS('outline','2px solid '+blue);
+    await expect(empty).toHaveCSS('outline-offset','-1px');
+    await expect(empty).toHaveCSS('box-shadow','none');
+    await page.keyboard.press('Enter');
+    await expect(empty).toHaveCSS('opacity','1');
+    await expect(day).toHaveCSS('opacity','0.5');
+    await page.getByRole('button',{name:'Clear filter'}).click();
+    await expect(day).toHaveCSS('opacity','1');
+    await expect(page.locator('.tx-gh-days [aria-pressed=true]')).toHaveCount(0);
+  }
+});
+
+test('GitHub shows older months below a selected day and resets on a second click', async ({page}) => {
+  await page.goto(base+'index.html');
+  const panel = page.locator('.tx-gh-year:visible');
+  const headings = panel.locator('.tx-gh-month');
+  const more = panel.getByRole('button',{name:'Show more activity'});
+  const may = panel.locator('[data-date="2026-05-04"]');
+  await may.click();
+  await expect(headings).toHaveText(['May 4, 2026']);
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(headings).toHaveText(['May 4, 2026','April 2026']);
+  await expect(panel.locator('time')).toHaveText(['May 4','Apr 10']);
+  await expect(may).toHaveAttribute('aria-pressed','true');
+  await more.click();
+  await expect(headings).toHaveText(['May 4, 2026','April 2026','March 2026']);
+  await more.click();
+  await expect(headings.last()).toHaveText('February 2026');
+  await expect(more).toBeHidden();
+  await may.click();
+  await expect(headings).toHaveText(['December 2026']);
+  await expect(more).toBeVisible();
+  await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(panel.locator('.tx-gh-clear')).toBeHidden();
+});
+
+test('GitHub keeps the same date under the pointer for a second click near the page bottom', async ({page}) => {
+  for (const [width,date] of [[1440,'2026-12-12'],[375,'2026-12-17']]) {
+    await page.setViewportSize({width,height:960});
+    await page.goto(base+'index.html');
+    await page.waitForSelector('body[data-math-ready]');
+    const cell = page.locator('[data-date="'+date+'"]');
+    await cell.evaluate(el=>el.scrollIntoView({inline:'center',behavior:'instant'}));
+    await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    const {x,y,width:w,height:h} = await cell.boundingBox();
+    const click = ()=>page.mouse.click(x+w/2,y+h/2);
+    await click();
+    await expect(cell).toHaveAttribute('aria-pressed','true');
+    expect((await cell.boundingBox()).y).toBeCloseTo(y,0);
+    await click();
+    await expect(cell).toHaveAttribute('aria-pressed','false');
+    await expect(page.locator('.tx-gh-month')).toHaveText('December 2026');
+    await expect(page.locator('.tx-gh-clear')).toBeHidden();
+    await expect(page.locator('.tx-gh-days button').first()).toHaveCSS('opacity','1');
+  }
+});
+
+test('GitHub collapse keeps the summary still and pulls later content up at the page bottom', async ({page}) => {
+  for (const width of [1440,375]) {
+    await page.setViewportSize({width,height:860});
+    await page.goto(base+'index.html');
+    await page.waitForSelector('body[data-math-ready]');
+    await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    const first = page.locator('.tx-gh-event summary').first();
+    const next = page.locator('.tx-gh-event summary').nth(1);
+    const top = async el=>(await el.boundingBox()).y;
+    const before = await top(first);
+    const below = await top(next);
+    await first.locator('.octicon-fold').click();
+    await expect(first.locator('.octicon-unfold')).toBeVisible();
+    expect(await top(first)).toBeCloseTo(before,0);
+    expect(await top(next)).toBeLessThan(below);
+    await first.press('Enter');
+    expect(await top(next)).toBeCloseTo(below,0);
+    await first.press('Enter');
+    expect(await top(first)).toBeCloseTo(before,0);
+    expect(await top(next)).toBeLessThan(below);
+  }
 });
 
 test('GitHub activity reflects public dates and stays scoped', async ({page}) => {
@@ -325,13 +427,15 @@ test('GitHub monthly activity groups creations and updates for both posts and bo
   await expect(activity.locator('summary')).toHaveText(['Created 1 post','Updated 1 book']);
   await expect(december.locator('time[datetime="2026-12-12"]:visible')).toHaveCount(2);
   await expect(activity.locator('h3')).toHaveText(['December 12, 2026']);
-  await expect(more).toBeHidden();
+  await expect(more).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(activity.locator('[data-date="2026-12-13"]')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(activity.locator('h3')).toHaveText(['December 13, 2026']);
   await expect(activity.locator('summary')).toHaveCount(0);
   await expect(activity.getByText('林知 had no activity during this period.')).toBeVisible();
+  await more.click();
+  await expect(activity.locator('h3')).toHaveText(['December 13, 2026','November 2026']);
   await activity.getByRole('button',{name:'Clear filter'}).click();
   await expect(december.locator('summary')).toHaveText(['Created 4 posts','Updated 1 post','Updated 1 book']);
   await page.setViewportSize({width:320,height:740});
@@ -417,7 +521,7 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(page.locator('[data-nav=blog]')).toContainText('Posts');
   await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('Search');
   await expect(page.locator('.tx-stories h2')).toHaveText('Latest posts');
-  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in the last year');
+  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in 2026');
   await expect(author).toHaveText('林知');
   await choose(page,'source');
   await expect(home).toHaveText('首页');
@@ -465,7 +569,7 @@ test('GitHub activity keeps overlapping dates distinct and includes leap day', a
   execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project',project]);
   await page.goto('http://127.0.0.1:18765/'+project.replaceAll('\\','/')+'/dist/index.html');
   const selected = page.locator('.tx-gh-year:visible');
-  await expect(selected.locator('h2').first()).toHaveText('6 contributions in the last year');
+  await expect(selected.locator('h2').first()).toHaveText('6 contributions in 2025');
   await selected.getByRole('button',{name:'Show more activity'}).click();
   await expect(selected.locator('h3')).toHaveText(['January 2025','December 2024']);
   await expect(selected.getByText('Archive had no activity during this period.')).toBeVisible();

@@ -29,6 +29,7 @@
   --gh-header:#f6f8fa;
   --gh-tooltip:var(--fgColor-default);
   --gh-selected:#fd8c73;
+  --gh-focus:#0969da;
   --gh-empty:#eff2f5;
   --gh-one:#9be9a8;
   --gh-two:#40c463;
@@ -37,6 +38,7 @@
   &[data-theme=dark] {
     --gh-avatar-ring:#ffffff26;
     --gh-selected:#f78166;
+    --gh-focus:#1f6feb;
     --gh-control:#212830;
     --gh-control-hover:#262c36;
     --gh-header:#010409;
@@ -122,9 +124,9 @@
   & .tx-journal header a:hover, & .tx-stories [data-gh-title]:hover { text-decoration:underline }
 
   /* The 22.5px first line includes the baseline shift of the visibility badge. */
-  & [data-gh-hidden] { display:none !important }
+  & [data-gh-hidden], & .tx-shelf { display:none !important }
   & .tx-stories > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
-  & .tx-stories article, & .tx-volume { border:1px solid var(--tx-border); border-radius:6px; background:var(--tx-bg) }
+  & .tx-stories article { border:1px solid var(--tx-border); border-radius:6px; background:var(--tx-bg) }
   & .tx-stories article > a { padding:16px; height:100%; align-items:stretch; border-radius:inherit; cursor:default }
   & .tx-stories article > a > div { display:flex; flex-direction:column; width:100%; min-width:0 }
   & .tx-journal h3 { font-size:14px; line-height:21px; font-weight:600; color:var(--tx-accent) }
@@ -154,10 +156,6 @@
   & .tx-stories time:empty { display:none }
   & .tx-gh-category { min-width:0; overflow-wrap:anywhere }
   & .tx-gh-category i { flex:none; width:12px; height:12px; border:1px solid var(--gh-avatar-ring); border-radius:50% }
-  & .tx-volume { margin-bottom:1rem; overflow:hidden }
-  & .tx-volume > a:first-child { padding:1rem }
-  & .tx-chapter-link[data-kind] { display:flex; margin:0; padding:.65rem 1rem; border-top:1px solid var(--tx-border-subtle) }
-  & .tx-volume a:hover { background:var(--tx-surface-subtle) }
 
   & .tx-journal .tx-author {
     position:relative; display:flex; flex-direction:column; align-items:stretch; margin-top:8px; padding:0;
@@ -238,8 +236,9 @@
   & .tx-gh-chart [data-level="2"] { background:var(--gh-two) }
   & .tx-gh-chart [data-level="3"] { background:var(--gh-three) }
   & .tx-gh-chart [data-level="4"] { background:var(--gh-four) }
-  & .tx-gh-days button { padding:0; cursor:pointer }
-  & .tx-gh-days button[aria-pressed=true], & .tx-gh-days button:focus-visible { outline:2px solid var(--tx-fg); outline-offset:-2px }
+  & .tx-gh-days button { padding:0; cursor:auto }
+  & .tx-gh-days:has([aria-pressed=true]) button[aria-pressed=false] { opacity:.5 }
+  & .tx-gh-days button:focus-visible { outline:2px solid var(--gh-focus); outline-offset:-1px; box-shadow:none }
   & .tx-gh-day-tooltip {
     position:fixed; z-index:60; pointer-events:none; width:max-content; max-width:calc(100vw - 16px);
     padding:4px 8px; border-radius:6px; text-align:center; background:var(--gh-tooltip); color:white;

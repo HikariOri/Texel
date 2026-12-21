@@ -29,9 +29,11 @@ test('documentation site ships GitHub only and keeps chapter navigation on mobil
   await page.goto('http://127.0.0.1:18765/'+output+'/index.html');
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
   await expect(page.locator('.tx-home-cards,.tx-preset-trigger,.tx-font-toggle')).toHaveCount(0);
-  await expect(page.locator('.tx-shelf .tx-volume').first()).toBeVisible();
+  await expect(page.locator('.tx-shelf')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  const chapter = page.locator('.tx-chapter-link[data-kind=markdown]').first();
+  await page.locator('[data-nav=books]').click();
+  await page.locator('.tx-work-item a[href="guide/index.html"]').click();
+  const chapter = page.locator('.tx-contents a').first();
   await expect(chapter).toBeVisible();
   await chapter.click();
   await expect(page.locator('html')).toHaveAttribute('data-preset','github');
@@ -55,7 +57,10 @@ test('fixed theme sites use a single package and support book-only layouts',asyn
     expect([...new Set(ids)]).toEqual([id]);
     await page.goto(address+'index.html?theme='+id);
     await expect(page.locator('.tx-preset-trigger')).toHaveCount(0);
-    await expect(page.locator('.tx-shelf h3')).toBeVisible();
+    if (id === 'github') {
+      await expect(page.locator('.tx-shelf')).toHaveCount(0);
+      await expect(page.locator('.tx-lead a[href^="books/"]')).toBeVisible();
+    } else await expect(page.locator('.tx-shelf h3')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth),id).toBeLessThanOrEqual(360);
   }

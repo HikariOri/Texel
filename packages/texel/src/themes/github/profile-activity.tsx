@@ -114,7 +114,7 @@ export function ProfileActivity({env}: {env: PageRenderEnv}) {
       return <React.Fragment key={year}>
         <label><input type="radio" name="tx-gh-year" defaultChecked={!index}/>{year}</label>
         <div className="tx-gh-year" data-start-month={end.toISOString().slice(0,7)}>
-          <h2>{events.length} {events.length === 1 ? 'contribution' : 'contributions'} in {latest ? 'the last year' : year}</h2>
+          <h2>{events.length} {events.length === 1 ? 'contribution' : 'contributions'} in {year}</h2>
           {env.config.theme.github?.activity.showCalendar && <div className="tx-gh-chart">
             <div className="tx-gh-scroll">
               <div className="tx-gh-calendar">
