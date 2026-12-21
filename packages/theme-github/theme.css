@@ -85,7 +85,7 @@
   & .tx-nav-tools .tx-search-trigger .tx-gh-hint { flex:1; display:flex; gap:4px; align-items:center; font-size:14px }
   & .tx-gh-hint kbd { border:1px solid var(--tx-muted); border-radius:3px; line-height:14px; padding-inline:3px }
   & .tx-gh-hint svg { margin-left:auto; width:32px; height:30px; padding:7px; border-left:1px solid var(--tx-border) }
-  & .tx-gh-avatar { width:32px; height:32px; object-fit:cover; border-radius:50%; border:1px solid var(--tx-border) }
+  & .tx-gh-avatar { flex:none; width:32px; height:32px; object-fit:cover; border-radius:50%; box-shadow:0 0 0 1px var(--gh-avatar-ring) }
   & .tx-nav-links a[data-nav]:hover, & .tx-nav-tools > :is(button,a):hover, & .tx-nav-menu-toggle:hover { background:var(--bgColor-neutral-muted) }
   & body.tx-nav-mobile-open .tx-nav-links {
     top:54px; z-index:40; width:min(280px,100% - 32px); height:auto; max-height:calc(100dvh - 70px);

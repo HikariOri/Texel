@@ -1,5 +1,7 @@
 # Texel 主题规范 v1
 
+GitHub 预设的顶栏图标按钮为 32 × 32 CSS 像素。搜索和预设选择器展开时保持 32px 高。顶栏头像为 32px，外圈向外延伸 1px，不占布局空间。
+
 [ADR 0064](../adr/0064-theme-api.md) · [配置](CONFIG_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [实现与测试](../design/THEME_IMPLEMENTATION.md)
 
 本规范适用于 Node 构建端的 `texel.config.ts`。输入仍是 [SiteIr v3](IR_SPEC.md)。主题版本与 IR 版本各自独立。公开类型以 [theme.ts](../../packages/texel/src/theme.ts) 和 [types.ts](../../packages/texel/src/types.ts) 为准。

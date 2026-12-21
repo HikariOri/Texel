@@ -14,6 +14,26 @@ async function choose(page, id) {
   await expect(page.locator('html')).toHaveAttribute('data-preset', id);
 }
 
+test('GitHub header control sizes and avatar ring', async ({page}) => {
+  await page.goto(base + 'index.html');
+  await choose(page,'github');
+  for (const width of [1440, 768, 375]) {
+    await page.setViewportSize({width,height:850});
+    for (const name of ['nav-menu-toggle','search-trigger','graph-link','theme-toggle','preset-trigger','gh-avatar']) {
+      const control = page.locator('.tx-topbar .tx-' + name);
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box.height, name).toBe(32);
+      if (width <= 768 || !['search-trigger','preset-trigger'].includes(name)) {
+        expect(box.width, name).toBe(32);
+      }
+    }
+    const avatar = page.locator('.tx-gh-avatar');
+    await expect(avatar).toHaveCSS('border-top-width','0px');
+    await expect(avatar).toHaveCSS('box-shadow',/0px 0px 0px 1px/);
+  }
+});
+
 test('preset picker, responsive layouts and shared page state', async ({page}) => {
   await page.goto(base + 'index.html');
   await expect(page.locator('.tx-preset-trigger')).toBeVisible({timeout:2000});

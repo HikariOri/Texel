@@ -27,6 +27,7 @@ dist/
   - `theme.table.style`：`'three-line'`（学术三线表，默认） | `'normal'`（完整网格边框表），且任意单个表格均可通过 `::: table {style="normal"}` 或 `style="three-line"` 独立覆写。
   - `theme.tokens`：可覆盖任意三层 CSS 变量（如 `{ accent: '#0f766e' }`）。
 - 默认 GitHub 布局在首页按文件列表展示文章与书架。书籍正文提供可拖宽的章节树与宽屏目录。首页、文章、书架、书籍与图谱共享所选布局和配色。
+- GitHub 顶栏头像按 32 × 32 像素显示，主题会在图片外绘制 1 像素圆环，头像文件无需预留边框。
 - 在 `texel dev` 运行期间，修改 `theme.*`、`site.*` 或 `i18n.*` 会直接跳过 Rust 引擎实现毫秒级重渲染。
 
 ## 试用 18 套布局
