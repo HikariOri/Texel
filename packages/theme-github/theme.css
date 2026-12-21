@@ -144,13 +144,14 @@
   & .tx-stories article:nth-child(-n+2) p { display:none }
   & .tx-stories small { margin-top:auto; padding-top:16px; gap:4px 16px; font:400 12px/18px var(--tx-font-sans) }
   & .tx-stories h3 + small, & .tx-stories article:nth-child(-n+2) small { padding-top:24px }
-  & .tx-stories small span { border:0; padding:0; color:var(--tx-muted); background:none }
+  & .tx-stories small > span { display:none }
+  & .tx-stories small em span { border:0; padding:0; color:inherit; background:none }
   & .tx-stories small em { display:inline-flex; align-items:center; gap:4px }
   & .tx-stories small em svg:not(.octicon) { display:none }
-  & .tx-stories time { display:inline-flex; gap:3px; align-items:center }
-  & .tx-stories time::before { content:""; width:12px; height:12px; border:1px solid #ffffff1a; border-radius:50%; background:#f34b7d }
-  & .tx-stories article:nth-child(2) time::before { background:#f1e05a }
-  & .tx-stories article:nth-child(6) time::before { background:#da5b0b }
+  & .tx-stories :is(time,.tx-gh-category) { display:inline-flex; gap:4px; align-items:center; font-weight:400 }
+  & .tx-stories time:empty { display:none }
+  & .tx-gh-category { min-width:0; overflow-wrap:anywhere }
+  & .tx-gh-category i { flex:none; width:12px; height:12px; border:1px solid var(--gh-avatar-ring); border-radius:50% }
   & .tx-volume { margin-bottom:1rem; overflow:hidden }
   & .tx-volume > a:first-child { padding:1rem }
   & .tx-chapter-link[data-kind] { display:flex; margin:0; padding:.65rem 1rem; border-top:1px solid var(--tx-border-subtle) }
@@ -258,9 +259,6 @@
     & .tx-gh-key { margin-inline:4px }
     & .tx-gh-calendar { margin-left:3px }
   }
-}
-@media (768px <= width < 1012px) {
-  :root[data-preset=github] .tx-stories small > span { display:none }
 }
 @media (width <= 768px) {
   :root[data-preset=github] {

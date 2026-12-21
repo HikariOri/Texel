@@ -33,6 +33,7 @@ export default defineConfig({
   },
   theme: {
     preset: 'github',
+    categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
     switcher: true,
     exampleBook: 'syntax',
     previewSource: 'auto',

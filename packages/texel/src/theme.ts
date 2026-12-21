@@ -48,6 +48,16 @@ const kinds: Record<BlockIrV3['kind'], true> = {
 };
 
 export function validateTheme(theme: ThemeConfig, fail: (field: string) => never) {
+  const colors = theme.categoryColors;
+  if (colors !== undefined) {
+    if (!colors || typeof colors !== 'object' || Array.isArray(colors)) fail('theme.categoryColors');
+    const seen = new Set<string>();
+    for (const [name,color] of Object.entries(colors)) {
+      const key = name.normalize('NFC').trim();
+      if (!key || seen.has(key) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) fail('theme.categoryColors');
+      seen.add(key);
+    }
+  }
   const {apiVersion, id, css, presetCss, slots: layouts, components} = theme;
   if ([apiVersion,id,css,presetCss,layouts,components].some(x => x !== undefined)) {
     if (apiVersion !== 1) fail('theme.apiVersion');

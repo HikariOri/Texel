@@ -107,6 +107,20 @@ test('static tab destinations work without JavaScript and outside GitHub', async
   await expect(policy).toHaveAttribute('content', /connect-src 'none'/);
 });
 
+test('GitHub cards show consistent category colors and preserve other layouts', async ({page}) => {
+  await page.goto(base+'index.html');
+  const cards = page.locator('.tx-stories article');
+  const categories = cards.locator('.tx-gh-category');
+  await expect(categories).toHaveText(['数学','图形学','图形学','数学','图形学','数学']);
+  for (const i of [0,3,5]) await expect(categories.nth(i).locator('i')).toHaveCSS('background-color','rgb(49, 120, 198)');
+  for (const i of [1,2,4]) await expect(categories.nth(i).locator('i')).toHaveCSS('background-color','rgb(243, 75, 125)');
+  await expect(cards.first().locator('time svg')).toBeVisible();
+  await expect(cards.first().locator('small em')).toContainText('min');
+  await choose(page,'folio');
+  await expect(categories.first()).toBeHidden();
+  await expect(cards.first().locator('small > span').first()).toBeVisible();
+});
+
 test('GitHub header control sizes and avatar ring', async ({page}) => {
   await page.goto(base + 'index.html');
   await choose(page,'github');

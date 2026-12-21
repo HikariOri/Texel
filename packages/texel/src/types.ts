@@ -87,6 +87,7 @@ export const themePresets = {
 export type ThemePreset = keyof typeof themePresets;
 
 export interface ThemeConfig extends ThemeExtension {
+  categoryColors?: Record<string,string>;
   preset?: ThemePreset;
   switcher?: boolean;
   exampleBook?: string;
@@ -201,6 +202,7 @@ export interface ResolvedTexelConfig {
     locales: Record<string, LocaleDictionaryOverride>;
   };
   theme: ThemeExtension & {
+    categoryColors?: Record<string,string>;
     colorScheme: ColorScheme;
     preset: ThemePreset;
     switcher: boolean;

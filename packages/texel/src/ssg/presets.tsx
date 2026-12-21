@@ -1,5 +1,6 @@
 import { GitHubIcon } from './github-icon.js';
-import { ClockIcon, PaintbrushIcon, TriangleDownIcon, MarkGithubIcon } from '@primer/octicons-react';
+import { CalendarIcon, ClockIcon, PaintbrushIcon, TriangleDownIcon, MarkGithubIcon } from '@primer/octicons-react';
+import { categoryColor } from './category-color.js';
 import { ui, uiAttr } from './ui-language.js';
 import { ProfileActivity } from './profile-activity.js';
 import React from 'react';
@@ -89,7 +90,12 @@ export function Journal({env}: {env: PageRenderEnv}) {
                 {github && p.options.categories.length > 0 && <span className="tx-gh-only tx-gh-path">{p.options.categories.join(' / ')}</span>}
                 {p.meta.summary}
               </p>}
-              <small><time>{p.meta.date}</time>
+              <small>
+                {github && <b className="tx-gh-only tx-gh-category">
+                  <i aria-hidden="true" style={{backgroundColor:categoryColor(p.options.categories[0],env.config.theme.categoryColors)}}/>
+                  {p.options.categories[0] || ui(env.i18n,'uncategorized')}
+                </b>}
+                <time>{github && p.meta.date && <GitHubIcon icon={CalendarIcon}/>}{p.meta.date}</time>
                 {p.meta.tags.slice(0,2).map(tag=><span key={tag}>{tag}</span>)}
                 <em>{github && <GitHubIcon icon={ClockIcon}/>}<Clock3 size={13}/>{ui(env.i18n,l=>l.tUi('minRead').replace('{n}',String(p.reading_minutes)))}</em>
               </small>

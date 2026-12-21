@@ -299,6 +299,9 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       css: user.theme?.css,
       presetCss: user.theme?.presetCss,
       darkTokens: user.theme?.darkTokens,
+      categoryColors: Object.fromEntries(Object.entries(user.theme?.categoryColors ?? {}).map(
+        ([name,color]) => [name.normalize('NFC').trim(),color],
+      )),
       slots: user.theme?.slots,
       components: user.theme?.components,
       preset,

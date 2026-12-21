@@ -1,5 +1,7 @@
 # Texel 主题规范 v1
 
+按 [ADR 0078](../adr/0078-category-colors.md)，GitHub 首页文章卡片依次显示一级分类及色点、日期（如有）、阅读时间。其他布局沿用标签。可选的 `theme.categoryColors` 将分类名映射到 `#RRGGBB`。名称经 NFC 规范化和首尾去空白后不得为空或重复，非法配置报 E0002。未指定的分类按名称稳定取色，未分类使用 `#8b949e`。
+
 GitHub 预设的顶栏图标按钮为 32 × 32 CSS 像素。搜索和预设选择器展开时保持 32px 高。顶栏头像为 32px，外圈向外延伸 1px，不占布局空间。
 
 [ADR 0064](../adr/0064-theme-api.md) · [配置](CONFIG_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [实现与测试](../design/THEME_IMPLEMENTATION.md)
