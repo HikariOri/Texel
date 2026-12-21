@@ -19,7 +19,7 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (!response.ok()) errors.push(response.url()); });
   await page.goto(base+'index.html');
-  await expect(page).toHaveTitle('Texel (林知)');
+  await expect(page).toHaveTitle('HikariOri (Yao J.)');
   const header = await page.locator('.tx-topbar').elementHandle();
   const tab = id => page.locator('[data-nav=' + id + ']');
   await tab('books').click();
@@ -40,19 +40,19 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
   await expect(page).toHaveTitle('Your Archives');
   await expect(tab('archives')).toHaveAttribute('aria-current','page');
   await tab('syntax').click();
-  await expect(page).toHaveTitle('Syntax · Texel');
+  await expect(page).toHaveTitle('Syntax · HikariOri');
   const input = page.locator('.tx-catalog input');
   await input.fill('no-such-example-123');
   await expect(page.locator('.tx-catalog [role=status]')).toBeVisible();
   await page.setViewportSize({width:375,height:810});
   for (const id of ['categories','series','tags','about']) {
     await tab(id).click();
-    await expect(page).toHaveTitle(({categories:'Your Categories',series:'Your Series',tags:'Your Tags',about:'About · Texel'})[id]);
+    await expect(page).toHaveTitle(({categories:'Your Categories',series:'Your Series',tags:'Your Tags',about:'About · HikariOri'})[id]);
     await expect(tab(id)).toHaveAttribute('aria-current','page');
     await expect(tab(id)).toBeInViewport({ratio:.99});
   }
   await tab('home').click();
-  await expect(page).toHaveTitle('Texel (林知)');
+  await expect(page).toHaveTitle('HikariOri (Yao J.)');
   await expect(page.locator('.tx-journal')).toBeVisible();
   expect(await header.evaluate(el=>el.isConnected)).toBe(true);
   await page.locator('.tx-author [data-qr]').first().click();
@@ -76,13 +76,13 @@ test('GitHub browser titles track works and theme changes without changing shari
   const title = '用一条参数曲线画出三叶结';
   await expect(page).toHaveTitle(title+' · Texel');
   await choose(page,'github');
-  await expect(page).toHaveTitle('Texel/knots: '+title);
+  await expect(page).toHaveTitle('HikariOri/knots: '+title);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',title);
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href',/assets\/favicon\.svg$/);
   await page.goto(base+'books/algebra/index.html');
-  await expect(page).toHaveTitle('Texel/algebra: 线性代数');
+  await expect(page).toHaveTitle('HikariOri/algebra: 线性代数');
   await page.goto(base+'books/algebra/chapters/ch-ch-matrices.html');
-  await expect(page).toHaveTitle('矩阵 · Texel/algebra');
+  await expect(page).toHaveTitle('矩阵 · HikariOri/algebra');
   await choose(page,'source');
   await expect(page).toHaveTitle('矩阵 · 线性代数');
 });
@@ -117,7 +117,8 @@ test('static tab destinations work without JavaScript and outside GitHub', async
   const plain = await browser.newPage({javaScriptEnabled:false});
   try {
     await plain.goto(base+'index.html');
-    await expect(plain).toHaveTitle('Texel (林知)');
+    await expect(plain).toHaveTitle('HikariOri (Yao J.)');
+    await expect(plain.locator('.tx-gh-facts time')).toHaveText('UTC -12:00');
     await plain.locator('[data-nav=books]').click();
     await expect(plain).toHaveURL(base+'books/index.html');
     await expect(plain).toHaveTitle('Your Books');
@@ -490,7 +491,7 @@ test('activity rows, links and credit follow the profile layout', async ({page})
   expect((await topics.boundingBox()).y-button.y-button.height).toBe(24);
   await expect(topics.locator('a').first()).toHaveCSS('font-size','12px');
   await expect(topics).toHaveCSS('line-height','18px');
-  await expect(page.locator('.tx-footer')).toHaveText('© 2026 林知 · Built with Texel');
+  await expect(page.locator('.tx-footer')).toHaveText('© 2026 Yao J. · Built with Texel');
   await expect(page.locator('.tx-footer')).toHaveCSS('font-size','12px');
   await more.click();
   const decemberEnd = await events.last().boundingBox();
@@ -516,7 +517,7 @@ test('GitHub monthly activity groups creations and updates for both posts and bo
   await expect(activity.locator('h3')).toHaveText(['December 2026']);
   await more.click();
   await expect(activity.locator('h3')).toHaveText(['December 2026','November 2026']);
-  await expect(activity.getByText('林知 had no activity during this period.')).toBeVisible();
+  await expect(activity.getByText('Yao J. had no activity during this period.')).toBeVisible();
   await more.click();
   await more.click();
   const september = activity.locator('[data-month="2026-09"]');
@@ -539,7 +540,7 @@ test('GitHub monthly activity groups creations and updates for both posts and bo
   await page.keyboard.press('Enter');
   await expect(activity.locator('h3')).toHaveText(['December 13, 2026']);
   await expect(activity.locator('summary')).toHaveCount(0);
-  await expect(activity.getByText('林知 had no activity during this period.')).toBeVisible();
+  await expect(activity.getByText('Yao J. had no activity during this period.')).toBeVisible();
   await more.click();
   await expect(activity.locator('h3')).toHaveText(['December 13, 2026','November 2026']);
   await activity.getByRole('button',{name:'Clear filter'}).click();
@@ -630,7 +631,7 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('Search');
   await expect(page.locator('.tx-stories h2')).toHaveText('Latest posts');
   await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in the last year');
-  await expect(author).toHaveText('林知');
+  await expect(author).toHaveText('Yao J.');
   await choose(page,'source');
   await expect(home).toHaveText('首页');
   await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('搜索');
@@ -639,7 +640,7 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(home).toHaveText('首页');
   await choose(page,'github');
   await expect(home).toHaveText('Overview');
-  await expect(author).toHaveText('林知');
+  await expect(author).toHaveText('Yao J.');
 });
 
 test('clicking the highlighted year switches the rolling calendar to a calendar year', async ({page}) => {
@@ -844,6 +845,101 @@ test('GitHub selects the Simplified Chinese fallback only for matching pages', a
   await page.goto(base+'blog/circle/index.html');
   await expect(page.locator('html')).toHaveAttribute('lang','ja');
   await expect(page.locator('main .tx-prose').first()).not.toHaveCSS('font-family',/Noto Sans SC/);
+});
+
+test('GitHub status expands from its left edge on hover and focus',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(base+'index.html');
+  const badge = page.locator('.tx-gh-status');
+  const message = badge.locator('.tx-gh-status-text');
+  await expect(badge).toContainText('🏠');
+  await expect(message).toBeHidden();
+  const before = await badge.boundingBox();
+  expect([before.width,before.height]).toEqual([38,38]);
+  await badge.hover();
+  await expect(message).toHaveText('Working from home');
+  await expect(message).toBeVisible();
+  await expect(badge).toHaveCSS('border-color','rgb(158, 106, 3)');
+  expect((await badge.boundingBox()).x).toBe(before.x);
+  await page.mouse.move(0,0);
+  await expect(message).toBeHidden();
+  await page.keyboard.press('Tab');
+  await badge.focus();
+  await expect(message).toBeVisible();
+  await page.setViewportSize({width:375,height:800});
+  await expect(badge).toBeHidden();
+});
+
+test('GitHub profile shows configured accounts and a live clock in the author time zone', async ({page})=>{
+  await page.clock.install({time:new Date('2026-12-21T15:15:00Z')});
+  await page.goto(base+'index.html');
+  const profile = page.locator('.tx-author');
+  await expect(profile.locator('h2')).toHaveText('Yao J.');
+  await expect(profile.locator('.tx-gh-account')).toHaveText('HikariOri');
+  await expect(page.locator('.tx-brand-title')).toHaveText('HikariOri');
+  await expect(profile.locator('.tx-gh-follow a')).toHaveText(['10 followers','14 following']);
+  await expect(profile.locator('.tx-gh-follow a').first()).toHaveAttribute('href','https://github.com/HikariOri?tab=followers');
+  const facts = profile.locator('.tx-gh-facts');
+  await expect(facts).toContainText('Shenzhen, China');
+  await expect(facts.locator('time')).toHaveText('03:15 (UTC -12:00)');
+  await page.clock.fastForward(60000);
+  await expect(facts.locator('time')).toHaveText('03:16 (UTC -12:00)');
+  await expect(facts.locator('a')).toHaveText(['https://hikariori.github.io/','@lemon20772','yaojie963']);
+  await expect(facts.locator('a').nth(1)).toHaveAttribute('href','https://x.com/lemon20772');
+  await expect(facts.locator('a').last()).toHaveAttribute('href','https://www.instagram.com/yaojie963/');
+  const instagram = facts.locator('li').last().locator('svg');
+  const iconBox = await instagram.boundingBox();
+  expect([iconBox.width,iconBox.height]).toEqual([16,16]);
+  expect((await facts.locator('a').last().boundingBox()).x-iconBox.x-iconBox.width).toBe(8);
+  // The camera body and lens center are solid, with a cutout ring and flash.
+  expect(await instagram.locator('path').evaluate(path=>
+    [[3,8],[8,8],[4.5,8],[12.67,3.33]].map(([x,y])=>path.isPointInFill(new DOMPoint(x,y)))
+  )).toEqual([true,true,false,false]);
+  const follow = profile.locator('.tx-gh-follow');
+  await expect(follow.locator('svg')).toHaveCSS('vertical-align','text-bottom');
+  await expect(follow).toHaveCSS('display','block');
+  await expect(follow).toHaveText('10 followers · 14 following');
+  const first = await follow.locator('b').first().boundingBox();
+  const second = await follow.locator('b').last().boundingBox();
+  expect(first.y).toBe(second.y);
+  if (process.platform==='win32') expect(second.x-first.x).toBeCloseTo(83.78,0);
+  await expect(facts.locator('li')).toHaveCount(5);
+  expect((await facts.boundingBox()).height).toBe(141);
+  await expect(profile.locator('.tx-stats')).toBeHidden();
+  await page.setViewportSize({width:320,height:850});
+  await expect(facts).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await choose(page,'source');
+  await expect(facts).toBeHidden();
+  await expect(page.locator('.tx-brand-title')).toHaveText('Texel');
+  await expect(profile.locator('.tx-stats')).toBeVisible();
+  await expect(profile.locator('.tx-location')).toHaveText('Shenzhen, China');
+});
+
+test('GitHub keeps the bio separate from the muted account line', async ({page}) => {
+  await page.goto(base+'index.html');
+  const author = page.locator('.tx-author');
+  const bio = author.getByText(/^Game programmer/);
+  const account = author.getByText('HikariOri',{exact:true});
+  for (const [width,colorScheme] of [[1440,'dark'],[375,'light']]) {
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({colorScheme});
+    await expect(bio).toHaveCSS('font-size','16px');
+    await expect(bio).toHaveCSS('font-weight','400');
+    await expect(bio).toHaveCSS('line-height','24px');
+    await expect(bio).toHaveCSS('color',colorScheme==='dark' ? 'rgb(240, 246, 252)' : 'rgb(31, 35, 40)');
+    await expect(bio).toHaveCSS('margin-bottom','16px');
+    await expect(account).toHaveCSS('font-size','20px');
+    await expect(account).toHaveCSS('font-weight','300');
+    const box = await bio.boundingBox();
+    const name = await account.boundingBox();
+    expect(box.width).toBe((await author.boundingBox()).width);
+    expect(box.y-name.y-name.height).toBeGreaterThanOrEqual(16);
+  }
+  await choose(page,'source');
+  await expect(account).toBeHidden();
+  await expect(bio).toBeVisible();
 });
 
 test('GitHub profile follows the captured breakpoints and type scale', async ({page}) => {

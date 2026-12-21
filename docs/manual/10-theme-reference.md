@@ -151,9 +151,11 @@ export default defineConfig({ theme });
 
 ### GitHub 界面语言
 
-GitHub 主题的内置导航、搜索、主题菜单、贡献动态和图谱控件使用英文。首页入口叫 Overview，文章入口叫 Posts。你填写的个人信息、自定义导航和文章继续显示原文，无需修改站点语言。页脚显示 `site.footer` 的内容，例如 Playground 中的 “© 2026 林知 · Built with Texel”。切回 Source 等主题后，界面恢复站点或作品语言。
+首页作者栏依次显示姓名（`site.profile.name`）、账号（GitHub 主题的 `profile.username`）和个人简介（`site.profile.bio`）。未配置账号时使用站点名，和姓名相同时只显示一次。简介使用正文颜色和 16px 字号，手机上显示在头像下方。公司、时区、网站和社交账号的设置见[个人资料配置](12-configuration.md#github-个人资料)。
 
-在首页向下滚动时，顶栏、头像和文章列表一起移出屏幕，滚回页首就能看到导航。浏览器标签页会标出当前页面。例如，Playground 首页显示 `Texel (林知)`，书架显示 `Your Books`，打开书籍后显示 `Texel/algebra: 线性代数`，打开章节后显示 `矩阵 · Texel/algebra`。首页使用 `site.title` 和 `site.profile.name`，未填写个人资料时只显示站点名。
+GitHub 主题的内置导航、搜索、主题菜单、贡献动态和图谱控件使用英文。首页入口叫 Overview，文章入口叫 Posts。你填写的个人信息、自定义导航和文章继续显示原文，无需修改站点语言。页脚单独读取 `site.footer`。切回 Source 等主题后，界面恢复站点或作品语言。
+
+在首页向下滚动时，顶栏、头像和文章列表一起移出屏幕，滚回页首就能看到导航。浏览器标签页会标出当前页面。例如，Playground 首页显示 `HikariOri (Yao J.)`，书架显示 `Your Books`，打开书籍后显示 `HikariOri/algebra: 线性代数`，打开章节后显示 `矩阵 · HikariOri/algebra`。
 
 左上角的菜单可展开导航，按 Esc 关闭。顶栏下划线标记当前标签，滚动时不显示阅读进度条。窄屏上也能左右滑动标签栏，进入页面后会自动显示当前标签。如果在 `site.profile.social` 中设置了带网址的 `github` 图标链接，桌面顶栏会显示通往该主页的 GitHub 标志。
 

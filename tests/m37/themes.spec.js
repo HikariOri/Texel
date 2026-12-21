@@ -145,7 +145,8 @@ test('v2 GitHub display options stay local when switching layouts',async ({page}
   for (const count of [2,12]) {
     const initial = github.configure({
       cards:{count,showReadingTime:false,showCategory:false},
-      profile:{showStatus:false,showStats:false}, activity:{showCalendar:false},
+      profile:{showStatus:false,showStats:false,pronouns:'they/them',company:'Example Studio',
+        timeZone:'Asia/Shanghai',socialAccounts:['https://example.org/user']}, activity:{showCalendar:false},
     });
     const theme = defineThemeSet({initial,alternatives:['folio']});
     const dir = 'target/m37/v2-'+process.pid+'-'+count;
@@ -160,12 +161,56 @@ test('v2 GitHub display options stay local when switching layouts',async ({page}
     await expect(page.locator('.tx-gh-status,.tx-gh-category,.tx-gh-chart,.tx-gh-path')).toHaveCount(0);
     await expect(page.locator('.tx-gh-event').first()).toBeVisible();
     await expect(page.locator('.tx-stats:visible,.tx-stories em:visible')).toHaveCount(0);
+    await expect(page.locator('.tx-gh-account')).toHaveText('Texel · they/them');
+    await expect(page.locator('.tx-gh-facts li').first()).toHaveText('Example Studio');
+    await expect(page.locator('.tx-gh-facts time')).toHaveText('20:00 (UTC +08:00)');
+    await expect(page.locator('.tx-gh-facts a')).toHaveText('https://example.org/user');
     await choose('folio');
     await expect(page.locator('[data-tx-part=card]:visible')).toHaveCount(6);
     await choose('github');
     await expect(page.locator('[data-tx-part=card]:visible')).toHaveCount(Math.min(available,count));
     await expect(page.locator('[data-choice]')).toHaveCount(2);
   }
+});
+
+test('GitHub status handles text, emoji, empty, restricted and expired profiles',async ({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.clock.install({time:new Date('2026-12-21T12:00:00Z')});
+  build('playground');
+  const {default:github} = await import('../../packages/texel/dist/themes/github.js');
+  const project = resolve('examples/playground');
+  const {config} = await texel.loadConfig(project);
+  const badge = page.locator('.tx-gh-status');
+  const dir = 'target/m37/status-'+process.pid;
+  const show = async status=>{
+    const theme = github.configure({profile:{status}});
+    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,reader:config.reader}),
+      resolve(project,'.texel/ir'),{outDir:resolve(dir)});
+    await page.goto('http://127.0.0.1:18765/'+dir+'/index.html');
+    await badge.hover();
+  };
+  await show({message:'Working from home'});
+  await expect(badge.locator('.tx-gh-status-icon')).toHaveText('💭');
+  await expect(badge.locator('.tx-gh-status-text')).toBeVisible();
+  await expect(badge).toHaveCSS('border-color','rgb(61, 68, 77)');
+  await show({emoji:':woman_technologist:'});
+  await expect(badge).toHaveText('👩‍💻');
+  await show({});
+  await expect(badge.locator('svg')).toBeVisible();
+  await expect(badge).toHaveText('');
+  await show({message:'nonpublic marker',visibleTo:{organization:'example'}});
+  expect(readFileSync(resolve(dir,'index.html'),'utf8')).not.toContain('nonpublic marker');
+  await expect(badge.locator('svg')).toBeVisible();
+  await page.emulateMedia({colorScheme:'light'});
+  await show({message:'Available later',busy:true,expiresAt:'2026-12-21T12:01:00Z'});
+  await expect(badge.locator('.tx-gh-status-text')).toBeVisible();
+  await expect(badge).toHaveCSS('border-color','rgb(154, 103, 0)');
+  await page.clock.fastForward(61000);
+  await expect(badge.locator('svg')).toBeVisible();
+  await expect(badge.locator('.tx-gh-status-text')).toBeHidden();
+  await expect(badge).not.toHaveCSS('border-color','rgb(154, 103, 0)');
 });
 
 test('independent v2 skins scope styles, preserve choice and reject layout overrides',async ({page})=>{

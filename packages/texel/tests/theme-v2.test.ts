@@ -26,6 +26,34 @@ test('reader defaults and GitHub overrides are isolated and never reach Rust', (
   assert.equal(resolve({theme:'folio'}).theme.github,undefined);
 });
 
+test('GitHub profile accepts public details and rejects invalid fields',()=>{
+  const profile = {username:'test-user',pronouns:'they/them',company:'Texel',timeZone:'Asia/Shanghai',
+    website:'https://example.org',socialAccounts:['https://x.com/example'],followers:0,following:14};
+  const config = resolve({theme:github.configure({profile})});
+  assert.deepEqual(config.theme.github?.profile,{showStats:true,showStatus:true,...profile});
+  assert.deepEqual(extractEngineConfig(config),extractEngineConfig(resolve({})));
+  for (const bad of [{username:'../user'},{company:0},{pronouns:' '},{followers:-1},{following:1.5},
+    {timeZone:'Bad/Zone'},{timeZone:'+25:00'},{website:'javascript:alert(1)'},
+    {socialAccounts:['https://abc:xyz@example.org/']},{socialAccounts:['data:text/plain,example']},
+    {socialAccounts:Array(5).fill('https://example.org')},{socialAccounts:'not an array'},{unknown:'value'}]) {
+    assert.throws(()=>resolve({theme:github.configure({profile:bad as never})}),ConfigError);
+  }
+});
+
+test('GitHub status validates presets, graphemes, time and visibility',()=>{
+  const check = (status:unknown)=>resolve({theme:github.configure({profile:{status} as never})});
+  for (const status of [{},{emoji:'👩🏽‍💻'},{emoji:':woman_technologist:'},{emoji:':octocat:'},{emoji:'ab'},
+    {message:'🌴'.repeat(80)},{preset:'home',busy:true},{expiresAt:'2027-01-01T14:00:00Z'},
+    {visibleTo:{organization:'example'}}]) {
+    assert.deepEqual(extractEngineConfig(check(status)),extractEngineConfig(resolve({})));
+  }
+  for (const status of [null,'text',{emoji:'not_an_emoji'},{emoji:'🌴🎯'},{emoji:':constructor:'},{message:'a'.repeat(81)},
+    {busy:1},{preset:'missing'},{expiresAt:'tomorrow'},{expiresAt:'2027-02-30T12:00:00Z'},
+    {visibleTo:'all'},{visibleTo:{organization:''}},{unknown:true}]) {
+    assert.throws(()=>check(status),ConfigError);
+  }
+});
+
 test('strict reader, GitHub and set validation', () => {
   for (const reader of [null,[],{foo:1},{exampleBook:'../bad'},{code:{lineNumbers:1}},
     {table:{style:'grid'}},{code:{theme:{other:'x'}}},{showRelations:'yes'},{fontFamily:'sans'}]) {

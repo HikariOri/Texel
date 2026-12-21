@@ -1,5 +1,6 @@
 import { GitHubIcon } from './github-icon.js';
-import { LocationIcon, PeopleIcon } from '@primer/octicons-react';
+import { PeopleIcon } from '@primer/octicons-react';
+import { ProfileFacts, ProfileFollows } from '../themes/github/profile-details.js';
 import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
 import React from 'react';
@@ -97,7 +98,8 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
 export function ProfileDetails({env}: {env: PageRenderEnv}) {
   const p = env.config.site.profile!;
   const github = env.config.theme.github;
-  const hideStats = github && !github.profile.showStats || undefined;
+  const follows = github?.profile.showStats && (github.profile.followers!==undefined || github.profile.following!==undefined);
+  const hideStats = github && (!github.profile.showStats || follows) || undefined;
   const statsEnabled = p.stats && (!hideStats || env.config.theme.switcher);
   const {categories,posts} = env.blog;
   const siteTotal = {...env.blog.totals};
@@ -117,7 +119,9 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
     ['categories',categories.size,'categories'], ['tags',new Set(posts.flatMap(b=>b.meta.tags)).size,'tags'],
   ] as const;
   return <>
-    {p.location && <p className="tx-location">{github && <GitHubIcon icon={LocationIcon}/>}<MapPin size={14}/> {p.location}</p>}
+    {follows && <ProfileFollows profile={github.profile}/>}
+    {github && <ProfileFacts profile={github.profile} location={p.location}/>}
+    {p.location && (!github || env.config.theme.switcher) && <p className="tx-location" data-gh-hidden={github ? true : undefined}><MapPin size={14}/> {p.location}</p>}
     <div className="tx-social">{github && !!p.social?.length && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
       const Icon = item.icon === 'mail' ? Mail : item.icon === 'github' ? CodeXml :
         item.icon === 'qrcode' || item.icon === 'wechat' ? QrCode : ArrowUpRight;

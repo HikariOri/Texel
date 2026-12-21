@@ -69,12 +69,52 @@ export default github.configure({
 | cards.count | 6 | 1–12 的整数。首页最多显示多少篇公开文章。日期降序，同日按 ID 升序，无日期排最后。不影响归档、全文检索或活动区。 |
 | cards.showCategory | true | 控制卡片的分类圆点、一级名称及摘要里的分类路径。关闭仍保留日期。 |
 | cards.showReadingTime | true | 控制时钟图标和预计分钟数。 |
-| profile.showStatus | true | 控制首页头像旁的 GitHub 链接徽标。需要 avatar 及 social 中 icon 为 github 的 URL。窄屏自动隐藏。不会隐藏顶栏头像。 |
-| profile.showStats | true | 允许显示文章、书籍、分类、标签和站点总量。还须开启 site.profile.stats。窄屏精简总量展示。 |
+| profile.showStatus | true | 控制首页头像旁的状态徽标。需要 avatar，窄屏自动隐藏。如果 social 中有 icon 为 github 的 URL，徽标会链接到该地址。 |
+| profile.showStats | true | 显示配置的关注人数。未填人数时沿用 site.profile.stats 控制的文章、书籍、分类、标签和站点总量。 |
 | activity.enabled | true | 首页活动区总开关。公开文章和书籍均无有效日期时自动省略。 |
 | activity.showCalendar | true | 只控制热力图和图例，关闭后仍有按年、月组织的活动列表。enabled 为 false 时此项无效。 |
 
 分类取 `categories` 的第一项，例 `[数学, 几何]` 对应数学。键先做 Unicode NFC 规范化，再去首尾空白，大小写敏感。空键或规范化后重名会报错。显式颜色优先，未分类为 `#8b949e`。其他名称按 UTF-8 字节计算 32 位 FNV-1a，再对[固定 24 色表](../../packages/texel/src/themes/github/category-color.ts)长度取余。数学自动色为 `#0969da`，本例覆盖为 `#3178c6`。新增文章不会改变已有分类颜色，不同分类可能同色。
+
+### GitHub 个人资料
+
+在 [texel.config.ts](../../examples/playground/texel.config.ts) 的 `site.profile` 中设置 `name`（粗体显示名）、`bio`、`avatar` 和 `location`。这些资料由各主题共用。GitHub 专属字段在 [themes/github.config.ts](../../examples/playground/themes/github.config.ts) 中设置。
+
+```ts
+import github from 'texel/themes/github';
+
+export default github.configure({
+  profile: {
+    username: 'HikariOri',
+    status: { preset: 'home', busy: true },
+    // pronouns: 'they/them',
+    // company: 'Example Studio',
+    timeZone: '-12:00',
+    website: 'https://hikariori.github.io/',
+    socialAccounts: ['https://x.com/lemon20772', 'https://www.instagram.com/yaojie963/'],
+    followers: 10,
+    following: 14,
+  },
+});
+```
+
+- `username` 显示在姓名下方、顶栏和浏览器标签中，省略时使用 `site.title`。代词 `pronouns` 接在账号后，公司 `company` 单独占一行。不填就隐藏。
+- `timeZone` 设为固定偏移（如 `-12:00`）或时区名称（如 `Asia/Shanghai`）。浏览器按分钟更新当地时间，禁用脚本时只显示时区。省略字段即可关闭。
+- `website` 是个人网站，`socialAccounts` 按顺序列出最多四个公开 HTTP(S) 链接。X 和 Instagram 自动显示账号名，其他网站显示网址。原有的 `site.profile.social` 链接和二维码仍可使用。
+- `followers` 和 `following` 是手动填写的非负整数，分别表示关注者和正在关注的人数。设为 0 会显示零，省略则隐藏该项。站点不会请求 GitHub API。更改资料后重新构建即可。
+
+#### 头像状态
+
+在 GitHub 主题的 `profile.status` 中设置。将鼠标移到徽标上或用键盘聚焦即可展开文字。只有文字时显示 💭，没有内容时只显示笑脸。需要完全隐藏徽标时，设置 `profile.showStatus: false`。
+
+| 字段 | 说明 |
+| --- | --- |
+| `preset` | 可选 `vacation`（🌴 On vacation）、`sick`（🤒 Out sick）、`home`（🏠 Working from home）或 `focusing`（🎯 Focusing）。 |
+| `emoji` | 单个 Unicode 表情或 [GitHub 短码](https://api.github.com/emojis)，如 `:woman_technologist:`。本地解析，23 个专用图片短码采用近似表情。 |
+| `message` | 最多 80 个可见字符。文字和表情可以分别覆盖预设。 |
+| `busy` | 默认 `false`，设为 `true` 后展开时边框为黄色。 |
+| `expiresAt` | UTC 时间，如 `2027-01-01T00:00:00Z`。省略时永不过期。浏览器到期后显示笑脸，静态文件仍包含原文。禁用脚本时有期限的状态只显示笑脸。 |
+| `visibleTo` | 默认 `'everyone'`。静态站无法验证组织成员，使用 `{ organization: 'example' }` 时构建会省略该状态内容。 |
 
 ### 活动区如何统计
 

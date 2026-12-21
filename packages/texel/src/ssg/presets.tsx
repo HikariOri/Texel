@@ -1,8 +1,9 @@
 import { GitHubIcon } from './github-icon.js';
-import { PaintbrushIcon, TriangleDownIcon, MarkGithubIcon } from '@primer/octicons-react';
+import { PaintbrushIcon, TriangleDownIcon } from '@primer/octicons-react';
 import { StoryCards } from '../themes/github/cards.js';
 import { ui, uiAttr } from './ui-language.js';
 import { ProfileActivity } from '../themes/github/profile-activity.js';
+import { githubAccount, ProfileStatus } from '../themes/github/profile-details.js';
 import React from 'react';
 import {
   ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, FileText, Folder,
@@ -70,9 +71,10 @@ export function Journal({env}: {env: PageRenderEnv}) {
   const start = examples ? router.pagePath(examples.id,'index') : posts.length ? router.pagePath(posts[0].id,'blog') :
     books.length ? router.pagePath(books[0].id,'index') : undefined;
   const profile = site.profile;
+  const username = githubAccount(env);
   const {github} = env.config.theme;
   const more = (href: string) => <a href={href}>{ui(env.i18n,'seeAll')} <ArrowRight size={15}/></a>;
-  const account = github?.profile.showStatus && env.avatarAssetRel && profile?.social?.find(item=>item.icon==='github' && item.url);
+  const account = profile?.social?.find(item=>item.icon==='github' && item.url);
   const column = <>
     {posts.length > 0 && <section className="tx-stories">
       <header><h2><FileText/>{ui(env.i18n,'latest')}</h2>{more('blog/index.html')}</header>
@@ -124,10 +126,13 @@ export function Journal({env}: {env: PageRenderEnv}) {
     {github ? <div className="tx-gh-column">{column}</div> : column}
     {profile && <section className="tx-author">
       {env.avatarAssetRel && <img className="tx-profile-avatar" data-shape={profile.avatarShape} src={env.avatarAssetRel} alt={profile.name}/>}
-      {account && <a className="tx-gh-only tx-gh-status" href={account.url} aria-label={account.name} title={account.name}>
-        <GitHubIcon icon={MarkGithubIcon}/>
-      </a>}
-      <h2>{profile.name}</h2><p>{profile.bio}</p>
+      {github?.profile.showStatus && env.avatarAssetRel && <ProfileStatus profile={github.profile} href={account?.url}/>}
+      <h2>{profile.name}</h2>
+      {github && (username!==profile.name.trim() || github.profile.pronouns) &&
+        <span className="tx-gh-only tx-gh-account">
+          {[username!==profile.name.trim() && username,github.profile.pronouns].filter(Boolean).join(' · ')}
+        </span>}
+      <p className="tx-bio">{profile.bio}</p>
       {github && siteIr.about && <a className="tx-gh-only" href="about/index.html">{ui(env.i18n,'about')}</a>}
       {profile.links?.map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
       <ProfileDetails env={env}/>

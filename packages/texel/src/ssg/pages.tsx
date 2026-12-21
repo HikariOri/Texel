@@ -1,4 +1,5 @@
 import { GitHubIcon } from './github-icon.js';
+import { githubAccount } from '../themes/github/profile-details.js';
 import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
@@ -102,7 +103,8 @@ function i18nForTitle(env: PageRenderEnv, key: string, site: string) {
 }
 
 function githubTabTitle(env: PageRenderEnv, section: string) {
-  const {title,profile} = env.config.site;
+  const title = githubAccount(env);
+  const {profile} = env.config.site;
   if (section==='home') {
     const name = profile?.name.trim();
     return name && name!==title ? title+' ('+name+')' : title;
@@ -157,6 +159,8 @@ function PageShell({
   const profileTitle = github ? githubTitle ?? githubTabTitle(env,activeNav) : undefined;
   const tabTitle = preset==='github' ? profileTitle ?? title : title;
   const otherTitle = preset==='github' ? alternateTitle ?? title : profileTitle;
+  const brand = preset==='github' ? githubAccount(env) : config.site.title;
+  const otherBrand = preset==='github' ? config.site.title : githubAccount(env);
   const frames = framePolicy(blocks);
   const tabPage = github && !frames && !config.theme.slots?.layout && !config.theme.slots?.home &&
     !config.theme.slots?.footer && (shellClass === 'tx-shell-home' || shellClass === 'tx-shell-catalog') &&
@@ -271,7 +275,7 @@ function PageShell({
                     alt=""
                   />
                 ) : null}
-                <span className="tx-brand-title">{config.site.title}</span>
+                <span className="tx-brand-title" data-ui-text={i18n.alternateUi && brand!==otherBrand ? otherBrand : undefined}>{brand}</span>
               </a>
               <div className="tx-nav-links">
                 {navItems.map((item) => {
@@ -431,7 +435,7 @@ export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series'
   const label = env.i18n.tUi(kind);
   const title = group?.path.join(' / ') ?? label;
   return renderHtmlDocument(<PageShell env={env} currentHtmlPath={current} title={title+' · '+env.config.site.title}
-    githubTitle={group ? title+' · '+env.config.site.title : undefined}
+    githubTitle={group ? title+' · '+githubAccount(env) : undefined}
     alternateTitle={group ? undefined : i18nForTitle(env,kind,env.config.site.title)}
     shellClass="tx-shell-home" activeNav={kind}>
     <main data-tx-part="main" className="tx-home">
@@ -508,7 +512,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
       article={post}
       blocks={post.blocks}
       title={`${post.meta.title} · ${env.config.site.title}`}
-      githubTitle={`${env.config.site.title}/${post.slug}: ${post.meta.title}`}
+      githubTitle={`${githubAccount(env)}/${post.slug}: ${post.meta.title}`}
       shellClass="tx-shell-post"
       activeNav="blog"
       graphFocus={`${post.id}::blog`}
@@ -804,7 +808,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
       currentHtmlPath={current}
       blocks={book.intro_blocks}
       title={`${book.meta.title} · ${env.config.site.title}`}
-      githubTitle={`${env.config.site.title}/${book.slug}: ${book.meta.title}`}
+      githubTitle={`${githubAccount(env)}/${book.slug}: ${book.meta.title}`}
       shellClass="tx-shell-book"
       activeNav="books"
       hasSidebar={true}
@@ -852,7 +856,7 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
       currentHtmlPath={current}
       blocks={part.intro_blocks}
       title={`${part.title} · ${book.meta.title}`}
-      githubTitle={`${part.title} · ${env.config.site.title}/${book.slug}`}
+      githubTitle={`${part.title} · ${githubAccount(env)}/${book.slug}`}
       shellClass="tx-shell-book"
       activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
@@ -913,7 +917,7 @@ export function renderBookChapterPage(
       currentHtmlPath={current}
       blocks={[...chapter.intro_blocks, ...chapter.sections.flatMap(s => s.blocks)]}
       title={`${chapter.title} · ${book.meta.title}`}
-      githubTitle={`${chapter.title} · ${env.config.site.title}/${book.slug}`}
+      githubTitle={`${chapter.title} · ${githubAccount(env)}/${book.slug}`}
       shellClass="tx-shell-book"
       activeNav={examples ? 'syntax' : 'books'}
       hasSidebar={true}
@@ -1015,7 +1019,7 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
       env={env}
       currentHtmlPath={current}
       title={`${env.i18n.tUi('references')} · ${book.meta.title}`}
-      githubTitle={`${githubUi.tUi('references')} · ${env.config.site.title}/${book.slug}`}
+      githubTitle={`${githubUi.tUi('references')} · ${githubAccount(env)}/${book.slug}`}
       alternateTitle={i18nForTitle(env,'references',book.meta.title)}
       shellClass="tx-shell-book"
       activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}

@@ -11,6 +11,8 @@
 - `configure(input)` 为每个实例绑定输入快照，不改动参数。类型由 schema 输入推导。只有接受空对象的主题可直接选择。JS 省略时按空对象校验。选择使用跨模块稳定标记，拒绝普通 `{id, options}`。
 - `reader` 由站点控制，支持字段见[配置规范](CONFIG_SPEC.md)。旧对象的阅读选项会映射到相同位置。与 reader 同时定义相同的一级字段（包括 code、table）报 E0002。兼容层继续暴露解析后的 v1 阅读字段。GitHub 以外的主题不读取分类色。
 - GitHub 的分类颜色、卡片、资料和活动选项按[完整配置](../manual/12-configuration.md)逐层补缺并严格校验。非法值、未知字段、缺少能力和重复标识报 E0002。配置、选项、插件函数、资源 URL 不进入 Rust 请求。
+- 按 [ADR 0092](../adr/0092-github-profile-details.md)，`GitHubOptions.profile` 除布尔开关外还接受可选的 `username`（1–39 个 ASCII 字母、数字或连字符，首尾不能是连字符）、非空文本 `pronouns` 和 `company`、Intl 支持的 `timeZone`、`website`、至多四项的 `socialAccounts` URL 数组，以及非负安全整数 `followers` 和 `following`。链接仅允许不含凭据的 HTTP(S) 绝对地址。缺失值不填充模拟资料。
+- 按 [ADR 0093](../adr/0093-github-profile-status.md)，`profile.status` 的可选字段为 `preset`（vacation、sick、home、focusing）、`emoji`（单个 RGI 表情或本地 GitHub 短码）、`message`（最多 80 个字素簇）、布尔值 `busy`、`expiresAt`（UTC，格式 `YYYY-MM-DDTHH:mm:ssZ`）及 `visibleTo`（默认 `'everyone'` 或含非空字符串的 `{organization:string}`）。显式文字及表情覆盖预设。限定组织时不输出状态内容。
 
 ## 主题作者接口
 

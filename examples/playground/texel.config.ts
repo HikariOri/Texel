@@ -13,11 +13,11 @@ export default defineConfig({
     url: pages?.origin ?? 'https://example.org',
     base: pages?.pathname,
     license: 'CC-BY-4.0',
-    footer: '© 2026 林知 · Built with Texel',
+    footer: '© 2026 Yao J. · Built with Texel',
     profile: {
-      name: '林知',
-      location: '上海',
-      bio: '用代码画出数学，写下图形背后的原理。',
+      name: 'Yao J.',
+      location: 'Shenzhen, China',
+      bio: 'Game programmer (10+ yrs). Worked on RE Engine & Unreal at Epic Games Japan. Now making UE plugins like KawaiiPhysics, blogging, and speaking at eve年的哈师大',
       avatar: 'assets/profile.jpg',
       stats: true,
       social: [
