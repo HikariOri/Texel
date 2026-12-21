@@ -207,7 +207,7 @@
     display:block; text-align:center; padding:5px 12px; margin:0 0 16px; border:1px solid var(--tx-border); border-radius:6px;
     font:500 14px/20px var(--tx-font-sans); color:var(--tx-fg); background:var(--gh-control);
   }
-  & .tx-author > a:not(.tx-gh-status):hover, & .tx-author .tx-social :is(a,button):hover { background:var(--gh-control-hover) }
+  & .tx-author > a:not(.tx-gh-status):hover { background:var(--gh-control-hover) }
   & .tx-author .tx-stats {
     order:1; display:block; margin:0 0 16px;
     font:400 14px/21px var(--tx-font-sans); color:var(--tx-muted);
@@ -226,11 +226,26 @@
   & .tx-gh-facts time span { color:var(--tx-muted) }
   & .tx-gh-facts a { color:inherit }
   & .tx-gh-facts a:hover { color:var(--tx-accent); text-decoration:underline }
-  & .tx-author .tx-social { order:3; margin:0 0 16px; gap:8px; flex-wrap:wrap; padding-top:16px; border-top:1px solid var(--tx-border) }
-  & .tx-author .tx-social .tx-gh-links { width:100%; font-size:16px; font-weight:600 }
+  & .tx-author .tx-social {
+    order:3; display:flex; flex-direction:column; align-items:start; gap:4px;
+    margin:0 0 16px; padding-top:16px; border-top:1px solid var(--tx-border);
+  }
+  & .tx-author .tx-gh-links { width:100%; margin:0 0 4px; font:600 16px/24px var(--tx-font-sans); color:var(--tx-fg) }
   & .tx-author .tx-social:empty { display:none }
-  & .tx-author .tx-social > :is(a,button) { color:var(--tx-fg); padding:5px 8px; border:1px solid var(--tx-border); border-radius:6px; font:400 12px/20px var(--tx-font-sans) }
-  & .tx-author .tx-site-total { order:4; margin:0; border-top:1px solid var(--tx-border); padding-top:16px }
+  & .tx-author .tx-social > :is(a,button) {
+    display:inline-flex; align-items:center; gap:8px; padding:4px 0 0; border:0; border-radius:0;
+    background:none; color:var(--tx-fg); font:400 14px/21px var(--tx-font-sans);
+  }
+  & .tx-author .tx-social > :is(a,button):hover { color:var(--tx-accent); text-decoration:underline }
+  & .tx-author .tx-social > :is(a,button) > svg { flex:none; color:var(--tx-muted) }
+  & .tx-author .tx-social > :is(a,button):has(> .octicon) > svg:not(.octicon) { display:none }
+  & .tx-author .tx-site-total {
+    order:4; display:flex; flex-direction:column; align-items:start; gap:4px;
+    margin:0; padding-top:16px; border-top:1px solid var(--tx-border);
+    font:400 14px/21px var(--tx-font-sans); color:var(--tx-fg);
+  }
+  & .tx-author .tx-gh-total-item { display:inline-flex; align-items:center; gap:8px; padding:4px 0 0 }
+  & .tx-author .tx-gh-total-item > svg { flex:none; color:var(--tx-muted) }
 }
 /* The calendar has a fixed 13px week pitch. Only its date grid scrolls. */
 :root[data-preset=github] {
@@ -376,9 +391,13 @@
     & .tx-author:has(>img) .tx-gh-account { grid-area:2/2/3/-1; align-self:start }
     & .tx-author > a:not(.tx-gh-status) { margin:0 0 8px }
     & .tx-author .tx-stats { margin:16px 0 0 }
-    & .tx-author .tx-social { order:2; margin:8px 0 0; border:0; padding:0; gap:6px }
+    & .tx-author .tx-social { order:2; flex-direction:row; margin:8px 0 0; border:0; padding:0; gap:6px }
     & .tx-author .tx-gh-facts { margin:8px 0 0 }
-    & .tx-author .tx-social > :is(a,button) { width:32px; height:32px; justify-content:center; padding:0; gap:0; font-size:0 }
+    & .tx-author .tx-social > :is(a,button) {
+      width:32px; height:32px; justify-content:center; padding:0; gap:0; font-size:0;
+      border:1px solid var(--tx-border); border-radius:6px; background:var(--gh-control);
+    }
+    & .tx-author .tx-social > :is(a,button):hover { background:var(--gh-control-hover); text-decoration:none }
     & .tx-author .tx-social .tx-gh-links { display:none }
     & .tx-author .tx-site-total { display:none }
     & .tx-stories > div { grid-template-columns:minmax(0,1fr) }

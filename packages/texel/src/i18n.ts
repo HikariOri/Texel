@@ -568,7 +568,7 @@ export function createI18n(
   ): string => (number ? `${formatChapterLabel(number, isAppendix)} ${title}` : title);
 
   const formatReadingMeta = (wordCount: number, readingMinutes: number): string => {
-    const words = `${wordCount} ${tUi('wordsUnit')}`;
+    const words = `${wordCount.toLocaleString('en-US')} ${tUi('wordsUnit')}`;
     const mins = tUi('minRead').replace('{n}', String(readingMinutes));
     return `${words} · ${mins}`;
   };

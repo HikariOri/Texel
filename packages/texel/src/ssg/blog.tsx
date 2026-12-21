@@ -1,5 +1,5 @@
 import { GitHubIcon } from './github-icon.js';
-import { GraphIcon } from '@primer/octicons-react';
+import { ClockIcon, GraphIcon, LinkExternalIcon, MailIcon, MarkGithubIcon, TypographyIcon } from '@primer/octicons-react';
 import { ProfileFacts } from '../themes/github/profile-details.js';
 import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
@@ -123,18 +123,28 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
     <div className="tx-social">{github && !!p.social?.length && <strong className="tx-gh-only tx-gh-links">Links</strong>}{p.social?.map((item,i) => {
       const Icon = item.icon === 'mail' ? Mail : item.icon === 'github' ? CodeXml :
         item.icon === 'qrcode' || item.icon === 'wechat' ? QrCode : ArrowUpRight;
+      const GhIcon = item.icon === 'mail' ? MailIcon : item.icon === 'github' ? MarkGithubIcon :
+        item.icon === 'qrcode' || item.icon === 'wechat' ? null : LinkExternalIcon;
+      const glyph = <>{github && GhIcon && <GitHubIcon icon={GhIcon}/>}<Icon size={16}/></>;
       return item.qrcode ? <React.Fragment key={i}>
-        <button type="button" title={item.name} data-qr={'qr-'+i} aria-haspopup="dialog"><Icon size={15}/>{item.name}</button>
+        <button type="button" title={item.name} data-qr={'qr-'+i} aria-haspopup="dialog">{glyph}{item.name}</button>
         <dialog id={'qr-'+i} aria-label={item.name}>
           <strong>{item.name}</strong>
           <img src={env.qrAssets.get(item.qrcode)} alt={item.name} width="240" height="240"/>
           <form method="dialog"><button>{ui(env.i18n,'closeQr')}</button></form>
         </dialog>
-      </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
+      </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer">{glyph}{item.name}</a>;
     })}</div>
     {statsEnabled && <div data-gh-hidden={hideStats} className="tx-stats">{github && <GitHubIcon icon={GraphIcon}/>}{stats.map(([label,count,path]) =>
       <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
-    {statsEnabled && <p data-gh-hidden={hideStats} className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
+    {statsEnabled && <div data-gh-hidden={hideStats} className="tx-site-total">
+      {github && <>
+        <strong className="tx-gh-only tx-gh-links">{ui(env.i18n,'siteTotal')}</strong>
+        <span className="tx-gh-only tx-gh-total-item"><GitHubIcon icon={TypographyIcon}/><span>{ui(env.i18n,l=>`${siteTotal.words.toLocaleString('en-US')} ${l.tUi('wordsUnit')}`)}</span></span>
+        <span className="tx-gh-only tx-gh-total-item"><GitHubIcon icon={ClockIcon}/><span>{ui(env.i18n,l=>l.tUi('minRead').replace('{n}',String(siteTotal.minutes)))}</span></span>
+      </>}
+      {(!github || env.config.theme.switcher) && <span data-gh-hidden={github ? true : undefined}>{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</span>}
+    </div>}
   </>;
 }
 
