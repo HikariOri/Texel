@@ -13,7 +13,7 @@ export default defineConfig({
     url: pages?.origin ?? 'https://example.org',
     base: pages?.pathname,
     license: 'CC-BY-4.0',
-    footer: '© 2026 林知 · 用 Texel 编写',
+    footer: '© 2026 林知 · Built with Texel',
     profile: {
       name: '林知',
       location: '上海',

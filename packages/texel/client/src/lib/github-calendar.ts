@@ -1,4 +1,69 @@
 import { autoUpdate, computePosition, flip, hide, offset, shift } from '@floating-ui/dom';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { CalendarGrid, contributionTitle } from '../../../src/themes/github/calendar-grid';
+
+// A site can go into a new year without a rebuild or any new posts.
+function currentPanel(calendar:HTMLElement, year:string) {
+  const existing = calendar.querySelector<HTMLInputElement>('input[value="'+year+'"]');
+  if (existing) {
+    existing.checked = true;
+    return existing.parentElement!.nextElementSibling as HTMLElement;
+  }
+  const label = calendar.querySelector('label')!.cloneNode(true) as HTMLLabelElement;
+  const input = label.querySelector('input')!;
+  input.value = year;
+  label.replaceChildren(input,year);
+  const panel = calendar.querySelector('.tx-gh-year')!.cloneNode(true) as HTMLElement;
+  panel.querySelector('.tx-gh-timeline')!.replaceChildren();
+  panel.querySelector('.tx-gh-timeline-header h2')!.id = 'activity-'+year;
+  const help = panel.querySelector('[popover]');
+  if (help) {
+    help.id = 'activity-help-'+year;
+    panel.querySelector('[popovertarget]')!.setAttribute('popovertarget',help.id);
+  }
+  calendar.prepend(label,panel);
+  input.checked = true;
+  return panel;
+}
+
+function initCurrentYear(calendar:HTMLElement, signal:AbortSignal) {
+  const today = new Date();
+  const end = today.toISOString().slice(0,10);
+  const year = end.slice(0,4);
+  // Start on Sunday, with 52 complete weeks before the current partial week.
+  today.setUTCDate(today.getUTCDate()-today.getUTCDay()-52*7);
+  const start = today.toISOString().slice(0,10);
+  const counts = new Map<string,number>();
+  let rollingTotal = 0;
+  let yearTotal = 0;
+  for (const row of calendar.querySelectorAll<HTMLElement>('[data-activity-day]')) {
+    const day = row.dataset.activityDay!;
+    if (day>end || (day<start && !day.startsWith(year))) continue;
+    counts.set(day,(counts.get(day) ?? 0)+1);
+    if (day>=start) rollingTotal++;
+    if (day.startsWith(year)) yearTotal++;
+  }
+  const panel = currentPanel(calendar,year);
+  panel.dataset.startMonth = end.slice(0,7);
+  const grid = panel.querySelector('.tx-gh-calendar');
+  const root = grid && createRoot(grid);
+  if (root) signal.addEventListener('abort',()=>root.unmount(),{once:true});
+
+  function render(first:string,last:string,total:number,period:string) {
+    panel.querySelector('h2')!.textContent = contributionTitle(total,period);
+    if (!root) return;
+    panel.querySelector('[data-range]')!.textContent = first+' to '+last;
+    flushSync(()=>root.render(createElement(CalendarGrid,{key:period,start:first,end:last,counts})));
+  }
+  render(start,end,rollingTotal,'the last year');
+  // The current radio already starts checked, so the first click need not fire change.
+  panel.previousElementSibling!.querySelector('input')!.addEventListener('click',()=>{
+    render(year+'-01-01',year+'-12-31',yearTotal,year);
+  },{signal,once:true});
+  return {panel,end};
+}
 
 function describeDay(date: string, count: number) {
   const day = Number(date.slice(-2));
@@ -15,7 +80,7 @@ function previousMonth(month:string) {
 }
 
 // Keep the static, unfiltered records so switching dates never loses a work.
-function periodFor(month:string, source:HTMLElement|undefined, empty:string, day?:string) {
+function periodFor(month:string, source:HTMLElement|undefined, empty:string, day?:string, through?:string) {
   const period = source ? source.cloneNode(true) as HTMLElement : document.createElement('div');
   period.className = 'tx-gh-period';
   period.dataset.month = month;
@@ -32,9 +97,10 @@ function periodFor(month:string, source:HTMLElement|undefined, empty:string, day
     period.querySelector('h3')?.remove();
     period.prepend(heading);
   }
-  if (day) {
+  if (day || through) {
     for (const row of period.querySelectorAll<HTMLElement>('[data-activity-day]')) {
-      if (row.dataset.activityDay !== day) row.remove();
+      const date = row.dataset.activityDay!;
+      if ((day && date!==day) || (through && date>through)) row.remove();
     }
     for (const group of period.querySelectorAll('details')) {
       const count = group.querySelectorAll('[data-activity-day]').length;
@@ -63,6 +129,7 @@ export function initGitHubActivity(signal:AbortSignal) {
     period=>[period.dataset.month!,period] as const));
   const oldest = [...months.keys()].sort()[0];
   const empty = calendar.dataset.empty!;
+  const current = initCurrentYear(calendar,signal);
   for (const panel of calendar.querySelectorAll<HTMLElement>('.tx-gh-year')) {
     const timeline = panel.querySelector<HTMLElement>('.tx-gh-timeline')!;
     const more = panel.querySelector<HTMLButtonElement>('.tx-gh-more')!;
@@ -86,7 +153,8 @@ export function initGitHubActivity(signal:AbortSignal) {
       selected?.setAttribute('aria-pressed','true');
       const day = cell?.dataset.date;
       lastMonth = day?.slice(0,7) ?? panel.dataset.startMonth!;
-      timeline.replaceChildren(periodFor(lastMonth,months.get(lastMonth),empty,day));
+      timeline.replaceChildren(periodFor(lastMonth,months.get(lastMonth),empty,day,
+        panel===current.panel ? current.end : undefined));
       clear.hidden = !day;
       more.hidden = lastMonth <= oldest;
     }
@@ -105,10 +173,10 @@ export function initGitHubActivity(signal:AbortSignal) {
       show();
     },{signal});
 
-    const days = panel.querySelector<HTMLElement>('.tx-gh-days');
+    // Delegate to the persistent wrapper when the current year replaces the rolling grid.
+    const days = panel.querySelector<HTMLElement>('.tx-gh-calendar');
     if (!days) continue;
     // One tab stop per calendar. Vertical steps stay in the same week.
-    const cells = Array.from(days.querySelectorAll('button'));
     const steps:Record<string,number> = {ArrowUp:-1,ArrowDown:1,ArrowLeft:-7,ArrowRight:7};
     days.addEventListener('focusin',event=>{
       if (!(event.target instanceof HTMLButtonElement)) return;
@@ -118,6 +186,7 @@ export function initGitHubActivity(signal:AbortSignal) {
     days.addEventListener('keydown',event=>{
       if (!(event.target instanceof HTMLButtonElement) || !steps[event.key]) return;
       event.preventDefault();
+      const cells = Array.from(days.querySelectorAll('button'));
       cells[cells.indexOf(event.target)+steps[event.key]]?.focus();
     },{signal});
     days.addEventListener('click',event=>{

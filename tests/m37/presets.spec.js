@@ -279,6 +279,12 @@ test('GitHub profile and Source list', async ({page}) => {
   expect(a).toBe(b);
 });
 
+test.describe('GitHub contributions',()=>{
+// Keep the rolling calendar stable as the real clock advances.
+test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
+});
+
 test('GitHub calendar distinguishes selection from keyboard focus', async ({page}) => {
   for (const [colorScheme,blue] of [['dark','rgb(31, 111, 235)'],['light','rgb(9, 105, 218)']]) {
     await page.emulateMedia({colorScheme});
@@ -378,11 +384,20 @@ test('GitHub collapse keeps the summary still and pulls later content up at the 
 });
 
 test('GitHub activity reflects public dates and stays scoped', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
   await page.goto(base+'index.html');
   await choose(page,'github');
-  await expect(page.locator('.tx-gh-days > *')).toHaveCount(365);
-  await expect(page.locator('.tx-gh-days > *').first()).toHaveAttribute('data-date','2025-12-19');
-  await expect(page.locator('.tx-gh-days > *').last()).toHaveAttribute('data-date','2026-12-18');
+  await expect(page.locator('.tx-gh-days > *')).toHaveCount(366);
+  await expect(page.locator('.tx-gh-days > *').first()).toHaveAttribute('data-date','2025-12-21');
+  await expect(page.locator('.tx-gh-days > *').last()).toHaveAttribute('data-date','2026-12-21');
+  await expect(page.locator('.tx-gh-key [popover]')).toContainText('2025-12-21 to 2026-12-21');
+  const chart = await page.locator('.tx-gh-chart').boundingBox();
+  const grid = await page.locator('.tx-gh-days').boundingBox();
+  const last = await page.locator('.tx-gh-days button').last().boundingBox();
+  expect([grid.width,grid.height,last.x-grid.x,last.y-grid.y]).toEqual([686,88,676,13]);
+  expect(Math.round(chart.x+chart.width-last.x-last.width)).toBe(15);
+  const labels = await page.locator('.tx-gh-months span').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().x));
+  expect(labels.map(x=>x-grid.x)).toEqual([0,26,78,130,195,247,312,364,416,481,533,585,650]);
   await expect(page.locator('.tx-gh-months span')).toHaveText('Dec Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '));
   await expect(page.locator('.tx-gh-days [data-level]')).toHaveCount(10);
   await expect(page.locator('.tx-gh-activity input[type=radio]')).toHaveCount(1);
@@ -396,6 +411,45 @@ test('GitHub activity reflects public dates and stays scoped', async ({page}) =>
   await expect(page.locator('.tx-jump-highlight')).toHaveCount(0);
   await choose(page,'source');
   await expect(page.locator('.tx-gh-activity')).toBeHidden();
+});
+
+test('activity rows, links and credit follow the profile layout', async ({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'index.html');
+  const panel = page.locator('.tx-gh-year:visible');
+  const events = panel.locator('.tx-gh-event');
+  await expect(events.first().locator('.tx-gh-marker .octicon-repo-push')).toBeVisible();
+  await expect(events.locator('.tx-gh-marker .octicon-pencil')).toHaveCount(2);
+  const first = events.first();
+  const box = selector=>first.locator(selector).first().boundingBox();
+  const summary = await box('summary');
+  const row = await box('.tx-gh-entry');
+  expect([row.y-summary.y,row.height]).toEqual([29,30]);
+  expect(Math.round((await box('a')).x-row.x)).toBe(24);
+  expect(Math.round((await box('.tx-gh-topic')).x-row.x)).toBe(511);
+  const date = await box('time');
+  expect(date.x+date.width).toBeCloseTo(row.x+row.width,1);
+  expect((await first.boundingBox()).height).toBe(186);
+  const more = panel.locator('.tx-gh-more');
+  const topics = page.locator('.tx-topics');
+  const button = await more.boundingBox();
+  const last = await events.last().boundingBox();
+  expect(button.y-last.y-last.height).toBe(24);
+  expect((await topics.boundingBox()).y-button.y-button.height).toBe(24);
+  await expect(topics.locator('a').first()).toHaveCSS('font-size','12px');
+  await expect(topics).toHaveCSS('line-height','18px');
+  await expect(page.locator('.tx-footer')).toHaveText('© 2026 林知 · Built with Texel');
+  await expect(page.locator('.tx-footer')).toHaveCSS('font-size','12px');
+  await more.click();
+  const decemberEnd = await events.last().boundingBox();
+  const november = await panel.locator('[data-month="2026-11"] .tx-gh-month > span').boundingBox();
+  expect(november.y-decemberEnd.y-decemberEnd.height).toBe(28);
+  await page.setViewportSize({width:320,height:740});
+  await expect(first.locator('.tx-gh-topic').first()).toBeHidden();
+  await expect(first.locator('time').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await choose(page,'source');
+  await expect(topics).not.toHaveCSS('font-size','12px');
 });
 
 test('GitHub monthly activity groups creations and updates for both posts and books', async ({page}) => {
@@ -444,6 +498,7 @@ test('GitHub monthly activity groups creations and updates for both posts and bo
 });
 
 test('GitHub counts dated public works once per day, including updates without a creation date', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-04-05T12:00:00Z'));
   mkdirSync('target/m37',{recursive:true});
   const project = mkdtempSync('target/m37/works-');
   writeFileSync(project+'/texel.config.ts', "export default {theme:'github',includeDrafts:true};");
@@ -462,6 +517,7 @@ test('GitHub counts dated public works once per day, including updates without a
   await page.goto('http://127.0.0.1:18765/'+project.replaceAll('\\','/')+'/dist/index.html');
   const selected = page.locator('.tx-gh-year:visible');
   await expect(page.locator('.tx-gh-activity label')).toHaveText(['2026','2025']);
+  await expect(page.locator('.tx-gh-activity > label:has(:checked)')).toHaveCSS('font-weight','400');
   await expect(selected.locator('summary')).toHaveText(['Updated 2 books']);
   await expect(selected.locator('.tx-gh-entry a')).toHaveText(['third','second']);
   await expect(selected.locator('.tx-gh-days [data-level]')).toHaveCount(2);
@@ -502,7 +558,7 @@ test('GitHub heatmap tooltips show exact daily counts without clipping', async (
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
   await page.setViewportSize({width:320,height:740});
-  for (const date of ['2025-12-19','2026-12-18']) {
+  for (const date of ['2025-12-21','2026-12-21']) {
     await day(date).hover();
     await expect(tip).toBeInViewport({ratio:1});
     await expect(day(date)).not.toHaveAttribute('title');
@@ -521,7 +577,7 @@ test('GitHub uses English UI without translating author content', async ({page})
   await expect(page.locator('[data-nav=blog]')).toContainText('Posts');
   await expect(page.locator('.tx-search-trigger')).toHaveAccessibleName('Search');
   await expect(page.locator('.tx-stories h2')).toHaveText('Latest posts');
-  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in 2026');
+  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in the last year');
   await expect(author).toHaveText('林知');
   await choose(page,'source');
   await expect(home).toHaveText('首页');
@@ -532,6 +588,26 @@ test('GitHub uses English UI without translating author content', async ({page})
   await choose(page,'github');
   await expect(home).toHaveText('Overview');
   await expect(author).toHaveText('林知');
+});
+
+test('clicking the highlighted year switches the rolling calendar to a calendar year', async ({page}) => {
+  await page.goto(base+'index.html');
+  const panel = page.locator('.tx-gh-year:visible');
+  const heading = panel.locator('h2').first();
+  const year = page.getByRole('radio',{name:'2026'});
+  await expect(year).toBeChecked();
+  await expect(heading).toHaveText('11 contributions in the last year');
+  await panel.locator('[data-date="2026-12-18"]').click();
+  await year.click();
+  await expect(heading).toHaveText('11 contributions in 2026');
+  await expect(panel.locator('[data-range]')).toHaveText('2026-01-01 to 2026-12-31');
+  await expect(panel.locator('.tx-gh-days button')).toHaveCount(365);
+  await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(panel.locator('.tx-gh-days button[tabindex="0"]')).toHaveAttribute('data-date','2026-12-31');
+  await panel.locator('[data-date="2026-12-31"]').press('ArrowUp');
+  await expect(panel.locator('[data-date="2026-12-30"]')).toBeFocused();
+  await page.reload();
+  await expect(heading).toHaveText('11 contributions in the last year');
 });
 
 test('GitHub calendar leads directly to publishing activity on desktop and mobile', async ({page}) => {
@@ -553,11 +629,15 @@ test('GitHub calendar leads directly to publishing activity on desktop and mobil
       return labels.map(label=>label.getBoundingClientRect().top-top);
     });
     expect(rows).toEqual([8,34,60]);
-    expect(Math.round((await timeline.boundingBox()).y-chart.y-chart.height)).toBe(32);
+    expect(Math.round((await timeline.boundingBox()).y-chart.y-chart.height)).toBe(24);
+    const top = (await timeline.boundingBox()).y;
+    expect((await page.locator('.tx-gh-month > span').first().boundingBox()).y-top).toBe(44);
+    expect((await page.locator('.tx-gh-event summary').first().boundingBox()).y-top).toBe(91);
   }
 });
 
 test('GitHub activity keeps overlapping dates distinct and includes leap day', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2025-01-01T12:00:00Z'));
   mkdirSync('target/m37',{recursive:true});
   const project = mkdtempSync('target/m37/activity-');
   writeFileSync(project+'/texel.config.ts', "export default {site:{title:'Archive'},theme:{preset:'github'}};");
@@ -569,7 +649,7 @@ test('GitHub activity keeps overlapping dates distinct and includes leap day', a
   execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project',project]);
   await page.goto('http://127.0.0.1:18765/'+project.replaceAll('\\','/')+'/dist/index.html');
   const selected = page.locator('.tx-gh-year:visible');
-  await expect(selected.locator('h2').first()).toHaveText('6 contributions in 2025');
+  await expect(selected.locator('h2').first()).toHaveText('7 contributions in the last year');
   await selected.getByRole('button',{name:'Show more activity'}).click();
   await expect(selected.locator('h3')).toHaveText(['January 2025','December 2024']);
   await expect(selected.getByText('Archive had no activity during this period.')).toBeVisible();
@@ -588,7 +668,50 @@ test('GitHub activity keeps overlapping dates distinct and includes leap day', a
   await page.getByRole('radio',{name:'2024'}).click();
   await expect(selected.locator('h3')).toHaveText(['December 2024']);
   await page.getByRole('radio',{name:'2025'}).check();
+  await expect(selected.locator('h2').first()).toHaveText('1 contribution in 2025');
   await expect(selected.locator('h3')).toHaveText(['January 2025']);
+});
+
+test('new year without a post keeps both the rolling week and last year accessible',async ({page})=>{
+  await page.clock.setFixedTime(new Date('2027-01-02T23:59:00Z'));
+  await page.goto(base+'index.html');
+  const panel = page.locator('.tx-gh-year:visible');
+  await expect(page.getByRole('radio',{name:'2027'})).toBeChecked();
+  await expect(panel.locator('.tx-gh-days button')).toHaveCount(371);
+  await expect(panel.locator('.tx-gh-days button').last()).toHaveAttribute('data-date','2027-01-02');
+  await expect(panel.locator('.tx-gh-month')).toHaveText('January 2027');
+  await panel.getByText('Learn how we count contributions').click();
+  await expect(panel.locator('[popover]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await panel.locator('[data-date="2026-12-18"]').click();
+  await expect(panel.locator('.tx-gh-entry a')).toHaveCount(1);
+  await page.getByRole('radio',{name:'2026'}).check();
+  await expect(panel.locator('h2').first()).toHaveText('11 contributions in 2026');
+  await expect(panel.locator('.tx-gh-days button')).toHaveCount(365);
+  await expect(panel.locator('.tx-gh-month')).toHaveText('December 2026');
+  await page.getByRole('radio',{name:'2027'}).click();
+  await expect(panel.locator('h2').first()).toHaveText('0 contributions in 2027');
+  await expect(panel.locator('.tx-gh-days [data-level]')).toHaveCount(0);
+});
+
+test('current month and count stop at today even with later public dates',async ({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-13T00:01:00Z'));
+  await page.goto(base+'index.html');
+  await expect(page.locator('.tx-gh-days button')).toHaveCount(365);
+  await expect(page.locator('.tx-gh-days button').last()).toHaveAttribute('data-date','2026-12-13');
+  await expect(page.locator('.tx-gh-year h2').first()).toHaveText('7 contributions in the last year');
+  await expect(page.locator('.tx-gh-entry time')).toHaveText(['Dec 12','Dec 12']);
+});
+
+test('static year archive is usable without JavaScript',async ({browser})=>{
+  const page = await browser.newPage({javaScriptEnabled:false});
+  try {
+    await page.goto(base+'index.html');
+    await expect(page.locator('.tx-gh-days button')).toHaveCount(365);
+    await expect(page.locator('.tx-gh-entry')).toHaveCount(11);
+    await expect(page.locator('.tx-gh-year h2').first()).toHaveText('11 contributions in 2026');
+  } finally { await page.close(); }
+});
 });
 
 test('graph controls follow preset language without losing filters', async ({page}) => {

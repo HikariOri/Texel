@@ -131,6 +131,7 @@ test('motion follows the selected theme and reduced motion retains navigation',a
 });
 
 test('v2 GitHub display options stay local when switching layouts',async ({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
   build('playground');
   const {default:github} = await import('../../packages/texel/dist/themes/github.js');
   const {defineThemeSet} = await import('../../packages/texel/dist/theme-api.js');

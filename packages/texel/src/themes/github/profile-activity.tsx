@@ -1,25 +1,25 @@
 import { githubUi } from '../../ssg/ui-language.js';
 import React from 'react';
-import { BookIcon, FileAddedIcon, FileIcon, FoldIcon, PencilIcon, UnfoldIcon } from '@primer/octicons-react';
+import { BookIcon, FileIcon, FoldIcon, PencilIcon, RepoPushIcon, UnfoldIcon } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import type { PageRenderEnv } from '../../ssg/pages.js';
 import type { WorkIrV3 } from '../../types.js';
 import { categoryColor } from './category-color.js';
+import { CalendarGrid, contributionTitle, months } from './calendar-grid.js';
 
-const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const groups = [
-  {kind:'blog', action:'Created', noun:'post', icon:FileAddedIcon},
-  {kind:'blog', action:'Updated', noun:'post', icon:PencilIcon},
-  {kind:'book', action:'Created', noun:'book', icon:BookIcon},
-  {kind:'book', action:'Updated', noun:'book', icon:PencilIcon},
+  {kind:'blog', action:'Created', noun:'post'},
+  {kind:'blog', action:'Updated', noun:'post'},
+  {kind:'book', action:'Created', noun:'book'},
+  {kind:'book', action:'Updated', noun:'book'},
 ] as const;
 type Group = typeof groups[number];
 type Contribution = {work:WorkIrV3; action:Group['action']; day:string};
 
-function groupByDate(events:Contribution[], unit:'month'|'day') {
+function groupByDate(events:Contribution[], unit:'year'|'month'|'day') {
   const result = new Map<string,Contribution[]>();
   for (const event of events) {
-    const key = unit === 'month' ? event.day.slice(0,7) : event.day;
+    const key = event.day.slice(0,unit==='year' ? 4 : unit==='month' ? 7 : 10);
     const bucket = result.get(key);
     if (bucket) bucket.push(event);
     else result.set(key,[event]);
@@ -33,7 +33,7 @@ function validDay(value?:string|null) {
   if (Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10) === value) return value;
 }
 
-function contributionDays(works:WorkIrV3[]) {
+function contributions(works:WorkIrV3[]) {
   const events:Contribution[] = [];
   for (const work of works) {
     if (work.meta.draft) continue;
@@ -42,7 +42,7 @@ function contributionDays(works:WorkIrV3[]) {
     if (created) events.push({work,action:'Created',day:created});
     if (updated && (!created || updated > created)) events.push({work,action:'Updated',day:updated});
   }
-  return groupByDate(events,'day');
+  return events.sort((a,b)=>a.day===b.day ? 0 : a.day>b.day ? -1 : 1);
 }
 
 function MonthActivity({month,events,env}:{
@@ -56,7 +56,7 @@ function MonthActivity({month,events,env}:{
       if (!entries.length) return null;
       return <details className="tx-gh-event" key={group.action+group.noun} open>
         <summary>
-          <span className="tx-gh-marker"><GitHubIcon icon={group.icon}/></span>
+          <span className="tx-gh-marker"><GitHubIcon icon={group.action==='Created' ? RepoPushIcon : PencilIcon}/></span>
           <span data-action={group.action} data-noun={group.noun}>
             {group.action} {entries.length} {group.noun}{entries.length===1 ? '' : 's'}
           </span>
@@ -66,8 +66,10 @@ function MonthActivity({month,events,env}:{
           const post = work.kind==='blog';
           const category = post ? work.options.categories[0] : work.meta.tags[0];
           return <div key={work.id} data-activity-day={day} className="tx-gh-entry">
-            <GitHubIcon icon={post ? FileIcon : BookIcon}/>
-            <a href={env.router.pagePath(work.id,post ? 'blog' : 'index')} lang={work.meta.lang || undefined}>{work.meta.title}</a>
+            <span className="tx-gh-work">
+              <GitHubIcon icon={post ? FileIcon : BookIcon}/>
+              <a href={env.router.pagePath(work.id,post ? 'blog' : 'index')} lang={work.meta.lang || undefined}>{work.meta.title}</a>
+            </span>
             {category && <span className="tx-gh-topic">
               <i aria-hidden="true" style={{backgroundColor:categoryColor(category,env.config.theme.github?.categoryColors)}}/>{category}
             </span>}
@@ -81,54 +83,28 @@ function MonthActivity({month,events,env}:{
 
 export function ProfileActivity({env}: {env: PageRenderEnv}) {
   const {tUi} = githubUi;
-  const days = contributionDays(env.siteIr.works);
-  const datesByRecency = [...days.keys()].sort().reverse();
-  if (!datesByRecency.length) return null;
-  const years = [...new Set(datesByRecency.map(day=>day.slice(0,4)))];
+  const events = contributions(env.siteIr.works);
+  if (!events.length) return null;
+  const years = groupByDate(events,'year');
+  const counts = new Map([...groupByDate(events,'day')].map(([day,items])=>[day,items.length]));
   const author = env.config.site.profile?.name || env.config.site.title;
   return <section className="tx-gh-activity tx-gh-only" data-empty={author+' had no activity during this period.'}>
-    {years.map((year,index)=>{
-      const latest = index===0;
-      const end = new Date((latest ? datesByRecency[0] : year+'-12-31')+'T00:00:00Z');
-      const start = new Date(end);
-      if (latest) start.setUTCDate(start.getUTCDate()-364);
-      else start.setUTCMonth(0,1);
-      const cells = [];
-      const events: Contribution[] = [];
-      const weeks: number[] = [];
-      for (const date = new Date(end); date>=start; date.setUTCDate(date.getUTCDate()-1)) {
-        const day = date.toISOString().slice(0,10);
-        const contributions = days.get(day);
-        if (contributions) events.push(...contributions);
-        if (!env.config.theme.github?.activity.showCalendar) continue;
-        if (+date===+start || date.getUTCDay()===0) weeks.push(date.getUTCMonth());
-        const count = contributions?.length ?? 0;
-        cells.push(<button key={day} type="button" data-date={day} tabIndex={+date===+end ? 0 : -1}
-          data-count={count} data-level={count ? Math.min(count,4) : undefined} aria-pressed="false"
-          aria-label={day+' · '+count+(count === 1 ? ' contribution' : ' contributions')}/>);
-      }
-      cells.reverse();
-      weeks.reverse();
-      // The rolling calendar may overlap the previous year. Store each month only once.
-      const periods = groupByDate(events.filter(event=>event.day.startsWith(year)),'month');
+    {[...years].map(([year,items],index)=>{
+      const periods = groupByDate(items,'month');
       return <React.Fragment key={year}>
-        <label><input type="radio" name="tx-gh-year" defaultChecked={!index}/>{year}</label>
-        <div className="tx-gh-year" data-start-month={end.toISOString().slice(0,7)}>
-          <h2>{events.length} {events.length === 1 ? 'contribution' : 'contributions'} in {year}</h2>
+        <label><input type="radio" name="tx-gh-year" value={year} defaultChecked={!index}/>{year}</label>
+        <div className="tx-gh-year" data-start-month={year+'-12'}>
+          <h2>{contributionTitle(items.length,year)}</h2>
           {env.config.theme.github?.activity.showCalendar && <div className="tx-gh-chart">
             <div className="tx-gh-scroll">
               <div className="tx-gh-calendar">
-                <div className="tx-gh-months">{weeks.map((month,i)=>
-                  weeks[i-1]!==month && weeks[i+1]===month ?
-                    <span key={i}>{months[month].slice(0,3)}</span> : <i key={i}/>)}</div>
-                <div className="tx-gh-weekdays"><span>Mon</span><span>Wed</span><span>Fri</span></div>
-                <div className="tx-gh-days" data-offset={start.getUTCDay()}>{cells}</div>
+                <CalendarGrid start={year+'-01-01'} end={year+'-12-31'} counts={counts}/>
               </div>
             </div>
             <div className="tx-gh-key">
               <button type="button" popoverTarget={'activity-help-'+year}>Learn how we count contributions</button>
               <div popover="auto" id={'activity-help-'+year}>
-                Only public posts and books count from {start.toISOString().slice(0,10)} to {end.toISOString().slice(0,10)}.
+                Only public posts and books count from <span data-range>{year}-01-01 to {year}-12-31</span>.
                 Creation and the latest update each count once, or once total on the same day.
                 Shades indicate 0, 1, 2, 3, or 4+ contributions per day.
               </div>
