@@ -187,12 +187,13 @@ import { swapUiLabels } from './lib/i18n';
         if (!choice || !presets.includes(choice)) return;
         picker.close();
         if (choice === root.dataset.preset) return;
+        // Persist synchronously before an async view transition so immediate reloads keep the choice.
+        writeStore(PRESET_KEY, choice);
         changeAppearance(() => {
           root.dataset.preset = choice;
           syncLanguage();
           syncTheme();
           syncFont();
-          writeStore(PRESET_KEY, choice);
           sync();
           document.dispatchEvent(new CustomEvent('tx-theme-change', { detail: {theme: currentTheme(), preset: choice} }));
         });
@@ -202,7 +203,9 @@ import { swapUiLabels } from './lib/i18n';
     syncFont();
     document.querySelectorAll('.tx-theme-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
-        changeAppearance(() => applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true));
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        writeStore(THEME_KEY, next);
+        changeAppearance(() => applyTheme(next, false));
       });
     });
     document.querySelectorAll('.tx-font-toggle').forEach((btn) => {

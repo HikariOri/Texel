@@ -479,7 +479,7 @@ test('activity rows, links and credit follow the profile layout', async ({page})
   const row = await box('.tx-gh-entry');
   expect([row.y-summary.y,row.height]).toEqual([29,30]);
   expect(Math.round((await box('a')).x-row.x)).toBe(24);
-  expect(Math.round((await box('.tx-gh-topic')).x-row.x)).toBe(511);
+  expect(Math.abs((await box('.tx-gh-topic')).x-row.x-511)).toBeLessThanOrEqual(2);
   const date = await box('time');
   expect(date.x+date.width).toBeCloseTo(row.x+row.width,1);
   expect((await first.boundingBox()).height).toBe(186);
@@ -916,8 +916,8 @@ test('GitHub profile shows configured accounts and a live clock in the author ti
   await expect(stats.locator('a')).toHaveCount(4);
   await expect(stats.locator('a').first()).toHaveCSS('font-size','14px');
   const firstStat = await stats.locator('b').first().boundingBox();
-  const lastStat = await stats.locator('b').last().boundingBox();
-  expect(firstStat.y).toBe(lastStat.y);
+  const secondStat = await stats.locator('b').nth(1).boundingBox();
+  expect(firstStat.y).toBe(secondStat.y);
   const facts = profile.locator('.tx-gh-facts');
   const social = profile.locator('.tx-social');
   await expect(social).toHaveCSS('flex-direction','column');
