@@ -49,8 +49,9 @@ export interface PageRenderEnv {
   avatarAssetRel?: string;
 }
 
-const STRICT_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'";
+function pagePolicy(tab: boolean) {
+  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self'; connect-src '${tab ? 'self' : 'none'}'; object-src 'none'; base-uri 'self'`;
+}
 
 function buildTokenOverrideCss(tokens: Record<string, string>, dark = false): string {
   const safePairs: string[] = [];
@@ -69,14 +70,7 @@ const navIcons: Record<string, typeof BookIcon> = {
   categories: FileDirectoryIcon, tags: TagIcon, series: StackIcon, about: PersonIcon,
 };
 
-function buildNavItems(env: PageRenderEnv): { label: string; toHtml: string; activeKey: string }[] {
-  if (Array.isArray(env.config.site.nav)) {
-    return env.config.site.nav.map((item, i) => ({
-      label: item.label,
-      toHtml: item.href,
-      activeKey: `custom-${i}`,
-    }));
-  }
+function builtInNavItems(env: PageRenderEnv) {
   const hasBooks = env.siteIr.works.some((w) => w.kind === 'book');
   const hasBlogs = env.siteIr.works.some((w) => w.kind === 'blog');
   const items: { label: string; toHtml: string; activeKey: string }[] = [
@@ -139,9 +133,18 @@ function PageShell({
   const canonical = article?.meta.draft ? undefined : publicUrl(env,currentHtmlPath);
   const cover = article?.meta.cover_asset_id;
   const rootPrefix = router.rootPrefix(currentHtmlPath);
-  const navItems = buildNavItems(env);
+  const builtIns = builtInNavItems(env);
+  const navItems = Array.isArray(config.site.nav) ? config.site.nav.map((item,i) => ({
+    label: item.label, toHtml: item.href, activeKey: `custom-${i}`,
+  })) : builtIns;
+  const tabPaths = new Set(builtIns.map(item => item.toHtml));
   const { preset, switcher } = config.theme;
   const github = switcher || preset === 'github';
+  const frames = framePolicy(blocks);
+  const tabPage = github && !frames && !config.theme.slots?.layout && !config.theme.slots?.home &&
+    !config.theme.slots?.footer && (shellClass === 'tx-shell-home' || shellClass === 'tx-shell-catalog') &&
+    tabPaths.has(currentHtmlPath) && navItems.some(item => item.toHtml === currentHtmlPath) &&
+    navItems.some(item => item.toHtml !== currentHtmlPath && tabPaths.has(item.toHtml));
   const profileLink = github && config.site.profile?.social?.find(item=>item.icon==='github' && item.url);
   const graphHref =
     router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
@@ -163,6 +166,7 @@ function PageShell({
   const needsMathJaxLocalJs = math.hasMath && config.math.renderer === 'mathjax';
 
   const bodyDataset: Record<string, string | undefined> = {
+    'data-tab-page': tabPage ? currentHtmlPath : undefined,
     'data-root-prefix': rootPrefix,
     'data-preview-ids': config.theme.previewIds ? 'true' : undefined,
     'data-line-numbers': config.theme.code.lineNumbers ? 'true' : undefined,
@@ -183,7 +187,7 @@ function PageShell({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta httpEquiv="Content-Security-Policy" content={STRICT_CSP + framePolicy(blocks)} />
+        <meta httpEquiv="Content-Security-Policy" content={pagePolicy(tabPage) + frames} />
         <title data-ui-text={alternateTitle}>{title}</title>
         {(description || config.site.description) && <meta name="description" content={description || config.site.description}/>}
         {article?.meta.draft && <meta name="robots" content="noindex,nofollow"/>}
@@ -254,13 +258,15 @@ function PageShell({
                     item.activeKey === 'books' ? env.siteIr.works.filter(w=>w.kind==='book' && !w.meta.draft).length : undefined;
                   const isExternal = item.toHtml.startsWith('http://') || item.toHtml.startsWith('https://');
                   const href = isExternal ? item.toHtml : router.relativeHref(currentHtmlPath, item.toHtml);
+                  const active = activeNav === item.activeKey || (tabPage && item.toHtml === currentHtmlPath);
                   return (
                     <a
                       key={item.activeKey}
                       data-nav={item.activeKey}
-                      aria-current={activeNav === item.activeKey ? 'page' : undefined}
+                      data-tab-path={tabPage && tabPaths.has(item.toHtml) ? item.toHtml : undefined}
+                      aria-current={active ? 'page' : undefined}
                       href={href}
-                      className={activeNav === item.activeKey ? 'is-active' : undefined}
+                      className={active ? 'is-active' : undefined}
                       target={isExternal ? '_blank' : undefined}
                       rel={isExternal ? 'noopener noreferrer' : undefined}
                     >

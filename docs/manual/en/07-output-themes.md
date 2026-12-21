@@ -32,4 +32,6 @@ Choose KaTeX or MathJax with math.renderer. Both run in the browser using local 
 
 ## Security & Strict CSP
 
-Every emitted HTML page carries a strict `'self'` CSP (`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`), escapes HTML outside the supported formatting subset, sanitizes SVGs and Notebook HTML outputs, rejects symlinks/path escapes, and never executes untrusted notebooks without explicit `texel trust` + `--execute`.
+Over HTTP(S), the GitHub layout keeps the header in place and shows a blue loading bar when switching between site tabs. Back and Forward work as usual. Pages supporting this feature use `connect-src 'self'` to read same-origin HTML. Other production pages use `connect-src 'none'`. Static links still work offline and without JavaScript.
+
+Texel escapes HTML outside the supported formatting subset, sanitizes SVGs and Notebook HTML outputs, rejects symlinks/path escapes, and never executes untrusted notebooks without explicit `texel trust` + `--execute`.

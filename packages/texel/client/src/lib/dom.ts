@@ -109,10 +109,10 @@ export function initAnchorHighlight(): void {
   });
 }
 
-export function initCodeCopy(): void {
+export function initCodeCopy(signal: AbortSignal): void {
   document.addEventListener('tx-ui-language', () => {
     document.querySelectorAll('.tx-code-copy').forEach(button => { button.textContent = labels()[0]; });
-  });
+  }, {signal});
   const labels = () => [
     t('复制', 'Copy', 'コピー'),
     t('已复制', 'Copied', 'コピー済み'),
@@ -331,6 +331,7 @@ export function initMobileNav(): void {
   revealActiveTab();
   new ResizeObserver(revealActiveTab).observe(nav);
   document.addEventListener('tx-theme-change', revealActiveTab);
+  document.addEventListener('tx-tab-change', revealActiveTab);
 
   function setOpen(open: boolean): void {
     body.classList.toggle('tx-nav-mobile-open', open);

@@ -18,6 +18,7 @@ import {
 } from '../lib/dom';
 import type { SearchItem } from '../types';
 import { initExamples } from '../lib/examples';
+import { initTabNavigation } from '../lib/navigation';
 
 window.texelRenderPreview = populateRichPreview;
 window.texelRenderMath = renderMathInContainer;
@@ -117,9 +118,7 @@ async function boot(): Promise<void> {
   // Remove any legacy static back-to-top button if present so React BackToTop owns it cleanly.
   document.querySelectorAll('.tx-back-to-top').forEach((el) => el.remove());
 
-  initTabs();
   initAnchorHighlight();
-  initCodeCopy();
   initBookSidebar();
   initBookAsideSpy();
   initMobileNav();
@@ -128,22 +127,33 @@ async function boot(): Promise<void> {
   mountEl.id = 'tx-react-islands';
   document.body.appendChild(mountEl);
   const root = createRoot(mountEl);
+  let revision = 0;
   const renderIslands = () => root.render(
-    <ReaderIslands items={items} searchById={searchById} previewsById={previewsById} />,
+    <ReaderIslands key={revision} items={items} searchById={searchById} previewsById={previewsById} />,
   );
-  flushSync(renderIslands);
   document.addEventListener('tx-ui-language', renderIslands);
 
-  const initialHashId = decodeHashId(window.location.hash);
-  initArticleControls();
-  initExamples();
-  const errorCount = await renderMathInContainer(document);
-  body.dataset.mathErrors = String(errorCount);
-  body.dataset.mathReady = 'true';
-
-  if (initialHashId && initialHashId === decodeHashId(window.location.hash)) {
-    highlightAnchorTarget(initialHashId, true);
+  let page: AbortController | undefined;
+  async function mountPage() {
+    page?.abort();
+    page = new AbortController();
+    const {signal} = page;
+    revision++;
+    delete body.dataset.mathReady;
+    initTabs();
+    initCodeCopy(signal);
+    initArticleControls();
+    initExamples(signal);
+    flushSync(renderIslands);
+    const hash = decodeHashId(location.hash);
+    const errors = await renderMathInContainer(document);
+    if (signal.aborted) return;
+    body.dataset.mathErrors = String(errors);
+    body.dataset.mathReady = 'true';
+    if (hash && hash === decodeHashId(location.hash)) highlightAnchorTarget(hash, true);
   }
+  initTabNavigation(mountPage);
+  await mountPage();
 }
 
 if (document.readyState === 'loading') {

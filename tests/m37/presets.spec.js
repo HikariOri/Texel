@@ -14,6 +14,99 @@ async function choose(page, id) {
   await expect(page.locator('html')).toHaveAttribute('data-preset', id);
 }
 
+test('GitHub tabs retain the header, URL history and nested links', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => { if (!response.ok()) errors.push(response.url()); });
+  await page.goto(base+'index.html');
+  const header = await page.locator('.tx-topbar').elementHandle();
+  const tab = id => page.locator('[data-nav=' + id + ']');
+  await tab('books').click();
+  await expect(page).toHaveURL(base + 'books/index.html');
+  await expect(tab('books')).toHaveAttribute('aria-current','page');
+  expect(await header.evaluate(el => el.isConnected)).toBe(true);
+  await tab('archives').click();
+  await expect(page).toHaveURL(base + 'blog/archives/index.html');
+  await expect(page).toHaveTitle(/Archives/);
+  expect(await page.locator('.tx-graph-link').evaluate(el=>el.href)).toBe(base+'graph.html');
+  expect(await page.locator('.tx-brand').evaluate(el=>el.href)).toBe(base+'index.html');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',/blog\/archives\//);
+  await page.goBack();
+  await expect(tab('books')).toHaveAttribute('aria-current','page');
+  await page.goForward();
+  await expect(tab('archives')).toHaveAttribute('aria-current','page');
+  await tab('syntax').click();
+  const input = page.locator('.tx-catalog input');
+  await input.fill('no-such-example-123');
+  await expect(page.locator('.tx-catalog [role=status]')).toBeVisible();
+  await page.setViewportSize({width:375,height:810});
+  for (const id of ['categories','series','tags','about']) {
+    await tab(id).click();
+    await expect(tab(id)).toHaveAttribute('aria-current','page');
+    await expect(tab(id)).toBeInViewport({ratio:.99});
+  }
+  await tab('home').click();
+  await expect(page.locator('.tx-journal')).toBeVisible();
+  expect(await header.evaluate(el=>el.isConnected)).toBe(true);
+  await page.locator('.tx-author [data-qr]').first().click();
+  await expect(page.locator('.tx-author dialog[open]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.tx-search-trigger').click();
+  await expect(page.locator('.tx-search-input')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+  await choose(page,'folio');
+  await expect(tab('blog')).not.toContainText('Posts');
+});
+
+test('GitHub tab loading, superseded clicks and static fallback', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto(base+'index.html');
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/books/index.html', async route => {
+    if (route.request().isNavigationRequest()) return route.continue();
+    await gate;
+    await route.continue();
+  });
+  await page.locator('[data-nav=books]').click();
+  await expect(page.locator('.tx-tab-progress')).toBeVisible();
+  await expect(page.locator('.tx-tab-progress')).toHaveCSS('height','3px');
+  await expect(page.locator('.tx-nav-links')).toHaveAttribute('aria-busy','true');
+  await page.locator('[data-nav=blog]').click();
+  await expect(page.locator('.tx-feed-item').first()).toBeVisible();
+  release();
+  await expect(page.locator('.tx-tab-progress')).toHaveCount(0);
+  await expect(page).toHaveURL(base+'blog/index.html');
+  await expect(page.locator('.tx-nav-links')).not.toHaveAttribute('aria-busy','true');
+  await page.route('**/tags/index.html', route=>route.request().isNavigationRequest() ? route.continue() : route.abort());
+  await page.locator('[data-nav=tags]').click();
+  await expect(page).toHaveURL(base+'tags/index.html');
+  await expect(page.locator('[data-nav=tags]')).toHaveAttribute('aria-current','page');
+});
+
+test('static tab destinations work without JavaScript and outside GitHub', async ({browser,page}) => {
+  const plain = await browser.newPage({javaScriptEnabled:false});
+  try {
+    await plain.goto(base+'index.html');
+    await plain.locator('[data-nav=books]').click();
+    await expect(plain).toHaveURL(base+'books/index.html');
+    await expect(plain.locator('main h1').first()).toBeVisible();
+  } finally {
+    await plain.close();
+  }
+  const policy = page.locator('meta[http-equiv="Content-Security-Policy"]');
+  await page.goto(base+'index.html');
+  await expect(policy).toHaveAttribute('content', /connect-src 'self'/);
+  await choose(page,'folio');
+  const next = page.waitForRequest(r => r.isNavigationRequest() && r.url() === base+'books/index.html');
+  await page.locator('[data-nav=books]').click();
+  await next;
+  await expect(page.locator('html')).toHaveAttribute('data-preset','folio');
+  await page.goto(base+'blog/circle/index.html');
+  await expect(policy).toHaveAttribute('content', /connect-src 'none'/);
+});
+
 test('GitHub header control sizes and avatar ring', async ({page}) => {
   await page.goto(base + 'index.html');
   await choose(page,'github');

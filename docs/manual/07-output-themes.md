@@ -63,6 +63,7 @@ dist/
 
 ## 严格安全与 CSP
 
-- 静态页面默认输出严格 `'self'` CSP（`default-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'`），零外网脚本、样式或字体依赖。
+- GitHub 布局通过 HTTP(S) 切换站内顶栏标签时，蓝条表示页面正在加载。顶栏保持不动，可用前进和后退键切换。直接打开本地文件、关闭 JavaScript 或加载失败时仍可使用普通链接。
+- 静态页面默认输出严格 CSP。支持 GitHub 标签导航的页面使用 `connect-src 'self'` 读取本站 HTML，其他页面使用 `connect-src 'none'`。脚本、样式和字体均无需外网。
 - 正文仅支持[写作手册](03-writing.md)列出的安全标记，其余原始 HTML 按纯文本转义。`javascript:` 等危险协议被拒绝，SVG 与 Notebook HTML 输出均经白名单净化。
 - 编译器除显式 `texel format --write` 外绝不修改用户源文件，拒绝符号链接与项目根越界访问。

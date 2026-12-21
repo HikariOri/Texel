@@ -183,7 +183,7 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       assert.equal(dev.getStats().engineRuns, 1);
       assert.equal(dev.getStats().styleOnlyRuns, 0);
 
-      // Verify dev server injects live-reload script in-memory while disk HTML keeps strict connect-src 'none'
+      // The live-reload script belongs only to the in-memory response.
       const diskHtml = fs.readFileSync(path.join(tmp, 'dist', 'index.html'), 'utf8');
       assert.ok(!diskHtml.includes('__texel_hmr_client.js'));
       const servedHome = await httpRequest(`${dev.url}index.html`);

@@ -1,5 +1,18 @@
 export type UiLang = 'zh' | 'ja' | 'en';
 
+export function swapUiLabels(doc: Document) {
+  for (const name of ['text','aria-label','placeholder','title','data-copied']) {
+    const attr = 'data-ui-'+name;
+    doc.querySelectorAll('['+attr+']').forEach(el => {
+      const next = el.getAttribute(attr)!;
+      const current = name === 'text' ? el.textContent : el.getAttribute(name);
+      el.setAttribute(attr,current ?? '');
+      if (name === 'text') el.textContent = next;
+      else el.setAttribute(name,next);
+    });
+  }
+}
+
 export function detectLang(): UiLang {
   if (document.documentElement.dataset.preset === 'github') return 'en';
   const raw = (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0];

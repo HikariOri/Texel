@@ -1,4 +1,4 @@
-export function initExamples() {
+export function initExamples(signal: AbortSignal) {
   const catalog = document.querySelector<HTMLElement>('.tx-catalog');
   if (catalog) {
     const input = catalog.querySelector('input')!;
@@ -17,7 +17,7 @@ export function initExamples() {
       catalog.querySelector<HTMLElement>('[role=status]')!.hidden = !!catalog.querySelector('section:not([hidden])');
     };
     input.addEventListener('input', filter);
-    window.addEventListener('pageshow', filter);
+    window.addEventListener('pageshow', filter, {signal});
   }
   const controls = document.querySelector<HTMLElement>('.tx-example-controls');
   if (!controls) return;

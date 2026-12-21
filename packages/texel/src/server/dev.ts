@@ -106,7 +106,7 @@ const DEV_HMR_CLIENT_JS = `(function(){
 
 function injectDevClient(html: string): string {
   // Relax ONLY `connect-src 'none'` -> `connect-src 'self'` in-memory for SSE EventSource;
-  // production HTML written on disk retains strict `connect-src 'none'`.
+  // GitHub tab pages already permit same-origin requests.
   let out = html
     .replace(/connect-src &#x27;none&#x27;/g, "connect-src &#x27;self&#x27;")
     .replace(/connect-src 'none'/g, "connect-src 'self'");

@@ -1,4 +1,5 @@
 import './types';
+import { swapUiLabels } from './lib/i18n';
 
 (function () {
   const THEME_KEY = 'texel-theme';
@@ -152,16 +153,7 @@ import './types';
       const github = root.dataset.preset === 'github';
       if (github === showingGithub) return;
       showingGithub = github;
-      for (const name of ['text','aria-label','placeholder','title','data-copied']) {
-        const attr = 'data-ui-'+name;
-        document.querySelectorAll('['+attr+']').forEach(el => {
-          const next = el.getAttribute(attr)!;
-          const current = name === 'text' ? el.textContent : el.getAttribute(name);
-          el.setAttribute(attr,current ?? '');
-          if (name === 'text') el.textContent = next;
-          else el.setAttribute(name,next);
-        });
-      }
+      swapUiLabels(document);
       document.dispatchEvent(new Event('tx-ui-language'));
     }
     syncLanguage();
