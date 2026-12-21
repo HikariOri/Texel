@@ -21,10 +21,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: 'zh-CN',
   },
-  theme: {
-    preset: 'github',
-    table: { style: 'three-line' },
-  },
+  theme: 'github',
   math: {
     renderer: 'katex',
     strict: true,

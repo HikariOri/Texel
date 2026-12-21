@@ -1,4 +1,5 @@
 import { defineConfig } from 'texel';
+import playground from './theme/playground';
 
 const pages = process.env.TEXEL_PAGES_URL ? new URL(process.env.TEXEL_PAGES_URL) : undefined;
 
@@ -31,17 +32,7 @@ export default defineConfig({
     defaultLocale: 'zh-CN',
     locales: { 'zh-CN': { env: { technique: '技巧' } } },
   },
-  theme: {
-    preset: 'github',
-    categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
-    switcher: true,
-    exampleBook: 'syntax',
-    previewSource: 'auto',
-    previewIds: false,
-    showRelations: true,
-    code: { lineNumbers: true },
-    table: { style: 'three-line' },
-  },
+  theme: playground,
   math: {
     renderer: 'katex',
     macros: {

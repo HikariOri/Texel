@@ -9,9 +9,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: 'zh-CN',
   },
-  theme: {
-    table: { style: 'three-line' },
-  },
+  theme: 'github',
   math: {
     renderer: 'katex',
     macros: {

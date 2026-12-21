@@ -38,7 +38,7 @@ dist/
 
 ## 默认主题、明暗与字体切换 {#sec-themes}
 
-Texel 默认使用 GitHub 布局。省略 `theme.preset` 或显式设置 `preset: 'github'` 效果一致。顶栏保留系统明暗模式、手动切换与正文字体偏好。
+Texel 默认使用 GitHub 布局。固定布局时，只需在 `texel.config.ts` 中写 `theme: 'github'`。需要定制时，可将设置放到 `theme/reader.ts`，在站点配置中用 `import reader from './theme/reader'` 导入，再写 `theme: reader`。
 
 ::: table {#tbl-themes caption="Texel 默认主题页面布局"}
 | 页面类型 | 视觉布局 | 交互特点 |
@@ -53,7 +53,7 @@ Texel 默认使用 GitHub 布局。省略 `theme.preset` 或显式设置 `preset
 
 ## 预设和自定义主题 {#sec-custom-theme}
 
-在 `texel.config.ts` 中设置 `theme: { preset: 'github', switcher: true }`，即可在顶栏比较 17 种布局。省略 `switcher` 时只输出所选布局。切换时保留当前页面的标签和折叠状态。滚动后仅在原位过渡颜色，减少动态效果偏好会关闭布局动画。
+主题模块导出 `export default { preset: 'github', switcher: true }` 即可在顶栏比较 18 种布局。省略 `switcher` 时只输出所选布局。切换时保留当前页面的标签和折叠状态。滚动后仅在原位过渡颜色，减少动态效果偏好会关闭布局动画。
 
 ```ts
 import { defineConfig, defineTheme, h } from 'texel';

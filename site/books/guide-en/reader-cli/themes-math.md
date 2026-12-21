@@ -12,7 +12,7 @@ Copy the entire output directory (`dist/` by default). `index.html` is the entry
 
 ## Default theme, dark mode and font toggle
 
-Use `theme: { preset: 'github', switcher: true }` to compare 17 layouts. Omit `switcher` to ship a single layout. The `examples/custom-theme` project demonstrates `defineTheme`, light and dark tokens, page slots and React block components. Theme API v1 is documented in `docs/spec/THEME_SPEC.md`.
+Use `theme: 'github'` for a single layout. To compare 18 layouts, export `{ preset: 'github', switcher: true }` from a local theme module and import it into `texel.config.ts`. The `examples/custom-theme` project demonstrates `defineTheme`, light and dark tokens, page slots and React block components. Theme API v1 is documented in `docs/spec/THEME_SPEC.md`.
 
 GitHub is the default layout for the documentation site, new projects and the playground. The home page lists books and chapters like files in a repository. Chapters retain the resizable sidebar and section outline. The theme picker remembers valid selections separately from color and font preferences.
 

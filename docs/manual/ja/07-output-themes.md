@@ -22,6 +22,6 @@ dist/
 
 - リポジトリのルートで `pnpm playground` を実行し、右上のパレットから [18 種類のテーマ](../../../examples/playground/README.md)を比較できます。`theme: { preset: 'github', switcher: true }` で選択を有効にし、`switcher` を省くと固定できます。テーマ、明暗、書体は個別に保存されます。
 
-- 外観設定はすべて `texel.config.ts` の `theme.*` で管理します（ライト/ダーク切替、ゴシック/明朝切替、三線表 `'three-line'` / 格子表 `'normal'` の一括・個別指定、CSS Token 上書き）。
+- 組み込みテーマは `texel.config.ts` に `theme: 'github'` と書くだけで選択できます。個別の設定は[テーマモジュール](../../../examples/playground/theme/playground.ts)にまとめ、インポートして `theme` に渡します。従来のオブジェクト形式も使えます。
 math.renderer で KaTeX または MathJax を選びます。ブラウザーはローカルの資産だけで数式を組版します。MathJax は右クリックで Copy to Clipboard → TeX Commands を選択します。KaTeX は選択して Ctrl+C または ⌘C でコピーします。JavaScript 無効時には TeX が表示されます。
 - 出力 HTML は厳格な `'self'` CSP、HTML エスケープ、SVG・Notebook HTML サニタイズを備えます。

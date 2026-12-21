@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ConfigError, extractEngineConfig, validateAndNormalizeConfig } from '../dist/config.js';
+import { themePresets } from '../dist/types.js';
+
+test('theme names select only bundled presets and match v1 configuration', () => {
+  for (const preset of Object.keys(themePresets)) {
+    const named = validateAndNormalizeConfig({theme:preset});
+    assert.deepEqual(named,validateAndNormalizeConfig({theme:{preset}}));
+    assert.deepEqual(extractEngineConfig(named),extractEngineConfig(validateAndNormalizeConfig({})));
+  }
+  for (const theme of ['', 'GitHub', 'default', 'constructor', '__proto__', './theme', '@texel/theme-folio', false, [], null]) {
+    assert.throws(()=>validateAndNormalizeConfig({theme}),ConfigError);
+  }
+});
 
 test('GitHub is the default layout and theme options never reach the engine', () => {
   const plain = validateAndNormalizeConfig({});

@@ -55,7 +55,7 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       assert.equal(pkg.scripts.preview, 'texel preview');
       assert.equal(pkg.scripts.check, 'texel check');
       assert.ok(fs.existsSync(path.join(siteA, 'texel.config.ts')));
-      assert.match(fs.readFileSync(path.join(siteA, 'texel.config.ts'),'utf8'), /preset: 'github'/);
+      assert.match(fs.readFileSync(path.join(siteA, 'texel.config.ts'),'utf8'), /theme: 'github'/);
       assert.ok(!fs.existsSync(path.join(siteA, 'texel.toml')));
 
       // Run real `texel check` and `texel build` directly on scaffolded project
@@ -80,7 +80,7 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       const siteB = path.join(tmp, 'en-book');
       const initRes = initProject(siteB, { parts: true, locale: 'en', title: 'Analysis Book' });
       assert.equal(initRes.dryRun, false);
-      assert.match(fs.readFileSync(path.join(siteB, 'texel.config.ts'),'utf8'), /preset: 'github'/);
+      assert.match(fs.readFileSync(path.join(siteB, 'texel.config.ts'),'utf8'), /theme: 'github'/);
       assert.ok(fs.existsSync(path.join(siteB, 'books', 'notes', 'foundations', 'index.md')));
       assert.throws(() => initProject(siteB), /not empty/i);
 
@@ -202,7 +202,7 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       const origCfg = fs.readFileSync(cfgPath, 'utf8');
       fs.writeFileSync(
         cfgPath,
-        origCfg.replace("style: 'three-line'", "style: 'normal'"),
+        origCfg.replace("theme: 'github'", "theme: {preset:'github', table:{style:'normal'}}"),
         'utf8',
       );
       const styleEvt = await pStyle;

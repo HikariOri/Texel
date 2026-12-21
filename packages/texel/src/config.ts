@@ -132,7 +132,15 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     }
   }
 
-  const user = obj as TexelUserConfig;
+  const input = obj as TexelUserConfig;
+  const {theme} = input;
+  if (theme !== undefined && typeof theme !== 'string' &&
+      (!theme || typeof theme !== 'object' || Array.isArray(theme))) {
+    throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
+      params:{field:'theme'}, fallback_message:'Expected a theme preset name or theme object'});
+  }
+  // Names go through the same registry check as v1 objects. Never import a string from config.
+  const user = {...input, theme: typeof theme === 'string' ? {preset:theme} : theme};
 
   const output = user.site?.output ?? 'dist';
   assertSafeRelPosixPath(output, 'site.output');

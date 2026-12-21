@@ -104,20 +104,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: ${JSON.stringify(locale)},
   },
-  theme: {
-    preset: 'github',
-    colorScheme: 'system',
-    fontFamily: 'sans',
-    table: {
-      style: 'three-line',
-    },
-    code: {
-      theme: {
-        light: 'github-light',
-        dark: 'github-dark',
-      },
-    },
-  },
+  theme: 'github',
   math: {
     renderer: 'mathjax',
     macros: {

@@ -12,7 +12,7 @@ id: ch-themes-math
 
 ## 既定テーマ、ダークモードと書体切替
 
-`theme: { preset: 'github', switcher: true }` で 17 種類のレイアウトを比較できます。固定する場合は `switcher` を省略します。`examples/custom-theme` では `defineTheme`、明暗別の変数、ページのスロットと React ブロックの使い方を確認できます。API v1 の仕様は `docs/spec/THEME_SPEC.md` にあります。
+固定する場合は `theme: 'github'` を指定します。18 種類のレイアウトを比較するには、テーマモジュールから `{ preset: 'github', switcher: true }` をエクスポートして `texel.config.ts` に読み込みます。`examples/custom-theme` では `defineTheme`、明暗別の変数、ページのスロットと React ブロックの使い方を確認できます。API v1 の仕様は `docs/spec/THEME_SPEC.md` にあります。
 
 公式サイト、新規プロジェクトと Playground の既定レイアウトは GitHub です。ホームにはリポジトリのファイル一覧のように書籍と章が並びます。章の画面では幅を調整できるサイドバーと節の目次を利用できます。テーマの選択は明暗や書体の設定とは別に保存されます。
 

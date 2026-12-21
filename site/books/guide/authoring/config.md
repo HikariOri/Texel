@@ -50,17 +50,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: 'zh-CN',
   },
-  theme: {
-    preset: 'github',         // 省略时也使用 GitHub
-    switcher: false,          // 开启后允许读者切换 17 套布局
-    table: {
-      style: 'three-line',    // 'three-line'（默认学术三线表）| 'normal'（普通边框表格）
-    },
-    code: {
-      themeLight: 'github-light',
-      themeDark: 'github-dark',
-    },
-  },
+  theme: 'github',
   math: {
     renderer: 'katex',        // 'katex'（默认）| 'mathjax'
     strict: true,

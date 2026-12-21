@@ -204,10 +204,10 @@ async function main() {
     assert.match(homeHtml, /data-preset="github"/);
     const configPath = path.join(userProject,'texel.config.ts');
     const config = fs.readFileSync(configPath,'utf8');
-    assert.match(config, /preset: 'github'/);
+    assert.match(config, /theme: 'github'/);
     // Exercise a named import from the installed package, including its own CSS.
     fs.writeFileSync(configPath, "import gazette from '@texel/theme-gazette';\n"+
-      config.replace("preset: 'github'", "...gazette"));
+      config.replace("theme: 'github'", "theme: gazette"));
     execFileSync(process.execPath, [installedTexelBin,'build','--project',userProject],
       { cwd:workDir, env:cleanEnv, encoding:'utf8' });
     const css = fs.readFileSync(path.join(userProject,'dist/assets/presets.css'),'utf8');

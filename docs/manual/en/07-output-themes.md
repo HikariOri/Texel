@@ -18,7 +18,7 @@ dist/
 
 ## Themes, Table Styles & Tokens
 
-All visual styling lives in `texel.config.ts` (`theme.*`):
+Choose a built-in layout with `theme: 'github'` in `texel.config.ts`. For custom settings, import a [local theme module](../../../examples/playground/theme/playground.ts) and pass it as the value of `theme`. Inline objects remain supported.
 - `theme.colorScheme`: `'system'` | `'light'` | `'dark'` with topbar toggle persisted in `localStorage`.
 - `theme.fontFamily`: `'sans'` | `'serif'` toggleable from the topbar.
 - `theme.table.style`: `'three-line'` (academic booktabs, default) or `'normal'` (full grid borders), overridable per table via `::: table {style="normal"}`.

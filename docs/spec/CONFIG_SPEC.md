@@ -47,33 +47,7 @@ export default defineConfig({
   },
 
   // ── 主题与视觉样式（全部由前端消费） ─────────────────────────
-  theme: {
-    // 自定义主题参照 THEME_SPEC.md。使用 css、slots 或 components 时声明下面两项。
-    // apiVersion: 1,
-    // id: 'field-notes',
-    // darkTokens: { accent: '#76e3c1' },
-    preset: 'github',                   // 默认布局，省略时也使用 GitHub
-    // exampleBook: 'syntax',           // 语法对照书籍的 slug
-    // previewSource: 'auto',           // auto、always、never
-    // previewIds: false,               // 预览卡片是否显示内部 ID
-    // showRelations: false,            // 正文是否附加语义关系链接
-    // switcher: true,                  // 在顶栏提供全站主题选择器
-    colorScheme: 'system',              // 'system' | 'light' | 'dark'
-    fontFamily: 'sans',                 // 默认正文：'sans' | 'serif'
-    table: {
-      style: 'three-line',              // 全局默认表格样式：'three-line' | 'normal'
-    },
-    code: {
-      theme: {
-        light: 'github-light',          // Shiki 浅色代码主题
-        dark: 'github-dark',            // Shiki 深色代码主题
-      },
-      lineNumbers: false,
-    },
-    tokens: {                           // 可选：覆写三层 Zinc + Cobalt CSS 变量
-      // accent: '#2563eb',
-    },
-  },
+  theme: 'github',
 
   // ── 数学公式（宏与严格校验传给 Rust；渲染与打包由前端完成） ──
   math: {
@@ -149,7 +123,18 @@ site.profile 支持 location、avatarShape（circle、rounded、square）、stat
 
 ---
 
-### 阅读主题（ADR 0061）
+### 阅读主题（ADR 0061、[ADR 0079](../adr/0079-theme-selection.md)）
+
+`theme` 接受内置布局 ID 或主题对象。固定布局写 `theme: 'github'`，等价于 `theme: { preset: 'github' }`。字符串只在内置表中解析。项目主题和 npm 主题需显式导入，例如 `import reader from './theme/reader'` 后写 `theme: reader`。以下字段均指主题模块导出的对象。
+
+| 选项 | 默认值 | 可选值或用途 |
+| --- | --- | --- |
+| `colorScheme` | `system` | `system`、`light`、`dark` |
+| `fontFamily` | `sans` | `sans`、`serif`。GitHub 使用固定字体 |
+| `table.style` | `three-line` | `three-line`、`normal`，允许单表覆盖 |
+| `code.theme.light`、`code.theme.dark` | `github-light`、`github-dark` | Shiki 代码配色 |
+| `code.lineNumbers` | `false` | 显示代码行号 |
+| `tokens`、`darkTokens`、`categoryColors` | 无覆盖 | CSS 变量与分类色，见[主题规范](THEME_SPEC.md) |
 
 `theme.preset` 可选值为 `folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`source`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`。按小写 ID 校验。`theme.switcher` 是布尔值，默认关闭。省略布局时采用 GitHub。只有开启切换器后才读取同源已保存的布局。非法 ID 或类型报 E0002。
 

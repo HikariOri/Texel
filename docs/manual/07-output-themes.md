@@ -21,7 +21,9 @@ dist/
 
 ## 主题、表格样式与 Token 定制
 
-- 全部视觉样式完全归属前端 `texel.config.ts` 的 `theme` 字段（Rust 引擎不持有任何 HTML/CSS/JS）：
+在 `texel.config.ts` 中写 `theme: 'github'` 即可。需要定制时，像[实验站](../../examples/playground/texel.config.ts)一样导入[本地主题模块](../../examples/playground/theme/playground.ts)，在模块中维护下面的选项。已有的内联对象仍然可用。
+
+- 主题模块可以配置以下字段：
   - `theme.colorScheme`：`'system'`（默认） | `'light'` | `'dark'`，浅色采用纯白画布 + 克制蓝强调色，暗黑采用中性炭画布 + 柔蓝强调色，支持顶栏按钮切换并持久化至 `localStorage`。
   - `theme.fontFamily`：`'sans'`（默认） | `'serif'`，支持顶栏一键切换正文无衬线/衬线字体。
   - `theme.table.style`：`'three-line'`（学术三线表，默认） | `'normal'`（完整网格边框表），且任意单个表格均可通过 `::: table {style="normal"}` 或 `style="three-line"` 独立覆写。
@@ -40,7 +42,7 @@ dist/
 
 在仓库根目录运行 `pnpm playground`，打开终端打印的网址。点右上角调色板，在同一页比较主题，按 Esc 关闭。手机上也能从顶栏打开选择器。选择保存在同源浏览器，禁用存储时仅本页生效。详见[实验站、参考来源与阅读路线](../../examples/playground/README.md)。
 
-在自己的 `texel.config.ts` 里使用 `theme: { preset: 'github', switcher: true }` 即可默认展示 GitHub 版式。只写 `theme: { preset: 'github' }` 可固定主题。预设沿用同一份内容、公式引擎和地址。图谱页展开“图谱布局”可以调整连线距离等参数。
+在主题模块中设置 `preset: 'github', switcher: true` 即可默认展示 GitHub 并允许切换。预设沿用同一份内容、公式引擎和地址。图谱页展开“图谱布局”可以调整连线距离等参数。
 
 ## 逐例对照排版
 

@@ -18,12 +18,7 @@ import { defineConfig } from 'texel';
 export default defineConfig({
   site: { title: '数学ノート', output: 'dist' },
   i18n: { defaultLocale: 'ja' },
-  theme: {
-    colorScheme: 'system',
-    fontFamily: 'sans',
-    table: { style: 'three-line' },
-    code: { theme: { light: 'github-light', dark: 'github-dark' } },
-  },
+  theme: 'github',
   math: { renderer: 'mathjax', macros: { RR: '\\mathbb{R}' } },
   bibliography: { sources: ['references.bib'] },
 });

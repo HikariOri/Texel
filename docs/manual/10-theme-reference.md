@@ -4,21 +4,25 @@
 
 ## 先选使用方式
 
-以下示例均写在项目根目录的 `texel.config.ts`。已存在的站点只需要合并 `theme` 部分。
+固定布局时，在 `texel.config.ts` 中写 `theme: 'github'` 即可。需要定制时，把选项放在主题模块中。
 
 ```ts
-import { defineConfig } from 'texel';
+// theme/reader.ts
+import type { ThemeConfig } from 'texel';
 
-export default defineConfig({
-  theme: {
-    preset: 'github',
-    switcher: true,
-    colorScheme: 'system',
-    fontFamily: 'sans',
-    code: { lineNumbers: true },
-    table: { style: 'three-line' },
-  },
-});
+export default {
+  preset: 'github',
+  switcher: true,
+  code: { lineNumbers: true },
+} satisfies ThemeConfig;
+```
+
+```ts
+// texel.config.ts
+import { defineConfig } from 'texel';
+import reader from './theme/reader';
+
+export default defineConfig({ theme: reader });
 ```
 
 - 固定一种版式时移除 `switcher`，只生成所选布局及共享规则。18 套均可直接通过短 ID 使用，无需逐个安装。

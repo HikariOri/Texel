@@ -27,13 +27,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: 'en', // built-in zh-CN | en | ja + custom locales
   },
-  theme: {
-    colorScheme: 'system',
-    fontFamily: 'sans',
-    table: { style: 'three-line' }, // 'three-line' | 'normal' (overridable per table)
-    code: { theme: { light: 'github-light', dark: 'github-dark' } },
-    tokens: { accent: '#2563eb' },
-  },
+  theme: 'github',
   math: {
     renderer: 'mathjax', // 'mathjax' | 'katex'
     macros: { RR: '\\mathbb{R}' },

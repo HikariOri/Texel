@@ -27,19 +27,7 @@ export default defineConfig({
   i18n: {
     defaultLocale: 'zh-CN', // 内置 zh-CN / en / ja，支持自定义 locales 覆盖
   },
-  theme: {
-    colorScheme: 'system',  // 'system' | 'light' | 'dark'
-    fontFamily: 'sans',     // 'sans' | 'serif'
-    table: {
-      style: 'three-line',  // 'three-line' | 'normal'（支持单表 ::: table {style="..."} 覆写）
-    },
-    code: {
-      theme: { light: 'github-light', dark: 'github-dark' },
-    },
-    tokens: {
-      accent: '#2563eb',
-    },
-  },
+  theme: 'github',
   math: {
     renderer: 'mathjax',    // 'mathjax' | 'katex'
     macros: { RR: '\\mathbb{R}' },

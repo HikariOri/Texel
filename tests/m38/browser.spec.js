@@ -52,6 +52,7 @@ function waitForStdoutMatch(child, regex, timeoutMs = 15000) {
 test.describe('M38: create-texel + texel dev live-reload & error overlay + texel preview Range', () => {
   const workDir = path.join(root, `target/m38/browser-${process.pid}`);
   const projectDir = path.join(workDir, 'my-site');
+  const themePath = path.join(projectDir, 'theme', 'reader.ts');
   let devProc = null;
   let devUrl = '';
 
@@ -61,6 +62,13 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
 
     // 1. Scaffold fresh project via `create-texel`
     execFileSync(process.execPath, [createCli, projectDir], { encoding: 'utf8' });
+    const configPath = path.join(projectDir, 'texel.config.ts');
+    const config = await fs.readFile(configPath, 'utf8');
+    expect(config).toContain("theme: 'github'");
+    await fs.mkdir(path.dirname(themePath));
+    await fs.writeFile(themePath, "export default {preset:'github'};");
+    await fs.writeFile(configPath, "import reader from './theme/reader';\n" +
+      config.replace("theme: 'github'", "theme: reader"));
 
     // 2. Launch real `texel dev` CLI process on an ephemeral loopback port
     const port = await getFreePort();
@@ -117,10 +125,8 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
       .evaluate((el) => getComputedStyle(el).borderLeftStyle);
     expect(initialBorder).toBe('none');
 
-    // 1. Edit ONLY `texel.config.ts` table style -> browser MUST auto-reload without manual goto!
-    const cfgPath = path.join(projectDir, 'texel.config.ts');
-    const origCfg = await fs.readFile(cfgPath, 'utf8');
-    await fs.writeFile(cfgPath, origCfg.replace("style: 'three-line'", "style: 'normal'"), 'utf8');
+    // Edit only the imported theme module. The site configuration stays unchanged.
+    await fs.writeFile(themePath, "export default {preset:'github', table:{style:'normal'}};");
 
     await expect(page.locator('#tab-constants table.tx-table-normal')).toBeVisible({ timeout: 10000 });
     const updatedBorder = await page

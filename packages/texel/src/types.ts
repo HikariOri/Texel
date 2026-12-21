@@ -169,7 +169,7 @@ export interface GraphConfig {
 export interface TexelUserConfig {
   site?: SiteConfig;
   i18n?: I18nConfig;
-  theme?: ThemeConfig;
+  theme?: ThemePreset | ThemeConfig;
   math?: MathConfig;
   numbering?: NumberingConfig;
   environments?: Record<string, EnvironmentSpecConfig>;

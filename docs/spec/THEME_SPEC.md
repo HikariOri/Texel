@@ -10,10 +10,14 @@ GitHub 预设的顶栏图标按钮为 32 × 32 CSS 像素。搜索和预设选�
 
 ## 1　加载与组合
 
-```ts
-import { defineConfig, defineTheme, h } from 'texel';
+按 [ADR 0079](../adr/0079-theme-selection.md)，项目根配置只需选择主题。字符串 `theme: 'github'` 与 `theme: { preset: 'github' }` 等价。字符串仅接受内置 ID，区分大小写，未知 ID、路径、包名、数组、null 和布尔值均报 E0002。省略时使用 GitHub。需要独立配置时，从可信本地模块或 npm 包显式导入主题对象。原有对象写法继续兼容。
 
-const theme = defineTheme({
+以下定义可放在 `theme/field-notes.ts`，由站点导入。
+
+```ts
+import { defineTheme, h } from 'texel';
+
+export default defineTheme({
   apiVersion: 1,
   id: 'field-notes',
   preset: 'folio',
@@ -29,7 +33,12 @@ const theme = defineTheme({
       h('div', { 'data-note': block.callout_kind }, children),
   },
 });
+```
 
+```ts
+// texel.config.ts
+import { defineConfig } from 'texel';
+import theme from './theme/field-notes';
 export default defineConfig({ theme });
 ```
 
