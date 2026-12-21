@@ -195,6 +195,8 @@ test('GitHub status handles text, emoji, empty, restricted and expired profiles'
   await expect(badge.locator('.tx-gh-status-icon')).toHaveText('💭');
   await expect(badge.locator('.tx-gh-status-text')).toBeVisible();
   await expect(badge).toHaveCSS('border-color','rgb(61, 68, 77)');
+  const darkShadow = await badge.evaluate(el=>getComputedStyle(el).boxShadow);
+  expect(darkShadow).toMatch(/rgba\(1, 4, 9, .*0px 1px 1px 0px, rgba\(1, 4, 9, .*0px 3px 6px 0px/);
   await show({emoji:':woman_technologist:'});
   await expect(badge).toHaveText('👩‍💻');
   await show({});
@@ -207,6 +209,8 @@ test('GitHub status handles text, emoji, empty, restricted and expired profiles'
   await show({message:'Available later',busy:true,expiresAt:'2026-12-21T12:01:00Z'});
   await expect(badge.locator('.tx-gh-status-text')).toBeVisible();
   await expect(badge).toHaveCSS('border-color','rgb(154, 103, 0)');
+  await expect(badge).toHaveCSS('box-shadow',/rgba\(31, 35, 40, .*0px 1px 1px 0px, rgba\(31, 35, 40, .*0px 3px 6px 0px/);
+  expect(await badge.evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe(darkShadow);
   await page.clock.fastForward(61000);
   await expect(badge.locator('svg')).toBeVisible();
   await expect(badge.locator('.tx-gh-status-text')).toBeHidden();

@@ -31,6 +31,7 @@
   --gh-selected:#fd8c73;
   --gh-focus:#0969da;
   --gh-busy:#9a6700;
+  --gh-status-shadow:0 1px 1px #1f23280d, 0 3px 6px #1f232826;
   --gh-empty:#eff2f5;
   --gh-one:#9be9a8;
   --gh-two:#40c463;
@@ -41,6 +42,7 @@
     --gh-selected:#f78166;
     --gh-focus:#1f6feb;
     --gh-busy:#9e6a03;
+    --gh-status-shadow:0 1px 1px #01040966, 0 3px 6px #010409cc;
     --gh-control:#212830;
     --gh-control-hover:#262c36;
     --gh-header:#010409;
@@ -174,12 +176,21 @@
   & .tx-author > img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border:1px solid var(--tx-border); box-shadow:0 0 0 1px var(--gh-avatar-ring); float:none; margin:0 0 16px }
   & .tx-author > .tx-gh-status {
     position:absolute; left:calc(100% - 40px); top:calc(var(--gh-pane) * .76 + 1px); z-index:2;
-    min-width:38px; min-height:38px; width:max-content; max-width:320px; padding:8px; gap:8px; align-items:center; justify-content:center;
+    width:38px; height:38px; min-width:38px; max-width:320px; padding:8px; gap:8px; align-items:center; justify-content:safe center;
     border:1px solid var(--tx-border); border-radius:19px; box-shadow:0 1px 4px #0003; background:var(--tx-bg);
     color:var(--tx-fg); font:600 12px/15px var(--tx-font-sans); text-decoration:none;
   }
-  & .tx-gh-status-icon { flex:none; width:20px; text-align:center; font:400 14px/20px "Apple Color Emoji","Segoe UI Emoji",emoji }
-  & .tx-gh-status-text { padding-right:4px; overflow-wrap:anywhere }
+  & .tx-gh-status-icon { display:flex; flex:none; width:20px; justify-content:center; font:400 15px/20px "Apple Color Emoji","Segoe UI Emoji",emoji }
+  & .tx-gh-status-text { padding-right:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  & .tx-author > .tx-gh-status:is(:hover,:focus-visible) {
+    width:max-content; box-shadow:var(--gh-status-shadow);
+    /* Only animate entry. Leaving the badge immediately restores the circle. */
+    @media (prefers-reduced-motion:no-preference) {
+      interpolate-size:allow-keywords;
+      transition:width 200ms cubic-bezier(.22,.22,.23,1);
+      & .tx-gh-status-text { animation:tx-fade 100ms ease-out }
+    }
+  }
   & .tx-gh-status:not(:hover,:focus-visible) .tx-gh-status-text,
   & .tx-gh-status[data-expires]:not([data-live]) > span,
   & .tx-gh-status[data-live] > svg { display:none }

@@ -105,7 +105,7 @@ export default github.configure({
 
 #### 头像状态
 
-在 GitHub 主题的 `profile.status` 中设置。将鼠标移到徽标上或用键盘聚焦即可展开文字。只有文字时显示 💭，没有内容时只显示笑脸。需要完全隐藏徽标时，设置 `profile.showStatus: false`。
+在 GitHub 主题的 `profile.status` 中设置。将鼠标移到徽标上或用键盘聚焦，文字会向右展开。离开后立即收起。系统开启减少动态效果时跳过动画。只有文字时显示 💭，没有内容时只显示笑脸。需要完全隐藏徽标时，设置 `profile.showStatus: false`。
 
 | 字段 | 说明 |
 | --- | --- |

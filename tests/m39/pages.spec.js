@@ -18,7 +18,8 @@ test('Pages serves the docs and a separate playground under the project path', a
     const entry = page.getByRole('link', {name: 'Playground', exact: true});
     await expect(entry).toBeVisible({timeout: 2000});
     await expect(page.locator('.tx-preset-trigger')).toHaveCount(0);
-    await page.locator('.tx-chapter-link').first().click();
+    await page.locator('.tx-lead a[href^="books/"]').first().click();
+    await page.locator('.tx-contents a').first().click();
     await expect(entry).toBeVisible();
     await entry.click();
     await expect(page).toHaveURL(server.url+'playground/index.html');
