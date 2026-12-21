@@ -1,8 +1,8 @@
-import { githubUi } from './ui-language.js';
+import { githubUi } from '../../ssg/ui-language.js';
 import React from 'react';
 import { FileIcon } from '@primer/octicons-react';
-import { GitHubIcon } from './github-icon.js';
-import type { PageRenderEnv } from './pages.js';
+import { GitHubIcon } from '../../ssg/github-icon.js';
+import type { PageRenderEnv } from '../../ssg/pages.js';
 
 const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -52,7 +52,7 @@ export function ProfileActivity({env}: {env: PageRenderEnv}) {
         <label><input type="radio" name="tx-gh-year" defaultChecked={!index}/>{year}</label>
         <div className="tx-gh-year">
           <h2>{count} {count === 1 ? 'post' : 'posts'} in {latest ? 'the last year' : year}</h2>
-          <div className="tx-gh-chart">
+          {env.config.theme.github?.activity.showCalendar && <div className="tx-gh-chart">
             <div className="tx-gh-scroll">
               <div className="tx-gh-calendar">
                 <div className="tx-gh-months">{weeks.map((month,i)=>
@@ -70,7 +70,7 @@ export function ProfileActivity({env}: {env: PageRenderEnv}) {
               </div>
               <span>{tUi('less')}<i/><i data-level="1"/><i data-level="2"/><i data-level="3"/><i data-level="4"/>{tUi('moreActivity')}</span>
             </div>
-          </div>
+          </div>}
           <h2 id={'activity-'+year}>{tUi('activity')}</h2>
           {dates.map((day,i)=><React.Fragment key={day}>
             {day.slice(0,7)!==dates[i-1]?.slice(0,7) && <h3 className="tx-gh-month">{months[Number(day.slice(5,7))-1]} {day.slice(0,4)}</h3>}

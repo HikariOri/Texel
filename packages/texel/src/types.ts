@@ -1,3 +1,6 @@
+import type { Selection, ThemeSet } from './theme-api.js';
+import type { ResolvedGitHubOptions } from './themes/github.js';
+import type { ActiveTheme } from './theme-resolver.js';
 /**
  * Pure-data IR v3 and Texel v2 configuration types (`docs/spec/IR_SPEC.md`, `CONFIG_SPEC.md`).
  */
@@ -12,8 +15,8 @@ export type MathFont = 'newcm' | 'tex';
 export type ColorScheme = 'system' | 'light' | 'dark';
 export type FontFamily = 'sans' | 'serif';
 export type BibliographyScope = 'book' | 'chapter';
-export type PartNumberStyle = 'roman' | 'arabic' | 'none';
-export type ChapterNumberMode = 'global' | 'part';
+export type PartNumberStyle = 'roman' | 'arabic';
+export type ChapterNumberMode = 'global';
 export type CounterScope = 'book' | 'part' | 'chapter' | 'section';
 export type Severity = 'error' | 'warning';
 
@@ -86,16 +89,22 @@ export const themePresets = {
 } as const;
 export type ThemePreset = keyof typeof themePresets;
 
-export interface ThemeConfig extends ThemeExtension {
+/** Legacy v1 adapter. Use reader and the selected theme's configure() for new sites. */
+export interface ThemeConfig extends ThemeExtension, ReaderConfig {
+  configure?: never;
   categoryColors?: Record<string,string>;
   preset?: ThemePreset;
   switcher?: boolean;
+  fontFamily?: FontFamily;
+  tokens?: Record<string, string>;
+}
+
+export interface ReaderConfig {
   exampleBook?: string;
   previewSource?: 'auto' | 'always' | 'never';
   previewIds?: boolean;
   showRelations?: boolean;
   colorScheme?: ColorScheme;
-  fontFamily?: FontFamily;
   table?: {
     style?: TableStyle;
   };
@@ -106,7 +115,12 @@ export interface ThemeConfig extends ThemeExtension {
     };
     lineNumbers?: boolean;
   };
-  tokens?: Record<string, string>;
+}
+
+export interface ResolvedReaderConfig extends Required<Omit<ReaderConfig,'exampleBook'|'code'|'table'>> {
+  exampleBook?: string;
+  table: {style: TableStyle};
+  code: {theme:{light:string; dark:string}; lineNumbers:boolean};
 }
 
 export interface MathConfig {
@@ -117,9 +131,9 @@ export interface MathConfig {
 }
 
 export interface CounterConfig {
-  scope?: CounterScope;
-  format?: string;
-  members?: string[];
+  scope: CounterScope;
+  format: string;
+  members: string[];
 }
 
 export interface NumberingConfig {
@@ -169,7 +183,8 @@ export interface GraphConfig {
 export interface TexelUserConfig {
   site?: SiteConfig;
   i18n?: I18nConfig;
-  theme?: ThemePreset | ThemeConfig;
+  theme?: ThemePreset | Selection<string> | ThemeSet | ThemeConfig;
+  reader?: ReaderConfig;
   math?: MathConfig;
   numbering?: NumberingConfig;
   environments?: Record<string, EnvironmentSpecConfig>;
@@ -201,26 +216,15 @@ export interface ResolvedTexelConfig {
     defaultLocale: string;
     locales: Record<string, LocaleDictionaryOverride>;
   };
-  theme: ThemeExtension & {
+  reader: ResolvedReaderConfig;
+  theme: ThemeExtension & ResolvedReaderConfig & {
     categoryColors?: Record<string,string>;
-    colorScheme: ColorScheme;
-    preset: ThemePreset;
+    choices: Record<string,string>;
+    github?: ResolvedGitHubOptions;
+    extensions: ActiveTheme[];
+    preset: string;
     switcher: boolean;
-    exampleBook?: string;
-    previewSource: 'auto' | 'always' | 'never';
-    previewIds: boolean;
-    showRelations: boolean;
     fontFamily: FontFamily;
-    table: {
-      style: TableStyle;
-    };
-    code: {
-      theme: {
-        light: string;
-        dark: string;
-      };
-      lineNumbers: boolean;
-    };
     tokens: Record<string, string>;
   };
   math: {

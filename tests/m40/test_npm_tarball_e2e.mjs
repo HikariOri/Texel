@@ -205,6 +205,47 @@ async function main() {
     const configPath = path.join(userProject,'texel.config.ts');
     const config = fs.readFileSync(configPath,'utf8');
     assert.match(config, /theme: 'github'/);
+    // Published v2 subpaths and a separately packed third-party ESM theme.
+    const win = process.platform === 'win32';
+    const example = path.join(workDir,'paper');
+    fs.cpSync(path.join(ROOT,'examples/theme-paper'),example,{recursive:true});
+    const tarball = execFileSync(win ? 'cmd.exe' : 'npm',
+      [...(win ? ['/d','/c','npm'] : []),'pack','--offline','--silent','--ignore-scripts'],
+      {cwd:example,env:cleanEnv,encoding:'utf8'}).trim();
+    unpackTo(path.join(example,tarball),path.join(userProject,'node_modules/@example/texel-theme-paper'));
+    const buildTheme = (prefix, selection) => {
+      fs.writeFileSync(configPath,prefix+'\n'+config.replace("theme: 'github'", "theme: "+selection));
+      execFileSync(process.execPath,[installedTexelBin,'build','--project',userProject],
+        {cwd:workDir,env:cleanEnv,encoding:'utf8'});
+      return fs.readFileSync(path.join(userProject,'dist/index.html'),'utf8');
+    };
+    const paper = "import paper from '@example/texel-theme-paper';";
+    const typeCheck = path.join(userProject,'check-theme.mts');
+    fs.writeFileSync(typeCheck, paper+`
+      import { defineConfig } from 'texel';
+      import { defineThemeSet } from 'texel/theme';
+      import github, { type GitHubOptions } from 'texel/themes/github';
+      import folio from 'texel/themes/folio';
+      const options = {cards:{count:2}} satisfies GitHubOptions;
+      defineConfig({theme:defineThemeSet({initial:github.configure(options),alternatives:[folio]})});
+      defineConfig({theme:paper.configure({measure:50}),reader:{code:{lineNumbers:true}}});
+      // @ts-expect-error invalid private setting for this package
+      github.configure({measure:58});
+      // @ts-expect-error no GitHub features on Paper
+      paper.configure({cards:{count:4}});
+    `);
+    execFileSync(process.execPath,[path.join(pkgNm,'typescript/bin/tsc'),'--ignoreConfig','--strict',
+      '--skipLibCheck','--module','nodenext','--noEmit',typeCheck],{cwd:workDir,env:cleanEnv});
+    const html = buildTheme(paper,'paper.configure({measure:61})');
+    assert.match(html,/class="paper-home"/);
+    assert.match(html,/--tx-measure: 61ch/);
+    assert.equal(html,buildTheme(paper,'paper.configure({measure:61})'));
+    const pair = buildTheme("import github from 'texel/themes/github'; import folio from 'texel/themes/folio'; "+
+      "import {defineThemeSet} from 'texel/theme';",
+      "defineThemeSet({initial:github.configure({activity:{enabled:false}}),alternatives:[folio]})");
+    assert.match(pair,/data-presets="github folio"/);
+    assert.doesNotMatch(pair,/class="tx-gh-activity/);
+
     // Exercise a named import from the installed package, including its own CSS.
     fs.writeFileSync(configPath, "import gazette from '@texel/theme-gazette';\n"+
       config.replace("theme: 'github'", "theme: gazette"));

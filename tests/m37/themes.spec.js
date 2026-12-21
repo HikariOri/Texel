@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as texel from '../../packages/texel/dist/index.js';
 
@@ -123,4 +123,65 @@ test('motion follows the selected theme and reduced motion retains navigation',a
   await expect(page.locator('html')).toHaveAttribute('data-preset','frost');
   await expect(page.locator('#fold-open details')).toHaveAttribute('open','');
   expect(await page.evaluate(()=>document.getAnimations().filter(a=>a.effect?.getTiming().duration>10).length)).toBe(0);
+});
+
+test('v2 GitHub display options stay local when switching layouts',async ({page})=>{
+  build('playground');
+  const {default:github} = await import('../../packages/texel/dist/themes/github.js');
+  const {defineThemeSet} = await import('../../packages/texel/dist/theme-api.js');
+  const project = resolve('examples/playground');
+  const {config} = await texel.loadConfig(project);
+  const ir = JSON.parse(readFileSync(resolve(project,'.texel/ir/site-ir.json'),'utf8'));
+  const available = ir.works.filter(w=>w.kind==='blog' && !w.meta.draft).length;
+  expect(available).toBeGreaterThan(6);
+  for (const count of [2,12]) {
+    const initial = github.configure({
+      cards:{count,showReadingTime:false,showCategory:false},
+      profile:{showStatus:false,showStats:false}, activity:{showCalendar:false},
+    });
+    const theme = defineThemeSet({initial,alternatives:['folio']});
+    const dir = 'target/m37/v2-'+process.pid+'-'+count;
+    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,reader:config.reader}),
+      resolve(project,'.texel/ir'),{outDir:resolve(dir)});
+    await page.goto('http://127.0.0.1:18765/'+dir+'/index.html');
+    const choose = async id=>{
+      await page.locator('.tx-preset-trigger').click();
+      await page.locator('[data-choice='+id+']').click();
+    };
+    await expect(page.locator('[data-tx-part=card]:visible')).toHaveCount(Math.min(available,count));
+    await expect(page.locator('.tx-gh-status,.tx-gh-category,.tx-gh-chart,.tx-gh-path')).toHaveCount(0);
+    await expect(page.locator('.tx-gh-event').first()).toBeVisible();
+    await expect(page.locator('.tx-stats:visible,.tx-stories em:visible')).toHaveCount(0);
+    await choose('folio');
+    await expect(page.locator('[data-tx-part=card]:visible')).toHaveCount(6);
+    await choose('github');
+    await expect(page.locator('[data-tx-part=card]:visible')).toHaveCount(Math.min(available,count));
+    await expect(page.locator('[data-choice]')).toHaveCount(2);
+  }
+});
+
+test('independent v2 skins scope styles, preserve choice and reject layout overrides',async ({page})=>{
+  const {defineTheme,defineThemeSet} = await import('../../packages/texel/dist/theme-api.js');
+  const {pathToFileURL} = await import('node:url');
+  const dir = 'target/m37/skins-'+process.pid;
+  mkdirSync(dir,{recursive:true});
+  build('custom-theme');
+  const skin = (id,color,plan={})=>{
+    const file = resolve(dir,id+'.css');
+    writeFileSync(file,':root[data-preset="'+id+'"] [data-tx-part="header"] {border-top:4px solid '+color+'}');
+    return defineTheme({id,displayName:id,apiVersion:2,kind:'skin',stylesheet:pathToFileURL(file),
+      schema:{'~standard':{version:1,vendor:'test',validate:value=>({value})}},
+      render:()=>({tokens:{accent:color},...plan})});
+  };
+  const render = theme=>texel.renderSiteFromIr(resolve(dir),texel.validateAndNormalizeConfig({theme}),
+    resolve('examples/custom-theme/.texel/ir'));
+  await render(defineThemeSet({initial:skin('studio-a','red'),alternatives:[skin('studio-b','blue')]}));
+  await page.goto('http://127.0.0.1:18765/'+dir+'/dist/index.html');
+  await expect(page.locator('[data-tx-part=header]')).toHaveCSS('border-top-color','rgb(255, 0, 0)');
+  await page.locator('.tx-preset-trigger').click();
+  await page.locator('[data-choice=studio-b]').click();
+  await page.reload();
+  await expect(page.locator('[data-tx-part=header]')).toHaveCSS('border-top-color','rgb(0, 0, 255)');
+  expect(await page.locator('html').evaluate(e=>getComputedStyle(e).getPropertyValue('--tx-accent').trim())).toBe('blue');
+  await expect(render(skin('bad','red',{slots:{home:()=>null}}))).rejects.toThrow(/bad.render/);
 });

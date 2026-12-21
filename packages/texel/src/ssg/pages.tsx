@@ -10,7 +10,7 @@ import {
 import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
 import { ExampleCatalog, ExampleControls, ExampleBlocks } from './examples.js';
-import { themePresets } from '../types.js';
+import type { StylePlan } from '../theme-api.js';
 import type { ThemeSlot } from '../theme.js';
 import { publicUrl } from './publication.js';
 import { PostFooter, ReadingSidebar } from './blog.js';
@@ -35,6 +35,7 @@ import { framePolicy } from './media.js';
 import type { SiteRouter } from './router.js';
 
 export interface PageRenderEnv {
+  styles?: Map<string,StylePlan>;
   reader: ReturnType<typeof readerIndex>;
   blog: ReturnType<typeof blogIndex>;
   qrAssets: Map<string,string>;
@@ -53,7 +54,7 @@ function pagePolicy(tab: boolean) {
   return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self'; connect-src '${tab ? 'self' : 'none'}'; object-src 'none'; base-uri 'self'`;
 }
 
-function buildTokenOverrideCss(tokens: Record<string, string>, dark = false): string {
+function buildTokenOverrideCss(tokens: Record<string, string>, dark = false, scope = ''): string {
   const safePairs: string[] = [];
   for (const [k, v] of Object.entries(tokens)) {
     const cleanKey = k.startsWith('--') ? k : `--tx-${k}`;
@@ -61,7 +62,7 @@ function buildTokenOverrideCss(tokens: Record<string, string>, dark = false): st
       safePairs.push(`${cleanKey}: ${v};`);
     }
   }
-  const selector = ':root[data-font][data-texel-theme]' + (dark ? '[data-theme=dark]' : '');
+  const selector = ':root[data-font][data-texel-theme]' + scope + (dark ? '[data-theme=dark]' : '');
   return safePairs.length ? `${selector} { ${safePairs.join(' ')} }` : '';
 }
 
@@ -76,7 +77,7 @@ function builtInNavItems(env: PageRenderEnv) {
   const items: { label: string; toHtml: string; activeKey: string }[] = [
     { label: env.i18n.tUi('home'), toHtml: 'index.html', activeKey: 'home' },
   ];
-  const examples = env.siteIr.works.find(w => w.kind === 'book' && !w.meta.draft && w.slug === env.config.theme.exampleBook);
+  const examples = env.siteIr.works.find(w => w.kind === 'book' && !w.meta.draft && w.slug === env.config.reader.exampleBook);
   if (examples) items.push({label: env.i18n.tUi('syntax'), toHtml: env.router.pagePath(examples.id, 'index'), activeKey: 'syntax'});
   if (hasBooks) items.push({ label: env.i18n.tUi('books'), toHtml: 'books/index.html', activeKey: 'books' });
   if (hasBlogs) {
@@ -139,7 +140,7 @@ function PageShell({
   })) : builtIns;
   const tabPaths = new Set(builtIns.map(item => item.toHtml));
   const { preset, switcher } = config.theme;
-  const github = switcher || preset === 'github';
+  const github = !!config.theme.github;
   const frames = framePolicy(blocks);
   const tabPage = github && !frames && !config.theme.slots?.layout && !config.theme.slots?.home &&
     !config.theme.slots?.footer && (shellClass === 'tx-shell-home' || shellClass === 'tx-shell-catalog') &&
@@ -148,8 +149,13 @@ function PageShell({
   const profileLink = github && config.site.profile?.social?.find(item=>item.icon==='github' && item.url);
   const graphHref =
     router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
-  const tokenCss = buildTokenOverrideCss(config.theme.tokens) +
+  let tokenCss = buildTokenOverrideCss(config.theme.tokens) +
     buildTokenOverrideCss(config.theme.darkTokens ?? {}, true);
+  for (const [id,plan] of env.styles ?? []) {
+    const scope = '[data-preset="'+id+'"]';
+    tokenCss += buildTokenOverrideCss(plan.tokens ?? {},false,scope) +
+      buildTokenOverrideCss(plan.darkTokens ?? {},true,scope);
+  }
   const slot = (name: ThemeSlot, content: React.ReactNode) => {
     const Component = config.theme.slots?.[name];
     return Component ? <Component slot={name} site={config.site} siteIr={env.siteIr}
@@ -168,8 +174,8 @@ function PageShell({
   const bodyDataset: Record<string, string | undefined> = {
     'data-tab-page': tabPage ? currentHtmlPath : undefined,
     'data-root-prefix': rootPrefix,
-    'data-preview-ids': config.theme.previewIds ? 'true' : undefined,
-    'data-line-numbers': config.theme.code.lineNumbers ? 'true' : undefined,
+    'data-preview-ids': config.reader.previewIds ? 'true' : undefined,
+    'data-line-numbers': config.reader.code.lineNumbers ? 'true' : undefined,
     'data-math-renderer': config.math.renderer,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
@@ -180,10 +186,10 @@ function PageShell({
   };
 
   return (
-    <html lang={i18n.locale} data-theme={config.theme.colorScheme === 'system' ? undefined : config.theme.colorScheme}
+    <html lang={i18n.locale} data-theme={config.reader.colorScheme === 'system' ? undefined : config.reader.colorScheme}
       data-font={config.theme.fontFamily} data-preset={preset}
       data-texel-theme={config.theme.id ?? (switcher ? 'switcher' : preset)}
-      data-presets={switcher ? Object.keys(themePresets).join(' ') : undefined}>
+      data-presets={switcher ? Object.keys(config.theme.choices).join(' ') : undefined}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -215,9 +221,9 @@ function PageShell({
         {tokenCss ? <style dangerouslySetInnerHTML={{ __html: tokenCss }} /> : null}
       </head>
       <body className={shellClass} {...bodyDataset}>
-        <header className="tx-topbar">
+        <header className="tx-topbar" data-tx-part="header">
           <div className="tx-reading-progress" aria-hidden="true" />
-          <nav className="tx-nav tx-topbar-inner" {...uiAttr(env.i18n,'aria-label','primaryNav')}>
+          <nav className="tx-nav tx-topbar-inner" data-tx-part="navigation" {...uiAttr(env.i18n,'aria-label','primaryNav')}>
             <div className="tx-topbar-left">
               {hasSidebar ? (
                 <button
@@ -308,11 +314,11 @@ function PageShell({
         </header>
         <div className="tx-nav-backdrop" hidden />
 
-        {article && (switcher || preset === '3-hexo') && <PostBrowser env={env} current={currentHtmlPath}/>}
+        {article && Object.hasOwn(config.theme.choices,'3-hexo') && <PostBrowser env={env} current={currentHtmlPath}/>}
         {slot('layout',page)}
 
         {slot('footer',config.site.footer ? (
-          <footer className="tx-footer">
+          <footer className="tx-footer" data-tx-part="footer">
             <p>{config.site.footer}</p>
           </footer>
         ) : null)}
@@ -372,7 +378,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="books"
     >
-      <main className="tx-home">
+      <main data-tx-part="main" className="tx-home">
         <h1>{ui(env.i18n,'books')}</h1>
         <div className="tx-work-list">
           {books.map((b) => (
@@ -411,7 +417,7 @@ export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series'
   return renderHtmlDocument(<PageShell env={env} currentHtmlPath={current} title={title+' · '+env.config.site.title}
     alternateTitle={group ? undefined : i18nForTitle(env,kind,env.config.site.title)}
     shellClass="tx-shell-home" activeNav={kind}>
-    <main className="tx-home">
+    <main data-tx-part="main" className="tx-home">
       {group && <a href="../index.html">← {ui(env.i18n,kind)}</a>}
       <h1>{group ? title : ui(env.i18n,kind)}</h1>
       <GroupList env={env} kind={kind} current={current} group={group}/>
@@ -431,7 +437,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="blog"
     >
-      <main className="tx-home">
+      <main data-tx-part="main" className="tx-home">
         <h1>{ui(env.i18n,'blog')}</h1>
         <div className="tx-blog-layout">
         <div className="tx-work-list">
@@ -489,7 +495,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
       activeNav="blog"
       graphFocus={`${post.id}::blog`}
     >
-      <main className="tx-post-main">
+      <main data-tx-part="main" className="tx-post-main">
         <article className="tx-post-card">
           <header className="tx-post-header" id="sec-texel-post">
             <PostInfo env={env} current={current} post={post}/>
@@ -511,7 +517,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
           </header>
 
           {post.options.show_toc && post.toc.length > 0 ? (
-            <details className="tx-article-toc" open>
+            <details className="tx-article-toc" data-tx-part="toc" open>
               <summary>{ui(env.i18n,'toc')}</summary>
               <ul>
                 {post.toc.map((t) => (
@@ -526,7 +532,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
             </details>
           ) : null}
 
-          <div className="tx-prose">
+          <div className="tx-prose" data-tx-part="prose">
             <RenderBlocks blocks={post.blocks} ctx={ctx} />
             <Footnotes ctx={ctx}/>
           </div>
@@ -563,7 +569,7 @@ export function renderArchivesPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="archives"
     >
-      <main className="tx-home">
+      <main data-tx-part="main" className="tx-home">
         <h1>{ui(env.i18n,'archives')}</h1>
         {Array.from(byYear.entries()).map(([year, posts]) => (
           <section key={year} className="tx-archive-group">
@@ -596,7 +602,7 @@ export function renderTagsPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="tags"
     >
-      <main className="tx-home">
+      <main data-tx-part="main" className="tx-home">
         <h1>{ui(env.i18n,'tags')}</h1>
         <div className="tx-tag-cloud">
           {env.siteIr.tags.map((entry) => (
@@ -649,8 +655,8 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
       shellClass="tx-shell-home"
       activeNav="about"
     >
-      <main className="tx-home">
-        <article className="tx-prose">
+      <main data-tx-part="main" className="tx-home">
+        <article className="tx-prose" data-tx-part="prose">
           <h1 id="sec-texel-post">{displayTitle}</h1>
           <RenderBlocks blocks={about.blocks} ctx={ctx} />
           <Footnotes ctx={ctx}/>
@@ -766,7 +772,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
     bibliography: book.bibliography,
     bibTargetHtmlPath: `books/${book.slug}/references.html`,
   };
-  if (book.slug === env.config.theme.exampleBook) {
+  if (book.slug === env.config.reader.exampleBook) {
     return renderHtmlDocument(
       <PageShell env={env} currentHtmlPath={current} blocks={book.intro_blocks}
         title={`${book.meta.title} · ${env.config.site.title}`} shellClass="tx-shell-catalog" activeNav="syntax">
@@ -786,8 +792,8 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
     >
       <div className="tx-book-shell">
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
-        <main className="tx-book-main">
-          <article className="tx-prose">
+        <main data-tx-part="main" className="tx-book-main">
+          <article className="tx-prose" data-tx-part="prose">
             <h1>{book.meta.title}</h1>
             {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
             <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
@@ -828,18 +834,18 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
       blocks={part.intro_blocks}
       title={`${part.title} · ${book.meta.title}`}
       shellClass="tx-shell-book"
-      activeNav={book.slug === env.config.theme.exampleBook ? 'syntax' : 'books'}
+      activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
       graphFocus={`${book.id}::${part.id}`}
     >
       <div className="tx-book-shell">
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
-        <main className="tx-book-main">
-          <article className="tx-prose">
+        <main data-tx-part="main" className="tx-book-main">
+          <article className="tx-prose" data-tx-part="prose">
             <h1 id={part.id}>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
             <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
             <Footnotes ctx={ctx}/>
-            <ul className="tx-toc">
+            <ul className="tx-toc" data-tx-part="toc">
               {part.chapters.map((ch) => (
                 <li key={ch.id}>
                   <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
@@ -879,7 +885,7 @@ export function renderBookChapterPage(
     bibTargetHtmlPath: bibTarget,
   };
   const backlinks = collectPageBacklinks(env.siteIr, book.id, chapter.id);
-  const examples = book.slug === env.config.theme.exampleBook;
+  const examples = book.slug === env.config.reader.exampleBook;
 
   return renderHtmlDocument(
     <PageShell
@@ -894,8 +900,8 @@ export function renderBookChapterPage(
     >
       <div className={examples ? 'tx-book-shell tx-examples' : 'tx-book-shell'}>
         <BookSidebar env={env} book={book} currentHtmlPath={current} activeChapterId={chapter.id} />
-        <main className="tx-book-main">
-          <article className="tx-prose">
+        <main data-tx-part="main" className="tx-book-main">
+          <article className="tx-prose" data-tx-part="prose">
             <h1 id={chapter.id}>
               {env.i18n.formatChapterHeading(chapter.number, chapter.title, isAppendix)}
             </h1>
@@ -961,7 +967,7 @@ export function renderBookChapterPage(
 
         {!examples && chapter.toc.length > 0 ? (
           <aside className="tx-book-aside" {...uiAttr(env.i18n,'aria-label','outline')}>
-            <nav className="tx-outline">
+            <nav className="tx-outline" data-tx-part="toc">
               <div className="tx-outline-title">{ui(env.i18n,'outline')}</div>
               <ul>
                 {chapter.toc.map((item: TocItemV3) => (
@@ -990,13 +996,13 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
       title={`${env.i18n.tUi('references')} · ${book.meta.title}`}
       alternateTitle={i18nForTitle(env,'references',book.meta.title)}
       shellClass="tx-shell-book"
-      activeNav={book.slug === env.config.theme.exampleBook ? 'syntax' : 'books'}
+      activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
     >
       <div className="tx-book-shell">
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
-        <main className="tx-book-main">
-          <article className="tx-prose">
+        <main data-tx-part="main" className="tx-book-main">
+          <article className="tx-prose" data-tx-part="prose">
             <h1>{ui(env.i18n,'references')}</h1>
             <BibliographyList entries={book.bibliography} title={book.meta.title} />
           </article>
@@ -1022,7 +1028,7 @@ export function renderGraphPage(env: PageRenderEnv): string {
       activeNav="graph"
       includeGraphScripts={true}
     >
-      <main className="tx-graph-main">
+      <main data-tx-part="main" className="tx-graph-main">
         <h1>{ui(env.i18n,'graph')}</h1>
         <div className="tx-graph-toolbar">
           <label>

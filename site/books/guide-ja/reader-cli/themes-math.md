@@ -12,13 +12,13 @@ id: ch-themes-math
 
 ## 既定テーマ、ダークモードと書体切替
 
-固定する場合は `theme: 'github'` を指定します。18 種類のレイアウトを比較するには、テーマモジュールから `{ preset: 'github', switcher: true }` をエクスポートして `texel.config.ts` に読み込みます。`examples/custom-theme` では `defineTheme`、明暗別の変数、ページのスロットと React ブロックの使い方を確認できます。API v1 の仕様は `docs/spec/THEME_SPEC.md` にあります。
+標準レイアウトは `theme: 'github'` です。カスタマイズには `texel/themes/github` から `github` を読み込み、別のファイルで `github.configure({ cards: { count: 4 } })` をエクスポートします。共通の閲覧設定は `reader` に記述します。切り替えには `texel/theme` の `defineThemeSet` を使います。独立したテーマの例は `examples/theme-paper` にあります。
 
 公式サイト、新規プロジェクトと Playground の既定レイアウトは GitHub です。ホームにはリポジトリのファイル一覧のように書籍と章が並びます。章の画面では幅を調整できるサイドバーと節の目次を利用できます。テーマの選択は明暗や書体の設定とは別に保存されます。
 
 ## コードコピーと Shiki ハイライト
 
-構文ハイライトはビルド時に **Shiki** で実行され（クライアント側のハイライト JS は不要）、`texel.config.ts` の `theme.code` でライト／ダーク両テーマを設定できます。コードブロック右上の「コピー」をクリックするか、フォーカスして Enter を押すと、字下げと改行を保ったままコピーできます。インラインコードと Notebook の生出力にはボタンが付きません。
+構文ハイライトはビルド時に **Shiki** で実行され（クライアント側のハイライト JS は不要）、`texel.config.ts` の `reader.code` でライト／ダーク両テーマを設定できます。コードブロック右上の「コピー」をクリックするか、フォーカスして Enter を押すと、字下げと改行を保ったままコピーできます。インラインコードと Notebook の生出力にはボタンが付きません。
 
 ## ビルド時の数式事前組版（既定で完全オフライン）
 

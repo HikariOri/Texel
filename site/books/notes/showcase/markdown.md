@@ -239,7 +239,7 @@ $$E = mc^2$$
 
 ### 普通边框表格覆写 {#sec-md-normal-table}
 
-在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.config.ts` 的 `theme.table.style` 中统一配置为 `'normal'`）：
+在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.config.ts` 的 `reader.table.style` 中统一配置为 `'normal'`）：
 
 ::: table {#tbl-md-normal caption="普通边框表格样式示例" style="normal"}
 | 配置层级 | 写法 | 适用范围 |

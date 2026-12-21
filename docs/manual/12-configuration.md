@@ -1,0 +1,178 @@
+# 12　公共配置与 GitHub 主题完整参考
+
+[手册](README.md) · [站点配置规范](../spec/CONFIG_SPEC.md) · [主题作者接口](../spec/THEME_API_V2.md) · [实验站](../../examples/playground/texel.config.ts)
+
+## 先跑起来
+
+固定使用默认主题时只写 `export default { theme: 'github' }` 即可。要改卡片数量、分类颜色等，把下面两个文件放在项目里。目录名可改，导入路径随之调整。配置入口为根目录的 `texel.config.ts`，也支持 .mts、.js 或 .mjs，同时只能存在一个。不会自动扫描并加载主题。
+
+```ts
+// texel.config.ts
+import { defineConfig } from 'texel';
+import github from './themes/github.config';
+
+export default defineConfig({
+  theme: github,
+  site: { title: '我的笔记' },
+  reader: {
+    colorScheme: 'system',
+    previewSource: 'auto',
+    previewIds: false,
+    showRelations: false,
+    code: {
+      theme: { light: 'github-light', dark: 'github-dark' },
+      lineNumbers: false,
+    },
+    table: { style: 'three-line' },
+    // exampleBook: 'syntax', // 有 books/syntax/ 时再打开
+  },
+});
+```
+
+```ts
+// themes/github.config.ts
+import github from 'texel/themes/github';
+
+export default github.configure({
+  categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
+  cards: { count: 6, showCategory: true, showReadingTime: true },
+  profile: { showStatus: true, showStats: true },
+  activity: { enabled: true, showCalendar: true },
+});
+```
+
+除了两项示例配色，第二个文件显示的是默认值。可以只写 `github.configure({ cards: { count: 4 } })`，其他字段自动补全。独立声明选项时用 `import type { GitHubOptions } from 'texel/themes/github'` 和 `satisfies GitHubOptions` 获得字段提示。
+
+## 公共阅读选项
+
+以下路径相对于 `reader`。所有字段可省略，未知字段或类型错误会阻止构建。
+
+| 路径 | 默认 | 用法 |
+| --- | --- | --- |
+| exampleBook | 未设置 | 示例书目录名，例如 syntax。允许英文字母、数字、下划线和短横线。匹配的公开书提供语法目录和源码对照。自动导航会增加入口，手写导航需自行添加。 |
+| previewSource | auto | 引用预览来源。auto 同章隐藏、同书跨章显示章名、跨作品显示作品及章节名。always 总是展示完整来源，never 始终隐藏。 |
+| previewIds | false | 引用预览显示标识符，适合核对引用。 |
+| showRelations | false | 在支持的对象下展示依赖、证明、相关等已有关系，不改变图谱计算。 |
+| colorScheme | system | system 跟随系统，light 或 dark 指定初始明暗。浏览器保存的读者偏好优先。 |
+| code.theme.light | github-light | 浅色 Shiki 配色名。 |
+| code.theme.dark | github-dark | 深色 Shiki 配色名。两种配色在构建时生成，请使用随 Shiki 提供的主题。 |
+| code.lineNumbers | false | 显示代码行号。复制时不带行号。 |
+| table.style | three-line | three-line 三线表，normal 网格表。Markdown 的单表 style 和 Notebook 的 tbl-style 优先。 |
+
+## GitHub 专属选项
+
+路径相对于 `github.configure(...)`。GitHub 使用固定字体和英文界面，正文语言、交叉引用和编号仍遵循作品设置。
+
+| 路径 | 默认 | 用法和前提 |
+| --- | --- | --- |
+| categoryColors | {} | 一级分类名到六位十六进制颜色的映射，必须带 #。不接受短色、透明度或颜色名。 |
+| cards.count | 6 | 1–12 的整数。首页最多显示多少篇公开文章。日期降序，同日按 ID 升序，无日期排最后。不影响归档、全文检索或活动区。 |
+| cards.showCategory | true | 控制卡片的分类圆点、一级名称及摘要里的分类路径。关闭仍保留日期。 |
+| cards.showReadingTime | true | 控制时钟图标和预计分钟数。 |
+| profile.showStatus | true | 控制首页头像旁的 GitHub 链接徽标。需要 avatar 及 social 中 icon 为 github 的 URL。窄屏自动隐藏。不会隐藏顶栏头像。 |
+| profile.showStats | true | 允许显示文章、书籍、分类、标签和站点总量。还须开启 site.profile.stats。窄屏精简总量展示。 |
+| activity.enabled | true | 首页活动区总开关。没有日期有效的公开文章时自动省略。 |
+| activity.showCalendar | true | 只控制热力图和图例，关闭后仍有按年、月组织的活动列表。enabled 为 false 时此项无效。 |
+
+分类取 `categories` 的第一项，例 `[数学, 几何]` 对应数学。键先做 Unicode NFC 规范化，再去首尾空白，大小写敏感。空键或规范化后重名会报错。显式颜色优先，未分类为 `#8b949e`。其他名称按 UTF-8 字节计算 32 位 FNV-1a，再对[固定 24 色表](../../packages/texel/src/themes/github/category-color.ts)长度取余。数学自动色为 `#0969da`，本例覆盖为 `#3178c6`。新增文章不会改变已有分类颜色，不同分类可能同色。
+
+活动区只统计本站公开文章。最新一栏从最新文章日期向前覆盖 365 天，历史年份按自然年统计。同一天的色阶为 0、1、2、3、4 篇及以上。无需 GitHub 账号或 API 密钥。
+
+## 站点资料与导航
+
+下面的 `site` 可替换第一个示例的 site。请换成真实网址和本地资源，未使用的字段直接省略。
+
+```ts
+site: {
+  title: '数学札记',
+  subtitle: '几何、代数与计算',
+  description: '个人学习笔记',
+  url: 'https://example.org',
+  base: '/notes/',
+  output: 'dist',
+  logo: 'assets/logo.svg',
+  banner: 'assets/banner.svg',
+  license: 'CC-BY-4.0',
+  nav: 'auto',
+  footer: '© 2026 林知',
+  profile: {
+    name: '林知',
+    bio: '用代码画出数学',
+    location: '上海',
+    avatar: 'assets/profile.jpg',
+    avatarShape: 'circle',
+    stats: true,
+    links: [{ label: '主页', url: 'https://example.org' }],
+    social: [
+      { name: 'GitHub', icon: 'github', url: 'https://github.com/example' },
+      { name: '邮箱', icon: 'mail', url: 'mailto:hello@example.org' },
+      { name: '二维码', icon: 'qrcode', qrcode: 'assets/contact.png' },
+    ],
+  },
+},
+```
+
+| 字段 | 默认和约束 |
+| --- | --- |
+| site.title、subtitle、description | 标题默认 Texel Notes。副标题与简介可省略。布局决定展示位置。 |
+| site.url、base、output | url 可省略，填写 HTTP(S) 源，不含部署子目录。base 默认 /，子目录写这里。output 默认 dist，项目内相对目录。 |
+| site.logo、banner、footer | 可选的本地标志、横幅和页脚文字。GitHub 有文章时收起首页介绍横幅。 |
+| site.nav | 默认 auto。可替换成有序的 `[{label:'文章', href:'blog/index.html'}]`。 |
+| site.license | 默认无。公开文章末尾可用 CC-BY-4.0、CC-BY-SA-4.0、CC-BY-ND-4.0、CC-BY-NC-4.0、CC-BY-NC-SA-4.0、CC-BY-NC-ND-4.0。 |
+| site.profile | 整组可省略。提供时 name 必填且非空。bio、location、avatar 均可选。GitHub 顶栏头像为 32 CSS 像素，外圈向外延伸 1 像素。 |
+| profile.avatarShape、stats | 形状由布局决定，允许 circle、rounded、square。统计默认不显示，设为 true 后仍受主题控制。 |
+| profile.links | 可选普通链接数组，每项含 label 和 url。 |
+| profile.social | 每项必填 name，icon 可选（github、mail、wechat、qrcode 等），url 和 qrcode 二选一。链接用 HTTP(S) 或 mailto。二维码为 assets/ 下的 PNG、JPEG 或 WebP。 |
+
+## 其余公共配置
+
+这些字段与 `site`、`reader`、`theme` 同级。以下示例只列默认值或空覆盖。具体的内容字段与目录约定见[配置规范](../spec/CONFIG_SPEC.md)。
+
+```ts
+i18n: { defaultLocale: 'zh-CN', locales: {} },
+math: { renderer: 'mathjax', font: 'newcm', strict: true, macros: {} },
+numbering: {},
+environments: {},
+bibliography: { sources: [], scope: 'book' },
+notebook: {
+  python: 'python', kernelName: 'python3',
+  timeoutSec: 120, totalTimeoutSec: 600,
+  echo: true, output: true, eval: true, warning: true, cache: true,
+},
+graph: { maxLocalNodes: 300 },
+includeDrafts: false,
+```
+
+| 路径 | 可选值、含义与依赖 |
+| --- | --- |
+| i18n.defaultLocale | 默认 zh-CN，内置 en、ja，支持自定义。作品 lang 可覆盖。 |
+| i18n.locales[语言] | ui、env、kind、callout、diagnostics 均为键到文案的字典。templates 可覆盖 part、chapter、appendix、section 字符串。 |
+| math.renderer、font | mathjax 或 katex。MathJax 字体 newcm 或 tex。官网显式选用 katex。 |
+| math.strict、macros | 严格检查开关与 TeX 宏字典，例如 `{ RR: '\\mathbb{R}' }`。 |
+| numbering.part、chapter | 分部默认 roman，也可用 arabic。章节目前仅支持 global（全书连续编号）。 |
+| numbering.counters[计数器名] | 按名称覆盖，三个字段都要填写。scope 可取 book、part、chapter、section。format 为编号模板，例如 `'{chapter}.{section}.{n}'`。members 为非空的共享计数成员数组，跨计数器不可重名。 |
+| environments[环境名] | numbered 默认为 true。counter 可指定计数器。attributes[属性名] 提供必填的 type（string、bool、int）和可选的 required 布尔标记。 |
+| bibliography.sources、style | 文献文件相对路径数组。可指定内置样式名或项目内 .csl 路径。默认 gb-t-7714-2015-numeric，还支持 apa、ieee。 |
+| bibliography.locale、scope | locale 可覆盖显式的 i18n.defaultLocale，二者均省略时由引擎处理。scope 为 book 或 chapter。 |
+| notebook.python、kernelName | Python 可执行文件或路径和内核名。 |
+| notebook.timeoutSec、totalTimeoutSec | 每个单元和整个 Notebook 的超时秒数。 |
+| notebook.echo、output、eval、warning、cache | 分别控制展示源码、展示输出、允许求值、展示警告、复用缓存。只有显式指定 --execute 才会执行 Notebook，请仅执行可信文件。 |
+| notebook.maxConcurrency | 可选正整数。默认取 jobs 和 4 的较小值。 |
+| graph.maxLocalNodes | 局部知识图谱节点上限，正整数。 |
+| includeDrafts | 默认 false。可通过构建参数包含草稿，首页最新文章和活动区只读取公开文章。 |
+
+### 内置计数器
+
+| 名称 | 重置范围与默认格式 | 共享成员 |
+| --- | --- | --- |
+| theorem | section，`{chapter}.{section}.{n}` | definition、theorem、lemma、corollary、proposition、axiom、conjecture、property、identity |
+| example | section，`{chapter}.{section}.{n}` | example、counterexample |
+| exercise | section，`{chapter}.{section}.{n}` | exercise |
+| figure | chapter，`{chapter}.{n}` | figure、figure-group |
+| equation、model、video、table、algorithm | chapter，`{chapter}.{n}` | 各自独立，只包含同名成员 |
+
+## 切换与迁移
+
+- 固定主题直接填选择。多个主题使用 `import { defineThemeSet } from 'texel/theme'` 后写 `defineThemeSet({ initial: github, alternatives: ['folio'] })`。参见[实验站集合](../../examples/playground/themes/demo.ts)。同源已保存的有效 ID 优先。固定主题不读取这个选择。
+- v1 的 `theme.preset` 改成 `theme` 短名称。把颜色移到 `github.configure`，把表格、代码和预览选项移到 `reader`。旧 `theme.switcher: true` 仍提供全部内置布局。不要在两个位置同时定义同一组阅读选项。
+- `fontFamily`、`tokens`、`darkTokens`、`css`、`presetCss`、`slots`、`components` 是旧对象或主题作者接口中的能力。GitHub 的公开选项限于上表。自行设计布局时参阅[第三方主题示例](../../examples/theme-paper/README.md)。

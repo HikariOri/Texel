@@ -1,5 +1,5 @@
 import { defineConfig } from 'texel';
-import playground from './theme/playground';
+import playground from './themes/demo';
 
 const pages = process.env.TEXEL_PAGES_URL ? new URL(process.env.TEXEL_PAGES_URL) : undefined;
 
@@ -33,6 +33,11 @@ export default defineConfig({
     locales: { 'zh-CN': { env: { technique: '技巧' } } },
   },
   theme: playground,
+  reader: {
+    exampleBook: 'syntax',
+    showRelations: true,
+    code: { lineNumbers: true },
+  },
   math: {
     renderer: 'katex',
     macros: {

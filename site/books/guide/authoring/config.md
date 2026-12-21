@@ -44,15 +44,19 @@ export default defineConfig({
     description: '把 Markdown 与 Jupyter Notebook 编译成可交叉引用的数学笔记站点',
     output: 'dist',
     logo: 'assets/logo.svg',
-    favicon: 'assets/favicon.svg',
     footer: '© 2026 Texel contributors · MIT License',
   },
   i18n: {
     defaultLocale: 'zh-CN',
   },
   theme: 'github',
+  reader: {
+    colorScheme: 'system',
+    code: { lineNumbers: false },
+    table: { style: 'three-line' },
+  },
   math: {
-    renderer: 'katex',        // 'katex'（默认）| 'mathjax'
+    renderer: 'katex',        // 'katex' | 'mathjax'（默认）
     strict: true,
     macros: {
       RR: '\\mathbb{R}',
@@ -72,7 +76,7 @@ export default defineConfig({
 });
 ```
 
-所有样式与视觉配置（主题、表格样式、代码高亮配色、i18n 界面文案、页脚与自定义顶栏导航 `nav`）统一归前端层 `texel.config.ts` 管理；命令行选项 `--renderer`、`--output` 优先级最高，便于快速切换构建目标。
+站点使用 `theme` 选择布局，使用 `reader` 配置跨主题保留的阅读行为。GitHub 的选项单独放在 `themes/github.config.ts`，详见 @ref(ch-themes-math)。所有样式与视觉配置（主题、表格样式、代码高亮配色、i18n 界面文案、页脚与自定义顶栏导航 `nav`）统一归前端层 `texel.config.ts` 管理；命令行选项 `--renderer`、`--output` 优先级最高，便于快速切换构建目标。
 
 ## 公式编号 {#sec-numbering}
 

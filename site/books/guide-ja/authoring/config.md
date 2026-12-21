@@ -61,16 +61,16 @@ $$ {#eq-limit}
 | `site.title` | 文字列 | 必須 | サイト名 |
 | `site.description` | 文字列 | — | サイトの説明 |
 | `site.output` | パス | `dist` | 出力先ディレクトリ |
-| `site.logo` / `site.favicon` | パス | — | サイトロゴとタブアイコン |
+| `site.logo` / `site.banner` | パス | — | サイトロゴとバナー |
 | `site.footer` | 文字列 | — | 全ページに表示するフッター文 |
 | `site.about` | `{ path, title? }` | — | `about/index.html` として出力する `.md` |
 | `site.profile` | オブジェクト | — | 管理者 `name`・`bio`・`avatar`・外部 `links` |
 | `site.nav` | 配列 | `[]` | 任意のカスタム上部ナビ項目（`label`, `href`） |
 | `i18n.defaultLocale` | 文字列 | `'zh-CN'` | サイト全体の UI ロケール |
-| `theme` | 文字列またはオブジェクト | `'github'` | ID またはテーマオブジェクトを指定します。テーマ側で `switcher` を有効にすると 18 種類から選べます。 |
-| `theme.table.style` | 文字列 | `'three-line'` | `'three-line'`（三線表）または `'normal'`（枠線付き通常表）。個別の表は `::: table {style="..."}` で上書き可 |
-| `theme.code` | オブジェクト | github light/dark | Shiki の `themeLight` / `themeDark` |
-| `math.renderer` | 文字列 | `'katex'` | `'katex'` または `'mathjax'`（いずれもビルド時に静的組版） |
+| `theme` | 文字列またはオブジェクト | `'github'` | 組み込み ID、設定済みのテーマ、または `defineThemeSet` の戻り値を指定します。 |
+| `reader.table.style` | 文字列 | `'three-line'` | `'three-line'`（三線表）または `'normal'`（枠線付き通常表）。個別の表は `::: table {style="..."}` で上書き可 |
+| `reader.code` | オブジェクト | github light/dark | Shiki の `theme.light` / `theme.dark` |
+| `math.renderer` | 文字列 | `'mathjax'` | `'katex'` または `'mathjax'`（ローカル資産を使用） |
 | `math.strict` | 真偽値 | `true` | KaTeX の厳格チェック |
 | `math.macros` | Record | `{}` | 英字キーから TeX 定義へのマップ |
 | `bibliography.sources` | 文字列配列 | `[]` | `.bib` ファイルのパス |

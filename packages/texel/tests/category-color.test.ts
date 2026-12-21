@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validateAndNormalizeConfig } from '../dist/config.js';
-import { categoryColor } from '../dist/ssg/category-color.js';
+import { categoryColor } from '../dist/themes/github/category-color.js';
 
 test('category colors are stable across ordering and normalized names', () => {
   const config = validateAndNormalizeConfig({theme:{categoryColors:{' Café ': '#123abc'}}});

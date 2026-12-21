@@ -7,32 +7,27 @@
 固定布局时，在 `texel.config.ts` 中写 `theme: 'github'` 即可。需要定制时，把选项放在主题模块中。
 
 ```ts
-// theme/reader.ts
-import type { ThemeConfig } from 'texel';
+// themes/github.config.ts
+import github from 'texel/themes/github';
 
-export default {
-  preset: 'github',
-  switcher: true,
-  code: { lineNumbers: true },
-} satisfies ThemeConfig;
+export default github.configure({ cards: { count: 4 } });
 ```
 
 ```ts
 // texel.config.ts
 import { defineConfig } from 'texel';
-import reader from './theme/reader';
+import github from './themes/github.config';
 
-export default defineConfig({ theme: reader });
+export default defineConfig({ theme: github, reader: { code: { lineNumbers: true } } });
 ```
 
-- 固定一种版式时移除 `switcher`，只生成所选布局及共享规则。18 套均可直接通过短 ID 使用，无需逐个安装。
-- 允许读者比较时打开 `switcher`。点击顶栏调色板，按 Tab 移动、Enter 选择、Esc 收起。刷新或打开另一页会沿用允许列表中的上次选择。若要测试站点初始值，可用新的浏览器上下文。
-- 省略 `preset` 和 `switcher` 时固定使用 GitHub。要保持以前的 Folio 版式，请显式指定 `preset: 'folio'`。明暗和代码配色可单独配置。GitHub 使用固定字体，其他预设仍可配置 `fontFamily`。
+- 固定布局只输出所选样式与共享规则。允许读者比较时使用 [defineThemeSet](../../examples/playground/themes/demo.ts)。点击顶栏调色板，按 Tab 移动、Enter 选择、Esc 收起。浏览器仅恢复白名单内的主题。
+- [完整配置](12-configuration.md)列出 reader 和 GitHub 的选项。新主题作者请参阅 [Theme API v2](../spec/THEME_API_V2.md) 和[独立示例](../../examples/theme-paper/README.md)。
 - 独立包用于锁定某个布局版本或在项目内组合。当前源码仓库提供本地打包路径，见[打包说明](../design/THEME_IMPLEMENTATION.md)。注册表发布状态需要单独确认。
 
 ## 18 套布局怎么选
 
-下表的 ID 可直接粘贴到 `preset`。时长是每套主题的基础值，按钮与文字反馈使用更短的时长。动效指在页首切换到这一布局和打开菜单的主效果。色片使用预设的浅色纸张、强调色和墨色。来源与归属见[实验站参考链接](../../examples/playground/README.md)。前九个同名项目有歧义，表中均为 Texel 独立设计。GitHub 参考 Primer 的信息层级，最后七套按对应 Hexo 项目的阅读方式实现。
+下表的 ID 可直接粘贴到 `theme`。时长是每套主题的基础值，按钮与文字反馈使用更短的时长。动效指在页首切换到这一布局和打开菜单的主效果。色片使用预设的浅色纸张、强调色和墨色。来源与归属见[实验站参考链接](../../examples/playground/README.md)。前九个同名项目有歧义，表中均为 Texel 独立设计。GitHub 参考 Primer 的信息层级，最后七套按对应 Hexo 项目的阅读方式实现。
 
 | ID | 首页和文章结构 | 章节、学术内容与选用建议 | 动效 |
 | --- | --- | --- | --- |
@@ -61,13 +56,13 @@ export default defineConfig({ theme: reader });
 
 在已构建 Rust 引擎的仓库根目录运行 `pnpm playground`，打开终端给出的本地地址。只需要发布目录时运行 `pnpm playground:build`。
 
-1. 进入“语法对照”，按 Markdown 或扩展类别筛选。进入例子后对照同一节的原文与渲染结果。`theme.exampleBook` 指向专门的样例书 slug，本仓库使用 `syntax`。
+1. 进入“语法对照”，按 Markdown 或扩展类别筛选。进入例子后对照同一节的原文与渲染结果。`reader.exampleBook` 指向专门的样例书 slug，本仓库使用 `syntax`。
 2. 打开 `books/syntax/chapters/ch-callouts.html#fold-open`，切换 GitHub、Gazette、Frost，检查同一条提示的边框、行宽和折叠状态。滚动后换主题会尽量维持当前小节的位置。
-3. 在数学环境、引用、表格和图组分类中比较编号、表题、公式溢出和预览。用 Notebook 章节核对代码与已保存输出。代码高亮配色由 `theme.code.theme.light/dark` 独立控制。
+3. 在数学环境、引用、表格和图组分类中比较编号、表题、公式溢出和预览。用 Notebook 章节核对代码与已保存输出。代码高亮配色由 `reader.code.theme.light/dark` 独立控制。
 4. 进入文章 `blog/waves/index.html`，选中第二个标签，再切换 3-hexo 检查筛选栏。切到图谱检查深色下的节点和连线。
 5. 用系统的“减少动态效果”重新执行操作。此时不要求动画，所有入口、键盘选择和锚点仍应可用。
 
-## 从现有主题派生
+## 从现有主题派生（兼容 v1）
 
 ```ts
 import { defineConfig } from 'texel';
@@ -89,7 +84,7 @@ export default defineConfig({
 
 `tokens` 的普通值同时作用于明暗两种模式。浅色下加深颜色时请一并检查深色背景。要更改一类内容的外观，优先改对应组件变量。要改变标签层级、增加封面、重排站点主内容时可用下面的接口。
 
-## 写一个可复用的自定义主题
+## 写一个可复用的自定义主题（兼容 v1）
 
 [潮汐手记](../../examples/custom-theme/README.md) 是完整项目。先在仓库根目录执行以下命令。
 

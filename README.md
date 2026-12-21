@@ -17,7 +17,7 @@
 Texel v2 separates compilation from rendering cleanly ([ADR 0050](docs/adr/0050-v2-rust-engine-and-node-ssg.md)):
 
 - **Rust pure-data engine (`crates/engine` → `texel-engine`)**: Discovers `blogs/<slug>/index.md`, `books/<slug>/index.md` (with `parts` or flat `chapters`), atomic single-file chapters (`*.md`/`*.ipynb`), and `about/index.md`, validates structure and heading consistency (`E0105`), assigns deterministic numbering, resolves cross-work references/backlinks, formats Hayagriva CSL bibliographies into structured spans, sanitizes Notebook HTML/SVG outputs, and emits pure deterministic JSON IR v3 (`site-ir.json`, `graph.json`, `search.json`, `diagnostics.json`). **Zero HTML, CSS, frontend JS, or UI i18n lives in Rust.**
-- **Node.js + React 19 SSG (`packages/texel` & `packages/create-texel`)**: Loads `texel.config.ts`, renders all pages with React 19 SSG + Tailwind CSS v4 + Shiki dual-theme code highlighting + `pnpm`-bundled local `katex` & `mathjax` (browser rendering with native MathJax and KaTeX copying, **100% offline with zero mandatory CDN**), owns all visual styling (`theme.table.style` global + per-table overrides, `theme.tokens`) and all trilingual/custom i18n, and serves `texel dev` (fast style-only hot reload skipping Rust) and `texel preview` (HTTP Byte Range video support).
+- **Node.js + React 19 SSG (`packages/texel` & `packages/create-texel`)**: Loads `texel.config.ts`, renders all pages with React 19 SSG + Tailwind CSS v4 + Shiki dual-theme code highlighting + `pnpm`-bundled local `katex` & `mathjax` (browser rendering with native MathJax and KaTeX copying, **100% offline with zero mandatory CDN**), owns all visual styling (`reader.table.style` global + per-table overrides, theme-specific configuration) and all trilingual/custom i18n, and serves `texel dev` (fast style-only hot reload skipping Rust) and `texel preview` (HTTP Byte Range video support).
 
 ## Quick Start
 
@@ -47,7 +47,7 @@ pnpm preview
 
 Run `pnpm playground` in a built workspace to open the [theme playground](examples/playground/README.md). The palette button switches between 18 layouts on the same page. Use `pnpm playground:build` to generate the static site only.
 
-GitHub is the default layout. Set `theme: { switcher: true }` to enable all 18 layouts. See the [theme reference](docs/manual/10-theme-reference.md), [API v1](docs/spec/THEME_SPEC.md), [implementation and packaging](docs/design/THEME_IMPLEMENTATION.md) and [custom theme example](examples/custom-theme/README.md).
+GitHub is the default layout. Select it with `theme: 'github'`, configure it with `texel/themes/github`, and keep shared reading preferences in `reader`. See the [configuration reference](docs/manual/12-configuration.md), [Theme API v2](docs/spec/THEME_API_V2.md), [layout picker](examples/playground/themes/demo.ts), [third-party package example](examples/theme-paper/README.md) and [v1 API](docs/spec/THEME_SPEC.md).
 
 ```bash
 # Build all four v2 examples and the official website from the monorepo root

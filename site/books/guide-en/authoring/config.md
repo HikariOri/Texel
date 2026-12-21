@@ -61,16 +61,16 @@ Books are discovered automatically from `books/<slug>/index.md`, and blog posts 
 | `site.title` | string | required | Site title |
 | `site.description` | string | — | Site description |
 | `site.output` | path | `dist` | Static site output directory |
-| `site.logo` / `site.favicon` | path | — | Site logo and tab icon |
+| `site.logo` / `site.banner` | path | — | Site logo and banner |
 | `site.footer` | string | — | Plain text footer shown on every page |
 | `site.about` | `{ path, title? }` | — | Project-relative `.md` rendered at `about/index.html` |
 | `site.profile` | object | — | Owner `name`, `bio`, `avatar`, and external `links` |
 | `site.nav` | array | `[]` | Optional custom top-bar links (`label`, `href`) |
 | `i18n.defaultLocale` | string | `'zh-CN'` | Global UI locale |
-| `theme` | string or object | `'github'` | Select a layout by ID or import a theme object. Set `switcher` in the module to offer all 18 layouts. |
-| `theme.table.style` | string | `'three-line'` | `'three-line'` (booktabs) or `'normal'` (grid borders); per-table override via `::: table {style="..."}` |
-| `theme.code` | object | github light/dark | Shiki `themeLight` and `themeDark` names |
-| `math.renderer` | string | `'katex'` | `'katex'` or `'mathjax'` (both pre-rendered at build time) |
+| `theme` | string or object | `'github'` | Choose a built-in ID, a configured theme or a `defineThemeSet` selection. |
+| `reader.table.style` | string | `'three-line'` | `'three-line'` (booktabs) or `'normal'` (grid borders); per-table override via `::: table {style="..."}` |
+| `reader.code` | object | github light/dark | Shiki `theme.light` and `theme.dark` names |
+| `math.renderer` | string | `'mathjax'` | `'katex'` or `'mathjax'` with local assets |
 | `math.strict` | boolean | `true` | Strict KaTeX checks |
 | `math.macros` | Record | `{}` | Macro keys (ASCII letters) to TeX definitions |
 | `bibliography.sources` | string[] | `[]` | Paths to `.bib` files |

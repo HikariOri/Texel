@@ -4,7 +4,7 @@
 
 [逐套主题参考](../../docs/manual/10-theme-reference.md) · [主题规范 v1](../../docs/spec/THEME_SPEC.md) · [实现与打包](../../docs/design/THEME_IMPLEMENTATION.md) · [独立主题示例](../custom-theme/README.md)
 
-普通项目可以只写 `theme: 'github'`。实验站在 [texel.config.ts](texel.config.ts) 中选择 [playground 主题](theme/playground.ts)。该模块维护默认布局、18 套布局的切换器、示例书、分类颜色、语义关系和代码行号。修改后由 `texel dev` 自动重载。
+普通项目可以只写 `theme: 'github'`。实验站在 [texel.config.ts](texel.config.ts) 中选择[布局集合](themes/demo.ts)，通过 `reader` 打开示例书、语义关系和行号。[GitHub 配置](themes/github.config.ts) 单独控制分类颜色、卡片、活动区与资料。详见[配置参考](../../docs/manual/12-configuration.md)。
 
 在仓库根目录运行 `pnpm playground`。第一次开发先按[仓库说明](../../README.md#development)安装锁定依赖并构建 texel-engine。只需要静态文件时运行 `pnpm playground:build`，发布目录是本项目的 `dist/`。
 

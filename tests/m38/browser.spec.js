@@ -152,6 +152,18 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
     await expect(overlay).toHaveCount(0, { timeout: 10000 });
     await expect(page.locator('#tab-constants table.tx-table-normal')).toBeVisible();
 
+    // A v2 configuration error must keep the last working page, then recover on edit.
+    const github = "import github from 'texel/themes/github'; export default github.configure(";
+    await fs.writeFile(themePath, github+"{cards:{count:0}});");
+    await expect(overlay).toContainText('E0002',{timeout:10000});
+    await expect(page.locator('#tab-constants table.tx-table-normal')).toBeAttached();
+    await fs.writeFile(themePath, github+"{cards:{count:1,showCategory:false}});");
+    await expect(overlay).toHaveCount(0,{timeout:10000});
+    await expect(page.locator('#tab-constants table.tx-table-three-line')).toBeVisible();
+    await page.goto(devUrl+'/');
+    await expect(page.locator('[data-tx-part=card]')).toHaveCount(1);
+    await expect(page.locator('.tx-gh-category')).toHaveCount(0);
+
     expect(externalRequests).toEqual([]);
     expect(pageErrors).toEqual([]);
   });

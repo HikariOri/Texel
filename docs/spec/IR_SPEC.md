@@ -173,7 +173,7 @@ export interface ListItemIr {
 }
 ```
 
-> **关于样式属性透传**：以表格为例，`::: table {style="normal"}` 或 Notebook `#| tbl-style: normal` 在 Rust 侧仅做合法值枚举校验，写入 `block.meta.attrs.style = "normal"`；未写时省略，由前端 `<TableBlock>` 按 `texel.config.ts` 中 `theme.table.style` 回退生效。
+> **关于样式属性透传**：以表格为例，`::: table {style="normal"}` 或 Notebook `#| tbl-style: normal` 在 Rust 侧仅做合法值枚举校验，写入 `block.meta.attrs.style = "normal"`；未写时省略，由前端 `<TableBlock>` 按 `texel.config.ts` 中 `reader.table.style` 回退生效。
 
 ### 2.4 行内节点、引用与 CSL 文献（结构化而非 HTML 字符串）
 

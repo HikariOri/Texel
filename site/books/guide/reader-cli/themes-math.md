@@ -38,7 +38,7 @@ dist/
 
 ## 默认主题、明暗与字体切换 {#sec-themes}
 
-Texel 默认使用 GitHub 布局。固定布局时，只需在 `texel.config.ts` 中写 `theme: 'github'`。需要定制时，可将设置放到 `theme/reader.ts`，在站点配置中用 `import reader from './theme/reader'` 导入，再写 `theme: reader`。
+Texel 默认使用 GitHub 布局。在 `texel.config.ts` 中写 `theme: 'github'` 即可。需要定制时，将下方第一段保存为 `themes/github.config.ts`，在根配置中显式导入。公共阅读偏好放在 `reader`。
 
 ::: table {#tbl-themes caption="Texel 默认主题页面布局"}
 | 页面类型 | 视觉布局 | 交互特点 |
@@ -53,7 +53,29 @@ Texel 默认使用 GitHub 布局。固定布局时，只需在 `texel.config.ts`
 
 ## 预设和自定义主题 {#sec-custom-theme}
 
-主题模块导出 `export default { preset: 'github', switcher: true }` 即可在顶栏比较 18 种布局。省略 `switcher` 时只输出所选布局。切换时保留当前页面的标签和折叠状态。滚动后仅在原位过渡颜色，减少动态效果偏好会关闭布局动画。
+下一例把最新文章数量设为四篇，保留活动列表并隐藏日历。
+
+```ts
+import github from 'texel/themes/github';
+
+export default github.configure({
+  categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
+  cards: { count: 4 },
+  activity: { showCalendar: false },
+});
+```
+
+```ts
+import { defineConfig } from 'texel';
+import github from './themes/github.config';
+
+export default defineConfig({
+  theme: github,
+  reader: { code: { lineNumbers: true }, table: { style: 'three-line' } },
+});
+```
+
+切换集合使用 `texel/theme` 导出的 `defineThemeSet`。完整选项见 `docs/manual/12-configuration.md`。第三方主题使用 `texel/theme` 的 `defineTheme` 和独立校验器，示例在 `examples/theme-paper`。下面是兼容 v1 的写法。
 
 ```ts
 import { defineConfig, defineTheme, h } from 'texel';
@@ -82,12 +104,12 @@ export default defineConfig({
 ::: table {#tbl-math-modes caption="KaTeX 与 MathJax 4 动态排版对比"}
 | 渲染器 | 产出形式与体验 | 运行时网络需求 |
 |:---|:---|:---|
-| `katex`（默认，本站采用） | 浏览器输出 HTML + MathML，随站点打包本地 KaTeX 样式与字体，内置 `copy-tex`（选中公式按 `Ctrl+C` 还原 TeX） | **完全离线零 CDN** |
-| `mathjax` | MathJax 4 浏览器端输出纯内联 `<svg>`，经典 LaTeX 数学字形 | **完全离线零 CDN** |
+| `katex`（本站采用） | 浏览器输出 HTML + MathML，随站点打包本地 KaTeX 样式与字体，内置 `copy-tex`（选中公式按 `Ctrl+C` 还原 TeX） | **完全离线零 CDN** |
+| `mathjax`（默认） | MathJax 4 浏览器端输出纯内联 `<svg>`，经典 LaTeX 数学字形 | **完全离线零 CDN** |
 :::
 
 ```bash
-# 使用默认 KaTeX 构建
+# 按本站配置使用 KaTeX 构建
 pnpm exec texel build --project site
 
 # 临时切换为 MathJax 4 内联 SVG 构建
@@ -98,5 +120,5 @@ pnpm exec texel build --project site --renderer mathjax
 
 点击正文代码块右上角的“复制”，或聚焦按钮后按 Enter，即可保留缩进和换行复制代码。按钮会显示“已复制”或“复制失败”。行内代码和 Notebook 原始输出不显示复制按钮。
 
-- **构建期多语言代码高亮**：Node.js SSG 层集成 **Shiki**（支持浅/深双主题，可在 `texel.config.ts` 中配置 `theme.code.themeLight` 与 `theme.code.themeDark`），构建期直接输出静态高亮 HTML，零客户端高亮脚本开销，悬停预览卡片内同样保持完整语法着色。
+- **构建期多语言代码高亮**：Node.js SSG 层集成 **Shiki**（支持浅/深双主题，可在 `texel.config.ts` 中配置 `reader.code.theme.light` 与 `reader.code.theme.dark`），构建期直接输出静态高亮 HTML，零客户端高亮脚本开销，悬停预览卡片内同样保持完整语法着色。
 - **严格 CSP 与内容净化**：页面输出严格的 `Content-Security-Policy`（无未授权外链脚本与样式）；正文支持有限的排版标记，未允许的 HTML 标签按纯文本转义，`javascript:` 等危险链接被直接拒绝；所有用户 SVG 与 Notebook HTML 均在 Rust 引擎层经过严格白名单净化。

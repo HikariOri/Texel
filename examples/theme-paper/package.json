@@ -1,0 +1,9 @@
+{
+  "name": "@example/texel-theme-paper",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": { ".": { "types": "./index.d.ts", "import": "./index.js" } },
+  "files": ["index.js", "index.d.ts", "theme.css", "LICENSE", "README.md"],
+  "peerDependencies": { "texel": "0.2.0-alpha.0" }
+}

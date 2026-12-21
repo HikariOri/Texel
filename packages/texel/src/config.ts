@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import { themePresets } from './types.js';
+import { resolveTheme, resolveReader } from './theme-resolver.js';
 import { validateTheme } from './theme.js';
 import type {
   EngineConfigPayload,
@@ -22,6 +23,7 @@ const TOP_LEVEL_KEYS = [
   'site',
   'i18n',
   'theme',
+  'reader',
   'math',
   'numbering',
   'environments',
@@ -79,6 +81,9 @@ export async function loadConfig(projectRoot: string): Promise<LoadedConfigResul
       moduleCache: false,
       fsCache: false,
       alias: {
+        ...Object.fromEntries(Object.keys(themePresets).map(id=>['texel/themes/'+id,
+          fileURLToPath(new URL('./themes/'+id+'.js',import.meta.url))])),
+        'texel/theme': fileURLToPath(new URL('./theme-api.js',import.meta.url)),
         texel: fileURLToPath(new URL('./index.js', import.meta.url)),
       },
     });
@@ -133,53 +138,18 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
   }
 
   const input = obj as TexelUserConfig;
-  const {theme} = input;
-  if (theme !== undefined && typeof theme !== 'string' &&
-      (!theme || typeof theme !== 'object' || Array.isArray(theme))) {
-    throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
-      params:{field:'theme'}, fallback_message:'Expected a theme preset name or theme object'});
-  }
-  // Names go through the same registry check as v1 objects. Never import a string from config.
-  const user = {...input, theme: typeof theme === 'string' ? {preset:theme} : theme};
+  const fail = (field:string):never => {
+    throw new ConfigError({code:'E0002',severity:'error',key:'invalid_config_value',
+      params:{file:fileLabel,field},fallback_message:fileLabel+' · Invalid '+field});
+  };
+  const {legacy, ...selection} = resolveTheme(input,fail);
+  const user = {...input, theme:legacy};
 
   const output = user.site?.output ?? 'dist';
   assertSafeRelPosixPath(output, 'site.output');
 
-  const tableStyle = user.theme?.table?.style ?? 'three-line';
-  if (tableStyle !== 'three-line' && tableStyle !== 'normal') {
-    throw invalidEnum('theme.table.style', String(tableStyle), ['three-line', 'normal']);
-  }
-
-  validateTheme(user.theme ?? {}, field => {
-    throw new ConfigError({code:'E0002', severity:'error', key:'invalid_config_value',
-      params:{field}, fallback_message:'Invalid '+field});
-  });
-  const switcher = user.theme?.switcher ?? false;
-  if (typeof switcher !== 'boolean') {
-    throw invalidEnum('theme.switcher', String(switcher), ['true', 'false']);
-  }
-  const preset = user.theme?.preset === undefined ? 'github' : user.theme.preset;
-  const exampleBook = user.theme?.exampleBook;
-  const previewSource = user.theme?.previewSource ?? 'auto';
-  if (!['auto','always','never'].includes(previewSource)) {
-    throw invalidEnum('theme.previewSource', String(previewSource), ['auto','always','never']);
-  }
-  for (const key of ['previewIds','showRelations'] as const) {
-    if (user.theme?.[key] !== undefined && typeof user.theme[key] !== 'boolean') {
-      throw invalidEnum('theme.'+key, String(user.theme[key]), ['true','false']);
-    }
-  }
-  if (exampleBook !== undefined && (typeof exampleBook !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(exampleBook))) {
-    throw invalidEnum('theme.exampleBook', String(exampleBook), ['book slug']);
-  }
-  if (typeof preset !== 'string' || !Object.hasOwn(themePresets, preset)) {
-    throw invalidEnum('theme.preset', String(preset), Object.keys(themePresets));
-  }
-  const colorScheme = user.theme?.colorScheme ?? 'system';
-  if (colorScheme !== 'system' && colorScheme !== 'light' && colorScheme !== 'dark') {
-    throw invalidEnum('theme.colorScheme', String(colorScheme), ['system', 'light', 'dark']);
-  }
-
+  validateTheme(legacy,fail);
+  const reader = resolveReader(input.reader,legacy,fail);
   const fontFamily = user.theme?.fontFamily ?? 'sans';
   if (fontFamily !== 'sans' && fontFamily !== 'serif') {
     throw invalidEnum('theme.fontFamily', String(fontFamily), ['sans', 'serif']);
@@ -283,6 +253,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
   }
 
   return {
+    reader,
     site: {
       title: user.site?.title ?? 'Texel Notes',
       subtitle: user.site?.subtitle,
@@ -307,29 +278,11 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       css: user.theme?.css,
       presetCss: user.theme?.presetCss,
       darkTokens: user.theme?.darkTokens,
-      categoryColors: Object.fromEntries(Object.entries(user.theme?.categoryColors ?? {}).map(
-        ([name,color]) => [name.normalize('NFC').trim(),color],
-      )),
-      slots: user.theme?.slots,
-      components: user.theme?.components,
-      preset,
-      switcher,
-      exampleBook,
-      previewSource,
-      previewIds: user.theme?.previewIds ?? false,
-      showRelations: user.theme?.showRelations ?? false,
-      colorScheme,
+      slots:legacy.slots,
+      components:legacy.components,
+      ...selection,
+      ...reader, // v1 API mirror
       fontFamily,
-      table: {
-        style: tableStyle,
-      },
-      code: {
-        theme: {
-          light: user.theme?.code?.theme?.light ?? 'github-light',
-          dark: user.theme?.code?.theme?.dark ?? 'github-dark',
-        },
-        lineNumbers: user.theme?.code?.lineNumbers ?? false,
-      },
       tokens: user.theme?.tokens ?? {},
     },
     math: {

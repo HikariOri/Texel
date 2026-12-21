@@ -17,5 +17,6 @@ Texel 将 Markdown 与 Jupyter Notebook 编译成带自动编号、交叉引用�
 | [09 项目、书籍与博客](09-publication.md) | 多作品组织、书籍 Part/章节结构、博客文章、选择性发布与跨作品引用 |
 | [10 主题参考与自定义实战](10-theme-reference.md) | 18 套布局、动效、变量、页面插槽和组件示例 |
 | [11 CI 与 npm 发布](11-release.md) | 本地验收、五平台演练、版本标签与重试 |
+| [12 公共配置与 GitHub 主题](12-configuration.md) | 完整字段、默认值、约束与迁移示例 |
 
 各示例的用途与命令见[示例目录](../../examples/README.md)。设计与规范文档在 [`docs/spec`](../spec) 与 [`docs/design`](../design)。

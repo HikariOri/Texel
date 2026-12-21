@@ -144,7 +144,7 @@ npm install -D texel
 ```
 
 - 可选属性 `style` 接受 `"three-line"` 或 `"normal"`（支持裸标识符，可省略 `#id` 与 `caption`），非法值报 `E0103`。
-- **职责分离**：Rust 仅校验 `style` 合法性并将其作为纯元数据写入 `BlockIr::Table.meta.attrs.style`；前端渲染 `<TableBlock>` 时按“单表属性 > `texel.config.ts` 中 `theme.table.style` > 默认 `three-line`”决定视觉样式。
+- **职责分离**：Rust 仅校验 `style` 合法性并将其作为纯元数据写入 `BlockIr::Table.meta.attrs.style`；前端渲染 `<TableBlock>` 时按“单表属性 > `texel.config.ts` 中 `reader.table.style` > 默认 `three-line`”决定视觉样式。
 - 列对齐遵循 GFM 的 `:---`、`:---:`、`---:` 规则。
 
 ---

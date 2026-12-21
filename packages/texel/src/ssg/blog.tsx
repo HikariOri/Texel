@@ -96,7 +96,9 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
 
 export function ProfileDetails({env}: {env: PageRenderEnv}) {
   const p = env.config.site.profile!;
-  const github = env.config.theme.switcher || env.config.theme.preset === 'github';
+  const github = env.config.theme.github;
+  const hideStats = github && !github.profile.showStats || undefined;
+  const statsEnabled = p.stats && (!hideStats || env.config.theme.switcher);
   const {categories,posts} = env.blog;
   const siteTotal = {...env.blog.totals};
   function add(item: {word_count: number; reading_minutes: number}) {
@@ -128,9 +130,9 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
         </dialog>
       </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer"><Icon size={15}/>{item.name}</a>;
     })}</div>
-    {p.stats && <div className="tx-stats">{github && <GitHubIcon icon={PeopleIcon}/>}{stats.map(([label,count,path]) =>
+    {statsEnabled && <div data-gh-hidden={hideStats} className="tx-stats">{github && <GitHubIcon icon={PeopleIcon}/>}{stats.map(([label,count,path]) =>
       <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
-    {p.stats && <p className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
+    {statsEnabled && <p data-gh-hidden={hideStats} className="tx-site-total">{ui(env.i18n,'siteTotal')} · {ui(env.i18n,l=>l.formatReadingMeta(siteTotal.words,siteTotal.minutes))}</p>}
   </>;
 }
 

@@ -1,0 +1,5 @@
+:root[data-texel-theme="studio-paper"] .paper-post [data-tx-part="prose"] {
+  max-inline-size: var(--tx-measure);
+}
+.paper-home > :is(h1, a) { display: block; max-inline-size: var(--tx-measure); margin: 1rem auto; }
+.paper-quote { border-inline-start: .25rem solid var(--tx-accent); }

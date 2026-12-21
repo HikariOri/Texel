@@ -1,3 +1,4 @@
+:root:not([data-preset=github]) [data-gh-extra] { display:none !important }
 [data-preset=github] { --ink:#1f2328; --paper:#fff; --dye:#0969da; --night:#0d1117; --light:#58a6ff; --round:6px }
 [data-preset=github] {
   & .tx-sidebar-inner { background:var(--tx-surface-subtle) }
@@ -121,6 +122,7 @@
   & .tx-journal header a:hover, & .tx-gh-column a:hover h3 > span:first-child { text-decoration:underline }
 
   /* The 22.5px first line includes the baseline shift of the visibility badge. */
+  & [data-gh-hidden] { display:none !important }
   & .tx-stories > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
   & .tx-stories article, & .tx-volume { border:1px solid var(--tx-border); border-radius:6px; background:var(--tx-bg) }
   & .tx-stories article > a { padding:16px; height:100%; align-items:stretch; border-radius:inherit }

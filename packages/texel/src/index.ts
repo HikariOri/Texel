@@ -33,6 +33,8 @@ export type {
   ResolvedTexelConfig,
   EngineConfigPayload,
   SiteConfig,
+  ReaderConfig,
+  ResolvedReaderConfig,
   ThemeConfig,
   ThemePreset,
   I18nConfig,

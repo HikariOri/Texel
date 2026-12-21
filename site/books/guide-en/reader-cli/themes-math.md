@@ -12,13 +12,13 @@ Copy the entire output directory (`dist/` by default). `index.html` is the entry
 
 ## Default theme, dark mode and font toggle
 
-Use `theme: 'github'` for a single layout. To compare 18 layouts, export `{ preset: 'github', switcher: true }` from a local theme module and import it into `texel.config.ts`. The `examples/custom-theme` project demonstrates `defineTheme`, light and dark tokens, page slots and React block components. Theme API v1 is documented in `docs/spec/THEME_SPEC.md`.
+Use `theme: 'github'` for the default layout. For custom settings import `github` from `texel/themes/github` and export `github.configure({ cards: { count: 4 } })` from a local module. Select its export in `texel.config.ts`. Shared preferences belong in `reader`. Use `defineThemeSet` from `texel/theme` for a picker. See `examples/theme-paper` for a standalone v2 theme.
 
 GitHub is the default layout for the documentation site, new projects and the playground. The home page lists books and chapters like files in a repository. Chapters retain the resizable sidebar and section outline. The theme picker remembers valid selections separately from color and font preferences.
 
 ## Copy code & Shiki highlighting
 
-Syntax highlighting runs at build time with **Shiki** (zero client-side highlighter JS), supporting dual light/dark themes configured via `theme.code` in `texel.config.ts`. Click **Copy** at the top right of a code block or focus it and press Enter to copy with preserved indentation and line breaks. Inline code and raw notebook outputs have no copy button.
+Syntax highlighting runs at build time with **Shiki** (zero client-side highlighter JS), supporting dual light/dark themes configured via `reader.code` in `texel.config.ts`. Click **Copy** at the top right of a code block or focus it and press Enter to copy with preserved indentation and line breaks. Inline code and raw notebook outputs have no copy button.
 
 ## Build-time math rendering (offline by default)
 
@@ -26,8 +26,8 @@ Both `katex` and `mathjax` (MathJax 4) are installed via pnpm and executed direc
 
 | Renderer | Output | Network required at reading time |
 |---|---|---|
-| `katex` (default) | Static HTML + MathML with locally bundled CSS, fonts, and `copy-tex` | None (100% offline) |
-| `mathjax` | Static inline `<svg>` via MathJax 4 | None (100% offline) |
+| `katex` | Static HTML + MathML with locally bundled CSS, fonts, and `copy-tex` | None (100% offline) |
+| `mathjax` (default) | Static inline `<svg>` via MathJax 4 | None (100% offline) |
 
 ```sh
 # Build with default static KaTeX

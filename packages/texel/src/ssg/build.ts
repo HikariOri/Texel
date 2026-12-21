@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { extractEngineConfig, loadConfig } from '../config.js';
-import { themePresets } from '../types.js';
+import { applyThemes, prepareThemes } from './theme-runtime.js';
 import { invokeEngine } from '../engine.js';
 import { createI18n, resolveLocale } from '../i18n.js';
 import type {
@@ -144,7 +144,7 @@ export async function renderSiteFromIr(
   const absRoot = path.resolve(projectRoot);
   const locale = resolveLocale(opts.locale, config.i18n.defaultLocale);
   const language = (tag: string) => pageLanguage(createI18n(tag, config.i18n.locales),
-    config.theme.preset === 'github', config.theme.switcher);
+    config.theme.preset === 'github', config.theme.switcher && !!config.theme.github);
   const i18n = language(locale);
   const outDir = path.resolve(absRoot, opts.outDir ?? config.site.output);
   const diagnostics: DiagnosticsReportV3 = opts.diagnostics ?? {
@@ -177,14 +177,15 @@ export async function renderSiteFromIr(
   fs.mkdirSync(path.join(stagingDir, 'assets'), { recursive: true });
 
   try {
+    const resources = prepareThemes(absRoot,stagingDir,config.theme.extensions);
     // Copy static UI assets (theme.css, theme.js, texel.js, graph.js, graph-canvas.js, favicon.svg)
     for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
       if (file === 'presets.css') {
         const {preset, switcher, presetCss} = config.theme;
         const shared = fs.readFileSync(path.join(PKG_ASSETS_DIR,file),'utf8');
-        const styles = (switcher ? Object.keys(themePresets) : [preset]).map(id =>
+        const styles = (switcher ? Object.keys(config.theme.choices) : [preset]).map(id =>
           id === preset && presetCss !== undefined ? presetCss :
-            fs.readFileSync(path.join(PKG_ASSETS_DIR,'../themes',id+'.css'),'utf8'));
+            resources.get(id)?.css ?? fs.readFileSync(path.join(PKG_ASSETS_DIR,'../themes',id+'.css'),'utf8'));
         fs.writeFileSync(path.join(stagingDir,'assets',file),
           shared.replace('/* @texel-presets */', () => styles.join('\n')));
         continue;
@@ -217,7 +218,7 @@ export async function renderSiteFromIr(
       qrAssets.set(item.qrcode, copySiteMediaAsset(absRoot, item.qrcode, stagingDir, true)!);
     }
     const env: PageRenderEnv = {
-      reader: readerIndex(siteIr, config.theme.exampleBook),
+      reader: readerIndex(siteIr, config.reader.exampleBook),
       blog: blogIndex(siteIr),
       qrAssets,
       siteIr,
@@ -253,24 +254,27 @@ export async function renderSiteFromIr(
     // Render all SSG HTML routes via React 19 `renderToStaticMarkup`
     opts.onStage?.('render');
     const pages: [string, string][] = [];
-    pages.push(['index.html', renderHomePage(env)]);
-    pages.push(['graph.html', renderGraphPage(env)]);
+    function render(file:string, source:PageRenderEnv, output:(page:PageRenderEnv)=>string) {
+      pages.push([file,output(applyThemes(source,file,resources))]);
+    }
+    render('index.html', env, renderHomePage);
+    render('graph.html', env, renderGraphPage);
 
     const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
     const blogs = siteIr.works.filter((w) => w.kind === 'blog');
 
     if (books.length > 0) {
-      pages.push(['books/index.html', renderBookshelfPage(env)]);
+      render('books/index.html', env, renderBookshelfPage);
       for (const book of books) {
         const bookEnv = workEnvById.get(book.id) ?? env;
-        pages.push([`books/${book.slug}/index.html`, renderBookHomePage(bookEnv, book)]);
+        render(`books/${book.slug}/index.html`, bookEnv, page => renderBookHomePage(page, book));
         if (book.bibliography.length > 0) {
-          pages.push([`books/${book.slug}/references.html`, renderBookReferencesPage(bookEnv, book)]);
+          render(`books/${book.slug}/references.html`, bookEnv, page => renderBookReferencesPage(page, book));
         }
         const orderedChapters: { chapter: ChapterIrV3; isAppendix: boolean }[] = [];
         if (book.has_parts) {
           for (const part of book.parts) {
-            pages.push([`books/${book.slug}/parts/${part.id}.html`, renderBookPartPage(bookEnv, book, part)]);
+            render(`books/${book.slug}/parts/${part.id}.html`, bookEnv, page => renderBookPartPage(page, book, part));
             for (const ch of part.chapters) {
               orderedChapters.push({ chapter: ch, isAppendix: false });
             }
@@ -288,10 +292,7 @@ export async function renderSiteFromIr(
           const { chapter: ch, isAppendix } = orderedChapters[i];
           const prev = i > 0 ? orderedChapters[i - 1].chapter : null;
           const next = i + 1 < orderedChapters.length ? orderedChapters[i + 1].chapter : null;
-          pages.push([
-            `books/${book.slug}/chapters/${ch.id}.html`,
-            renderBookChapterPage(bookEnv, book, ch, prev, next, isAppendix),
-          ]);
+          render(`books/${book.slug}/chapters/${ch.id}.html`, bookEnv, page => renderBookChapterPage(page, book, ch, prev, next, isAppendix));
         }
       }
     }
@@ -299,23 +300,23 @@ export async function renderSiteFromIr(
     if (blogs.length > 0) {
       for (const kind of ['categories','series'] as const) {
         if (!env.blog[kind].size) continue;
-        pages.push([kind+'/index.html', renderBlogGroups(env,kind)]);
-        for (const group of env.blog[kind].values()) pages.push([group.route, renderBlogGroups(env,kind,group)]);
+        render(kind+'/index.html', env, page => renderBlogGroups(page,kind));
+        for (const group of env.blog[kind].values()) render(group.route, env, page => renderBlogGroups(page,kind,group));
       }
-      pages.push(['blog/index.html', renderBlogFeedPage(env)]);
-      pages.push(['blog/archives/index.html', renderArchivesPage(env)]);
+      render('blog/index.html', env, renderBlogFeedPage);
+      render('blog/archives/index.html', env, renderArchivesPage);
       for (const post of blogs) {
         const postEnv = workEnvById.get(post.id) ?? env;
-        pages.push([`blog/${post.slug}/index.html`, renderBlogArticlePage(postEnv, post)]);
+        render(`blog/${post.slug}/index.html`, postEnv, page => renderBlogArticlePage(page, post));
       }
     }
 
     if (siteIr.tags.length > 0) {
-      pages.push(['tags/index.html', renderTagsPage(env)]);
+      render('tags/index.html', env, renderTagsPage);
     }
 
     if (siteIr.about) {
-      pages.push(['about/index.html', renderAboutPage(env, siteIr.about)]);
+      render('about/index.html', env, page => renderAboutPage(page, siteIr.about!));
     }
 
     for (const [file, xml] of publicationFeeds(env)) {
