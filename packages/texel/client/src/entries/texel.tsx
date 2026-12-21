@@ -19,6 +19,7 @@ import {
 import type { SearchItem } from '../types';
 import { initExamples } from '../lib/examples';
 import { initTabNavigation } from '../lib/navigation';
+import { initGitHubActivity } from '../lib/github-calendar';
 
 window.texelRenderPreview = populateRichPreview;
 window.texelRenderMath = renderMathInContainer;
@@ -144,6 +145,7 @@ async function boot(): Promise<void> {
     initCodeCopy(signal);
     initArticleControls();
     initExamples(signal);
+    initGitHubActivity(signal);
     flushSync(renderIslands);
     const hash = decodeHashId(location.hash);
     const errors = await renderMathInContainer(document);

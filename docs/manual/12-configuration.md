@@ -71,12 +71,25 @@ export default github.configure({
 | cards.showReadingTime | true | 控制时钟图标和预计分钟数。 |
 | profile.showStatus | true | 控制首页头像旁的 GitHub 链接徽标。需要 avatar 及 social 中 icon 为 github 的 URL。窄屏自动隐藏。不会隐藏顶栏头像。 |
 | profile.showStats | true | 允许显示文章、书籍、分类、标签和站点总量。还须开启 site.profile.stats。窄屏精简总量展示。 |
-| activity.enabled | true | 首页活动区总开关。没有日期有效的公开文章时自动省略。 |
+| activity.enabled | true | 首页活动区总开关。公开文章和书籍均无有效日期时自动省略。 |
 | activity.showCalendar | true | 只控制热力图和图例，关闭后仍有按年、月组织的活动列表。enabled 为 false 时此项无效。 |
 
 分类取 `categories` 的第一项，例 `[数学, 几何]` 对应数学。键先做 Unicode NFC 规范化，再去首尾空白，大小写敏感。空键或规范化后重名会报错。显式颜色优先，未分类为 `#8b949e`。其他名称按 UTF-8 字节计算 32 位 FNV-1a，再对[固定 24 色表](../../packages/texel/src/themes/github/category-color.ts)长度取余。数学自动色为 `#0969da`，本例覆盖为 `#3178c6`。新增文章不会改变已有分类颜色，不同分类可能同色。
 
-活动区只统计本站公开文章。最新一栏从最新文章日期向前覆盖 365 天，历史年份按自然年统计。同一天的色阶为 0、1、2、3、4 篇及以上。无需 GitHub 账号或 API 密钥。
+### 活动区如何统计
+
+在文章或书籍根目录的 `index.md` 中填写 Frontmatter 日期。例如某本书的首版和最近一次更新分别在九月与十二月。
+
+```yaml
+date: 2026-09-01
+updated: 2026-12-12
+```
+
+九月显示 **Created 1 book**，十二月显示 **Updated 1 book**。文章对应 **Created** 和 **Updated** 的 post 分组。只有 `updated` 时只计更新。同日创建和更新只算创建。只记录最近一次更新，不追溯历史版本，也不将同一本书的各章单独计数。无需 GitHub 账号或 API 密钥。
+
+最新一栏从最后一次有效活动向前覆盖 365 天，历史年份按自然年统计。热力图按当天 0、1、2、3、4 次及以上活动着色。鼠标悬停或键盘聚焦日期可查看准确数量。空白日期会显示类似 `No contributions on July 15th.` 的提示。按 Esc 关闭提示。点击任意方格只显示当天的活动，点击 **Clear filter** 恢复月度视图。
+
+切换年份时，列表从所选范围最后一个月开始。**Show more activity** 每次追加一个月，可以从一月继续查看上一年十二月，直到最早有记录的月份。空日、空月会显示无活动提示，使用 `site.profile.name`，缺省时使用 `site.title`。
 
 ## 站点资料与导航
 
@@ -159,7 +172,7 @@ includeDrafts: false,
 | notebook.echo、output、eval、warning、cache | 分别控制展示源码、展示输出、允许求值、展示警告、复用缓存。只有显式指定 --execute 才会执行 Notebook，请仅执行可信文件。 |
 | notebook.maxConcurrency | 可选正整数。默认取 jobs 和 4 的较小值。 |
 | graph.maxLocalNodes | 局部知识图谱节点上限，正整数。 |
-| includeDrafts | 默认 false。可通过构建参数包含草稿，首页最新文章和活动区只读取公开文章。 |
+| includeDrafts | 默认 false。可通过构建参数包含草稿，首页最新文章和活动区仍排除所有草稿。 |
 
 ### 内置计数器
 
