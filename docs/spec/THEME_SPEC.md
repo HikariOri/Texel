@@ -134,3 +134,4 @@ GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线。首页�
 按 [ADR 0075](../adr/0075-github-fonts.md)，GitHub 的界面、正文和图谱标签采用 Primer 的 `--fontStack-sansSerif`，代码采用 `--fontStack-monospace`。固定 GitHub 的站点不生成字体按钮。切换器在 GitHub 下隐藏该按钮，字体渲染不受 `data-font` 影响，保留其他布局的配置和读者偏好。
 
 简体中文页面（`zh-CN`、`zh-Hans`、`zh-SG`）在通用 `sans-serif` 之前尝试本地 Noto Sans SC。保留文档语言，不引入远程字体。
+GitHub 首页文章卡片的标题按作品 `lang` 选择字重，未指定时继承页面语言。简体中文使用 500，其他语言使用 600。

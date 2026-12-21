@@ -82,7 +82,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
             {p.meta.cover_asset_id && <img src={'assets/'+p.meta.cover_asset_id} alt=""/>}
             <div>
               <h3>
-                <span data-gh-title={github ? p.meta.title : undefined}>{p.meta.title}</span>
+                <span lang={p.meta.lang || undefined} data-gh-title={github ? p.meta.title : undefined}>{p.meta.title}</span>
                 {github && <span className="tx-gh-only tx-gh-badge">Post</span>}
               </h3>
               {p.meta.summary && <p>

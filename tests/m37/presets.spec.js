@@ -413,7 +413,9 @@ test('GitHub selects the Simplified Chinese fallback only for matching pages', a
   const title = page.locator('.tx-stories h3 span').first();
   await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
   await expect(title).toHaveCSS('font-family',/"Noto Sans SC", sans-serif/);
-  await expect(title).toHaveCSS('font-weight','600');
+  await expect(title).toHaveCSS('font-weight','500');
+  await expect(title).toHaveCSS('font-size','14px');
+  await expect(title).toHaveCSS('line-height','21px');
   await choose(page,'source');
   await expect(title).not.toHaveCSS('font-family',/^"Mona Sans VF",/);
   await choose(page,'github');

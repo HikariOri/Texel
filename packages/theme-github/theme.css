@@ -129,6 +129,7 @@
   & .tx-stories h3 { display:flex; align-items:start; justify-content:space-between; gap:8px; margin-right:8px }
   /* Keep grayscale text antialiasing local to the six profile titles in Chromium. */
   & .tx-stories [data-gh-title] { position:relative; transform:translateZ(0) }
+  & .tx-stories [data-gh-title]:is(:lang(zh-CN), :lang(zh-Hans), :lang(zh-SG)) { font-weight:500 }
   & .tx-stories :is([data-gh-title]:hover, a:focus-visible [data-gh-title]) { z-index:1 }
   & .tx-stories :is([data-gh-title]:hover, a:focus-visible [data-gh-title])::before {
     content:attr(data-gh-title) / "";
