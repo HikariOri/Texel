@@ -790,6 +790,13 @@ test('GitHub desktop geometry and navigation match the profile layout', async ({
   expect(Math.round(card.x)).toBe(432);
   expect(Math.round(card.y)).toBe(164);
   expect(Math.round(card.width)).toBe(440);
+  const octocat = await box('.tx-gh-mark svg');
+  const brand = await box('.tx-brand-title');
+  expect([octocat.y,octocat.height]).toEqual([16,32]);
+  expect([brand.y,brand.height]).toEqual([20,24]);
+  await expect(page.locator('.tx-brand-title')).toHaveCSS('line-height','24px');
+  await expect(page.locator('.tx-gh-year h2').first()).toHaveCSS('display','block');
+  await expect(page.locator('.tx-gh-calendar').first()).toHaveCSS('transform','none');
   await expect(page.locator('.tx-gh-weekdays')).toHaveText('MonWedFri');
   const menu = page.locator('.tx-nav-menu-toggle');
   await menu.click();

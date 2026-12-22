@@ -20,7 +20,7 @@ export function StoryCards({env,sharedCount}: {env:PageRenderEnv; sharedCount:nu
         <div>
           <h3>
             <span lang={p.meta.lang || undefined} data-gh-title={github ? p.meta.title : undefined}>{p.meta.title}</span>
-            {github && <span className="tx-gh-only tx-gh-badge">Post</span>}
+            {github && <span className="tx-gh-only tx-gh-badge-slot"><span className="tx-gh-badge">Post</span></span>}
           </h3>
           {p.meta.summary && <p>
             {github?.cards.showCategory && p.options.categories.length > 0 && <span className="tx-gh-only tx-gh-path">{p.options.categories.join(' / ')}</span>}

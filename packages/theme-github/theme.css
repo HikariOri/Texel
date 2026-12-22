@@ -64,7 +64,7 @@
   & .tx-nav.tx-topbar-inner { height:64px; max-width:none; padding:0 16px; gap:8px; line-height:21px }
   & .tx-topbar-left { gap:12px }
   & .tx-brand { overflow:hidden }
-  & .tx-brand-title { color:var(--tx-fg); font:600 14px/21px var(--tx-font-sans); letter-spacing:normal; overflow:hidden; text-overflow:ellipsis }
+  & .tx-brand-title { color:var(--tx-fg); font:600 14px/24px var(--tx-font-sans); letter-spacing:normal; overflow:hidden; text-overflow:ellipsis }
   & .tx-gh-mark { flex:none; margin-right:2px; color:var(--tx-fg) }
   & .tx-gh-mark + .tx-brand img { display:none }
   & .tx-nav-menu-toggle { display:inline-flex; flex:none; border:1px solid var(--tx-border); border-radius:6px }
@@ -154,7 +154,8 @@
     background:var(--gh-tooltip); color:white; font:400 12px/19.5px var(--tx-font-sans);
     text-align:center; overflow-wrap:anywhere; pointer-events:none;
   }
-  & .tx-gh-badge { flex:none; margin-top:2.5px; padding:0 6px; font:500 12px/18px var(--tx-font-sans); color:var(--tx-muted); border:1px solid var(--tx-border); border-radius:999px }
+  & .tx-gh-badge-slot { display:block; flex:none; font:400 14px/21px var(--tx-font-sans) }
+  & .tx-gh-badge { display:inline-block; vertical-align:middle; padding:0 6px; font:500 12px/18px var(--tx-font-sans); color:var(--tx-muted); border:1px solid var(--tx-border); border-radius:999px }
   & .tx-stories article p { font-size:12px; line-height:18px; margin:8px 0 0; color:var(--tx-muted) }
   & .tx-stories .tx-gh-path { display:block; margin:-8px 0 16px }
   & .tx-stories article:nth-child(-n+2) p { display:none }
@@ -257,7 +258,7 @@
   & .tx-gh-activity > label:has(:focus-visible) { outline:2px solid var(--tx-accent) }
   & .tx-gh-year { display:none; min-width:0; grid-column:1; grid-row:1 / span 100; align-self:start }
   & label:has(:checked) + .tx-gh-year { display:block }
-  & .tx-gh-year h2 { margin-bottom:8px; scroll-margin-top:calc(var(--tx-topbar-h) + 16px) }
+  & .tx-gh-year h2 { display:block; margin-bottom:8px; scroll-margin-top:calc(var(--tx-topbar-h) + 16px) }
   & .tx-gh-year button[popovertarget] {
     display:inline-flex; align-items:center; gap:4px; background:none; border:0; padding:0;
     color:var(--tx-muted); font:400 12px/18px var(--tx-font-sans);
@@ -274,7 +275,7 @@
   & .tx-gh-scroll { overflow-x:auto; scrollbar-width:thin }
   & .tx-gh-calendar {
     display:grid; grid-template-columns:31px max-content; width:max-content; margin:auto;
-    font:400 12px/18px var(--tx-font-sans); transform:translateZ(0);
+    font:400 12px/18px var(--tx-font-sans);
   }
   & .tx-gh-weekdays { display:grid; grid-template-rows:repeat(7,10px); row-gap:3px; align-items:center; position:relative; top:-1px }
   & .tx-gh-weekdays span:nth-child(1) { grid-row:2 }
