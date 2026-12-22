@@ -36,7 +36,8 @@ const tokens = (file,names,selector=scope)=>{
   return selector+' {\n'+[...vars].map(([k,v])=>'  '+k+': '+v+';').join('\n')+'\n}';
 };
 const colors = ['fgColor-default','fgColor-muted','fgColor-accent','borderColor-default',
-  'borderColor-muted','bgColor-default','bgColor-muted','bgColor-neutral-muted'];
+  'borderColor-muted','bgColor-default','bgColor-muted','bgColor-neutral-muted',
+  'control-transparent-bgColor-hover','control-transparent-bgColor-active'];
 const typography = 'functional/typography/typography';
 const output = [
   current.split(marker)[0].trimEnd(),

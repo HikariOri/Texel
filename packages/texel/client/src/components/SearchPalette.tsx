@@ -151,9 +151,7 @@ export function SearchPalette({ items, previewsById }: Props) {
       setDialogBounds(null);
       return;
     }
-    const anchorRight =
-      document.querySelector<HTMLElement>('.tx-topbar .tx-gh-command') ??
-      document.querySelector<HTMLElement>('.tx-topbar .tx-search-trigger');
+    const anchorRight = document.querySelector<HTMLElement>('.tx-topbar .tx-search-trigger');
     const anchorLeft =
       document.querySelector<HTMLElement>('.tx-topbar .tx-gh-mark') ??
       document.querySelector<HTMLElement>('.tx-topbar .tx-nav-menu-toggle');

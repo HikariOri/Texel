@@ -69,7 +69,7 @@
   & .tx-brand-title { color:var(--tx-fg); font:600 14px/24px var(--tx-font-sans); letter-spacing:normal; overflow:hidden; text-overflow:ellipsis }
   & .tx-gh-mark { flex:none; margin-right:2px; color:var(--tx-fg) }
   & .tx-gh-mark + .tx-brand img { display:none }
-  & .tx-nav-menu-toggle { display:inline-flex; flex:none; border:1px solid var(--tx-border); border-radius:6px }
+  & .tx-nav-menu-toggle { display:inline-flex; flex:none; border:1px solid var(--tx-border); border-radius:6px; color:var(--tx-muted); transition:none }
   & .tx-topbar .tx-nav-links {
     position:absolute; inset:56px 16px auto; height:44px; display:flex; flex-flow:row nowrap;
     gap:8px; align-items:start; padding:4px 0 0; margin:0; overflow:auto hidden; scrollbar-width:none;
@@ -88,39 +88,41 @@
   & .tx-font-toggle { display:none }
   & .tx-nav-tools > :is(button,a) {
     border:1px solid var(--tx-border); height:32px; min-width:32px; width:32px; padding:0;
-    justify-content:center; border-radius:6px; background:none; color:var(--tx-fg); margin:0;
+    justify-content:center; border-radius:6px; background:none; color:var(--tx-muted); margin:0; transition:none;
   }
   & .tx-topbar :is(.tx-nav-tools,.tx-nav-menu-toggle) svg:not(.octicon) { display:none }
-  & .tx-topbar .tx-preset-trigger { width:auto; padding:0 8px; gap:4px; font-size:14px; font-weight:500 }
+  & .tx-topbar .tx-preset-trigger { width:auto; padding:0 8px; gap:4px; color:var(--tx-fg); font-size:14px; font-weight:500 }
   & .tx-preset-trigger svg.octicon { color:var(--tx-fg) }
   & .tx-nav-tools .tx-search-trigger {
-    width:190px; justify-content:start; padding:0 8px; gap:8px; margin-right:-8px;
-    border-right:0; border-radius:6px 0 0 6px; font-weight:400; color:var(--tx-muted);
+    width:222px; justify-content:start; padding:0 36px 0 8px; gap:8px;
+    border-radius:6px; font-weight:400; color:var(--tx-muted);
   }
-  & .tx-nav-tools .tx-search-trigger:hover { border-color:var(--tx-border); color:var(--tx-muted); background:none }
+  & .tx-nav-tools .tx-search-trigger:is(:hover,:active) { border-color:var(--tx-border); color:var(--tx-muted); background:none }
   & .tx-search-trigger > :is(.tx-btn-label,.tx-kbd) { display:none }
   & .tx-search-trigger svg, & .tx-gh-command svg { color:var(--tx-muted) }
   & .tx-nav-tools .tx-search-trigger .tx-gh-hint { flex:1; display:flex; gap:4px; align-items:center; font-size:14px }
   & .tx-gh-hint kbd { border:1px solid var(--tx-border); border-radius:4px; font-size:12px; line-height:16px; padding-inline:4px }
   & .tx-nav-tools .tx-gh-command {
-    position:relative; align-items:center; border-radius:0 6px 6px 0; color:var(--tx-muted); cursor:pointer;
-    transition:color var(--tx-dur-fast) var(--tx-ease-out), background-color var(--tx-dur-fast) var(--tx-ease-out);
+    position:relative; z-index:1; align-items:center; width:24px; min-width:24px; height:24px;
+    margin:0 4px 0 -36px; border:0; border-radius:4px; color:var(--tx-muted); cursor:pointer;
+  }
+  & .tx-nav-tools .tx-gh-command::before {
+    content:""; position:absolute; top:4px; left:-4px; width:1px; height:16px;
+    background:var(--tx-border); pointer-events:none;
   }
   & .tx-gh-command-tip {
-    display:inline-flex; position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:60;
+    display:none; position:absolute; top:calc(100% + 10px); left:50%; transform:translateX(-50%); z-index:60;
     align-items:center; gap:6px; padding:4px 8px; border-radius:6px; white-space:nowrap;
     background:var(--gh-tooltip); color:white; font:400 12px/18px var(--tx-font-sans); pointer-events:none;
-    opacity:0; visibility:hidden; transition:opacity 80ms ease-out 0ms, visibility 0ms linear 80ms;
   }
   & .tx-gh-command-tip kbd {
     display:inline-flex; align-items:center; padding:0 4px; border-radius:4px;
     background:#ffffff24; color:inherit; font:400 11px/16px var(--tx-font-sans);
   }
-  & .tx-gh-command:hover .tx-gh-command-tip {
-    opacity:1; visibility:visible; transition:opacity 100ms ease-in 200ms, visibility 0ms linear 200ms;
-  }
-  & .tx-gh-command:focus-visible .tx-gh-command-tip {
-    opacity:1; visibility:visible; transition:opacity 100ms ease-in 0ms, visibility 0ms linear 0ms;
+  & .tx-gh-command:is(:hover,:focus-visible) .tx-gh-command-tip { display:inline-flex }
+  @media (prefers-reduced-motion:no-preference) {
+    & .tx-gh-command:hover .tx-gh-command-tip { animation:tx-fade 100ms ease-in 200ms backwards }
+    & .tx-gh-command:focus-visible .tx-gh-command-tip { animation:tx-fade 100ms ease-in backwards }
   }
   & .tx-nav-tools > :is(button,a):focus-visible { position:relative; z-index:1 }
   & .tx-search-backdrop { background:#1f232852; backdrop-filter:none }
@@ -186,7 +188,8 @@
   & .tx-search-footer .tx-search-kind:hover { border-color:var(--tx-border); background:var(--bgColor-neutral-muted) }
   & .tx-search-footer .tx-search-kind option { background:var(--tx-bg); color:var(--tx-fg) }
   & .tx-gh-avatar { flex:none; width:32px; height:32px; object-fit:cover; border-radius:50%; box-shadow:0 0 0 1px var(--gh-avatar-ring) }
-  & .tx-nav-links a[data-nav]:hover, & .tx-nav-tools > :is(button,a):hover, & .tx-nav-menu-toggle:hover { background:var(--bgColor-neutral-muted) }
+  & .tx-nav-links a[data-nav]:hover, & .tx-nav-tools > :is(button,a):hover, & .tx-nav-menu-toggle:hover { background:var(--control-transparent-bgColor-hover) }
+  & .tx-nav-links a[data-nav]:active, & .tx-nav-tools > :is(button,a):active, & .tx-nav-menu-toggle:active { background:var(--control-transparent-bgColor-active) }
   & body.tx-nav-mobile-open .tx-nav-links {
     top:54px; z-index:40; width:min(280px,100% - 32px); height:auto; max-height:calc(100dvh - 70px);
     flex-direction:column; align-items:stretch; padding:12px; overflow:auto;
@@ -420,8 +423,19 @@
   & .tx-gh-more, & .tx-gh-clear {
     color:var(--tx-accent); background:transparent; cursor:pointer; font:600 12px/20px var(--tx-font-sans);
   }
-  & .tx-gh-more { width:100%; padding:8px 6px; border:1px solid var(--tx-border); border-radius:6px; overflow-anchor:none }
-  & .tx-gh-more:hover { background:var(--tx-surface) }
+  & .tx-gh-more {
+    width:100%; padding:8px 6px; border:1px solid var(--tx-border); border-radius:6px;
+    background:var(--tx-bg); overflow-anchor:none;
+    @media (prefers-reduced-motion:no-preference) {
+      transition:color 80ms cubic-bezier(.33,1,.68,1), background-color 80ms cubic-bezier(.33,1,.68,1),
+        box-shadow 80ms cubic-bezier(.33,1,.68,1), border-color 80ms cubic-bezier(.33,1,.68,1);
+    }
+  }
+  & .tx-gh-more:hover {
+    background:var(--tx-surface);
+    @media (prefers-reduced-motion:no-preference) { transition-duration:100ms }
+  }
+  & .tx-gh-more:active { background:var(--tx-surface); transition:none }
   & .tx-gh-timeline-header { display:flex; justify-content:space-between; align-items:start; flex-wrap:wrap; gap:0 8px }
   & .tx-gh-clear { padding:2px 0; border:0 }
   & .tx-gh-clear:hover { text-decoration:underline }
@@ -442,8 +456,9 @@
 @media (width < 1012px) {
   :root[data-preset=github] {
     & main.tx-journal { --gh-pane:256px; width:calc(100% - 48px); column-gap:16px }
-    & .tx-topbar .tx-search-trigger { width:32px; justify-content:center; padding:0; margin-right:0; border-right:1px solid var(--tx-border); border-radius:6px }
-    & .tx-topbar .tx-search-trigger:hover { background:var(--bgColor-neutral-muted) }
+    & .tx-nav-tools .tx-search-trigger { width:32px; justify-content:center; padding:0; margin-right:0; border-radius:6px }
+    & .tx-nav-tools .tx-search-trigger:hover { background:var(--control-transparent-bgColor-hover) }
+    & .tx-nav-tools .tx-search-trigger:active { background:var(--control-transparent-bgColor-active) }
     & .tx-nav-tools .tx-search-trigger .tx-gh-hint, & .tx-nav-tools .tx-gh-command { display:none }
     & .tx-search-dialog { top:8px; left:8px; right:8px; width:auto }
     & .tx-search-controls { flex-wrap:wrap }
@@ -620,6 +635,8 @@ SOFTWARE. */
   --bgColor-muted: #f6f8fa;
   --bgColor-neutral-muted: #818b981f;
   --borderColor-default: #d1d9e0;
+  --control-transparent-bgColor-active: #818b9826;
+  --control-transparent-bgColor-hover: #818b981a;
   --fgColor-accent: #0969da;
   --fgColor-muted: #59636e;
   --bgColor-default: #ffffff;
@@ -632,6 +649,8 @@ SOFTWARE. */
   --bgColor-muted: #151b23;
   --bgColor-neutral-muted: #656c7633;
   --borderColor-default: #3d444d;
+  --control-transparent-bgColor-active: #656c7640;
+  --control-transparent-bgColor-hover: #656c7633;
   --fgColor-default: #f0f6fc;
   --fgColor-muted: #9198a1;
   --borderColor-muted: #3d444db3;

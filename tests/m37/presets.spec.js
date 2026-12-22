@@ -172,11 +172,23 @@ test('GitHub header control sizes and avatar ring', async ({page}) => {
     const command = page.locator('.tx-topbar .tx-gh-command');
     if (width === 1440) {
       await expect(command).toBeVisible();
-      const searchBox = await page.locator('.tx-topbar .tx-search-trigger').boundingBox();
+      const search = page.locator('.tx-topbar .tx-search-trigger');
+      const searchBox = await search.boundingBox();
       const cmdBox = await command.boundingBox();
-      expect([cmdBox.width,cmdBox.height]).toEqual([32,32]);
-      expect(Math.round(cmdBox.x - searchBox.x - searchBox.width)).toBe(0);
-      expect(Math.round(searchBox.width + cmdBox.width)).toBe(222);
+      expect([searchBox.width,searchBox.height]).toEqual([222,32]);
+      expect([cmdBox.width,cmdBox.height]).toEqual([24,24]);
+      expect(Math.round(searchBox.x + searchBox.width - cmdBox.x - cmdBox.width)).toBe(4);
+      expect(Math.round(cmdBox.y - searchBox.y)).toBe(4);
+      await expect(search).toHaveCSS('transition-property','none');
+      await expect(command).toHaveCSS('transition-property','none');
+      await expect(command).toHaveCSS('border-radius','4px');
+      await search.hover({position:{x:40,y:16}});
+      await expect(search).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await command.hover();
+      await expect(command).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(command.locator('.tx-gh-command-tip')).toHaveCSS('opacity','1');
+      await page.mouse.move(0,0);
+      await expect(command.locator('.tx-gh-command-tip')).toBeHidden();
     } else {
       await expect(command).toBeHidden();
     }
@@ -495,6 +507,14 @@ test('activity rows, links and credit follow the profile layout', async ({page})
   expect(date.x+date.width).toBeCloseTo(row.x+row.width,1);
   expect((await first.boundingBox()).height).toBe(186);
   const more = panel.locator('.tx-gh-more');
+  await expect(more).toHaveCSS('transition-duration','0.08s, 0.08s, 0.08s, 0.08s');
+  const moreRestBorder = await more.evaluate(el=>getComputedStyle(el).borderColor);
+  const moreRestColor = await more.evaluate(el=>getComputedStyle(el).color);
+  await more.hover();
+  await expect(more).toHaveCSS('transition-duration','0.1s');
+  await expect(more).toHaveCSS('border-color',moreRestBorder);
+  await expect(more).toHaveCSS('color',moreRestColor);
+  await expect(more).toHaveCSS('text-decoration-line','none');
   const topics = page.locator('.tx-topics');
   const button = await more.boundingBox();
   const last = await events.last().boundingBox();
