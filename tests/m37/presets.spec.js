@@ -169,6 +169,17 @@ test('GitHub header control sizes and avatar ring', async ({page}) => {
     const avatar = page.locator('.tx-gh-avatar');
     await expect(avatar).toHaveCSS('border-top-width','0px');
     await expect(avatar).toHaveCSS('box-shadow',/0px 0px 0px 1px/);
+    const command = page.locator('.tx-topbar .tx-gh-command');
+    if (width === 1440) {
+      await expect(command).toBeVisible();
+      const searchBox = await page.locator('.tx-topbar .tx-search-trigger').boundingBox();
+      const cmdBox = await command.boundingBox();
+      expect([cmdBox.width,cmdBox.height]).toEqual([32,32]);
+      expect(Math.round(cmdBox.x - searchBox.x - searchBox.width)).toBe(0);
+      expect(Math.round(searchBox.width + cmdBox.width)).toBe(222);
+    } else {
+      await expect(command).toBeHidden();
+    }
   }
 });
 

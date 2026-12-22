@@ -76,6 +76,14 @@
   border-bottom: 1px solid var(--tx-border-subtle);
 }
 
+.tx-search-field {
+  display: contents;
+}
+
+.tx-search-item-main {
+  display: contents;
+}
+
 .tx-search-input {
   flex: 1 1 14rem;
   padding: 0.42rem 0.65rem;
@@ -103,6 +111,10 @@
   background: var(--tx-bg);
   color: var(--tx-fg);
   cursor: pointer;
+}
+
+.tx-search-close {
+  order: 2;
 }
 
 .tx-search-kind:hover,

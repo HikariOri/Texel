@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import Fuse from 'fuse.js';
 import clsx from 'clsx';
-import { Search, X } from 'lucide-react';
+import { BookOpen, FileText, Hash, Search, X } from 'lucide-react';
 import { populateRichPreview, renderMathInContainer, resolveHrefFromRoot } from '../lib/math';
 import { detectLang, kindLabel, t } from '../lib/i18n';
 import type { SearchItem } from '../types';
@@ -29,11 +29,25 @@ function RichPreview({
   return <div ref={ref} className="tx-search-item-preview" />;
 }
 
+const KIND_ORDER = ['blog', 'book', 'chapter', 'section', 'theorem', 'definition', 'lemma', 'proposition', 'corollary', 'example', 'remark', 'proof', 'figure', 'table', 'equation', 'video', 'bibliography'];
+
+function kindRank(k: string): number {
+  const idx = KIND_ORDER.indexOf(k);
+  return idx === -1 ? KIND_ORDER.length : idx;
+}
+
+function KindIcon({ kind }: { kind: string }) {
+  if (kind === 'book' || kind === 'chapter') return <BookOpen size={15} />;
+  if (kind === 'blog' || kind === 'section') return <FileText size={15} />;
+  return <Hash size={15} />;
+}
+
 export function SearchPalette({ items, previewsById }: Props) {
+  const isGithub = typeof document !== 'undefined' && document.documentElement.dataset.preset === 'github';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('all');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(() => (isGithub ? -1 : 0));
   const [mathReady, setMathReady] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +91,13 @@ export function SearchPalette({ items, previewsById }: Props) {
   const matched = useMemo(() => {
     const q = query.trim();
     if (!q) {
-      return [...kindFiltered].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return [...kindFiltered].sort((a, b) => {
+        const ra = kindRank(a.kind);
+        const rb = kindRank(b.kind);
+        if (ra !== rb) return ra - rb;
+        if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1;
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      });
     }
     const qLow = q.toLowerCase();
     // Exact / substring matches first, then Fuse.js fuzzy matches
@@ -108,19 +128,60 @@ export function SearchPalette({ items, previewsById }: Props) {
     return [...exactOrSub.map((e) => e.item), ...fuzzyHits];
   }, [kindFiltered, fuse, query]);
 
-  const visible = useMemo(() => matched.slice(0, 40), [matched]);
+  const visible = useMemo(() => {
+    if (!query.trim() && kind === 'all') {
+      const grouped: SearchItem[] = [];
+      const perKind: Record<string, number> = Object.create(null);
+      for (const it of matched) {
+        const n = perKind[it.kind] ?? 0;
+        if (n >= 5) continue;
+        perKind[it.kind] = n + 1;
+        grouped.push(it);
+        if (grouped.length >= 40) break;
+      }
+      return grouped;
+    }
+    return matched.slice(0, 40);
+  }, [matched, query, kind]);
+
+  const [dialogBounds, setDialogBounds] = useState<{ left: number; right: number } | null>(null);
+
+  const measureBounds = useCallback(() => {
+    if (document.documentElement.dataset.preset !== 'github' || window.innerWidth < 1012) {
+      setDialogBounds(null);
+      return;
+    }
+    const anchorRight =
+      document.querySelector<HTMLElement>('.tx-topbar .tx-gh-command') ??
+      document.querySelector<HTMLElement>('.tx-topbar .tx-search-trigger');
+    const anchorLeft =
+      document.querySelector<HTMLElement>('.tx-topbar .tx-gh-mark') ??
+      document.querySelector<HTMLElement>('.tx-topbar .tx-nav-menu-toggle');
+    if (!anchorRight || !anchorLeft) {
+      setDialogBounds(null);
+      return;
+    }
+    const left = Math.max(8, Math.round(anchorLeft.getBoundingClientRect().right + 1));
+    const right = Math.max(8, Math.round(window.innerWidth - anchorRight.getBoundingClientRect().right - 14));
+    if (window.innerWidth - left - right < 360) {
+      setDialogBounds(null);
+      return;
+    }
+    setDialogBounds({ left, right });
+  }, []);
 
   const openSearch = useCallback(() => {
+    measureBounds();
     setOpen(true);
-    setActiveIndex(0);
-  }, []);
+    setActiveIndex(document.documentElement.dataset.preset === 'github' ? -1 : 0);
+  }, [measureBounds]);
 
   const closeSearch = useCallback(() => {
     setOpen(false);
   }, []);
 
   useEffect(() => {
-    const triggers = Array.from(document.querySelectorAll<HTMLElement>('.tx-search-trigger'));
+    const triggers = Array.from(document.querySelectorAll<HTMLElement>('.tx-search-trigger, .tx-gh-command'));
     if (triggers.length === 0) return;
     triggers.forEach((btn) => btn.addEventListener('click', openSearch));
 
@@ -130,18 +191,27 @@ export function SearchPalette({ items, previewsById }: Props) {
       const inField = tag === 'input' || tag === 'textarea' || tag === 'select';
       if ((ev.key === 'k' || ev.key === 'K') && (ev.ctrlKey || ev.metaKey)) {
         ev.preventDefault();
+        if (!open) {
+          measureBounds();
+          setActiveIndex(document.documentElement.dataset.preset === 'github' ? -1 : 0);
+        }
         setOpen((prev) => !prev);
       } else if (ev.key === '/' && !inField && !open) {
         ev.preventDefault();
         openSearch();
       }
     };
+    const onResize = () => {
+      if (open) measureBounds();
+    };
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize);
     return () => {
       triggers.forEach((btn) => btn.removeEventListener('click', openSearch));
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
     };
-  }, [open, openSearch]);
+  }, [open, openSearch, measureBounds]);
 
   useEffect(() => {
     if (!open || !resultsRef.current) return;
@@ -156,7 +226,7 @@ export function SearchPalette({ items, previewsById }: Props) {
   }, [open, visible]);
 
   useEffect(() => {
-    setActiveIndex(0);
+    setActiveIndex(document.documentElement.dataset.preset === 'github' ? -1 : 0);
   }, [query, kind]);
 
   const handleKeyDown = (ev: React.KeyboardEvent) => {
@@ -166,9 +236,9 @@ export function SearchPalette({ items, previewsById }: Props) {
       setActiveIndex((i) => Math.min(visible.length - 1, i + 1));
     } else if (ev.key === 'ArrowUp') {
       ev.preventDefault();
-      setActiveIndex((i) => Math.max(0, i - 1));
+      setActiveIndex((i) => (isGithub ? Math.max(-1, i - 1) : Math.max(0, i - 1)));
     } else if (ev.key === 'Enter' && document.activeElement === inputRef.current) {
-      const chosen = visible[activeIndex];
+      const chosen = visible[activeIndex >= 0 ? activeIndex : 0];
       if (chosen) {
         ev.preventDefault();
         closeSearch();
@@ -177,7 +247,7 @@ export function SearchPalette({ items, previewsById }: Props) {
     }
   };
 
-  if (items.length === 0 && document.querySelectorAll('.tx-search-trigger').length === 0) {
+  if (items.length === 0 && document.querySelectorAll('.tx-search-trigger, .tx-gh-command').length === 0) {
     return null;
   }
 
@@ -188,12 +258,33 @@ export function SearchPalette({ items, previewsById }: Props) {
     `${matched.length} 件一致${matched.length > cap ? `（先頭 ${cap} 件を表示）` : ''}`,
   );
 
+  const kindSelect = (
+    <select
+      className="tx-search-kind"
+      aria-label={t('按类型筛选', 'Filter by kind', '種類で絞り込み')}
+      value={kind}
+      onChange={(ev) => setKind(ev.target.value)}
+    >
+      <option value="all">{t('全部类型', 'All kinds', 'すべての種類')}</option>
+      {kinds.map((k) => (
+        <option key={k.key} value={k.key}>
+          {k.label}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="tx-search-backdrop" />
         <Dialog.Content
           className="tx-search-dialog"
+          style={
+            dialogBounds
+              ? ({ '--tx-gh-search-left': `${dialogBounds.left}px`, '--tx-gh-search-right': `${dialogBounds.right}px` } as React.CSSProperties)
+              : undefined
+          }
           aria-describedby={undefined}
           onOpenAutoFocus={(ev) => {
             ev.preventDefault();
@@ -206,44 +297,34 @@ export function SearchPalette({ items, previewsById }: Props) {
           </Dialog.Title>
 
           <div className="tx-search-controls">
-            <Search size={16} aria-hidden="true" style={{ color: 'var(--tx-muted)', flexShrink: 0 }} />
-            <input
-              ref={inputRef}
-              type="search"
-              className="tx-search-input"
-              value={query}
-              onChange={(ev) => setQuery(ev.target.value)}
-              placeholder={t(
-                '按 ID、标题、编号或正文模糊搜索…',
-                'Fuzzy search by ID, title, number, or text...',
-                'ID・タイトル・番号・本文で検索…',
-              )}
-            />
-            <select
-              className="tx-search-kind"
-              aria-label={t('按类型筛选', 'Filter by kind', '種類で絞り込み')}
-              value={kind}
-              onChange={(ev) => setKind(ev.target.value)}
-            >
-              <option value="all">{t('全部类型', 'All kinds', 'すべての種類')}</option>
-              {kinds.map((k) => (
-                <option key={k.key} value={k.key}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                className="tx-search-close"
-                aria-label={t('关闭', 'Close', '閉じる')}
-              >
-                <X size={15} aria-hidden="true" />
-              </button>
-            </Dialog.Close>
+            <div className="tx-search-field">
+              <Search size={16} aria-hidden="true" style={{ color: 'var(--tx-muted)', flexShrink: 0 }} />
+              <input
+                ref={inputRef}
+                type="search"
+                className="tx-search-input"
+                value={query}
+                onChange={(ev) => setQuery(ev.target.value)}
+                placeholder={t(
+                  '按 ID、标题、编号或正文模糊搜索…',
+                  'Fuzzy search by ID, title, number, or text...',
+                  'ID・タイトル・番号・本文で検索…',
+                )}
+              />
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  className="tx-search-close"
+                  aria-label={t('关闭', 'Close', '閉じる')}
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </Dialog.Close>
+            </div>
+            {!isGithub && kindSelect}
           </div>
 
-          <div className="tx-search-status">{statusText}</div>
+          {!isGithub && <div className="tx-search-status">{statusText}</div>}
 
           <ul
             ref={resultsRef}
@@ -254,28 +335,55 @@ export function SearchPalette({ items, previewsById }: Props) {
               const parts = [item.kind_label || item.kind];
               if (item.number) parts.push(item.number);
               if (item.title) parts.push(item.title);
+              const ghTitle = item.title
+                ? item.number
+                  ? `${item.number} ${item.title}`
+                  : item.title
+                : item.id;
               const richHtml = previewsById[item.id];
+              const showGroup =
+                !query.trim() && kind === 'all' && (idx === 0 || visible[idx - 1].kind !== item.kind);
               return (
                 <li key={item.id}>
+                  {showGroup && (
+                    <div className="tx-gh-only tx-search-group">
+                      {kindLabel(item.kind, item.kind_label)}
+                    </div>
+                  )}
                   <a
                     href={resolveHrefFromRoot(item.href)}
                     data-search-id={item.id}
                     className={clsx(idx === activeIndex && 'is-selected')}
-                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseEnter={isGithub ? undefined : () => setActiveIndex(idx)}
                     onClick={closeSearch}
                   >
-                    <div className="tx-search-item-head">
-                      {parts.join(' ')} [{item.id}]
-                    </div>
-                    {item.context && <div className="tx-search-item-context">{item.context}</div>}
-                    {(richHtml || item.preview) && (
-                      <RichPreview richHtml={richHtml} fallbackText={item.preview} stripLinks />
-                    )}
+                    <span className="tx-gh-only tx-search-item-icon" aria-hidden="true">
+                      <KindIcon kind={item.kind} />
+                    </span>
+                    <span className="tx-search-item-main">
+                      <div className="tx-search-item-head">
+                        {isGithub ? ghTitle : `${parts.join(' ')} [${item.id}]`}
+                      </div>
+                      {item.context && <div className="tx-search-item-context">{item.context}</div>}
+                      {(richHtml || item.preview) && (
+                        <RichPreview richHtml={richHtml} fallbackText={item.preview} stripLinks />
+                      )}
+                    </span>
+                    <span className="tx-gh-only tx-search-item-action" aria-hidden="true">
+                      Jump to
+                    </span>
                   </a>
                 </li>
               );
             })}
           </ul>
+
+          {isGithub && (
+            <div className="tx-search-footer">
+              <div className="tx-search-status">{statusText}</div>
+              {kindSelect}
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -309,10 +309,16 @@ function PageShell({
               <button type="button" className="tx-search-trigger" {...uiAttr(env.i18n,'aria-label','search')}>
                 {github && <GitHubIcon icon={SearchIcon}/>}
                 <Search size={16}/>
-                {github && <span className="tx-gh-only tx-gh-hint">Type <kbd>/</kbd> to search<GitHubIcon icon={CommandPaletteIcon}/></span>}
+                {github && <span className="tx-gh-only tx-gh-hint">Type <kbd>/</kbd> to search</span>}
                 <span className="tx-btn-label">{ui(env.i18n,'search')}</span>
                 <kbd className="tx-kbd">/</kbd>
               </button>
+              {github && (
+                <button type="button" className="tx-gh-only tx-gh-command" aria-label="Command palette">
+                  <GitHubIcon icon={CommandPaletteIcon}/>
+                  <span className="tx-gh-command-tip" aria-hidden="true">Command palette <kbd>^ K</kbd></span>
+                </button>
+              )}
               <a className="tx-graph-link" href={graphHref} {...uiAttr(env.i18n,'title','graph')} {...uiAttr(env.i18n,'aria-label','graph')}>
                 <span className="tx-btn-label">{ui(env.i18n,'graph')}</span>
                 {github && <GitHubIcon icon={ShareAndroidIcon}/>}<Network size={18}/>

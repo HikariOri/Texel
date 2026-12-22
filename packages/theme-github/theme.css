@@ -27,6 +27,7 @@
   --gh-control:#f6f8fa;
   --gh-control-hover:#eff2f5;
   --gh-header:#f6f8fa;
+  --gh-modal:#fff;
   --gh-tooltip:var(--fgColor-default);
   --gh-selected:#fd8c73;
   --gh-focus:#0969da;
@@ -46,6 +47,7 @@
     --gh-control:#212830;
     --gh-control-hover:#262c36;
     --gh-header:#010409;
+    --gh-modal:#010409;
     --gh-tooltip:var(--borderColor-default);
     --gh-empty:#151b23;
     --gh-one:#033a16;
@@ -91,12 +93,98 @@
   & .tx-topbar :is(.tx-nav-tools,.tx-nav-menu-toggle) svg:not(.octicon) { display:none }
   & .tx-topbar .tx-preset-trigger { width:auto; padding:0 8px; gap:4px; font-size:14px; font-weight:500 }
   & .tx-preset-trigger svg.octicon { color:var(--tx-fg) }
-  & .tx-nav-tools .tx-search-trigger { width:222px; justify-content:start; padding-left:12px; gap:8px; font-weight:400; color:var(--tx-muted) }
+  & .tx-nav-tools .tx-search-trigger {
+    width:190px; justify-content:start; padding:0 8px; gap:8px; margin-right:-8px;
+    border-right:0; border-radius:6px 0 0 6px; font-weight:400; color:var(--tx-muted);
+  }
+  & .tx-nav-tools .tx-search-trigger:hover { border-color:var(--tx-border); color:var(--tx-muted); background:none }
   & .tx-search-trigger > :is(.tx-btn-label,.tx-kbd) { display:none }
-  & .tx-search-trigger svg { color:var(--tx-muted) }
+  & .tx-search-trigger svg, & .tx-gh-command svg { color:var(--tx-muted) }
   & .tx-nav-tools .tx-search-trigger .tx-gh-hint { flex:1; display:flex; gap:4px; align-items:center; font-size:14px }
-  & .tx-gh-hint kbd { border:1px solid var(--tx-muted); border-radius:3px; line-height:14px; padding-inline:3px }
-  & .tx-gh-hint svg { margin-left:auto; width:32px; height:30px; padding:7px; border-left:1px solid var(--tx-border) }
+  & .tx-gh-hint kbd { border:1px solid var(--tx-border); border-radius:4px; font-size:12px; line-height:16px; padding-inline:4px }
+  & .tx-nav-tools .tx-gh-command {
+    position:relative; align-items:center; border-radius:0 6px 6px 0; color:var(--tx-muted); cursor:pointer;
+    transition:color var(--tx-dur-fast) var(--tx-ease-out), background-color var(--tx-dur-fast) var(--tx-ease-out);
+  }
+  & .tx-gh-command-tip {
+    display:inline-flex; position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:60;
+    align-items:center; gap:6px; padding:4px 8px; border-radius:6px; white-space:nowrap;
+    background:var(--gh-tooltip); color:white; font:400 12px/18px var(--tx-font-sans); pointer-events:none;
+    opacity:0; visibility:hidden; transition:opacity 80ms ease-out 0ms, visibility 0ms linear 80ms;
+  }
+  & .tx-gh-command-tip kbd {
+    display:inline-flex; align-items:center; padding:0 4px; border-radius:4px;
+    background:#ffffff24; color:inherit; font:400 11px/16px var(--tx-font-sans);
+  }
+  & .tx-gh-command:hover .tx-gh-command-tip {
+    opacity:1; visibility:visible; transition:opacity 100ms ease-in 200ms, visibility 0ms linear 200ms;
+  }
+  & .tx-gh-command:focus-visible .tx-gh-command-tip {
+    opacity:1; visibility:visible; transition:opacity 100ms ease-in 0ms, visibility 0ms linear 0ms;
+  }
+  & .tx-nav-tools > :is(button,a):focus-visible { position:relative; z-index:1 }
+  & .tx-search-backdrop { background:#1f232852; backdrop-filter:none }
+  &[data-theme=dark] .tx-search-backdrop { background:#01040980 }
+  & .tx-search-dialog {
+    top:-3px; left:var(--tx-gh-search-left, 91px); right:var(--tx-gh-search-right, 218px);
+    width:auto; transform:none; max-height:calc(100dvh - 16px);
+    background:var(--gh-modal); border:0; border-radius:12px;
+    box-shadow:0 0 0 1px var(--tx-border), 0 6px 12px -3px #1f232814, 0 6px 18px 0 #1f23281f;
+    animation:tx-fade 120ms ease-out;
+  }
+  &[data-theme=dark] .tx-search-dialog {
+    box-shadow:0 0 0 1px var(--tx-border), 0 6px 12px -3px #01040966, 0 6px 18px 0 #01040966;
+  }
+  & .tx-search-controls { padding:12px 12px 8px; border-bottom:0; gap:8px; flex-wrap:nowrap }
+  & .tx-search-field {
+    flex:1; min-width:0; display:flex; align-items:center; gap:8px; height:32px; padding:0 6px 0 8px;
+    background:var(--tx-bg); border:1px solid var(--gh-focus); border-radius:6px;
+    box-shadow:inset 0 0 0 1px var(--gh-focus);
+  }
+  & .tx-search-field .tx-search-input {
+    flex:1; min-width:0; height:100%; padding:0; border:0; border-radius:0;
+    background:transparent; color:var(--tx-fg); font:400 14px/20px var(--tx-font-sans);
+  }
+  & .tx-search-field .tx-search-input:focus { background:transparent; box-shadow:none }
+  & .tx-search-field .tx-search-input::-webkit-search-cancel-button { display:none }
+  & .tx-search-field .tx-search-close {
+    order:0; flex:none; width:20px; height:20px; padding:0; border:0; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--bgColor-neutral-muted); color:var(--tx-muted);
+  }
+  & .tx-search-field .tx-search-close:hover { color:var(--tx-fg); background:var(--tx-border) }
+  & .tx-search-results { padding:4px 8px 12px; gap:2px }
+  & .tx-search-group {
+    display:block; margin:8px -8px 4px; padding:10px 16px 4px;
+    border-top:1px solid var(--tx-border-subtle); font:600 12px/18px var(--tx-font-sans); color:var(--tx-muted);
+  }
+  & .tx-search-results li:first-child .tx-search-group { margin-top:2px; padding-top:4px; border-top:0 }
+  & .tx-search-results a { position:relative; display:flex; align-items:center; gap:8px; padding:6px 8px; border:0; border-radius:6px; text-decoration:none; color:var(--tx-fg) }
+  & .tx-search-results a:is(:hover,:focus-visible,.is-selected) { background:var(--bgColor-neutral-muted); border-color:transparent; color:var(--tx-fg); text-decoration:none }
+  & .tx-search-results a.is-selected::before {
+    content:""; position:absolute; left:-8px; top:50%; transform:translateY(-50%);
+    width:4px; height:24px; border-radius:6px; background:var(--gh-focus);
+  }
+  & .tx-search-item-icon { display:inline-flex; flex:none; color:var(--tx-muted) }
+  & .tx-search-item-main { display:flex; flex-direction:column; min-width:0; flex:1 }
+  & .tx-search-item-head { font:400 14px/20px var(--tx-font-sans); color:var(--tx-fg); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  & .tx-search-item-context { margin-top:0; font:400 12px/18px var(--tx-font-sans); color:var(--tx-muted) }
+  & .tx-search-item-preview { display:none }
+  & .tx-search-item-action { display:inline-flex; flex:none; margin-left:auto; font:400 12px/18px var(--tx-font-sans); color:var(--tx-muted) }
+  & .tx-search-footer {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:8px 16px; border-top:1px solid var(--tx-border-subtle); background:var(--gh-modal);
+  }
+  & .tx-search-footer .tx-search-status {
+    padding:0; border:0; background:none; font:400 12px/18px var(--tx-font-sans); color:var(--tx-muted);
+  }
+  & .tx-search-footer .tx-search-kind {
+    flex:none; height:24px; max-width:160px; padding:0 6px;
+    font:400 12px/18px var(--tx-font-sans); border:1px solid transparent; border-radius:6px;
+    background:none; color:var(--tx-accent);
+  }
+  & .tx-search-footer .tx-search-kind:hover { border-color:var(--tx-border); background:var(--bgColor-neutral-muted) }
+  & .tx-search-footer .tx-search-kind option { background:var(--tx-bg); color:var(--tx-fg) }
   & .tx-gh-avatar { flex:none; width:32px; height:32px; object-fit:cover; border-radius:50%; box-shadow:0 0 0 1px var(--gh-avatar-ring) }
   & .tx-nav-links a[data-nav]:hover, & .tx-nav-tools > :is(button,a):hover, & .tx-nav-menu-toggle:hover { background:var(--bgColor-neutral-muted) }
   & body.tx-nav-mobile-open .tx-nav-links {
@@ -354,8 +442,11 @@
 @media (width < 1012px) {
   :root[data-preset=github] {
     & main.tx-journal { --gh-pane:256px; width:calc(100% - 48px); column-gap:16px }
-    & .tx-topbar .tx-search-trigger { width:32px; justify-content:center; padding:0 }
-    & .tx-nav-tools .tx-search-trigger .tx-gh-hint { display:none }
+    & .tx-topbar .tx-search-trigger { width:32px; justify-content:center; padding:0; margin-right:0; border-right:1px solid var(--tx-border); border-radius:6px }
+    & .tx-topbar .tx-search-trigger:hover { background:var(--bgColor-neutral-muted) }
+    & .tx-nav-tools .tx-search-trigger .tx-gh-hint, & .tx-nav-tools .tx-gh-command { display:none }
+    & .tx-search-dialog { top:8px; left:8px; right:8px; width:auto }
+    & .tx-search-controls { flex-wrap:wrap }
     & .tx-gh-activity { display:flex; flex-flow:row wrap; gap:8px }
     & .tx-gh-activity > label { margin:0 }
     & .tx-gh-activity > label:only-of-type { display:none }
