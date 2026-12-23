@@ -78,16 +78,22 @@ Windows 本地 HTTP 服务上的 48 项 Playwright 测试通过。最后调整�
 
 - [x] 在同一浏览器、系统字体、缩放和设备像素比下截图。保留 1440px 深色基线，再检查 375、820、2560px 与浅色模式。区分内容变化和样式偏差。
 - [ ] 选同一篇 Markdown 样文分别在 GitHub 和 Texel 渲染，记录正文宽度、字号、行高、段间距及换行位置，再决定使用哪些 Primer 规则。
-- [ ] 在 Playground 验证长公式、定理编号、交叉引用、Shiki 双主题、宽表格、Callout 和真实 Notebook 输出。宽内容仅在自身容器滚动。
-- [ ] 检查固定 GitHub、固定 Source 和开启切换器三种构建。切换后保留阅读位置、图谱过滤条件与标签页选中状态，其他主题恢复原有语言和样式。
-- [ ] 先补失败用例，再运行 [主题浏览器测试](../../tests/m37/presets.spec.js)和[独立主题包测试](../../tests/m37/themes.spec.js)。记录 Windows、Linux 验证结果和剩余差异。
+- [x] 在 Playground 验证长公式、定理编号、交叉引用、Shiki 双主题、宽表格、Callout 和真实 Notebook 输出。宽内容仅在自身容器滚动。
+- [x] 检查固定 GitHub、固定 Source 和开启切换器三种构建。切换后保留阅读位置、图谱过滤条件与标签页选中状态，其他主题恢复原有语言和样式。
+- [x] 先补失败用例，再运行 [主题浏览器测试](../../tests/m37/presets.spec.js)和[独立主题包测试](../../tests/m37/themes.spec.js)。记录 Windows、Linux 验证结果和剩余差异。
+
+## 列表页与阅读界面打磨（ADR 0094 · ADR 0095）
+
+- **Books / Posts 列表页**（[ADR 0094](../adr/0094-github-works-lists.md)）：`books/index.html` 与 `blog/index.html` 在有作者资料时沿用 1216px 双栏个人页（296px / 256px 侧栏 + 右侧流体列表，顶栏随页面滚动；`< 768px` 隐藏重复作者栏），提供 GitHub Repositories 风格的离线搜索、分类/主题筛选、排序与清除栏；列表行去掉外框，采用 20px 蓝色标题、`Book`/`Post`/`Pinned` 徽标、Primer 蓝色 topic 胶囊、一级分类色点、章数或字数/阅读时长、日期与右侧 Primer 次级按钮。
+- **Post / Book 阅读界面**（[ADR 0095](../adr/0095-github-reading-views.md)）：博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 路径条、带文件名与阅读量标题条的文档框、右侧 296px `About` 栏）；书籍阅读页采用 GitHub 文件树侧栏（含目录/文件/Notebook 图标与当前章左侧 3px 蓝色指示条）、文件列表式书目与顶部路径条。
+- **Primer 正文扩展**：[primer.mjs](../../packages/texel/scripts/primer.mjs) 补充提取官方 Primer 强调色与 Alert 语义色变量，并将 `.markdown-body` 规则同步覆盖到书籍章节 `<section>` 与引言容器；GitHub 预设隐藏代码块装饰圆点，将 Callout 对齐 GitHub Alerts 左竖线风格，三线表不再叠加普通表格的隔行底色。
 
 ## 第一轮实施记录
 
-- Texel 主包以 @primer/octicons-react 19.44.0 在 SSG 阶段生成导航、菜单、搜索和 GitHub 标志 SVG。禁用默认内联对齐样式。主题切换器保留其他布局使用的 Lucide 控件。
+- Texel 主包以 @primer/octicons-react 19.44.0 在 SSG 阶段生成导航、菜单、搜索、侧栏、列表与阅读框 SVG。禁用默认内联对齐样式。主题切换器保留其他布局使用的 Lucide 控件。
 - 构建工具使用 PostCSS 8.5.35 从 @primer/css 22.3.5 提取普通 Markdown 元素规则，从 @primer/primitives 11.10.1 提取字体、尺寸和浅深色变量。上述依赖均为 MIT 许可。输出保留 Primer 许可文本，独立主题包仍只需读取 theme.css。没有引入 @primer/react 或额外客户端组件。
-- 在 packages/texel 下执行 `node scripts/primer.mjs --write` 更新生成区，执行 `node scripts/primer.mjs` 校验。构建时也会校验。只在生成区标记之前手写规则，调整提取范围时修改 [primer.mjs](../../packages/texel/scripts/primer.mjs)。
-- Windows Edge 静态文件模式下，Playground 的 knots 文章正文为 16px/24px，二级标题为 24px/30px。10 项主题测试通过。尚待同文 GitHub README 逐项对照及 Linux CI 验证。
+- 在 packages/texel 下执行 `node scripts/primer.mjs --write` 更新生成区，执行 `node scripts/primer.mjs` 校验。构建与 CI 时均会校验。只在生成区标记之前手写规则，调整提取范围时修改 [primer.mjs](../../packages/texel/scripts/primer.mjs)。
+- Linux Chromium 完整 Playwright 套件（含新增的 Books/Posts 列表筛选排序与 Post/Book 阅读界面回归）已全部通过，覆盖 1440px 与 375px 视口及明暗模式。尚待同文 GitHub README 逐项像素对照。
 
 ## 固定字体
 

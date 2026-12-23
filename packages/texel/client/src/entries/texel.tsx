@@ -20,6 +20,7 @@ import type { SearchItem } from '../types';
 import { initExamples } from '../lib/examples';
 import { initTabNavigation } from '../lib/navigation';
 import { initGitHubActivity } from '../lib/github-calendar';
+import { initGitHubList } from '../lib/github-list';
 import { initProfileClock } from '../lib/profile-clock';
 
 window.texelRenderPreview = populateRichPreview;
@@ -147,6 +148,7 @@ async function boot(): Promise<void> {
     initArticleControls();
     initExamples(signal);
     initGitHubActivity(signal);
+    initGitHubList(signal);
     initProfileClock(signal);
     flushSync(renderIslands);
     const hash = decodeHashId(location.hash);

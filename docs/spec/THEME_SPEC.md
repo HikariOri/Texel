@@ -162,15 +162,17 @@ components: {
 
 按 [ADR 0074](../adr/0074-github-responsive.md)，有作者资料和文章时，视口宽度从 1012px 起使用 296px 作者栏和 24px 栏距，768–1011px 使用 256px 作者栏和 16px 栏距。两档均为双列卡片。低于 768px 时，资料与文章上下排列，卡片改为单列。导航可横向滚动，加载和调整视口时应露出当前页入口。日历日期网格在自身容器内滚动。
 
-GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以隐藏粗体伪元素预留标签宽度避免切换标签时顶栏横向抖动。点击左上角菜单按钮时展开全高左侧导航抽屉（`320px`、右圆角 `12px`、使用 Primer `--overlay-bgColor` / `--overlay-backdrop-bgColor` / `--shadow-floating-small`），同时锁定主页面滚动、隐藏滚动条并以当前滚动条宽度补偿右侧内边距，保持顶栏标签可见；抽屉依次包含主导航、站点工具（Knowledge Graph 与可用时的 RSS/Atom）及公开作品列表（`Top works`，默认展示 5 项，支持按 5 项渐进 `Show more` / `Show even more` 展开直至全部显示后隐藏，以及带前置搜索图标与 `ChevronUpIcon` 收起切换的内联筛选框，展开筛选时隐藏追加按钮）。GitHub 的 `Posts` 索引页隐藏冗余的右侧作者与统计侧栏（`.tx-reading-side`）并以单栏居中展示，其他主题保留该侧栏。首页文章标题悬停或卡片链接获得键盘焦点时，在标题上方显示完整标题。仅悬停标题文字时显示蓝色下划线和手型指针，卡片留白、徽标与元信息使用默认指针，不触发下划线。以上行为仅在 GitHub 布局下生效。
+GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以隐藏粗体伪元素预留标签宽度避免切换标签时顶栏横向抖动。点击左上角菜单按钮时展开全高左侧导航抽屉（`320px`、右圆角 `12px`、使用 Primer `--overlay-bgColor` / `--overlay-backdrop-bgColor` / `--shadow-floating-small`），同时锁定主页面滚动、隐藏滚动条并以当前滚动条宽度补偿右侧内边距，保持顶栏标签可见；抽屉依次包含主导航、站点工具（Knowledge Graph 与可用时的 RSS/Atom）及公开作品列表（`Top works`，默认展示 5 项，支持按 5 项渐进 `Show more` / `Show even more` 展开直至全部显示后隐藏，以及带前置搜索图标与 `ChevronUpIcon` 收起切换的内联筛选框，展开筛选时隐藏追加按钮）。GitHub 的 `Posts` 索引页隐藏冗余的右侧作者与统计侧栏（`.tx-reading-side`），其他主题保留该侧栏。首页文章标题悬停或卡片链接获得键盘焦点时，在标题上方显示完整标题。仅悬停标题文字时显示蓝色下划线和手型指针，卡片留白、徽标与元信息使用默认指针，不触发下划线。以上行为仅在 GitHub 布局下生效。
+
+按 [ADR 0094](../adr/0094-github-works-lists.md)，GitHub 预设的 `Books`（`books/index.html`）与 `Posts`（`blog/index.html`）索引页采用 GitHub Repositories 风格列表：有作者资料时在 `>= 1012px` / `768–1011px` 沿用 1216px 双栏布局（左侧 296px / 256px 作者资料栏，右侧流体列表栏），顶栏随文档滚动，低于 768px 隐藏重复作者栏；无作者资料的站点采用单栏无外框列表。列表顶部提供离线关键词搜索、分类/主题筛选、排序与清除筛选条（无 JS 保留完整静态列表）；每行采用 24px 纵间距与细底边分隔，显示 20px 标题、`Book`/`Post`/`Pinned` 徽标、Primer 蓝色 topic 胶囊、一级分类色点、章数或阅读量与日期，以及右侧 Primer 次级操作按钮。
 
 按 [ADR 0077](../adr/0077-github-tab-navigation.md)，GitHub 布局通过 HTTP(S) 切换同站索引标签时保留顶栏，显示 3px 蓝色加载条，完成后同步正文、标题、元数据、当前标签和浏览器历史。加载条独立于阅读进度，减少动态效果时静态显示。连续选择以最后一次为准。仅兼容的内置索引页（含语法目录和关于页）标记为可切换，包含 GitHub 的布局选择器也支持该能力。这些页面采用 `connect-src 'self'`，其他生产页面沿用 `connect-src 'none'`。保留独立 HTML、组合键点击和新标签页。自定义布局、首页或页脚插槽、不同嵌入媒体策略、加载失败时使用文档导航。
 
-### GitHub 正文排版
+### GitHub 正文排版与阅读界面
 
-按 [ADR 0073](../adr/0073-primer.md)，Primer 规则限于 github 预设。普通正文采用 16px/24px。表格边框规则只作用于 normal 表格。代码高亮、数学公式和 Notebook 输出保留专用渲染。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
+按 [ADR 0073](../adr/0073-primer.md) 与 [ADR 0095](../adr/0095-github-reading-views.md)，Primer 规则限于 `github` 预设，并同时覆盖博客正文与书籍章节 `<section>` 及引言容器。普通正文采用 16px/24px；表格边框与隔行底色只作用于 `normal` 表格，学术三线表不附加隔行底色。代码块移除装饰圆点并采用 Primer 浅底标题栏；Callout 对齐 GitHub Alerts 左竖线与语义色；数学环境、标签页与 Notebook 输出保持离线渲染并在自身容器内横向滚动。博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 面包屑、左栏带文件标题条的文档框、右栏 296px `About` 资料栏），窄屏自动隐藏重复的 `About` 栏；书籍阅读页采用 GitHub 文件树样式（含目录/文件/Notebook 图标与当前章左侧蓝色指示条）、文件列表式书目与页面顶部路径栏。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
 
 按 [ADR 0075](../adr/0075-github-fonts.md)，GitHub 的界面、正文和图谱标签采用 Primer 的 `--fontStack-sansSerif`，代码采用 `--fontStack-monospace`。固定 GitHub 的站点不生成字体按钮。切换器在 GitHub 下隐藏该按钮，字体渲染不受 `data-font` 影响，保留其他布局的配置和读者偏好。
 
 简体中文页面（`zh-CN`、`zh-Hans`、`zh-SG`）在通用 `sans-serif` 之前尝试本地 Noto Sans SC。保留文档语言，不引入远程字体。
-GitHub 首页文章卡片的标题按作品 `lang` 选择字重，未指定时继承页面语言。简体中文使用 500，其他语言使用 600。
+GitHub 首页文章卡片与列表标题按作品 `lang` 选择字重，未指定时继承页面语言。简体中文使用 500，其他语言使用 600。

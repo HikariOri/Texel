@@ -42,6 +42,7 @@ jobs:
       - run: cargo build --release -p texel-engine --locked
       - name: Build Node & client packages
         run: |
+          node packages/texel/scripts/primer.mjs
           pnpm --filter texel typecheck
           pnpm --filter texel build
           pnpm --filter texel test:build

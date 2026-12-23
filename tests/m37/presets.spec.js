@@ -1173,3 +1173,113 @@ test('GitHub colors take precedence over the shared reader palette', async ({pag
   await expect(overview).toHaveCSS('color','rgb(31, 35, 40)');
   await expect(page.locator('.tx-stories h3').first()).toHaveCSS('color','rgb(9, 105, 218)');
 });
+
+test('GitHub Books and Posts pages match repository list layout with live filtering and sorting', async ({page}) => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(base+'blog/index.html');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  const profileBox = await page.locator('.tx-gh-profile-aside').boundingBox();
+  const listBox = await page.locator('.tx-gh-works-col').boundingBox();
+  expect(Math.round(profileBox.width)).toBe(296);
+  expect(Math.round(listBox.x - profileBox.x - profileBox.width)).toBe(24);
+  await expect(page.locator('main.tx-home')).toHaveCSS('border-top-width','0px');
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
+  const initialCount = await page.locator('.tx-feed-item:visible').count();
+  expect(initialCount).toBe(8);
+  await expect(page.locator('.tx-feed-item .tx-gh-badge').first()).toHaveText('Post');
+  await expect(page.locator('.tx-feed-item .tx-gh-category').first()).toBeVisible();
+  await expect(page.locator('.tx-feed-item .tx-gh-topics a').first()).toBeVisible();
+  // Filter by category and keyword, then clear
+  await page.locator('.tx-gh-list-toolbar select[data-gh-filter="category"]').selectOption('图形学');
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(3);
+  await expect(page.locator('.tx-gh-list-status')).toBeVisible();
+  await page.locator('.tx-gh-list-search').fill('正弦波');
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(1);
+  await expect(page.locator('.tx-feed-item:visible h2')).toHaveText('看见正弦波的相位');
+  await page.locator('.tx-gh-list-search').fill('no-such-post-xyz');
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(0);
+  await expect(page.locator('.tx-gh-list-empty')).toBeVisible();
+  await page.locator('.tx-gh-list-clear').click();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(initialCount);
+  await expect(page.locator('.tx-gh-list-status')).toBeHidden();
+  // Sort by name
+  await page.locator('.tx-gh-list-toolbar select[data-gh-sort]').selectOption('name');
+  const firstByName = await page.locator('.tx-feed-item:visible h2').first().innerText();
+  await page.locator('.tx-gh-list-toolbar select[data-gh-sort]').selectOption('default');
+  await expect(page.locator('.tx-feed-item:visible h2').first()).toHaveText('用一条参数曲线画出三叶结');
+  expect(firstByName).not.toBe('用一条参数曲线画出三叶结');
+
+  // Switch via GitHub tab navigation to Books and verify repository-style book rows + filter
+  await page.locator('[data-nav=books]').click();
+  await expect(page).toHaveURL(base+'books/index.html');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(3);
+  await expect(page.locator('.tx-work-item .tx-gh-badge').first()).toBeVisible();
+  await page.locator('.tx-gh-list-search').fill('线性代数');
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(2);
+  await page.locator('.tx-gh-list-clear').click();
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(3);
+
+  // Mobile hides repeated profile aside and avoids horizontal overflow
+  await page.setViewportSize({width:375,height:810});
+  await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+  // Switching to Source hides GitHub list chrome and restores Source layout
+  await choose(page,'source');
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeHidden();
+  await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+});
+
+test('GitHub Post and Book reading pages use Primer document chrome, About panel and file-tree styles', async ({page}) => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.emulateMedia({colorScheme:'dark'});
+  // 1. Blog Post reading view
+  await page.goto(base+'blog/knots/index.html');
+  await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-gh-doc-header')).toContainText('HikariOri');
+  await expect(page.locator('.tx-gh-doc-header')).toContainText('knots');
+  await expect(page.locator('.tx-gh-box-head')).toBeVisible();
+  await expect(page.locator('.tx-gh-doc-aside')).toBeVisible();
+  const asideBox = await page.locator('.tx-gh-doc-aside').boundingBox();
+  const cardBox = await page.locator('.tx-post-card').boundingBox();
+  expect(Math.round(asideBox.width)).toBe(296);
+  expect(asideBox.x).toBeGreaterThan(cardBox.x + cardBox.width);
+  await expect(page.locator('.tx-gh-doc-aside')).toContainText('About');
+  await expect(page.locator('.tx-gh-doc-aside .tx-gh-category')).toContainText('数学');
+  // 2. Book home & chapter reading views
+  await page.goto(base+'books/notes/index.html');
+  await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-gh-doc-header')).toContainText('notes');
+  await expect(page.locator('.tx-book-sidebar .tx-sidebar-title .octicon-repo')).toBeVisible();
+  await expect(page.locator('.tx-contents .octicon').first()).toBeVisible();
+  await page.goto(base+'books/notes/chapters/ch-markdown.html');
+  await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-gh-box-head')).toBeVisible();
+  // Primer section heading & code block rules apply inside book chapter sections
+  const sectionH2 = page.locator('.tx-prose > section > h2').first();
+  await expect(sectionH2).toHaveCSS('border-bottom-width','1px');
+  await expect(sectionH2).toHaveCSS('font-size','24px');
+  // Traffic-light dots on code bars are hidden in GitHub preset
+  const codeBarDot = await page.locator('.tx-code-bar').first().evaluate(el => getComputedStyle(el,'::before').display);
+  expect(codeBarDot).toBe('none');
+  // Three-line table does not get normal zebra striping while normal table does
+  const normalTableBorder = await page.locator('table[data-table-style=normal] td').first().evaluate(el => getComputedStyle(el).borderTopWidth);
+  expect(normalTableBorder).toBe('1px');
+  const threeLineBg = await page.locator('table[data-table-style=three-line] tbody tr').nth(1).evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(threeLineBg).toBe('rgba(0, 0, 0, 0)');
+  // Narrow viewport keeps reading pages free of horizontal overflow
+  await page.setViewportSize({width:375,height:810});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.goto(base+'blog/knots/index.html');
+  await expect(page.locator('.tx-gh-doc-aside')).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  // Switching to Source hides GitHub reading chrome
+  await page.setViewportSize({width:1440,height:960});
+  await choose(page,'source');
+  await expect(page.locator('.tx-gh-doc-header')).toBeHidden();
+  await expect(page.locator('.tx-gh-doc-aside')).toBeHidden();
+  await expect(page.locator('.tx-gh-box-head')).toBeHidden();
+});

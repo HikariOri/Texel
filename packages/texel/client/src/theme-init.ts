@@ -123,11 +123,16 @@ import { swapUiLabels } from './lib/i18n';
   function changeAppearance(update: () => void) {
     transition?.skipTransition();
     const apply = () => {
+      const topbar = document.querySelector<HTMLElement>('.tx-topbar');
+      const cutoff = Math.max(
+        90,
+        topbar && getComputedStyle(topbar).position === 'sticky' ? Math.ceil(topbar.getBoundingClientRect().bottom) : 0,
+      );
       const anchor = window.scrollY > 0 && Array.from(document.querySelectorAll<HTMLElement>(
         'main [data-section-id], .tx-post-main .tx-prose > *'
       )).find(el => {
         const {top,bottom} = el.getBoundingClientRect();
-        return bottom > 90 && top < innerHeight;
+        return bottom > cutoff && top < innerHeight;
       });
       const before = anchor && anchor.getBoundingClientRect().top;
       update();

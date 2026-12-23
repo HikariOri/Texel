@@ -8,7 +8,7 @@ GitHub 主题的参考源码、首页实测尺寸和文章排版验收方法见 
 
 [规范](../spec/THEME_API_V2.md) · [使用手册](../manual/12-configuration.md) · [第三方 npm 示例](../../examples/theme-paper/README.md)
 
-Node 端的 theme-api.ts 提供类型和工厂，theme-binding.ts 绑定跨模块选择，theme-resolver.ts 按实例校验。themes/github.ts 导出 GitHub 选项，themes/github/options.ts 维护校验和缺省值，themes/github/ 包含卡片、配色与活动区。ssg/theme-runtime.ts 在复制资源时用 PostCSS 校验并重写相对 URL，在每条路由渲染前生成页面上下文。共享阅读配置从 config.reader 获取。旧版入口、独立样式包和插槽沿用下文的 v1 契约。
+Node 端的 theme-api.ts 提供类型和工厂，theme-binding.ts 绑定跨模块选择，theme-resolver.ts 按实例校验。themes/github.ts 导出 GitHub 选项，themes/github/options.ts 维护校验和缺省值，themes/github/ 包含卡片、配色、活动区、抽屉导航、仓库风格作品列表（works-list.tsx）与阅读界面框架（reading-chrome.tsx），浏览器端 github-list.ts 驱动列表页离线筛选与排序。ssg/theme-runtime.ts 在复制资源时用 PostCSS 校验并重写相对 URL，在每条路由渲染前生成页面上下文。共享阅读配置从 config.reader 获取。旧版入口、独立样式包和插槽沿用下文的 v1 契约。
 
 ## 构建数据流
 

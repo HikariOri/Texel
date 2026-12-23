@@ -95,7 +95,7 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
   </nav>;
 }
 
-export function ProfileDetails({env}: {env: PageRenderEnv}) {
+export function ProfileDetails({env, current = 'index.html'}: {env: PageRenderEnv; current?: string}) {
   const p = env.config.site.profile!;
   const github = env.config.theme.github;
   const hideStats = github && !github.profile.showStats || undefined;
@@ -126,17 +126,18 @@ export function ProfileDetails({env}: {env: PageRenderEnv}) {
       const GhIcon = item.icon === 'mail' ? MailIcon : item.icon === 'github' ? MarkGithubIcon :
         item.icon === 'qrcode' || item.icon === 'wechat' ? null : LinkExternalIcon;
       const glyph = <>{github && GhIcon && <GitHubIcon icon={GhIcon}/>}<Icon size={16}/></>;
+      const qrRel = item.qrcode ? env.qrAssets.get(item.qrcode) : undefined;
       return item.qrcode ? <React.Fragment key={i}>
         <button type="button" title={item.name} data-qr={'qr-'+i} aria-haspopup="dialog">{glyph}{item.name}</button>
         <dialog id={'qr-'+i} aria-label={item.name}>
           <strong>{item.name}</strong>
-          <img src={env.qrAssets.get(item.qrcode)} alt={item.name} width="240" height="240"/>
+          <img src={qrRel ? env.router.assetHref(current, qrRel) : undefined} alt={item.name} width="240" height="240"/>
           <form method="dialog"><button>{ui(env.i18n,'closeQr')}</button></form>
         </dialog>
       </React.Fragment> : <a key={i} title={item.name} href={item.url} target="_blank" rel="noopener noreferrer">{glyph}{item.name}</a>;
     })}</div>
     {statsEnabled && <div data-gh-hidden={hideStats} className="tx-stats">{github && <GitHubIcon icon={GraphIcon}/>}{stats.map(([label,count,path]) =>
-      <a key={label} href={count ? path+'/index.html' : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
+      <a key={label} href={count ? env.router.relativeHref(current, path+'/index.html') : undefined}><b>{count}</b>{ui(env.i18n,label)}</a>)}</div>}
     {statsEnabled && <div data-gh-hidden={hideStats} className="tx-site-total">
       {github && <>
         <strong className="tx-gh-only tx-gh-links">{ui(env.i18n,'siteTotal')}</strong>

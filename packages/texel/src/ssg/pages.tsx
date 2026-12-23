@@ -1,13 +1,20 @@
 import { GitHubIcon } from './github-icon.js';
 import { GitHubDrawer } from '../themes/github/drawer.js';
 import { githubAccount } from '../themes/github/profile-details.js';
+import {
+  bookChapterStats, GitHubBookRowMeta, GitHubListToolbar,
+  GitHubPostRowMeta, GitHubPostRowTopics, GitHubProfileAside, GitHubWorkBadges, tagSlugMap,
+} from '../themes/github/works-list.js';
+import {
+  GitHubBookHeader, GitHubBoxHead, GitHubPostAside, GitHubPostHeader,
+} from '../themes/github/reading-chrome.js';
 import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
 import {
-  ArchiveIcon, BookIcon, RepoIcon, FileIcon, FileDirectoryIcon, TagIcon, StackIcon,
+  ArchiveIcon, BookIcon, RepoIcon, FileIcon, FileCodeIcon, FileDirectoryIcon, TagIcon, StackIcon,
   PersonIcon, CodeIcon, MarkGithubIcon, ThreeBarsIcon, SearchIcon, CommandPaletteIcon,
-  MoonIcon, SunIcon, ShareAndroidIcon,
+  MoonIcon, SunIcon, ShareAndroidIcon, SidebarExpandIcon,
 } from '@primer/octicons-react';
 import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
@@ -253,6 +260,7 @@ function PageShell({
                   {...uiAttr(env.i18n,'aria-label','toggleSidebar')}
                   aria-expanded="true"
                 >
+                  {github && <GitHubIcon icon={SidebarExpandIcon}/>}
                   <PanelLeft size={18}/>
                 </button>
               ) : null}
@@ -411,6 +419,9 @@ export function renderHomePage(env: PageRenderEnv): string {
 export function renderBookshelfPage(env: PageRenderEnv): string {
   const books = env.siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
   const current = 'books/index.html';
+  const github = !!env.config.theme.github;
+  const bookTags = [...new Set(books.flatMap((b) => b.meta.tags))].sort((a, b) => a.localeCompare(b));
+  const tagSlugs = tagSlugMap(env);
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -420,31 +431,75 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="books"
     >
-      <main data-tx-part="main" className="tx-home">
-        <h1>{ui(env.i18n,'books')}</h1>
-        <div className="tx-work-list">
-          {books.map((b) => (
-            <article key={b.id} className="tx-work-item">
-              {b.meta.cover_asset_id &&
-                <img className="tx-book-cover" src={env.router.assetHref(current,'assets/'+b.meta.cover_asset_id)} alt=""/>}
-              <h2>
-                <a href={env.router.relativeHref(current, `books/${b.slug}/index.html`)}>{b.meta.title}</a>
-              </h2>
-              {b.meta.subtitle ? <p className="tx-work-subtitle">{b.meta.subtitle}</p> : null}
-              <div className="tx-meta-line">
-                {b.meta.author ? <span>{b.meta.author}</span> : null}
-                {b.meta.date ? <time>{b.meta.date}</time> : null}
-              </div>
-              {b.meta.tags.length > 0 ? (
-                <ul className="tx-tag-list">
-                  {b.meta.tags.map((t) => (
-                    <li key={t} className="tx-tag">{t}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {b.meta.summary ? <p>{b.meta.summary}</p> : null}
-            </article>
-          ))}
+      <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+        <div className={github ? 'tx-gh-works-page' : undefined}>
+          <GitHubProfileAside env={env} current={current} />
+          <div className={github ? 'tx-gh-works-col' : undefined}>
+            <h1>{ui(env.i18n,'books')}</h1>
+            {github && (
+              <GitHubListToolbar
+                kind="books"
+                filters={[{ name: 'tag', label: 'Topic', options: bookTags }]}
+                total={books.length}
+              />
+            )}
+            <div className="tx-work-list">
+              {books.map((b, idx) => {
+                const stats = bookChapterStats(b);
+                const bookHref = env.router.relativeHref(current, `books/${b.slug}/index.html`);
+                const searchText = [b.meta.title, b.slug, b.meta.subtitle, b.meta.summary, b.meta.author, ...b.meta.tags]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase();
+                return (
+                  <article
+                    key={b.id}
+                    className="tx-work-item"
+                    data-gh-order={github ? String(idx) : undefined}
+                    data-gh-search={github ? searchText : undefined}
+                    data-gh-tags={github && b.meta.tags.length ? `|${b.meta.tags.join('|')}|` : undefined}
+                    data-gh-date={github ? (b.meta.updated || b.meta.date || '') : undefined}
+                    data-gh-title-sort={github ? b.meta.title.toLowerCase() : undefined}
+                    data-gh-metric={github ? String(stats.chapters) : undefined}
+                  >
+                    {b.meta.cover_asset_id &&
+                      <img className="tx-book-cover" src={env.router.assetHref(current,'assets/'+b.meta.cover_asset_id)} alt=""/>}
+                    <div className="tx-gh-row-main">
+                      <div className="tx-gh-row-head">
+                        <h2>
+                          <a href={bookHref} lang={b.meta.lang || undefined}>{b.meta.title}</a>
+                        </h2>
+                        <GitHubWorkBadges env={env} kind="book" notebook={stats.notebooks > 0} />
+                      </div>
+                      {b.meta.subtitle ? <p className="tx-work-subtitle">{b.meta.subtitle}</p> : null}
+                      <div className="tx-meta-line">
+                        {b.meta.author ? <span>{b.meta.author}</span> : null}
+                        {b.meta.date ? <time>{b.meta.date}</time> : null}
+                      </div>
+                      {b.meta.summary ? <p className="tx-work-summary">{b.meta.summary}</p> : null}
+                      {b.meta.tags.length > 0 ? (
+                        <ul className="tx-tag-list">
+                          {b.meta.tags.map((t) => {
+                            const slug = tagSlugs.get(t);
+                            return (
+                              <li key={t} className="tx-tag">
+                                {github && slug ? (
+                                  <a href={env.router.relativeHref(current, 'tags/index.html', slug)}>{t}</a>
+                                ) : (
+                                  t
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
+                      <GitHubBookRowMeta env={env} book={b} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </main>
     </PageShell>,
@@ -471,6 +526,10 @@ export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series'
 export function renderBlogFeedPage(env: PageRenderEnv): string {
   const blogs = env.blog.posts;
   const current = 'blog/index.html';
+  const github = !!env.config.theme.github;
+  const postCategories = [...new Set(blogs.map((p) => p.options.categories[0]).filter((c): c is string => Boolean(c)))]
+    .sort((a, b) => a.localeCompare(b));
+  const tagSlugs = tagSlugMap(env);
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -480,30 +539,69 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="blog"
     >
-      <main data-tx-part="main" className="tx-home">
-        <h1>{ui(env.i18n,'blog')}</h1>
-        <div className="tx-blog-layout">
-        <div className="tx-work-list">
-          {blogs.map((post) => (
-            <article key={post.id} className="tx-work-item tx-feed-item">
-              {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
-              <PostInfo env={env} current={current} post={post}/>
-              <h2>
-                <a href={env.router.relativeHref(current, `blog/${post.slug}/index.html`)}>
-                  {post.meta.title}
-                </a>
-              </h2>
-              <div className="tx-meta-line">
-                {post.meta.author ? <span>{post.meta.author}</span> : null}
-                {post.meta.date ? <time>{post.meta.date}</time> : null}
-                <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
+      <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+        <div className={github ? 'tx-gh-works-page' : undefined}>
+          <GitHubProfileAside env={env} current={current} />
+          <div className={github ? 'tx-gh-works-col' : undefined}>
+            <h1>{ui(env.i18n,'blog')}</h1>
+            {github && (
+              <GitHubListToolbar
+                kind="posts"
+                filters={[{ name: 'category', label: 'Category', options: postCategories }]}
+                total={blogs.length}
+              />
+            )}
+            <div className="tx-blog-layout">
+              <div className="tx-work-list">
+                {blogs.map((post, idx) => {
+                  const postHref = env.router.relativeHref(current, `blog/${post.slug}/index.html`);
+                  const searchText = [
+                    post.meta.title, post.slug, post.meta.summary, post.meta.author,
+                    post.options.series, ...post.options.categories, ...post.meta.tags,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                  return (
+                    <article
+                      key={post.id}
+                      className="tx-work-item tx-feed-item"
+                      data-gh-order={github ? String(idx) : undefined}
+                      data-gh-search={github ? searchText : undefined}
+                      data-gh-category={github ? (post.options.categories[0] ?? '') : undefined}
+                      data-gh-tags={github && post.meta.tags.length ? `|${post.meta.tags.join('|')}|` : undefined}
+                      data-gh-date={github ? (post.meta.updated || post.meta.date || '') : undefined}
+                      data-gh-title-sort={github ? post.meta.title.toLowerCase() : undefined}
+                      data-gh-metric={github ? String(post.reading_minutes) : undefined}
+                    >
+                      {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
+                      <div className="tx-gh-row-main">
+                        <PostInfo env={env} current={current} post={post}/>
+                        <div className="tx-gh-row-head">
+                          <h2>
+                            <a href={postHref} lang={post.meta.lang || undefined}>
+                              {post.meta.title}
+                            </a>
+                          </h2>
+                          <GitHubWorkBadges env={env} kind="post" pinned={post.options.pinned} />
+                        </div>
+                        <div className="tx-meta-line">
+                          {post.meta.author ? <span>{post.meta.author}</span> : null}
+                          {post.meta.date ? <time>{post.meta.date}</time> : null}
+                          <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
+                        </div>
+                        {post.meta.summary ? <p>{post.meta.summary}</p> : null}
+                        <GitHubPostRowTopics env={env} current={current} post={post} tagSlugs={tagSlugs} />
+                        <GitHubPostRowMeta env={env} post={post} />
+                      </div>
+                      <a className="tx-read" href={postHref}>{ui(env.i18n,'readPost')} →</a>
+                    </article>
+                  );
+                })}
               </div>
-              {post.meta.summary ? <p>{post.meta.summary}</p> : null}
-              <a className="tx-read" href={env.router.relativeHref(current,'blog/'+post.slug+'/index.html')}>{ui(env.i18n,'readPost')} →</a>
-            </article>
-          ))}
-        </div>
-        <ReadingSidebar env={env} current={current}/>
+              <ReadingSidebar env={env} current={current}/>
+            </div>
+          </div>
         </div>
       </main>
     </PageShell>,
@@ -512,6 +610,9 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
 
 export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): string {
   const current = `blog/${post.slug}/index.html`;
+  const github = !!env.config.theme.github;
+  const graphFocus = `${post.id}::blog`;
+  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: post.id,
@@ -537,57 +638,69 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
       githubTitle={`${githubAccount(env)}/${post.slug}: ${post.meta.title}`}
       shellClass="tx-shell-post"
       activeNav="blog"
-      graphFocus={`${post.id}::blog`}
+      graphFocus={graphFocus}
     >
       <main data-tx-part="main" className="tx-post-main">
-        <article className="tx-post-card">
-          <header className="tx-post-header" id="sec-texel-post">
-            <PostInfo env={env} current={current} post={post}/>
-            <h1>{post.meta.title}</h1>
-            {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
-            <div className="tx-meta-line">
-              {post.meta.author ? <span>{post.meta.author}</span> : null}
-              {post.meta.date ? <time>{post.meta.date}</time> : null}
-              {post.meta.updated ? <time>{post.meta.updated}</time> : null}
-              <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
+        <GitHubPostHeader env={env} current={current} post={post} graphHref={graphHref} />
+        <div className={github ? 'tx-gh-post-layout' : undefined}>
+          <article className="tx-post-card">
+            <GitHubBoxHead
+              env={env}
+              icon={BookIcon}
+              label={`${post.slug}.md`}
+              meta={`${post.word_count.toLocaleString('en-US')} words · ${post.reading_minutes} min read`}
+            />
+            <div className="tx-gh-box-body">
+              <header className="tx-post-header" id="sec-texel-post">
+                <PostInfo env={env} current={current} post={post}/>
+                <h1>{post.meta.title}</h1>
+                {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
+                <div className="tx-meta-line">
+                  {post.meta.author ? <span>{post.meta.author}</span> : null}
+                  {post.meta.date ? <time>{post.meta.date}</time> : null}
+                  {post.meta.updated ? <time>{post.meta.updated}</time> : null}
+                  <span>{ui(env.i18n,l=>l.formatReadingMeta(post.word_count, post.reading_minutes))}</span>
+                </div>
+                {post.meta.tags.length > 0 ? (
+                  <ul className="tx-tag-list">
+                    {post.meta.tags.map((t) => (
+                      <li key={t} className="tx-tag">{t}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </header>
+
+              {post.options.show_toc && post.toc.length > 0 ? (
+                <details className="tx-article-toc" data-tx-part="toc" open>
+                  <summary>{ui(env.i18n,'toc')}</summary>
+                  <ul>
+                    {post.toc.map((t) => (
+                      <li key={t.anchor} data-level={t.level}>
+                        <a href={`#${t.anchor}`}>
+                          {t.number ? `${t.number} ` : ''}
+                          {t.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+
+              <div className="tx-prose" data-tx-part="prose">
+                <RenderBlocks blocks={post.blocks} ctx={ctx} />
+                <Footnotes ctx={ctx}/>
+              </div>
+
+              {!hasExplicitBib && post.bibliography.length > 0 ? (
+                <BibliographyList entries={post.bibliography} title={ui(env.i18n,'references')} />
+              ) : null}
+              <SeriesNav env={env} current={current} post={post}/>
+              <PostFooter env={env} current={current} post={post}/>
+              <BacklinksSection items={backlinks} ctx={ctx} />
             </div>
-            {post.meta.tags.length > 0 ? (
-              <ul className="tx-tag-list">
-                {post.meta.tags.map((t) => (
-                  <li key={t} className="tx-tag">{t}</li>
-                ))}
-              </ul>
-            ) : null}
-          </header>
-
-          {post.options.show_toc && post.toc.length > 0 ? (
-            <details className="tx-article-toc" data-tx-part="toc" open>
-              <summary>{ui(env.i18n,'toc')}</summary>
-              <ul>
-                {post.toc.map((t) => (
-                  <li key={t.anchor} data-level={t.level}>
-                    <a href={`#${t.anchor}`}>
-                      {t.number ? `${t.number} ` : ''}
-                      {t.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-
-          <div className="tx-prose" data-tx-part="prose">
-            <RenderBlocks blocks={post.blocks} ctx={ctx} />
-            <Footnotes ctx={ctx}/>
-          </div>
-
-          {!hasExplicitBib && post.bibliography.length > 0 ? (
-            <BibliographyList entries={post.bibliography} title={ui(env.i18n,'references')} />
-          ) : null}
-          <SeriesNav env={env} current={current} post={post}/>
-          <PostFooter env={env} current={current} post={post}/>
-          <BacklinksSection items={backlinks} ctx={ctx} />
-        </article>
+          </article>
+          <GitHubPostAside env={env} current={current} post={post} />
+        </div>
       </main>
     </PageShell>,
   );
@@ -720,29 +833,39 @@ function BookSidebar({
   book,
   currentHtmlPath,
   activeChapterId,
+  activePartId,
+  activeRefs,
 }: {
   env: PageRenderEnv;
   book: BookWorkIrV3;
   currentHtmlPath: string;
   activeChapterId?: string;
+  activePartId?: string;
+  activeRefs?: boolean;
 }) {
   const bookIndex = `books/${book.slug}/index.html`;
+  const github = !!env.config.theme.github;
   return (
     <>
       <aside id="tx-book-sidebar" className="tx-book-sidebar" {...uiAttr(env.i18n,'aria-label','bookNav')}>
         <div className="tx-sidebar-inner">
-          <a className="tx-sidebar-title" href={env.router.relativeHref(currentHtmlPath, bookIndex)}>
-            {book.meta.title}
+          <a
+            className={currentHtmlPath === bookIndex ? 'tx-sidebar-title is-active' : 'tx-sidebar-title'}
+            href={env.router.relativeHref(currentHtmlPath, bookIndex)}
+          >
+            {github && <GitHubIcon icon={RepoIcon}/>}
+            <span>{book.meta.title}</span>
           </a>
           <ul className="tx-sidebar-tree">
           {book.has_parts
             ? book.parts.map((part) => (
                 <li key={part.id} className="tx-sidebar-part">
                   <a
-                    className="tx-sidebar-part-link"
+                    className={activePartId === part.id ? 'tx-sidebar-part-link is-active' : 'tx-sidebar-part-link'}
                     href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
                   >
-                    {env.i18n.formatPartHeading(part.number, part.title)}
+                    {github && <GitHubIcon icon={FileDirectoryIcon}/>}
+                    <span>{env.i18n.formatPartHeading(part.number, part.title)}</span>
                   </a>
                   <ul>
                     {part.chapters.map((ch) => (
@@ -754,7 +877,8 @@ function BookSidebar({
                             `books/${book.slug}/chapters/${ch.id}.html`,
                           )}
                         >
-                          {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
+                          {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
+                          <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
                         </a>
                       </li>
                     ))}
@@ -770,7 +894,8 @@ function BookSidebar({
                       `books/${book.slug}/chapters/${ch.id}.html`,
                     )}
                   >
-                    {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
+                    {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
+                    <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
                   </a>
                 </li>
               ))}
@@ -783,14 +908,19 @@ function BookSidebar({
                   `books/${book.slug}/chapters/${app.id}.html`,
                 )}
               >
-                {env.i18n.formatChapterHeading(app.number, app.title, true)}
+                {github && <GitHubIcon icon={app.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
+                <span>{env.i18n.formatChapterHeading(app.number, app.title, true)}</span>
               </a>
             </li>
           ))}
           {book.bibliography.length > 0 ? (
             <li>
-              <a href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/references.html`)}>
-                {ui(env.i18n,'references')}
+              <a
+                className={activeRefs ? 'is-active' : undefined}
+                href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/references.html`)}
+              >
+                {github && <GitHubIcon icon={BookIcon}/>}
+                <span>{ui(env.i18n,'references')}</span>
               </a>
             </li>
           ) : null}
@@ -805,6 +935,8 @@ function BookSidebar({
 
 export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): string {
   const current = `books/${book.slug}/index.html`;
+  const github = !!env.config.theme.github;
+  const stats = bookChapterStats(book);
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: book.id,
@@ -838,21 +970,51 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
       <div className="tx-book-shell">
         <BookSidebar env={env} book={book} currentHtmlPath={current} />
         <main data-tx-part="main" className="tx-book-main">
-          <article className="tx-prose" data-tx-part="prose">
-            <h1>{book.meta.title}</h1>
-            {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
-            <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
-            <Footnotes ctx={ctx}/>
-            <ol className="tx-contents">
-              {(book.has_parts ? book.parts : book.chapters).map(item =>
-                <li key={item.id}><a href={env.router.relativeHref(current, env.router.pagePath(book.id,item.id))}>
-                  {item.title}
-                </a></li>)}
-              {book.appendices.map((item,i) => <li key={item.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
-                <a href={env.router.relativeHref(current,env.router.pagePath(book.id,item.id))}>{item.title}</a>
-              </li>)}
-            </ol>
-          </article>
+          <GitHubBookHeader
+            env={env}
+            current={current}
+            book={book}
+            badge={stats.notebooks > 0 ? 'Book · Notebook' : 'Book'}
+          />
+          <div className="tx-gh-doc-box">
+            <GitHubBoxHead
+              env={env}
+              icon={BookIcon}
+              label="README.md"
+              meta={`${stats.chapters} ${stats.chapters === 1 ? 'chapter' : 'chapters'}`}
+            />
+            <article className="tx-prose" data-tx-part="prose">
+              <h1>{book.meta.title}</h1>
+              {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
+              <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
+              <Footnotes ctx={ctx}/>
+              <ol className="tx-contents">
+                {(book.has_parts ? book.parts : book.chapters).map((item) => {
+                  const icon = book.has_parts
+                    ? FileDirectoryIcon
+                    : 'source_kind' in item && item.source_kind === 'notebook'
+                      ? FileCodeIcon
+                      : FileIcon;
+                  return (
+                    <li key={item.id}>
+                      <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
+                        {github && <GitHubIcon icon={icon} />}
+                        <span>{item.title}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+                {book.appendices.map((item, i) => (
+                  <li key={item.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
+                    <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
+                      {github && <GitHubIcon icon={item.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
+                      <span>{item.title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </article>
+          </div>
         </main>
       </div>
     </PageShell>,
@@ -861,6 +1023,9 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
 
 export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part: PartIrV3): string {
   const current = `books/${book.slug}/parts/${part.id}.html`;
+  const github = !!env.config.theme.github;
+  const graphFocus = `${book.id}::${part.id}`;
+  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: book.id,
@@ -882,25 +1047,42 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
       shellClass="tx-shell-book"
       activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
-      graphFocus={`${book.id}::${part.id}`}
+      graphFocus={graphFocus}
     >
       <div className="tx-book-shell">
-        <BookSidebar env={env} book={book} currentHtmlPath={current} />
+        <BookSidebar env={env} book={book} currentHtmlPath={current} activePartId={part.id} />
         <main data-tx-part="main" className="tx-book-main">
-          <article className="tx-prose" data-tx-part="prose">
-            <h1 id={part.id}>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
-            <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
-            <Footnotes ctx={ctx}/>
-            <ul className="tx-toc" data-tx-part="toc">
-              {part.chapters.map((ch) => (
-                <li key={ch.id}>
-                  <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
-                    {env.i18n.formatChapterHeading(ch.number, ch.title, false)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </article>
+          <GitHubBookHeader
+            env={env}
+            current={current}
+            book={book}
+            pageLabel={part.id}
+            badge="Part"
+            graphHref={graphHref}
+          />
+          <div className="tx-gh-doc-box">
+            <GitHubBoxHead
+              env={env}
+              icon={FileDirectoryIcon}
+              label={part.id}
+              meta={`${part.chapters.length} ${part.chapters.length === 1 ? 'chapter' : 'chapters'}`}
+            />
+            <article className="tx-prose" data-tx-part="prose">
+              <h1 id={part.id}>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
+              <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
+              <Footnotes ctx={ctx}/>
+              <ul className="tx-toc" data-tx-part="toc">
+                {part.chapters.map((ch) => (
+                  <li key={ch.id}>
+                    <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
+                      {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
+                      <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          </div>
         </main>
       </div>
     </PageShell>,
@@ -918,6 +1100,10 @@ export function renderBookChapterPage(
   const current = `books/${book.slug}/chapters/${chapter.id}.html`;
   const bibTarget =
     chapter.bibliography.length > 0 ? current : `books/${book.slug}/references.html`;
+  const graphFocus = `${book.id}::${chapter.id}`;
+  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
+  const isNotebook = chapter.source_kind === 'notebook';
+  const fileLabel = `${chapter.id}.${isNotebook ? 'ipynb' : 'md'}`;
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: book.id,
@@ -943,46 +1129,67 @@ export function renderBookChapterPage(
       shellClass="tx-shell-book"
       activeNav={examples ? 'syntax' : 'books'}
       hasSidebar={true}
-      graphFocus={`${book.id}::${chapter.id}`}
+      graphFocus={graphFocus}
     >
       <div className={examples ? 'tx-book-shell tx-examples' : 'tx-book-shell'}>
         <BookSidebar env={env} book={book} currentHtmlPath={current} activeChapterId={chapter.id} />
         <main data-tx-part="main" className="tx-book-main">
-          <article className="tx-prose" data-tx-part="prose">
-            <h1 id={chapter.id}>
-              {env.i18n.formatChapterHeading(chapter.number, chapter.title, isAppendix)}
-            </h1>
-            {chapter.tags.length > 0 ? (
-              <ul className="tx-tag-list">
-                {chapter.tags.map((t) => (
-                  <li key={t} className="tx-tag">{t}</li>
-                ))}
-              </ul>
-            ) : null}
-
-            {chapter.intro_blocks.length > 0 && (
-              <div id={`auto-intro-${chapter.id}`}>
-                <RenderBlocks blocks={chapter.intro_blocks} ctx={ctx} />
-              </div>
+          {!examples && (
+            <GitHubBookHeader
+              env={env}
+              current={current}
+              book={book}
+              pageLabel={fileLabel}
+              badge={isNotebook ? 'Notebook' : isAppendix ? 'Appendix' : 'Chapter'}
+              isNotebook={isNotebook}
+              graphHref={graphHref}
+            />
+          )}
+          <div className="tx-gh-doc-box">
+            {!examples && (
+              <GitHubBoxHead
+                env={env}
+                icon={isNotebook ? FileCodeIcon : FileIcon}
+                label={fileLabel}
+                meta={`${chapter.word_count.toLocaleString('en-US')} words · ${chapter.reading_minutes} min read`}
+              />
             )}
-            {examples && <ExampleControls chapter={chapter} ctx={ctx}/>}
+            <article className="tx-prose" data-tx-part="prose">
+              <h1 id={chapter.id}>
+                {env.i18n.formatChapterHeading(chapter.number, chapter.title, isAppendix)}
+              </h1>
+              {chapter.tags.length > 0 ? (
+                <ul className="tx-tag-list">
+                  {chapter.tags.map((t) => (
+                    <li key={t} className="tx-tag">{t}</li>
+                  ))}
+                </ul>
+              ) : null}
 
-            {chapter.sections.map((sec) => (
-              <section key={sec.id} id={sec.id} data-section-id={sec.id}>
-                <h2>
-                  {sec.number ? <span className="tx-heading-num">{sec.number} </span> : null}
-                  {examples ? <a className="tx-example-link" href={'#' + sec.id}>{sec.title}</a> : sec.title}
-                </h2>
-                {examples ? <ExampleBlocks blocks={sec.blocks} ctx={ctx}/> : <RenderBlocks blocks={sec.blocks} ctx={ctx} />}
-              </section>
-            ))}
+              {chapter.intro_blocks.length > 0 && (
+                <div id={`auto-intro-${chapter.id}`}>
+                  <RenderBlocks blocks={chapter.intro_blocks} ctx={ctx} />
+                </div>
+              )}
+              {examples && <ExampleControls chapter={chapter} ctx={ctx}/>}
 
-            <Footnotes ctx={ctx}/>
-            {chapter.bibliography.length > 0 ? (
-              <BibliographyList entries={chapter.bibliography} title={ui(env.i18n,'references')} />
-            ) : null}
-            <BacklinksSection items={backlinks} ctx={ctx} />
-          </article>
+              {chapter.sections.map((sec) => (
+                <section key={sec.id} id={sec.id} data-section-id={sec.id}>
+                  <h2>
+                    {sec.number ? <span className="tx-heading-num">{sec.number} </span> : null}
+                    {examples ? <a className="tx-example-link" href={'#' + sec.id}>{sec.title}</a> : sec.title}
+                  </h2>
+                  {examples ? <ExampleBlocks blocks={sec.blocks} ctx={ctx}/> : <RenderBlocks blocks={sec.blocks} ctx={ctx} />}
+                </section>
+              ))}
+
+              <Footnotes ctx={ctx}/>
+              {chapter.bibliography.length > 0 ? (
+                <BibliographyList entries={chapter.bibliography} title={ui(env.i18n,'references')} />
+              ) : null}
+              <BacklinksSection items={backlinks} ctx={ctx} />
+            </article>
+          </div>
 
           {prev || next ? (
             <nav className="tx-pager" {...uiAttr(env.i18n,'aria-label','chapterPagination')}>
@@ -1048,12 +1255,16 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
       hasSidebar={true}
     >
       <div className="tx-book-shell">
-        <BookSidebar env={env} book={book} currentHtmlPath={current} />
+        <BookSidebar env={env} book={book} currentHtmlPath={current} activeRefs={true} />
         <main data-tx-part="main" className="tx-book-main">
-          <article className="tx-prose" data-tx-part="prose">
-            <h1>{ui(env.i18n,'references')}</h1>
-            <BibliographyList entries={book.bibliography} title={book.meta.title} />
-          </article>
+          <GitHubBookHeader env={env} current={current} book={book} pageLabel="references" badge="References" />
+          <div className="tx-gh-doc-box">
+            <GitHubBoxHead env={env} icon={BookIcon} label="references.bib" />
+            <article className="tx-prose" data-tx-part="prose">
+              <h1>{ui(env.i18n,'references')}</h1>
+              <BibliographyList entries={book.bibliography} title={book.meta.title} />
+            </article>
+          </div>
         </main>
       </div>
     </PageShell>,
