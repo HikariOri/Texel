@@ -4,6 +4,9 @@
   & .tx-sidebar-inner { background:var(--tx-surface-subtle) }
   & .tx-post-card,.tx-home,.tx-book-main .tx-prose { border:1px solid var(--tx-border); border-radius:6px }
   & .tx-home { margin:2rem auto }
+  & main.tx-home:has(.tx-blog-layout) { max-width:var(--tx-measure) }
+  & .tx-blog-layout { grid-template-columns:minmax(0,1fr) }
+  & .tx-reading-side { display:none }
   & .tx-book-main .tx-prose { padding:clamp(.85rem,2vw,2rem) }
   & .tx-post-header .tx-cover { width:100%; object-fit:contain; border:1px solid var(--tx-border) }
 }

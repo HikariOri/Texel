@@ -78,8 +78,10 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
 test('GitHub browser titles track works and theme changes without changing sharing metadata', async ({page})=>{
   await page.goto(base+'blog/index.html');
   await expect(page).toHaveTitle('Your Posts');
+  await expect(page.locator('.tx-reading-side')).toBeHidden();
   await choose(page,'source');
   await expect(page).toHaveTitle('文章 · Texel');
+  await expect(page.locator('.tx-reading-side')).toBeVisible();
   await page.goto(base+'blog/knots/index.html');
   const title = '用一条参数曲线画出三叶结';
   await expect(page).toHaveTitle(title+' · Texel');
