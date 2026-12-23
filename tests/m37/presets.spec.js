@@ -22,10 +22,18 @@ test('GitHub tabs retain the header, URL history and nested links', async ({page
   await expect(page).toHaveTitle('HikariOri (Yao J.)');
   const header = await page.locator('.tx-topbar').elementHandle();
   const tab = id => page.locator('[data-nav=' + id + ']');
+  const tabBoxes = () => page.evaluate(() =>
+    [...document.querySelectorAll('.tx-topbar .tx-nav-links a[data-nav]')].map(a => {
+      const r = a.getBoundingClientRect();
+      return [a.dataset.nav, Math.round(r.x), Math.round(r.width)];
+    }),
+  );
+  const initialTabs = await tabBoxes();
   await tab('books').click();
   await expect(page).toHaveURL(base + 'books/index.html');
   await expect(page).toHaveTitle('Your Books');
   await expect(tab('books')).toHaveAttribute('aria-current','page');
+  expect(await tabBoxes()).toEqual(initialTabs);
   expect(await header.evaluate(el => el.isConnected)).toBe(true);
   await tab('archives').click();
   await expect(page).toHaveURL(base + 'blog/archives/index.html');
@@ -1053,11 +1061,40 @@ test('GitHub profile follows the captured breakpoints and type scale', async ({p
   await expect(page.locator('.tx-gh-badge').first()).toHaveCSS('font-weight','500');
   await expect(page.locator('[data-nav=home]')).toHaveCSS('border-radius','6px');
   await page.locator('.tx-nav-menu-toggle').click();
-  await expect(page.locator('[data-nav=about]')).toBeInViewport();
+  const drawer = page.locator('.tx-gh-drawer');
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('html')).toHaveCSS('overflow-y','hidden');
+  await expect(drawer).toHaveCSS('border-radius','0px 12px 12px 0px');
+  await expect(drawer.locator('a[data-drawer-path="about/index.html"]')).toBeInViewport();
+  await expect(drawer.locator('.tx-gh-drawer-works li:visible')).toHaveCount(5);
+  const more = drawer.locator('.tx-gh-drawer-more');
+  await expect(more).toHaveText('Show more');
+  await more.click();
+  await expect(drawer.locator('.tx-gh-drawer-works li:visible')).toHaveCount(10);
+  await expect(more).toHaveText('Show even more');
+  await more.click();
+  await expect(more).toBeHidden();
+  await expect(page.locator('.tx-topbar .tx-nav-links')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
   await expect(page.locator('[data-nav=home]')).toBeVisible();
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('.tx-nav-menu-toggle').click();
+  await expect(drawer).toBeVisible();
+  await expect.poll(async ()=>Math.round((await drawer.boundingBox()).x)).toBe(0);
+  const drawerBox = await drawer.boundingBox();
+  expect([Math.round(drawerBox.width),Math.round(drawerBox.height)]).toEqual([320,900]);
+  await drawer.locator('.tx-gh-drawer-search').click();
+  await expect(more).toBeHidden();
+  const filter = drawer.locator('.tx-gh-drawer-filter');
+  await expect(filter).toBeVisible();
+  await filter.fill('algebra');
+  await expect(drawer.locator('.tx-gh-drawer-works li:visible')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
   await choose(page,'source');
-  await expect(page.locator('[data-nav=home]')).toBeHidden();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator('[data-nav=home]')).toBeVisible();
 });
 
 test('GitHub keeps mobile controls and the current tab in reach', async ({page}) => {

@@ -1,4 +1,5 @@
 import { GitHubIcon } from './github-icon.js';
+import { GitHubDrawer } from '../themes/github/drawer.js';
 import { githubAccount } from '../themes/github/profile-details.js';
 import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
@@ -285,6 +286,10 @@ function PageShell({
                   const isExternal = item.toHtml.startsWith('http://') || item.toHtml.startsWith('https://');
                   const href = isExternal ? item.toHtml : router.relativeHref(currentHtmlPath, item.toHtml);
                   const active = activeNav === item.activeKey || (tabPage && item.toHtml === currentHtmlPath);
+                  const label = item.activeKey.startsWith('custom-') ? item.label : ui(i18n, item.activeKey);
+                  const ghContent = github
+                    ? (item.activeKey.startsWith('custom-') ? item.label : githubUi.tUi(item.activeKey))
+                    : undefined;
                   return (
                     <a
                       key={item.activeKey}
@@ -297,7 +302,7 @@ function PageShell({
                       rel={isExternal ? 'noopener noreferrer' : undefined}
                     >
                       {Icon && <GitHubIcon icon={Icon}/>}
-                      {item.activeKey.startsWith('custom-') ? item.label : ui(i18n,item.activeKey)}
+                      {ghContent ? <span className="tx-gh-tab-label" data-content={ghContent}>{label}</span> : label}
                       {github && count !== undefined && <span className="tx-gh-only tx-gh-count">{count}</span>}
                     </a>
                   );
@@ -339,6 +344,17 @@ function PageShell({
           </nav>
         </header>
         <div className="tx-nav-backdrop" hidden />
+        {github && (
+          <GitHubDrawer
+            env={env}
+            currentHtmlPath={currentHtmlPath}
+            navItems={navItems}
+            activeNav={activeNav}
+            tabPage={tabPage}
+            tabPaths={tabPaths}
+            graphHref={graphHref}
+          />
+        )}
 
         {article && Object.hasOwn(config.theme.choices,'3-hexo') && <PostBrowser env={env} current={currentHtmlPath}/>}
         {slot('layout',page)}

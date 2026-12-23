@@ -41,7 +41,7 @@ export function initTabNavigation(mountPage: () => Promise<void>) {
   const pinUrls = () => {
     if (pinned) return;
     pinned = true;
-    for (const el of document.querySelectorAll('head link[href], .tx-topbar a[href], .tx-topbar img[src]')) {
+    for (const el of document.querySelectorAll('head link[href], .tx-topbar a[href], .tx-topbar img[src], .tx-gh-drawer a[href], .tx-gh-drawer img[src]')) {
       const attr = el.hasAttribute('src') ? 'src' : 'href';
       const path = el.getAttribute(attr)!;
       el.setAttribute(attr, new URL(path === '#' ? location.pathname : path, location.href).href);
@@ -96,6 +96,12 @@ export function initTabNavigation(mountPage: () => Promise<void>) {
         if (active) link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       });
+      document.querySelectorAll<HTMLAnchorElement>('.tx-gh-drawer a[data-drawer-path]').forEach(link => {
+        const active = link.dataset.drawerPath === target;
+        link.classList.toggle('is-active',active);
+        if (active) link.setAttribute('aria-current','page');
+        else link.removeAttribute('aria-current');
+      });
       document.querySelector('body > main')!.replaceWith(main);
       document.dispatchEvent(new Event('tx-tab-change'));
       window.scrollTo({top:history.state?.txScroll ?? 0, behavior:'instant'});
@@ -114,7 +120,7 @@ export function initTabNavigation(mountPage: () => Promise<void>) {
     }
   };
 
-  nav.addEventListener('click', event => {
+  const handleClick = (event: MouseEvent) => {
     const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-tab-path]');
     if (!enabled() || !link || event.defaultPrevented || event.button !== 0 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -125,7 +131,9 @@ export function initTabNavigation(mountPage: () => Promise<void>) {
     event.preventDefault();
     if (pagePath(url) === current() && current() === pagePath(new URL(location.href))) return cancel();
     void navigate(url,true);
-  });
+  };
+  nav.addEventListener('click', handleClick);
+  document.querySelector<HTMLElement>('.tx-gh-drawer')?.addEventListener('click', handleClick);
   window.addEventListener('popstate', () => {
     cancel();
     const url = new URL(location.href);

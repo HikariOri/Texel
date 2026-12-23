@@ -313,8 +313,67 @@ export function initMobileNav(): void {
   const nav = document.querySelector<HTMLElement>('.tx-topbar .tx-nav-links');
   if (!toggle || !nav) return;
   const backdrop = document.querySelector<HTMLElement>('.tx-nav-backdrop');
+  const drawer = document.querySelector<HTMLElement>('.tx-gh-drawer');
+  const drawerClose = drawer?.querySelector<HTMLButtonElement>('.tx-gh-drawer-close');
+  const drawerSearch = drawer?.querySelector<HTMLButtonElement>('.tx-gh-drawer-search');
+  const drawerFilterWrap = drawer?.querySelector<HTMLElement>('.tx-gh-drawer-filter-wrap');
+  const drawerFilter = drawer?.querySelector<HTMLInputElement>('.tx-gh-drawer-filter');
+  const drawerMore = drawer?.querySelector<HTMLButtonElement>('.tx-gh-drawer-more');
+  const drawerWorks = drawer?.querySelector<HTMLUListElement>('.tx-gh-drawer-works');
   const body = document.body;
   const mq = window.matchMedia?.('(max-width: 768px)') ?? null;
+  const isGitHub = () => document.documentElement.dataset.preset === 'github' && Boolean(drawer);
+  let hydratedWorks = false;
+  let drawerVisibleWorks = 5;
+
+  function hydrateDrawerWorks(): void {
+    if (hydratedWorks || !drawerWorks) return;
+    hydratedWorks = true;
+    const search = (window as unknown as {
+      TEXEL_SEARCH?: { items?: Array<{ kind?: string; title?: string; href?: string }> };
+    }).TEXEL_SEARCH;
+    const items = search?.items;
+    if (!items?.length) return;
+    const rootPrefix = body.dataset.rootPrefix || '.';
+    const account = drawerWorks.dataset.drawerAccount || '';
+    const avatar = drawerWorks.dataset.drawerAvatar || '';
+    const existing = new Set(
+      Array.from(drawerWorks.querySelectorAll<HTMLAnchorElement>('a')).map((a) => new URL(a.href, location.href).pathname),
+    );
+    for (const item of items) {
+      if (!item.href) continue;
+      const match = item.href.match(/^blog\/([^/]+)\/index\.html$/);
+      if (!match) continue;
+      const relHref = `${rootPrefix === '.' ? '' : rootPrefix + '/'}${item.href}`;
+      const absPath = new URL(relHref, location.href).pathname;
+      if (existing.has(absPath)) continue;
+      existing.add(absPath);
+      const index = drawerWorks.children.length;
+      const li = document.createElement('li');
+      if (index >= drawerVisibleWorks) {
+        li.dataset.drawerExtra = '';
+        li.hidden = true;
+      }
+      const a = document.createElement('a');
+      a.href = relHref;
+      if (item.title) a.title = item.title;
+      if (avatar) {
+        const img = document.createElement('img');
+        img.className = 'tx-gh-drawer-avatar';
+        img.src = avatar;
+        img.alt = '';
+        img.width = 16;
+        img.height = 16;
+        a.append(img);
+      }
+      const span = document.createElement('span');
+      span.textContent = account ? `${account}/${match[1]}` : match[1];
+      a.append(span);
+      li.append(a);
+      drawerWorks.append(li);
+    }
+    applyDrawerFilter();
+  }
 
   // GitHub keeps the tab strip on small screens. Reveal the current page
   // horizontally without scrolling the reader away from an anchor.
@@ -330,29 +389,108 @@ export function initMobileNav(): void {
 
   revealActiveTab();
   new ResizeObserver(revealActiveTab).observe(nav);
-  document.addEventListener('tx-theme-change', revealActiveTab);
   document.addEventListener('tx-tab-change', revealActiveTab);
 
+  function isOpen(): boolean {
+    return body.classList.contains('tx-gh-drawer-open') || body.classList.contains('tx-nav-mobile-open');
+  }
+
   function setOpen(open: boolean): void {
-    body.classList.toggle('tx-nav-mobile-open', open);
+    const useDrawer = open && isGitHub();
+    const root = document.documentElement;
+    if (useDrawer) {
+      const sbw = Math.max(0, window.innerWidth - root.clientWidth);
+      root.style.setProperty('--tx-gh-scrollbar', `${sbw}px`);
+    } else {
+      root.style.removeProperty('--tx-gh-scrollbar');
+    }
+    body.classList.toggle('tx-gh-drawer-open', useDrawer);
+    body.classList.toggle('tx-nav-mobile-open', open && !useDrawer);
+    if (drawer) drawer.hidden = !useDrawer;
     if (!open) revealActiveTab();
     toggle?.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (backdrop) backdrop.hidden = !open;
+    if (useDrawer) {
+      hydrateDrawerWorks();
+      drawerClose?.focus({ preventScroll: true });
+    } else {
+      setFilterOpen(false);
+    }
   }
 
-  toggle.addEventListener('click', () => setOpen(!body.classList.contains('tx-nav-mobile-open')));
+  document.addEventListener('tx-theme-change', () => {
+    if (isOpen()) setOpen(false);
+    revealActiveTab();
+  });
+
+  toggle.addEventListener('click', () => setOpen(!isOpen()));
   backdrop?.addEventListener('click', () => setOpen(false));
+  drawerClose?.addEventListener('click', () => {
+    setOpen(false);
+    toggle.focus();
+  });
+  function applyDrawerFilter(): void {
+    if (!drawerWorks) return;
+    const query = drawerFilter?.value.trim().toLowerCase() ?? '';
+    const filterOpen = Boolean(drawerFilterWrap && !drawerFilterWrap.hidden);
+    const rows = Array.from(drawerWorks.children) as HTMLElement[];
+    rows.forEach((li, index) => {
+      if (query) {
+        const link = li.querySelector<HTMLAnchorElement>('a');
+        const haystack = `${link?.textContent ?? ''} ${link?.title ?? ''}`.toLowerCase();
+        li.hidden = !haystack.includes(query);
+      } else {
+        li.hidden = index >= drawerVisibleWorks;
+      }
+    });
+    if (drawerMore) {
+      drawerMore.hidden = filterOpen || Boolean(query) || rows.length <= drawerVisibleWorks;
+      drawerMore.textContent = drawerVisibleWorks > 5 ? 'Show even more' : 'Show more';
+    }
+  }
+
+  function setFilterOpen(open: boolean): void {
+    if (!drawerFilterWrap || !drawerFilter || !drawerSearch) return;
+    drawerFilterWrap.hidden = !open;
+    drawerSearch.setAttribute('aria-expanded', String(open));
+    const label = open ? 'Close search' : 'Search for works';
+    drawerSearch.setAttribute('aria-label', label);
+    const tip = drawerSearch.querySelector<HTMLElement>('.tx-gh-drawer-tip');
+    if (tip) tip.textContent = label;
+    if (open) {
+      hydrateDrawerWorks();
+      applyDrawerFilter();
+      drawerFilter.focus({ preventScroll: true });
+    } else {
+      if (drawerFilter.value) drawerFilter.value = '';
+      applyDrawerFilter();
+    }
+  }
+
+  drawerSearch?.addEventListener('click', () => {
+    setFilterOpen(Boolean(drawerFilterWrap?.hidden));
+  });
+  drawerFilter?.addEventListener('input', applyDrawerFilter);
+  drawerMore?.addEventListener('click', () => {
+    if (!drawer) return;
+    hydrateDrawerWorks();
+    drawerVisibleWorks += 5;
+    applyDrawerFilter();
+  });
   nav.addEventListener('click', (ev) => {
     if ((ev.target as Element | null)?.closest?.('a[href]')) setOpen(false);
   });
+  drawer?.addEventListener('click', (ev) => {
+    if ((ev.target as Element | null)?.closest?.('a[href]')) setOpen(false);
+  });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && body.classList.contains('tx-nav-mobile-open')) {
+    if (ev.key === 'Escape' && isOpen()) {
       setOpen(false);
       toggle.focus();
     }
   });
   mq?.addEventListener?.('change', () => {
-    if (!mq.matches) setOpen(false);
+    if (!mq.matches && body.classList.contains('tx-nav-mobile-open')) setOpen(false);
   });
 }
 

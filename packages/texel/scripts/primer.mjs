@@ -37,6 +37,7 @@ const tokens = (file,names,selector=scope)=>{
 };
 const colors = ['fgColor-default','fgColor-muted','fgColor-accent','borderColor-default',
   'borderColor-muted','bgColor-default','bgColor-muted','bgColor-neutral-muted',
+  'overlay-bgColor','overlay-backdrop-bgColor','shadow-floating-small',
   'control-transparent-bgColor-hover','control-transparent-bgColor-active'];
 const typography = 'functional/typography/typography';
 const output = [
