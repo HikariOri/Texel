@@ -6,7 +6,7 @@
 
 站点的 `theme` 可省略，默认固定为 `'github'`。字符串只查询内置表。允许传入内置短 ID、通过显式导入获得的主题或配置实例（含 `@texel/theme-*` 官方 v2 主题包）以及 `defineThemeSet` 的返回值。不自动执行目录，已彻底移除旧版 v1 主题对象兼容层（传入 `{ preset: ... }` 或 `{ apiVersion: 1, ... }` 等普通对象一律报 `E0002`）。主题在 Node 构建期运行，安装并导入前应审查来源。主题 API 版本独立于 IR 与产品版本。
 
-- `texel/themes/github` 默认导出可直接选择的 GitHub 主题，并导出 `GitHubOptions`、`ResolvedGitHubOptions` 类型。其他内置入口导出对应的短 ID。独立的 `@texel/theme-*` 包导出绑定了 `Symbol.for('texel.theme.v2')` 的 `{ id, stylesheet, css }` 对象。
+- `texel/themes/github` 默认导出可直接选择的 GitHub 主题，并导出 `GitHubOptions`、`ResolvedGitHubOptions` 类型；`texel/themes/folio` 默认导出学术旗舰主题 Folio，并导出 `FolioOptions`、`ResolvedFolioOptions` 类型（[ADR 0100](../adr/0100-folio-academic-monograph-theme.md)）。其他内置入口导出对应的短 ID。独立的 `@texel/theme-*` 包导出绑定了 `Symbol.for('texel.theme.v2')` 的 `{ id, stylesheet, css }` 对象。
 - `texel/theme` 提供 `defineTheme`、`defineThemeSet` 与全部公共类型；主入口 `texel` 不再导出 `defineTheme`。
 - `configure(input)` 为每个实例绑定输入快照，不改动参数。类型由 schema 输入推导。只有接受空对象的主题可直接选择。JS 省略时按空对象校验。选择使用跨模块稳定标记，拒绝普通 `{id, options}`。
 - 明暗方案（`colorScheme`）、代码高亮配色与行号（`code.theme`、`code.lineNumbers`）以及表格视觉风格均归各主题自身管理，不再属于公共配置。公共站点级阅读开关（`exampleBook`、`previewSource`、`previewIds`、`showRelations`）平铺在 `texel.config.ts` 顶层。

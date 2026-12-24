@@ -114,7 +114,7 @@ for (const id of Object.keys(themePresets)) {
     throw new Error('Invalid bundled theme '+id);
   }
   await fs.writeFile(path.join(themesDir,id+'.css'),theme.css);
-  if (id !== 'github') {
+  if (id !== 'github' && id !== 'folio') {
     await fs.writeFile(path.join(themesDir,id+'.js'),"export default '"+id+"';\n");
     await fs.writeFile(path.join(themesDir,id+'.d.ts'),"declare const preset: '"+id+"';\nexport default preset;\n");
   }

@@ -2,6 +2,8 @@ import { binding, collection, data, plain, type Manifest, type Selection, type T
 import { themePresets, type ColorScheme, type TexelUserConfig, type ThemePreset } from './types.js';
 import { resolveGitHub } from './themes/github/options.js';
 import type { ResolvedGitHubOptions } from './themes/github.js';
+import { resolveFolio } from './themes/folio/options.js';
+import type { ResolvedFolioOptions } from './themes/folio.js';
 
 type Fail = (field:string) => never;
 export interface ActiveTheme {
@@ -63,6 +65,7 @@ export function resolveTheme(input:TexelUserConfig, fail:Fail) {
   const choices = new Map<string,string>();
   const extensions:ActiveTheme[] = [];
   let github:ResolvedGitHubOptions | undefined;
+  let folio:ResolvedFolioOptions | undefined;
 
   for (const item of entries) {
     const id = typeof item === 'string' ? item : item?.id;
@@ -70,10 +73,15 @@ export function resolveTheme(input:TexelUserConfig, fail:Fail) {
     const invalid = (field:string) => fail(id+'.'+field);
     const bound = typeof item === 'string' ? undefined : item[binding];
     if (typeof item !== 'string' && !bound) fail('theme.selection');
-    if (!bound || bound.definition === 'github' || bound.definition === 'preset') {
-      if (!Object.hasOwn(themePresets,id) || (bound?.definition === 'github' && id !== 'github')) fail('theme.preset');
+    if (!bound || bound.definition === 'github' || bound.definition === 'folio' || bound.definition === 'preset') {
+      if (
+        !Object.hasOwn(themePresets,id) ||
+        (bound?.definition === 'github' && id !== 'github') ||
+        (bound?.definition === 'folio' && id !== 'folio')
+      ) fail('theme.preset');
       choices.set(id,themePresets[id as ThemePreset]);
       if (id === 'github') github = resolveGitHub(bound ? data(bound.input,()=>invalid('options')) : {},invalid);
+      if (id === 'folio') folio = resolveFolio(bound ? data(bound.input,()=>invalid('options')) : {},invalid);
     } else {
       const def = bound.definition;
       if (!def || def.id !== id || Object.hasOwn(themePresets,id)) invalid('id');
@@ -86,17 +94,31 @@ export function resolveTheme(input:TexelUserConfig, fail:Fail) {
   if (extensions.length && extensions.length !== choices.size) fail('theme.alternatives');
 
   const preset = [...choices.keys()][0];
-  const colorScheme: ColorScheme = preset === 'github' && github ? github.colorScheme : 'system';
-  const lineNumbers = preset === 'github' && github ? github.lineNumbers : false;
+  const colorScheme: ColorScheme =
+    preset === 'github' && github ? github.colorScheme
+      : preset === 'folio' && folio ? folio.colorScheme
+      : 'system';
+  const fontFamily: 'sans' | 'serif' = preset === 'folio' && folio ? folio.fontFamily : 'sans';
+  const lineNumbers =
+    preset === 'github' && github ? github.lineNumbers
+      : preset === 'folio' && folio ? folio.lineNumbers
+      : false;
+  const codeTheme =
+    preset === 'folio' && folio
+      ? { light: folio.codeTheme.light, dark: folio.codeTheme.dark }
+      : { light: 'github-light', dark: 'github-dark' };
+
   return {
     preset,
     switcher: !!set,
     choices: Object.fromEntries(choices),
     github,
+    folio,
     extensions,
     colorScheme,
+    fontFamily,
     code: {
-      theme: { light: 'github-light', dark: 'github-dark' },
+      theme: codeTheme,
       lineNumbers,
     },
   };

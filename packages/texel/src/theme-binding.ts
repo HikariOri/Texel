@@ -7,7 +7,7 @@ export const collection = Symbol.for('texel.theme-set.v2');
 export type Manifest = Definition<string,Schema>;
 export interface Selection<Id extends string> {
   readonly id: Id;
-  readonly [binding]: {readonly definition: Manifest | 'github' | 'preset'; readonly input: unknown};
+  readonly [binding]: {readonly definition: Manifest | 'github' | 'folio' | 'preset'; readonly input: unknown};
 }
 type Choice = ThemePreset | Selection<string>;
 export interface ThemeSet {
@@ -16,7 +16,7 @@ export interface ThemeSet {
   readonly alternatives: readonly Choice[];
 }
 
-export function bind<Id extends string>(id: Id, definition: Manifest | 'github' | 'preset') {
+export function bind<Id extends string>(id: Id, definition: Manifest | 'github' | 'folio' | 'preset') {
   const configure = (input: unknown): Selection<Id> =>
     Object.freeze({id,[binding]:Object.freeze({definition,input:snapshot(input)})});
   return Object.freeze({...configure({}),configure});

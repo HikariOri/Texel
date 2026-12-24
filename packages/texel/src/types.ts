@@ -1,5 +1,6 @@
 import type { Selection, ThemeSet } from './theme-api.js';
 import type { ResolvedGitHubOptions } from './themes/github.js';
+import type { ResolvedFolioOptions } from './themes/folio.js';
 import type { ActiveTheme } from './theme-resolver.js';
 /**
  * Pure-data IR v3 and Texel v2 configuration types (`docs/spec/IR_SPEC.md`, `CONFIG_SPEC.md`).
@@ -200,8 +201,10 @@ export interface ResolvedTexelConfig {
     switcher: boolean;
     choices: Record<string,string>;
     github?: ResolvedGitHubOptions;
+    folio?: ResolvedFolioOptions;
     extensions: ActiveTheme[];
     colorScheme: ColorScheme;
+    fontFamily: 'sans' | 'serif';
     code: {
       theme: { light: string; dark: string };
       lineNumbers: boolean;

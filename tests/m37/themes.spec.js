@@ -244,3 +244,73 @@ test('independent v2 skins scope styles, preserve choice and reject layout overr
   expect(await page.locator('html').evaluate(e=>getComputedStyle(e).getPropertyValue('--tx-accent').trim())).toBe('blue');
   await expect(render(skin('bad','red',{slots:{home:()=>null}}))).rejects.toThrow(/bad.render/);
 });
+
+test('Folio academic monograph theme applies custom accent, measure, serif body, booktabs, theorem plates and zero overflow', async ({page}) => {
+  test.setTimeout(90000);
+  build('playground');
+  const {default: folio} = await import('../../packages/texel/dist/themes/folio.js');
+  const project = resolve('examples/playground');
+  const {config} = await texel.loadConfig(project);
+  const dir = 'target/m37/folio-' + process.pid;
+  const theme = folio.configure({
+    colorScheme: 'light',
+    fontFamily: 'serif',
+    accent: 'burgundy',
+    measure: 'wide',
+    lineNumbers: true,
+    dropCap: true,
+  });
+  await texel.renderSiteFromIr(
+    project,
+    texel.validateAndNormalizeConfig({
+      theme,
+      site: config.site,
+      exampleBook: config.exampleBook,
+      previewSource: config.previewSource,
+      previewIds: config.previewIds,
+      showRelations: config.showRelations,
+      graph: { enabled: true },
+    }),
+    resolve(project, '.texel/ir'),
+    { outDir: resolve(dir) },
+  );
+  const rootUrl = 'http://127.0.0.1:18765/' + dir + '/';
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(rootUrl + 'index.html');
+  await expect(page.locator('html')).toHaveAttribute('data-preset', 'folio');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'serif');
+  await expect(page.locator('body')).toHaveAttribute('data-line-numbers', 'true');
+  await expect(page.locator('body')).toHaveAttribute('data-folio-dropcap', 'true');
+  // Burgundy accent (#7c2335) and Archival Cotton Paper (#faf8f4)
+  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#7c2335');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 244)');
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--tx-measure').trim())).toBe('52rem');
+
+  // Book chapter: theorem double-rule plate, booktabs three-line table, code plate without traffic lights
+  await page.goto(rootUrl + 'books/notes/chapters/ch-limits.html');
+  const thm = page.locator('.tx-env[data-env="theorem"]').first();
+  await expect(thm).toBeVisible();
+  expect(await thm.evaluate(el => getComputedStyle(el).borderLeftWidth)).toBe('0px');
+  expect(await thm.evaluate(el => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThanOrEqual(1);
+
+  await page.goto(rootUrl + 'books/notes/chapters/ch-markdown.html');
+  const tableTd = page.locator('table.tx-table td').first();
+  await expect(tableTd).toBeVisible();
+  expect(await tableTd.evaluate(el => getComputedStyle(el).borderLeftStyle)).toBe('none');
+  const codeDot = await page.locator('.tx-code-bar').first().evaluate(el => getComputedStyle(el, '::before').display);
+  expect(codeDot).toBe('none');
+
+  // Switch to dark mode -> Observatory Slate Night (#12151c) and dark burgundy accent (#e393a3)
+  await page.locator('.tx-theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 21, 28)');
+  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#e393a3');
+
+  // Mobile 375px zero horizontal overflow on home, books, and chapter
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const route of ['index.html', 'books/index.html', 'books/notes/chapters/ch-markdown.html']) {
+    await page.goto(rootUrl + route);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(375);
+  }
+});

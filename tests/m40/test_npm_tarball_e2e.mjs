@@ -224,12 +224,15 @@ async function main() {
       import { defineConfig } from 'texel';
       import { defineThemeSet } from 'texel/theme';
       import github, { type GitHubOptions } from 'texel/themes/github';
-      import folio from 'texel/themes/folio';
+      import folio, { type FolioOptions } from 'texel/themes/folio';
       const options = {colorScheme:'dark',lineNumbers:true,cards:{count:2}} satisfies GitHubOptions;
-      defineConfig({theme:defineThemeSet({initial:github.configure(options),alternatives:[folio]})});
+      const folioOpts = {accent:'burgundy',measure:'wide',fontFamily:'serif',dropCap:true} satisfies FolioOptions;
+      defineConfig({theme:defineThemeSet({initial:github.configure(options),alternatives:[folio.configure(folioOpts)]})});
       defineConfig({theme:paper.configure({measure:50}),previewIds:true,graph:{enabled:true}});
       // @ts-expect-error invalid private setting for this package
       github.configure({measure:58});
+      // @ts-expect-error no GitHub cards option on Folio
+      folio.configure({cards:{count:4}});
       // @ts-expect-error no GitHub features on Paper
       paper.configure({cards:{count:4}});
     `);

@@ -124,6 +124,36 @@ updated: 2026-12-12
 
 当年的活动列表从当前月开始，往年从 12 月开始。**Show more activity** 每次追加一个月，可以从一月继续查看上一年十二月，直到最早有记录的月份。选中日期时，第一次追加的是该日期的上一个自然月。空日、空月会显示无活动提示，使用 `site.profile.name`，缺省时使用 `site.title`。
 
+## Folio 专属选项（学术旗舰主题，[ADR 0100](../adr/0100-folio-academic-monograph-theme.md)）
+
+路径相对于 `folio.configure(...)`（自 `texel/themes/folio` 导入，同时导出 `FolioOptions` 与 `ResolvedFolioOptions` 类型）。Folio 完整保留中/英/日三语界面、Booktabs 三线表与原创专著排版。
+
+```ts
+// themes/folio.config.ts
+import folio from 'texel/themes/folio';
+
+export default folio.configure({
+  colorScheme: 'system',
+  fontFamily: 'serif',
+  accent: 'prussian', // 'prussian' | 'burgundy' | 'forest' | 'slate' | '#RRGGBB'
+  measure: 'standard', // 'compact' (41rem) | 'standard' (46rem) | 'wide' (52rem)
+  lineNumbers: false,
+  codeTheme: { light: 'github-light', dark: 'github-dark' },
+  dropCap: false,
+});
+```
+
+| 路径 | 默认 | 用法和说明 |
+| --- | --- | --- |
+| colorScheme | system | `system` 跟随系统，`light`（棉质暖纸 `#faf8f4`）或 `dark`（深板岩 `#12151c`）。 |
+| fontFamily | serif | 默认正文字族（`serif` 或 `sans`），读者仍可在顶栏随时切换。 |
+| accent | prussian | 出版印色预设（`prussian` / `burgundy` / `forest` / `slate`）或自定义 6 位十六进制色值 `#RRGGBB`。 |
+| darkAccent | 按预设派生 | 可选深色模式 6 位十六进制印色覆盖。 |
+| measure | standard | 正文阅读行宽：`compact`（41rem）、`standard`（46rem）、`wide`（52rem）。 |
+| lineNumbers | false | 是否在代码块左侧显示行号（复制时不带行号）。 |
+| codeTheme.light / dark | github-light / github-dark | Shiki 构建期浅/深双主题代码配色名。 |
+| dropCap | false | 是否为正文首段启用出版风格下沉首字。 |
+
 ## 站点资料与导航
 
 下面的 `site` 可替换第一个示例的 site。请换成真实网址和本地资源，未使用的字段直接省略。

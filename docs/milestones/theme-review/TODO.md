@@ -6,7 +6,7 @@
 
 | 完成 | 主题 | 决定 | 试读页面与反馈 | 独立布局与交互方案 | 破坏性变更与迁移 | 验收记录 |
 | --- | --- | --- | --- | --- | --- | --- |
-| ☐ | [Folio](../../../packages/theme-folio/theme.css) | 待审 | — | — | — | — |
+| ☑ | [Folio](../../../packages/theme-folio/theme.css) | 保留并重做 | 已逐页抽检浅/深首页、375px 移动端、书架、数学定理章、暗色三线表与博客文章（全部 0 横向溢出） | 全新原创学术专著版式（[ADR 0100](../../adr/0100-folio-academic-monograph-theme.md)）：棉纸/深板岩色系、双横线刊头、精装书脊卡片、双横线定理框、Booktabs 三线表、无圆点代码块与 `folio.configure(...)` | 新增 `texel/themes/folio` 可选配置入口，默认 `theme: 'folio'` 完全兼容 | Node 41/41 + Playwright 85/85 + M40 打包验收通过 |
 | ☐ | [Atlas](../../../packages/theme-atlas/theme.css) | 待审 | — | — | — | — |
 | ☐ | [Kami](../../../packages/theme-kami/theme.css) | 待审 | — | — | — | — |
 | ☐ | [Codex](../../../packages/theme-codex/theme.css) | 待审 | — | — | — | — |

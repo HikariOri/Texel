@@ -183,6 +183,20 @@ function PageShell({
     ? router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '')
     : undefined;
   let tokenCss = '';
+  if (config.theme.folio) {
+    const f = config.theme.folio;
+    const folioTokens: Record<string, string> = {};
+    const folioDarkTokens: Record<string, string> = {};
+    if (f.accent !== '#1f4e79') folioTokens['--dye'] = f.accent;
+    if (f.darkAccent !== '#7fb2e5') folioDarkTokens['--light'] = f.darkAccent;
+    if (f.measure !== '46rem') folioTokens['--measure'] = f.measure;
+    if (Object.keys(folioTokens).length) {
+      tokenCss += buildTokenOverrideCss(folioTokens, false, '[data-preset="folio"]');
+    }
+    if (Object.keys(folioDarkTokens).length) {
+      tokenCss += buildTokenOverrideCss(folioDarkTokens, true, '[data-preset="folio"]');
+    }
+  }
   for (const [id,plan] of env.styles ?? []) {
     const scope = '[data-preset="'+id+'"]';
     tokenCss += buildTokenOverrideCss(plan.tokens ?? {},false,scope) +
@@ -208,6 +222,7 @@ function PageShell({
     'data-root-prefix': rootPrefix,
     'data-preview-ids': config.previewIds ? 'true' : undefined,
     'data-line-numbers': config.theme.code.lineNumbers ? 'true' : undefined,
+    'data-folio-dropcap': config.theme.folio?.dropCap ? 'true' : undefined,
     'data-math-renderer': config.math.renderer,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
@@ -219,7 +234,7 @@ function PageShell({
 
   return (
     <html lang={i18n.locale} data-theme={config.theme.colorScheme === 'system' ? undefined : config.theme.colorScheme}
-      data-font="sans" data-preset={preset}
+      data-font={config.theme.fontFamily} data-preset={preset}
       data-texel-theme={switcher ? 'switcher' : preset}
       data-presets={switcher ? Object.keys(config.theme.choices).join(' ') : undefined}>
       <head>

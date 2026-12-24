@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSite, defineConfig, ConfigError, extractEngineConfig, validateAndNormalizeConfig as resolve } from '../dist/index.js';
 import { defineTheme, defineThemeSet } from '../dist/theme-api.js';
 import github from '../dist/themes/github.js';
+import folio from '../dist/themes/folio.js';
 
 test('top-level reading options and GitHub overrides are isolated and never reach Rust', () => {
   const theme = github.configure({colorScheme:'dark', lineNumbers:true, cards:{count:2}, activity:{showCalendar:false}});
@@ -188,4 +189,71 @@ test('public counter configuration matches the engine input', () => {
     example:{scope:'chapter',format:'{chapter}.{n}',members:['example','counterexample']},
   }} as const;
   assert.deepEqual(extractEngineConfig(resolve({numbering})).numbering,numbering);
+});
+
+test('Folio monograph theme validates accents, measure, fontFamily, codeTheme, dropCap and never reaches Rust', () => {
+  const def = resolve({ theme: 'folio' });
+  assert.equal(def.theme.preset, 'folio');
+  assert.equal(def.theme.colorScheme, 'system');
+  assert.equal(def.theme.fontFamily, 'serif');
+  assert.equal(def.theme.code.lineNumbers, false);
+  assert.deepEqual(def.theme.code.theme, { light: 'github-light', dark: 'github-dark' });
+  assert.equal(def.theme.folio?.accent, '#1f4e79');
+  assert.equal(def.theme.folio?.darkAccent, '#7fb2e5');
+  assert.equal(def.theme.folio?.measure, '46rem');
+  assert.equal(def.theme.folio?.dropCap, false);
+
+  const custom = resolve({
+    theme: folio.configure({
+      colorScheme: 'dark',
+      fontFamily: 'sans',
+      accent: 'burgundy',
+      measure: 'wide',
+      lineNumbers: true,
+      codeTheme: { light: 'vitesse-light', dark: 'vitesse-dark' },
+      dropCap: true,
+    }),
+  });
+  assert.equal(custom.theme.colorScheme, 'dark');
+  assert.equal(custom.theme.fontFamily, 'sans');
+  assert.equal(custom.theme.code.lineNumbers, true);
+  assert.deepEqual(custom.theme.code.theme, { light: 'vitesse-light', dark: 'vitesse-dark' });
+  assert.equal(custom.theme.folio?.accent, '#7c2335');
+  assert.equal(custom.theme.folio?.darkAccent, '#e393a3');
+  assert.equal(custom.theme.folio?.measure, '52rem');
+  assert.equal(custom.theme.folio?.dropCap, true);
+
+  const hex = resolve({ theme: folio.configure({ accent: '#2c5f2d', darkAccent: '#8fd694', measure: 'compact' }) });
+  assert.equal(hex.theme.folio?.accent, '#2c5f2d');
+  assert.equal(hex.theme.folio?.darkAccent, '#8fd694');
+  assert.equal(hex.theme.folio?.measure, '41rem');
+
+  // Isolation in ThemeSet: GitHub stays unaffected by Folio alternative config
+  const set = resolve({ theme: defineThemeSet({ initial: github, alternatives: [folio.configure({ accent: 'forest', lineNumbers: true })] }) });
+  assert.equal(set.theme.preset, 'github');
+  assert.equal(set.theme.fontFamily, 'sans');
+  assert.equal(set.theme.code.lineNumbers, false);
+  assert.equal(set.theme.folio?.accent, '#1e5641');
+
+  // Engine payload never sees Folio options
+  const enginePayload = JSON.stringify(extractEngineConfig(custom));
+  assert.equal(enginePayload.includes('burgundy'), false);
+  assert.equal(enginePayload.includes('vitesse'), false);
+  assert.equal(enginePayload.includes('dropCap'), false);
+
+  for (const bad of [
+    { accent: 'neon' },
+    { accent: '#fff' },
+    { darkAccent: 'blue' },
+    { measure: 'huge' },
+    { fontFamily: 'mono' },
+    { colorScheme: 'auto' },
+    { lineNumbers: 'yes' },
+    { dropCap: 1 },
+    { codeTheme: { light: '' } },
+    { codeTheme: { unknown: 'x' } },
+    { cards: { count: 4 } },
+  ]) {
+    assert.throws(() => resolve({ theme: folio.configure(bad as never) }), ConfigError);
+  }
 });

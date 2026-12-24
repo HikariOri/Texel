@@ -7,5 +7,5 @@ export default Object.freeze({
   id: 'folio',
   stylesheet,
   css: readFileSync(stylesheet, 'utf8'),
-  [binding]: Object.freeze({ definition: 'preset', input: Object.freeze({}) }),
+  [binding]: Object.freeze({ definition: 'folio', input: Object.freeze({}) }),
 });
