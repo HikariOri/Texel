@@ -166,6 +166,8 @@ GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以�
 
 按 [ADR 0094](../adr/0094-github-works-lists.md)，GitHub 预设的 `Books`（`books/index.html`）与 `Posts`（`blog/index.html`）索引页采用 GitHub Repositories 风格列表：有作者资料时在 `>= 1012px` / `768–1011px` 沿用 1216px 双栏布局（左侧 296px / 256px 作者资料栏，右侧流体列表栏），顶栏随文档滚动，低于 768px 隐藏重复作者栏；无作者资料的站点采用单栏无外框列表。列表顶部提供离线关键词搜索、分类/主题筛选、排序与清除筛选条（无 JS 保留完整静态列表）；每行采用 24px 纵间距与细底边分隔，显示 20px 标题、`Book`/`Post`/`Pinned` 徽标、Primer 蓝色 topic 胶囊、一级分类色点、章数或阅读量与日期，以及右侧 Primer 次级操作按钮。
 
+按 [ADR 0097](../adr/0097-github-archives-categories-series.md)，GitHub 预设的 `Archives`（`blog/archives/index.html`）、`Categories`（索引与详情页）及 `Series`（索引与详情页）沿用相同的 1216px 双栏个人页与随文档滚动顶栏：`Archives` 采用 GitHub Commits 竖线年份时间轴与离线关键词/年份/分类筛选，条目展示分类色点、系列、阅读时长与等宽日期徽章；`Categories` 索引页采用带最新文章预览与数量胶囊的 GitHub 目录树列表，详情页提供可点击父级面包屑与子分类快捷入口；`Series` 索引页展示有序篇目预览与总阅读量，详情页按 `01`/`02` 序号徽章排列阅读顺序。所有页面在 `< 768px` 隐藏重复作者栏并保持零横向溢出，切换其他预设恢复各自原样式。
+
 按 [ADR 0077](../adr/0077-github-tab-navigation.md)，GitHub 布局通过 HTTP(S) 切换同站索引标签时保留顶栏，显示 3px 蓝色加载条，完成后同步正文、标题、元数据、当前标签和浏览器历史。加载条独立于阅读进度，减少动态效果时静态显示。连续选择以最后一次为准。仅兼容的内置索引页（含语法目录和关于页）标记为可切换，包含 GitHub 的布局选择器也支持该能力。这些页面采用 `connect-src 'self'`，其他生产页面沿用 `connect-src 'none'`。保留独立 HTML、组合键点击和新标签页。自定义布局、首页或页脚插槽、不同嵌入媒体策略、加载失败时使用文档导航。
 
 ### GitHub 正文排版与阅读界面

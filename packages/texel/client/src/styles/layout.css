@@ -502,6 +502,21 @@ main.tx-post-bib-main {
   padding: 0;
 }
 
+.tx-archive-list > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem;
+  padding: 0.38rem 0;
+}
+
+.tx-archive-list > li > time {
+  flex: 0 0 auto;
+  font-family: var(--tx-font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tx-muted);
+}
+
 .tx-archive-row {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);

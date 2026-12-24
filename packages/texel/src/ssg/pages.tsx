@@ -8,6 +8,10 @@ import {
 import {
   GitHubBookHeader, GitHubBoxHead, GitHubPostAside, GitHubPostHeader,
 } from '../themes/github/reading-chrome.js';
+import {
+  GitHubArchiveItemMeta, GitHubArchiveYearHead, GitHubGroupHeader,
+  GitHubSubcategories, GitHubTaxonomyToolbar,
+} from '../themes/github/taxonomy-views.js';
 import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
@@ -509,16 +513,27 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
 export function renderBlogGroups(env: PageRenderEnv, kind: 'categories'|'series',
   group?: React.ComponentProps<typeof GroupList>['group']) {
   const current = group?.route ?? kind+'/index.html';
+  const github = !!env.config.theme.github;
   const label = env.i18n.tUi(kind);
   const title = group?.path.join(' / ') ?? label;
   return renderHtmlDocument(<PageShell env={env} currentHtmlPath={current} title={title+' · '+env.config.site.title}
     githubTitle={group ? title+' · '+githubAccount(env) : undefined}
     alternateTitle={group ? undefined : i18nForTitle(env,kind,env.config.site.title)}
     shellClass="tx-shell-home" activeNav={kind}>
-    <main data-tx-part="main" className="tx-home">
-      {group && <a href="../index.html">← {ui(env.i18n,kind)}</a>}
-      <h1>{group ? title : ui(env.i18n,kind)}</h1>
-      <GroupList env={env} kind={kind} current={current} group={group}/>
+    <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+      <div className={github ? 'tx-gh-works-page' : undefined}>
+        <GitHubProfileAside env={env} current={current} />
+        <div className={github ? 'tx-gh-works-col' : undefined}>
+          {group && <a data-gh-hidden={github ? '' : undefined} href="../index.html">← {ui(env.i18n,kind)}</a>}
+          {group && <GitHubGroupHeader env={env} current={current} kind={kind} group={group} />}
+          <h1 className={group && github ? 'tx-gh-detail-title' : undefined}>{group ? title : ui(env.i18n,kind)}</h1>
+          {!group && github && (
+            <GitHubTaxonomyToolbar kind={kind} filters={[]} total={env.blog[kind].size} />
+          )}
+          {group && kind === 'categories' && <GitHubSubcategories env={env} current={current} group={group} />}
+          <GroupList env={env} kind={kind} current={current} group={group}/>
+        </div>
+      </div>
     </main>
   </PageShell>);
 }
@@ -717,6 +732,10 @@ export function renderArchivesPage(env: PageRenderEnv): string {
     byYear.get(year)!.push(p);
   }
   const current = 'blog/archives/index.html';
+  const github = !!env.config.theme.github;
+  const years = [...byYear.keys()].filter(Boolean);
+  const categories = [...new Set(blogs.map((p) => p.options.categories[0]).filter((c): c is string => Boolean(c)))]
+    .sort((a, b) => a.localeCompare(b));
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -726,23 +745,59 @@ export function renderArchivesPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="archives"
     >
-      <main data-tx-part="main" className="tx-home">
-        <h1>{ui(env.i18n,'archives')}</h1>
-        {Array.from(byYear.entries()).map(([year, posts]) => (
-          <section key={year} className="tx-archive-group">
-            <h2>{year || ui(env.i18n,'undated')}</h2>
-            <ul className="tx-archive-list">
-              {posts.map((p) => (
-                <li key={p.id}>
-                  <time>{p.meta.date ? p.meta.date.slice(5) : '—'}</time>
-                  <a href={env.router.relativeHref(current, `blog/${p.slug}/index.html`)}>
-                    {p.meta.title}
-                  </a>
-                </li>
+      <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+        <div className={github ? 'tx-gh-works-page' : undefined}>
+          <GitHubProfileAside env={env} current={current} />
+          <div className={github ? 'tx-gh-works-col' : undefined}>
+            <h1>{ui(env.i18n,'archives')}</h1>
+            {github && (
+              <GitHubTaxonomyToolbar
+                kind="archives"
+                filters={[
+                  { name: 'year', label: 'Year', options: years },
+                  { name: 'category', label: 'Category', options: categories },
+                ]}
+                total={blogs.length}
+              />
+            )}
+            <div className={github ? 'tx-gh-archive-timeline' : undefined}>
+              {Array.from(byYear.entries()).map(([year, posts]) => (
+                <section key={year} className="tx-archive-group" data-gh-year={github ? (year || 'undated') : undefined}>
+                  <GitHubArchiveYearHead env={env} year={year} posts={posts}>
+                    <h2>{year || ui(env.i18n,'undated')}</h2>
+                  </GitHubArchiveYearHead>
+                  <ul className="tx-archive-list">
+                    {posts.map((p) => {
+                      const searchText = [
+                        p.meta.title, p.slug, p.meta.summary, p.options.series,
+                        ...p.options.categories, ...p.meta.tags, p.meta.date,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
+                        .toLowerCase();
+                      return (
+                        <li
+                          key={p.id}
+                          data-gh-search={github ? searchText : undefined}
+                          data-gh-year={github ? (year || 'undated') : undefined}
+                          data-gh-category={github ? (p.options.categories[0] ?? '') : undefined}
+                        >
+                          <time dateTime={p.meta.date ?? undefined}>{p.meta.date ? p.meta.date.slice(5) : '—'}</time>
+                          <div className="tx-gh-archive-main">
+                            <a href={env.router.relativeHref(current, `blog/${p.slug}/index.html`)} lang={p.meta.lang || undefined}>
+                              {p.meta.title}
+                            </a>
+                            <GitHubArchiveItemMeta env={env} post={p} />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               ))}
-            </ul>
-          </section>
-        ))}
+            </div>
+          </div>
+        </div>
       </main>
     </PageShell>,
   );

@@ -1,9 +1,23 @@
 export function initGitHubList(signal: AbortSignal) {
   const head = document.querySelector<HTMLElement>('.tx-gh-list-head');
-  const list = document.querySelector<HTMLElement>('.tx-gh-works-col .tx-work-list');
-  if (!head || !list) return;
+  const col = document.querySelector<HTMLElement>('.tx-gh-works-col');
+  if (!head || !col) return;
 
-  const kind = head.dataset.ghListKind === 'books' ? 'books' : 'posts';
+  const kind = head.dataset.ghListKind || 'posts';
+  const workList = col.querySelector<HTMLElement>('.tx-work-list');
+  const archiveGroups = Array.from(col.querySelectorAll<HTMLElement>('.tx-archive-group'));
+  const dirBox = col.querySelector<HTMLElement>('.tx-gh-box');
+  const dirList = col.querySelector<HTMLElement>('.tx-directory');
+
+  const items = workList
+    ? Array.from(workList.querySelectorAll<HTMLElement>(':scope > .tx-work-item'))
+    : archiveGroups.length > 0
+      ? archiveGroups.flatMap((g) => Array.from(g.querySelectorAll<HTMLElement>('.tx-archive-list > li')))
+      : dirList
+        ? Array.from(dirList.querySelectorAll<HTMLElement>(':scope > li'))
+        : [];
+  if (items.length === 0) return;
+
   const search = head.querySelector<HTMLInputElement>('.tx-gh-list-search');
   const filters = Array.from(head.querySelectorAll<HTMLSelectElement>('select[data-gh-filter]'));
   const sort = head.querySelector<HTMLSelectElement>('select[data-gh-sort]');
@@ -11,16 +25,21 @@ export function initGitHubList(signal: AbortSignal) {
   const summary = head.querySelector<HTMLElement>('.tx-gh-list-summary');
   const clear = head.querySelector<HTMLButtonElement>('.tx-gh-list-clear');
   const empty = head.querySelector<HTMLElement>('.tx-gh-list-empty');
-  const items = Array.from(list.querySelectorAll<HTMLElement>(':scope > .tx-work-item'));
 
   const resetToDefault = () => {
     if (search) search.value = '';
     for (const select of filters) select.value = '';
     if (sort) sort.value = 'default';
-    const ordered = [...items].sort((a, b) => Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0));
-    for (const item of ordered) {
-      item.hidden = false;
-      list.append(item);
+    if (workList) {
+      const ordered = [...items].sort((a, b) => Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0));
+      for (const item of ordered) {
+        item.hidden = false;
+        workList.append(item);
+      }
+    } else {
+      for (const item of items) item.hidden = false;
+      for (const group of archiveGroups) group.hidden = false;
+      if (dirBox) dirBox.hidden = false;
     }
     if (status) status.hidden = true;
     if (empty) empty.hidden = true;
@@ -34,24 +53,26 @@ export function initGitHubList(signal: AbortSignal) {
       .filter((entry) => entry.value.length > 0);
     const sortMode = sort?.value ?? 'default';
 
-    const ordered = [...items].sort((a, b) => {
-      if (sortMode === 'name') {
-        const at = a.dataset.ghTitleSort ?? '';
-        const bt = b.dataset.ghTitleSort ?? '';
-        return at.localeCompare(bt) || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
-      }
-      if (sortMode === 'updated') {
-        const ad = a.dataset.ghDate ?? '';
-        const bd = b.dataset.ghDate ?? '';
-        return (bd > ad ? 1 : bd < ad ? -1 : 0) || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
-      }
-      if (sortMode === 'metric') {
-        const am = Number(a.dataset.ghMetric ?? 0);
-        const bm = Number(b.dataset.ghMetric ?? 0);
-        return bm - am || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
-      }
-      return Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
-    });
+    const ordered = workList
+      ? [...items].sort((a, b) => {
+          if (sortMode === 'name') {
+            const at = a.dataset.ghTitleSort ?? '';
+            const bt = b.dataset.ghTitleSort ?? '';
+            return at.localeCompare(bt) || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
+          }
+          if (sortMode === 'updated') {
+            const ad = a.dataset.ghDate ?? '';
+            const bd = b.dataset.ghDate ?? '';
+            return (bd > ad ? 1 : bd < ad ? -1 : 0) || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
+          }
+          if (sortMode === 'metric') {
+            const am = Number(a.dataset.ghMetric ?? 0);
+            const bm = Number(b.dataset.ghMetric ?? 0);
+            return bm - am || Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
+          }
+          return Number(a.dataset.ghOrder ?? 0) - Number(b.dataset.ghOrder ?? 0);
+        })
+      : items;
 
     let visible = 0;
     for (const item of ordered) {
@@ -64,6 +85,8 @@ export function initGitHubList(signal: AbortSignal) {
         if (!match) break;
         if (f.name === 'category') {
           if ((item.dataset.ghCategory ?? '') !== f.value) match = false;
+        } else if (f.name === 'year') {
+          if ((item.dataset.ghYear ?? '') !== f.value) match = false;
         } else if (f.name === 'tag') {
           const tags = item.dataset.ghTags ?? '';
           if (!tags.includes(`|${f.value}|`)) match = false;
@@ -71,7 +94,15 @@ export function initGitHubList(signal: AbortSignal) {
       }
       item.hidden = !match;
       if (match) visible++;
-      list.append(item);
+      if (workList) workList.append(item);
+    }
+
+    for (const group of archiveGroups) {
+      const hasVisible = Array.from(group.querySelectorAll<HTMLElement>('.tx-archive-list > li')).some((li) => !li.hidden);
+      group.hidden = !hasVisible;
+    }
+    if (dirBox && !workList && archiveGroups.length === 0) {
+      dirBox.hidden = visible === 0;
     }
 
     const filtered = query.length > 0 || activeFilters.length > 0 || sortMode !== 'default';
@@ -90,7 +121,7 @@ export function initGitHubList(signal: AbortSignal) {
         for (const f of activeFilters) {
           const fEl = document.createElement('strong');
           fEl.textContent = f.value;
-          summary.append(f.name === 'category' ? ' in ' : ' tagged ', fEl);
+          summary.append(f.name === 'tag' ? ' tagged ' : ' in ', fEl);
         }
       }
     }

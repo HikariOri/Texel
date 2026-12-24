@@ -1,6 +1,13 @@
 import { GitHubIcon } from './github-icon.js';
-import { ClockIcon, GraphIcon, LinkExternalIcon, MailIcon, MarkGithubIcon, TypographyIcon } from '@primer/octicons-react';
+import {
+  ClockIcon, FileDirectoryIcon, FileIcon, GraphIcon, LinkExternalIcon,
+  MailIcon, MarkGithubIcon, PinIcon, StackIcon, TypographyIcon,
+} from '@primer/octicons-react';
+import { categoryColor } from '../themes/github/category-color.js';
 import { ProfileFacts } from '../themes/github/profile-details.js';
+import { GitHubBoxHead } from '../themes/github/reading-chrome.js';
+import { groupTotals } from '../themes/github/taxonomy-views.js';
+import { formatGitHubDate } from '../themes/github/works-list.js';
 import { ui, uiAttr } from './ui-language.js';
 import { publicUrl } from './publication.js';
 import React from 'react';
@@ -9,7 +16,8 @@ import { CodeXml, Mail, QrCode, MapPin, ArrowUpRight, Pin } from 'lucide-react';
 import type { BlogWorkIrV3 as Post, SiteIrV3 } from '../types.js';
 import type { PageRenderEnv } from './pages.js';
 
-type Group = { kind: 'categories' | 'series'; path: string[]; route: string; posts: Post[] };
+export type BlogGroup = { kind: 'categories' | 'series'; path: string[]; route: string; posts: Post[] };
+type Group = BlogGroup;
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const key = (path: string[]) => JSON.stringify(path);
 const url = (post: Post) => 'blog/' + post.slug + '/index.html';
@@ -52,8 +60,70 @@ export function blogIndex(site: SiteIrV3) {
 type Props = {env: PageRenderEnv; current: string};
 export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']; group?: Group}) {
   const href = (path: string) => env.router.relativeHref(current,path);
-  if (group) return <ol className="tx-directory">{group.posts.map(post =>
-    <li key={post.id}><a href={href(url(post))}>{post.meta.title}</a><time>{post.meta.date}</time></li>)}</ol>;
+  const github = env.config.theme.github;
+  if (group) {
+    const totals = groupTotals(group.posts);
+    return (
+      <div className={github ? 'tx-gh-box' : undefined}>
+        <GitHubBoxHead
+          env={env}
+          icon={kind === 'series' ? StackIcon : FileDirectoryIcon}
+          label={kind === 'series' ? 'Reading order' : `Posts in ${group.path.join(' / ')}`}
+          meta={`${totals.words.toLocaleString('en-US')} words · ${totals.minutes} min total`}
+        />
+        <ol className={`tx-directory${github ? ` tx-gh-dir-detail tx-gh-dir-${kind}` : ''}`}>
+          {group.posts.map((post, idx) => {
+            const primary = post.options.categories[0];
+            return (
+              <li key={post.id}>
+                {github && kind === 'series' && (
+                  <span className="tx-gh-only tx-gh-step">{String(idx + 1).padStart(2, '0')}</span>
+                )}
+                {github && kind === 'categories' && <GitHubIcon icon={FileIcon} />}
+                <div className="tx-gh-dir-main">
+                  <div className="tx-gh-dir-title">
+                    <a href={href(url(post))} lang={post.meta.lang || undefined}>{post.meta.title}</a>
+                    {github && post.options.pinned && (
+                      <span className="tx-gh-only tx-gh-badge tx-gh-badge-pinned">
+                        <GitHubIcon icon={PinIcon} size={12} />
+                        Pinned
+                      </span>
+                    )}
+                  </div>
+                  {github && post.meta.summary && <p className="tx-gh-only tx-gh-dir-summary">{post.meta.summary}</p>}
+                  {github && (
+                    <div className="tx-gh-only tx-gh-dir-meta">
+                      {post.options.categories.length > 0 && (
+                        <span className="tx-gh-category">
+                          <i aria-hidden="true" style={{ backgroundColor: categoryColor(primary, github.categoryColors) }} />
+                          <span>{post.options.categories.join(' / ')}</span>
+                        </span>
+                      )}
+                      {kind === 'categories' && post.options.series && (
+                        <span className="tx-gh-meta-item">
+                          <GitHubIcon icon={StackIcon} />
+                          <span>{post.options.series}</span>
+                        </span>
+                      )}
+                      <span className="tx-gh-meta-item">
+                        <GitHubIcon icon={ClockIcon} />
+                        <span>{post.reading_minutes} min read</span>
+                      </span>
+                      <span className="tx-gh-meta-item">
+                        <GitHubIcon icon={TypographyIcon} />
+                        <span>{post.word_count.toLocaleString('en-US')} words</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <time dateTime={post.meta.date ?? undefined}>{post.meta.date}</time>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  }
   const groups = [...env.blog[kind].values()].sort((a,b) => {
     for (let i=0;i<Math.min(a.path.length,b.path.length);i++) {
       const diff = compare(a.path[i],b.path[i]);
@@ -61,10 +131,104 @@ export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']
     }
     return a.path.length - b.path.length;
   });
-  return <ul className="tx-directory">{groups.map(g =>
-    <li key={g.route} style={{paddingInlineStart: Math.min(6,g.path.length-1)*1.4+'rem'}}>
-      <a href={href(g.route)}>{g.path.length > 1 && '↳ '}{g.path.at(-1)}</a><span>{g.posts.length}</span>
-    </li>)}</ul>;
+  const totalPosts = new Set(groups.flatMap((g) => g.posts.map((p) => p.id))).size;
+  return (
+    <div className={github ? 'tx-gh-box' : undefined}>
+      <GitHubBoxHead
+        env={env}
+        icon={kind === 'series' ? StackIcon : FileDirectoryIcon}
+        label={kind === 'series' ? 'Series' : 'Categories'}
+        meta={`${groups.length} ${kind === 'series' ? 'series' : groups.length === 1 ? 'category' : 'categories'} · ${totalPosts} ${totalPosts === 1 ? 'post' : 'posts'}`}
+      />
+      <ul className={`tx-directory${github ? ` tx-gh-dir-index tx-gh-dir-${kind}` : ''}`}>
+        {groups.map((g) => {
+          const depth = Math.min(6, g.path.length - 1);
+          const totals = groupTotals(g.posts);
+          const latestPost = g.posts[0];
+          const latestDate = formatGitHubDate(totals.latestDate);
+          const searchText = [...g.path, ...g.posts.map((p) => p.meta.title)].join(' ').toLowerCase();
+          if (kind === 'series') {
+            const primary = g.posts[0]?.options.categories[0];
+            return (
+              <li key={g.route} data-gh-search={github ? searchText : undefined}>
+                <div className="tx-gh-dir-main">
+                  <div className="tx-gh-dir-title">
+                    {github && <GitHubIcon icon={StackIcon} />}
+                    <a href={href(g.route)}>{g.path.at(-1)}</a>
+                    {github && (
+                      <span className="tx-gh-only tx-gh-badge">
+                        {g.posts.length} {g.posts.length === 1 ? 'post' : 'posts'}
+                      </span>
+                    )}
+                  </div>
+                  {github && (
+                    <div className="tx-gh-only tx-gh-series-preview">
+                      {g.posts.slice(0, 3).map((post, idx) => (
+                        <span key={post.id}>
+                          <b>{idx + 1}.</b> {post.meta.title}
+                        </span>
+                      ))}
+                      {g.posts.length > 3 && <span className="tx-gh-series-more">+{g.posts.length - 3} more</span>}
+                    </div>
+                  )}
+                  {github && (
+                    <div className="tx-gh-only tx-gh-dir-meta">
+                      {primary && (
+                        <span className="tx-gh-category">
+                          <i aria-hidden="true" style={{ backgroundColor: categoryColor(primary, github.categoryColors) }} />
+                          <span>{primary}</span>
+                        </span>
+                      )}
+                      <span className="tx-gh-meta-item">
+                        <GitHubIcon icon={ClockIcon} />
+                        <span>{totals.minutes} min total</span>
+                      </span>
+                      <span className="tx-gh-meta-item">
+                        <GitHubIcon icon={TypographyIcon} />
+                        <span>{totals.words.toLocaleString('en-US')} words</span>
+                      </span>
+                      {latestDate && <time dateTime={totals.latestDate || undefined}>Updated {latestDate}</time>}
+                    </div>
+                  )}
+                </div>
+                <span className="tx-gh-dir-count">{g.posts.length}</span>
+              </li>
+            );
+          }
+          return (
+            <li
+              key={g.route}
+              style={{ paddingInlineStart: depth * 1.4 + 'rem' }}
+              data-gh-depth={github ? String(depth) : undefined}
+              data-gh-search={github ? searchText : undefined}
+            >
+              <div className="tx-gh-dir-name">
+                {github && (
+                  <span
+                    className="tx-gh-only tx-gh-cat-dot"
+                    style={{ backgroundColor: categoryColor(g.path[0], github.categoryColors) }}
+                    aria-hidden="true"
+                  />
+                )}
+                {github && <GitHubIcon icon={FileDirectoryIcon} />}
+                <a href={href(g.route)}>
+                  {g.path.length > 1 && <span data-gh-hidden={github ? '' : undefined}>↳ </span>}
+                  {g.path.at(-1)}
+                </a>
+              </div>
+              {github && latestPost && <span className="tx-gh-only tx-gh-dir-preview">{latestPost.meta.title}</span>}
+              {github && latestDate && (
+                <time className="tx-gh-only tx-gh-dir-date" dateTime={totals.latestDate || undefined}>
+                  {latestDate}
+                </time>
+              )}
+              <span className="tx-gh-dir-count">{g.posts.length}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 export function PostInfo({env,current,post}: Props & {post: Post}) {

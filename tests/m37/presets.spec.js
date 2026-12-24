@@ -1352,3 +1352,69 @@ test('GitHub reading views deduplicate desktop post chrome, pin post outline wit
   await expect(page.locator('.tx-post-card .tx-article-toc')).toBeVisible();
   await expect(page.locator('.tx-gh-aside-outline')).toBeHidden();
 });
+
+test('GitHub Archives, Categories and Series views use two-column profile layout, Primer lists and live filtering', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({colorScheme:'dark'});
+
+  // 1. Archives: two-column profile layout + Commits-style year timeline + live filtering
+  await page.goto(base+'blog/archives/index.html');
+  await expect(page.locator('.tx-topbar')).toHaveCSS('position','relative');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  const archProfile = await page.locator('.tx-gh-profile-aside').boundingBox();
+  const archCol = await page.locator('.tx-gh-works-col').boundingBox();
+  expect(archProfile.x + archProfile.width).toBeLessThan(archCol.x);
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
+  await expect(page.locator('.tx-archive-group .octicon-git-commit').first()).toBeVisible();
+  await expect(page.locator('.tx-archive-list > li')).toHaveCount(8);
+  // Filter by category and keyword
+  await page.locator('.tx-gh-list-toolbar select[data-gh-filter="category"]').selectOption('图形学');
+  await expect(page.locator('.tx-archive-list > li:visible')).toHaveCount(3);
+  await page.locator('.tx-gh-list-search').fill('no-such-archive-xyz');
+  await expect(page.locator('.tx-archive-group:visible')).toHaveCount(0);
+  await expect(page.locator('.tx-gh-list-empty')).toBeVisible();
+  await page.locator('.tx-gh-list-clear').click();
+  await expect(page.locator('.tx-archive-list > li:visible')).toHaveCount(8);
+
+  // 2. Categories index & detail: directory browser + subcategories + breadcrumb header
+  await page.goto(base+'categories/index.html');
+  await expect(page.locator('.tx-topbar')).toHaveCSS('position','relative');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-box .tx-gh-box-head')).toBeVisible();
+  await expect(page.locator('.tx-directory .octicon-file-directory').first()).toBeVisible();
+  await expect(page.locator('.tx-directory .tx-gh-dir-preview').first()).toBeVisible();
+  await page.locator('.tx-gh-list-search').fill('渲染管线');
+  await expect(page.locator('.tx-directory > li:visible')).toHaveCount(1);
+  await page.locator('.tx-gh-list-clear').click();
+  await page.locator('.tx-directory a').filter({hasText:'数学'}).first().click();
+  await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-subgroups a').first()).toBeVisible();
+  await expect(page.locator('.tx-directory > li')).toHaveCount(5);
+
+  // 3. Series index & detail: lists/milestones cards + ordered step badges
+  await page.goto(base+'series/index.html');
+  await expect(page.locator('.tx-topbar')).toHaveCSS('position','relative');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-directory .octicon-stack').first()).toBeVisible();
+  await expect(page.locator('.tx-directory .tx-gh-series-preview').first()).toBeVisible();
+  await page.locator('.tx-gh-list-search').fill('曲线');
+  await expect(page.locator('.tx-directory > li:visible')).toHaveCount(1);
+  await page.locator('.tx-directory > li:visible a').first().click();
+  await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-directory .tx-gh-step').first()).toHaveText('01');
+  await expect(page.locator('.tx-directory a')).toHaveCount(2);
+
+  // 4. Mobile zero overflow & Source theme isolation
+  await page.setViewportSize({width:375,height:810});
+  for (const route of ['blog/archives/index.html','categories/index.html','series/index.html']) {
+    await page.goto(base+route);
+    await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth), route).toBeLessThanOrEqual(375);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'blog/archives/index.html');
+  await choose(page,'source');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeHidden();
+});
