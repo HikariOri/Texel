@@ -44,7 +44,7 @@ export function GitHubPostHeader({
   env: PageRenderEnv;
   current: string;
   post: BlogWorkIrV3;
-  graphHref: string;
+  graphHref?: string;
 }) {
   if (!env.config.theme.github) return null;
   const account = githubAccount(env);
@@ -68,10 +68,12 @@ export function GitHubPostHeader({
           <GitHubIcon icon={ArrowLeftIcon} />
           <span>Posts</span>
         </a>
-        <a className="tx-gh-btn" href={graphHref}>
-          <GitHubIcon icon={ShareAndroidIcon} />
-          <span>Graph</span>
-        </a>
+        {graphHref && (
+          <a className="tx-gh-btn" href={graphHref}>
+            <GitHubIcon icon={ShareAndroidIcon} />
+            <span>Graph</span>
+          </a>
+        )}
       </div>
     </div>
   );

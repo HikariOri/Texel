@@ -552,7 +552,7 @@ pub enum BlockIrV3 {
     },
     /// Structured table (presentation style passed via `meta.attrs["style"]`).
     Table {
-        /// Block metadata (includes optional `attrs["style"] = "normal" | "three-line"`).
+        /// Block metadata.
         meta: BlockMetaV3,
         /// Optional inline caption.
         caption: Vec<InlineIrV3>,

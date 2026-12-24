@@ -35,14 +35,12 @@ function writeSampleV2Project(
   configOverride: {
     locale?: string;
     mathRenderer?: 'mathjax' | 'katex';
-    tableStyle?: 'three-line' | 'normal';
-    tokens?: Record<string, string>;
+    graphEnabled?: boolean;
   } = {},
 ): void {
   const locale = configOverride.locale ?? 'zh-CN';
   const renderer = configOverride.mathRenderer ?? 'mathjax';
-  const tableStyle = configOverride.tableStyle ?? 'three-line';
-  const tokens = configOverride.tokens ?? { accent: '#0f766e' };
+  const graphEnabled = configOverride.graphEnabled;
 
   fs.mkdirSync(path.join(root, 'books', 'analysis', 'part1', 'assets'), { recursive: true });
   fs.mkdirSync(path.join(root, 'books', 'linear-algebra'), { recursive: true });
@@ -51,27 +49,22 @@ function writeSampleV2Project(
 
   fs.writeFileSync(
     path.join(root, 'texel.config.ts'),
-    `export default {
+    `import github from 'texel/themes/github';
+export default {
   site: {
     title: 'Texel v2 SSG Test',
     subtitle: 'Pure Rust Engine + React 19 SSG',
-    author: 'Tester',
     output: 'dist',
     footer: 'Built with Texel v2',
   },
-  theme: {
-    colorScheme: 'system',
-    fontFamily: 'sans',
-    table: { style: '${tableStyle}' },
-    code: { theme: { light: 'github-light', dark: 'github-dark' } },
-    tokens: ${JSON.stringify(tokens)},
-  },
+  theme: github.configure({ colorScheme: 'system', lineNumbers: false }),
   i18n: { defaultLocale: '${locale}' },
   math: {
     renderer: '${renderer}',
     macros: { '\\\\RR': '\\\\mathbb{R}' },
   },
   bibliography: { sources: ['bib/refs.bib'] },
+  ${graphEnabled !== undefined ? `graph: { enabled: ${graphEnabled} },` : ''}
 };\n`,
     'utf8',
   );
@@ -158,7 +151,7 @@ $$ {#eq-euler}
 | $\\pi$ | 圆周率 |
 :::
 
-::: table {#tab-override style="${tableStyle === 'three-line' ? 'normal' : 'three-line'}" caption="单表覆盖样式"}
+::: table {#tab-override caption="第二张表格"}
 | 方法 | 阶数 |
 | :---: | :---: |
 | Euler | 1 |
@@ -241,17 +234,26 @@ summary: Rust 纯数据引擎与 React 19 SSG 的边界分离。
 }
 
 test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax', () => {
-  test('builds full multi-work site with local MathJax, Shiki dual-theme, table overrides, tokens, and ZERO external CDN URLs', async () => {
+  test('builds full multi-work site with local MathJax, Shiki dual-theme, graph.enabled toggle, and ZERO external CDN URLs', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-m37-static-mj-'));
     const prevEnv = process.env.TEXEL_ENGINE_BIN;
     process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
     try {
-      writeSampleV2Project(tmp, {
-        locale: 'zh-CN',
-        mathRenderer: 'mathjax',
-        tableStyle: 'three-line',
-        tokens: { accent: '#0f766e' },
-      });
+
+      // Verify default build disables Knowledge Graph (no graph.html, graph.json, graph-data.js, graph.js, or topbar link)
+      writeSampleV2Project(tmp, { locale: 'zh-CN', mathRenderer: 'mathjax' });
+      const resNoGraph = await buildSite(tmp);
+      assert.equal(resNoGraph.ok, true, JSON.stringify(resNoGraph.diagnostics));
+      const noGraphDist = path.join(tmp, 'dist');
+      assert.equal(fs.existsSync(path.join(noGraphDist, 'graph.html')), false);
+      assert.equal(fs.existsSync(path.join(noGraphDist, 'graph.json')), false);
+      assert.equal(fs.existsSync(path.join(noGraphDist, 'graph-data.js')), false);
+      assert.equal(fs.existsSync(path.join(noGraphDist, 'assets', 'graph.js')), false);
+      assert.equal(fs.existsSync(path.join(noGraphDist, 'assets', 'graph-canvas.js')), false);
+      assert.equal(fs.readFileSync(path.join(noGraphDist, 'index.html'), 'utf8').includes('tx-graph-link'), false);
+
+      // Now enable graph explicitly and verify full site + graph outputs
+      writeSampleV2Project(tmp, { locale: 'zh-CN', mathRenderer: 'mathjax', graphEnabled: true });
 
       const res = await buildSite(tmp);
       assert.equal(res.ok, true, JSON.stringify(res.diagnostics));
@@ -269,7 +271,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
         assert.ok(!html.includes('cdn.jsdelivr.net'), `CDN URL leaked in ${file}`);
         assert.ok(!html.includes('unpkg.com'), `unpkg URL leaked in ${file}`);
         assert.match(html, /default-src (?:&#x27;|')self(?:&#x27;|')/, `missing strict CSP in ${file}`);
-        assert.ok(html.includes('--tx-accent: #0f766e;'), `missing custom token CSS in ${file}`);
       }
 
       // Verify chapter page contents
@@ -283,9 +284,9 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       // 2. Shiki dual-theme highlight spans
       assert.ok(chHtml.includes('class="shiki'), 'missing Shiki highlighted block');
       assert.ok(chHtml.includes('--shiki-dark:'), 'missing Shiki dark theme CSS variable');
-      // 3. Frontend table styling: default three-line + per-table normal override
-      assert.ok(chHtml.includes('class="tx-table tx-table-three-line"'), 'missing global three-line table');
-      assert.ok(chHtml.includes('class="tx-table tx-table-normal"'), 'missing per-table normal override');
+      // 3. Theme-owned table markup (no per-table style classes or data-table-style)
+      assert.ok(chHtml.includes('class="tx-table"'), 'missing plain tx-table markup');
+      assert.ok(!chHtml.includes('data-table-style='), 'must not emit data-table-style');
       // 4. Frontend i18n labels (zh-CN)
       assert.ok(chHtml.includes('定义 1.1'), 'missing zh-CN Definition label');
       assert.ok(chHtml.includes('定理 1.1'), 'missing zh-CN Theorem label');
@@ -325,11 +326,10 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
     const prevEnv = process.env.TEXEL_ENGINE_BIN;
     process.env.TEXEL_ENGINE_BIN = ENGINE_BIN;
     try {
-      // 1. Static KaTeX + English locale + normal default table
+      // 1. Local KaTeX + English locale
       writeSampleV2Project(tmp, {
         locale: 'en',
         mathRenderer: 'katex',
-        tableStyle: 'normal',
       });
       const readFirstChapter = (dir: string): string => {
         const cDir = path.join(dir, 'books', 'analysis', 'chapters');
@@ -356,7 +356,6 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       writeSampleV2Project(tmp, {
         locale: 'en',
         mathRenderer: 'katex',
-        tableStyle: 'three-line',
       });
       const resKatexDyn = await buildSite(tmp, { outDir: 'dist-katex-dyn' });
       assert.equal(resKatexDyn.ok, true);
@@ -401,7 +400,7 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       );
       const parsed = JSON.parse(outJson);
       assert.equal(parsed.ok, true);
-      assert.ok(parsed.pages >= 12);
+      assert.ok(parsed.pages >= 11);
 
       const sentinel = path.join(tmp, 'dist', 'index.html');
       const goodHtml = fs.readFileSync(sentinel, 'utf8');

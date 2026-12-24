@@ -77,7 +77,7 @@ Paths are relative to the Markdown file and must stay inside the project. Use a 
 :::
 ```
 
-Place the three images beside the source (or inside `assets/`) and adjust the paths. Standalone images and GFM tables get numbers automatically. Tables inherit `reader.table.style` (`'three-line'` by default, or `'normal'` for bordered grid tables) from `texel.config.ts`, and individual tables can override it with `::: table {style="normal"}` or `::: table {style="three-line"}`. Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
+Place the three images beside the source (or inside `assets/`) and adjust the paths. Standalone images and GFM tables get numbers automatically. Table borders and shading are controlled by the active theme (GitHub renders Primer bordered grid tables, while academic presets render three-line booktabs tables). Use `\vert` in table math. PNG, JPEG, WebP, GIF and sanitized SVG are supported. Set `columns` to 1–6 or fractional weights. Optional `areas` must be rectangular, and `gap` ranges from 0 to 64px. Narrow screens stack panels. Subfigures inherit the group number, for example 2.3(a).
 
 Register BibTeX files under `bibliography.sources` and cite with `[@rudin1976, pp. 8-10; @lang2002]`. Citation keys have their own namespace. Only cited entries appear. Use an empty `::: bibliography` block to choose placement or open `references.html`. Texel does not fetch DOI data.
 

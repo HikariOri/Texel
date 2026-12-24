@@ -67,15 +67,15 @@ Books are discovered automatically from `books/<slug>/index.md`, and blog posts 
 | `site.profile` | object | — | Owner `name`, `bio`, `avatar`, and external `links` |
 | `site.nav` | array | `[]` | Optional custom top-bar links (`label`, `href`) |
 | `i18n.defaultLocale` | string | `'zh-CN'` | Global UI locale |
-| `theme` | string or object | `'github'` | Choose a built-in ID, a configured theme or a `defineThemeSet` selection. |
-| `reader.table.style` | string | `'three-line'` | `'three-line'` (booktabs) or `'normal'` (grid borders); per-table override via `::: table {style="..."}` |
-| `reader.code` | object | github light/dark | Shiki `theme.light` and `theme.dark` names |
+| `theme` | string or v2 selection | `'github'` | Choose a built-in ID, a configured theme (e.g. `github.configure({ colorScheme, lineNumbers, ... })`), or `defineThemeSet(...)`; table & code styles are theme-owned |
+| `previewSource` / `previewIds` / `showRelations` | top-level options | `'auto'` / `false` / `false` | Cross-reference preview source display, ID badge, and relation links |
 | `math.renderer` | string | `'mathjax'` | `'katex'` or `'mathjax'` with local assets |
 | `math.strict` | boolean | `true` | Strict KaTeX checks |
 | `math.macros` | Record | `{}` | Macro keys (ASCII letters) to TeX definitions |
 | `bibliography.sources` | string[] | `[]` | Paths to `.bib` files |
 | `bibliography.style` | string | `'gb-t-7714-2015-numeric'` | Also `'apa'`, `'ieee'`, or a local `.csl` path |
 | `bibliography.scope` | string | `'book'` | `'book'` or `'chapter'` |
+| `graph.enabled` | boolean | `false` | Opt in to generating `graph.html`, graph data, and navigation links |
 | `graph.maxLocalNodes` | integer | `300` | Positive local graph node limit |
 
 CLI flags (`--renderer`, `--output`) override `texel.config.ts` for a single run.

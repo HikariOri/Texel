@@ -10,7 +10,7 @@
 
 ## 图谱数据
 
-构建时 Texel 为所有带显式 ID 的对象、结构（part/chapter/section）和被引用的文献生成知识图谱，写入 `graph.json`。边的方向是「引用者 → 被引用者」：
+在 `texel.config.ts` 中显式设置 `graph: { enabled: true }` 后（默认 `false`），构建时 Texel 为所有带显式 ID 的对象、结构（part/chapter/section）和被引用的文献生成知识图谱，写入 `graph.json`、`graph-data.js` 与 `graph.html`，并在页面中显示图谱导航入口。边的方向是「引用者 → 被引用者」：
 
 | 边 | 来源 |
 |---|---|

@@ -54,7 +54,7 @@ export function StyledSpans({ spans }: { spans: StyledSpanV3[] }) {
 }
 
 function previewSource(ctx: RenderCtx, work: string, page: string) {
-  const mode = ctx.config.reader.previewSource;
+  const mode = ctx.config.previewSource;
   if (!ctx.reader || mode === 'never') return '';
   const title = ctx.reader.works.get(work);
   const chapter = ctx.reader.titles.get(work+'::'+page);
@@ -245,7 +245,7 @@ function plainTextInlines(inlines: InlineIrV3[]): string {
 }
 
 function Relations({block,ctx}: {block: BlockIrV3; ctx: RenderCtx}) {
-  if (!ctx.reader || !ctx.config.reader.showRelations || !('meta' in block) || !block.meta.relations?.length) return null;
+  if (!ctx.reader || !ctx.config.showRelations || !('meta' in block) || !block.meta.relations?.length) return null;
   const reader = ctx.reader;
   const links = block.meta.relations.map(({target,kind})=>{
     const ref = reader.previews.get(target);
@@ -438,11 +438,6 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
         </div>
       );
     case 'table': {
-      // Pure frontend style resolution: per-table `meta.attrs.style` > `texel.config.ts` `reader.table.style`
-      const overrideStyle = typeof block.meta.attrs?.style === 'string' ? block.meta.attrs.style : undefined;
-      const style = overrideStyle === 'normal' || overrideStyle === 'three-line'
-        ? overrideStyle
-        : ctx.config.reader.table.style;
       const tableLabel = ctx.i18n.tKind('table');
       return (
         <figure id={block.meta.anchor} className="tx-table-wrap">
@@ -458,7 +453,7 @@ function DefaultBlock({ block, ctx }: { block: BlockIrV3; ctx: RenderCtx }) {
             </figcaption>
           ) : null}
           <div className="tx-table-scroll">
-            <table className={`tx-table tx-table-${style}`} data-table-style={style}>
+            <table className="tx-table">
               <thead>
                 <tr>
                   {block.header.map((cell, cIdx) => (

@@ -1,5 +1,5 @@
 import type { ThemeExtension } from './theme.js';
-import type { ThemePreset } from './types.js';
+import type { ColorScheme, ThemePreset } from './types.js';
 import { bind, group, type Selection, type ThemeSet } from './theme-binding.js';
 
 export type { Selection, ThemeSet };
@@ -29,6 +29,11 @@ export interface ThemeContext<O> {
 export interface StylePlan {
   tokens?: Record<string,string>;
   darkTokens?: Record<string,string>;
+  colorScheme?: ColorScheme;
+  code?: {
+    theme?: { light?: string; dark?: string };
+    lineNumbers?: boolean;
+  };
 }
 export type LayoutPlan = StylePlan & Pick<ThemeExtension,'slots'|'components'>;
 

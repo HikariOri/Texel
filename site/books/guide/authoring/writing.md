@@ -111,7 +111,7 @@ $$ {#eq-ftc title="微积分基本定理公式"}
 
 ## 表格样式、单图与多图布局 {#sec-tables-figures}
 
-Texel 默认将普通 GFM 表格与具名 `::: table` 均排版为学术三线表并自动编号；也可以在 `texel.config.ts` 的 `reader.table.style` 中统一切换为 `'three-line'` 或 `'normal'`，或在单个表格上用 `::: table {style="normal"}` / `style="three-line"` 单独覆写（Notebook 单元格支持 `#| tbl-style:`）。独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
+普通 GFM 表格与具名 `::: table` 都会自动编号，表格边框与底色由当前主题统一控制（例如 GitHub 主题采用 Primer 网格边框与隔行底色，学术主题默认采用三线表）。独占一段的图片自动成为带编号的 Figure，支持 `width`、`align`、`caption` 与点击灯箱放大。多张图片可通过 `::: figure-group` 组成网格布局，支持整数列数、`fr` 权重以及 CSS Grid 风格的 `areas`（详见 @ref(notes::fig-transforms) 与 @ref(notes::fig-md-pair)）：
 
 ```markdown
 ::: figure-group {#fig-transforms columns="1fr 1fr 1fr" areas="a a b; a a c" gap="16px" caption="网格区域布局"}

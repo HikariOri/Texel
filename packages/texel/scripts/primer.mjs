@@ -11,7 +11,7 @@ const proseHost = scope+' :where(.tx-prose, .tx-prose > section, .tx-prose > [id
 const rules = [];
 const markdown = postcss.parse(read('css/dist/markdown.css'));
 // Only ordinary Markdown blocks. Keep Texel environments, notebook outputs,
-// Shiki blocks and three-line tables under their own renderers.
+// and Shiki blocks under their own renderers.
 const blocks = new Set(['p','blockquote','ul','ol','dl','dl dt','dl dt+dt','dl dd','hr','h1','h2','h3','h4','h5','h6',
   'h1 code','h2 code','h3 code','h4 code','h5 code','h6 code',
   'blockquote>:first-child','blockquote>:last-child','ul ul','ul ol','ol ol','ol ul',
@@ -23,7 +23,7 @@ markdown.walkRules(rule=>{
     const name = selector.slice('.markdown-body '.length);
     if (!selector.startsWith('.markdown-body ') || !blocks.has(name)) continue;
     if (name === 'code') selectors.push(prose+' :not(pre) > code');
-    else if (name.startsWith('table ')) selectors.push(prose+' table[data-table-style=normal] '+name.slice(6));
+    else if (name.startsWith('table ')) selectors.push(prose+' table.tx-table '+name.slice(6));
     else if (name.startsWith('li')) selectors.push(proseHost+' > :is(ul,ol) '+name);
     else selectors.push(proseHost+' > '+name);
   }

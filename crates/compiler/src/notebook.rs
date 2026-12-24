@@ -28,7 +28,6 @@ struct CellOptions {
     label: Option<String>,
     fig_cap: Option<String>,
     tbl_cap: Option<String>,
-    tbl_style: Option<TableStyle>,
 }
 
 impl CellOptions {
@@ -42,7 +41,6 @@ impl CellOptions {
             label: None,
             fig_cap: None,
             tbl_cap: None,
-            tbl_style: None,
         }
     }
 }
@@ -581,7 +579,6 @@ fn lower_worker_output(
                             align,
                             header,
                             rows,
-                            style: cell.options.tbl_style,
                         },
                     });
                     numbered_targets.push(idx);
@@ -972,28 +969,6 @@ fn apply_metadata_options(
                     Some(span.clone()),
                 )),
             },
-            "tbl-style" => match val.as_str().and_then(TableStyle::parse) {
-                Some(parsed) => options.tbl_style = Some(parsed),
-                None => {
-                    let mut diag = Diagnostic::error(
-                        "E0103",
-                        tr!(
-                            "cell metadata tbl-style 无效",
-                            "Invalid cell metadata tbl-style",
-                            "セルのメタデータの tbl-style が無効です"
-                        ),
-                        Some(span.clone()),
-                    );
-                    diag.hint = Some(tr!(
-                        format,
-                        "支持的表格样式：{}",
-                        "Supported table styles: {}",
-                        "対応しているテーブルスタイル：{}",
-                        TableStyle::VALID_NAMES
-                    ));
-                    diags.push(diag);
-                }
-            },
             other => diags.push(Diagnostic::error(
                 "E0103",
                 tr!(
@@ -1081,29 +1056,6 @@ fn parse_leading_directives(
             }
             "fig-cap" => options.fig_cap = Some(val),
             "tbl-cap" => options.tbl_cap = Some(val),
-            "tbl-style" => match TableStyle::parse(&val) {
-                Some(parsed) => options.tbl_style = Some(parsed),
-                None => {
-                    let mut diag = Diagnostic::error(
-                        "E0103",
-                        tr!(
-                            format,
-                            "无效 #| tbl-style：{val}",
-                            "Invalid #| tbl-style {val}",
-                            "#| tbl-style {val} が無効です"
-                        ),
-                        Some(span.clone()),
-                    );
-                    diag.hint = Some(tr!(
-                        format,
-                        "支持的表格样式：{}",
-                        "Supported table styles: {}",
-                        "対応しているテーブルスタイル：{}",
-                        TableStyle::VALID_NAMES
-                    ));
-                    diags.push(diag);
-                }
-            },
             other => diags.push(Diagnostic::error(
                 "E0103",
                 tr!(

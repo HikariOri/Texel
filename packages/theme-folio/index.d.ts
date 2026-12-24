@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'folio';
-  preset: 'folio';
-  presetCss: string;
+  readonly id: 'folio';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

@@ -16,7 +16,6 @@ fn default_test_config() -> Config {
         bibliography: BibliographyConfig::default(),
         notebook: NotebookConfig::default(),
         theme: ThemeConfig::default(),
-        table: TableConfig::default(),
         graph: GraphConfig::default(),
         environments: BTreeMap::new(),
     }

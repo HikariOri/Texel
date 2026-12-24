@@ -43,7 +43,7 @@ export function GitHubDrawer({
   activeNav: string;
   tabPage: boolean;
   tabPaths: ReadonlySet<string>;
-  graphHref: string;
+  graphHref?: string;
 }) {
   const { config, router, i18n } = env;
   const account = githubAccount(env);
@@ -120,36 +120,42 @@ export function GitHubDrawer({
               );
             })}
           </ul>
-          <hr className="tx-gh-drawer-sep" />
-          <ul className="tx-gh-drawer-list">
-            <li>
-              <a
-                href={graphHref}
-                data-drawer-path="graph.html"
-                aria-current={currentHtmlPath === 'graph.html' ? 'page' : undefined}
-                className={currentHtmlPath === 'graph.html' ? 'is-active' : undefined}
-              >
-                <GitHubIcon icon={ShareAndroidIcon} />
-                <span>Knowledge Graph</span>
-              </a>
-            </li>
-            {hasFeeds && (
-              <>
-                <li>
-                  <a href={router.relativeHref(currentHtmlPath, 'rss.xml')}>
-                    <GitHubIcon icon={RssIcon} />
-                    <span>RSS</span>
-                  </a>
-                </li>
-                <li>
-                  <a href={router.relativeHref(currentHtmlPath, 'atom.xml')}>
-                    <GitHubIcon icon={RssIcon} />
-                    <span>Atom</span>
-                  </a>
-                </li>
-              </>
-            )}
-          </ul>
+          {(config.graph.enabled || hasFeeds) && (
+            <>
+              <hr className="tx-gh-drawer-sep" />
+              <ul className="tx-gh-drawer-list">
+                {config.graph.enabled && graphHref && (
+                  <li>
+                    <a
+                      href={graphHref}
+                      data-drawer-path="graph.html"
+                      aria-current={currentHtmlPath === 'graph.html' ? 'page' : undefined}
+                      className={currentHtmlPath === 'graph.html' ? 'is-active' : undefined}
+                    >
+                      <GitHubIcon icon={ShareAndroidIcon} />
+                      <span>Knowledge Graph</span>
+                    </a>
+                  </li>
+                )}
+                {hasFeeds && (
+                  <>
+                    <li>
+                      <a href={router.relativeHref(currentHtmlPath, 'rss.xml')}>
+                        <GitHubIcon icon={RssIcon} />
+                        <span>RSS</span>
+                      </a>
+                    </li>
+                    <li>
+                      <a href={router.relativeHref(currentHtmlPath, 'atom.xml')}>
+                        <GitHubIcon icon={RssIcon} />
+                        <span>Atom</span>
+                      </a>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </>
+          )}
           {hasWorks && (
             <>
               <hr className="tx-gh-drawer-sep" />

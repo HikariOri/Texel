@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'cactus';
-  preset: 'cactus';
-  presetCss: string;
+  readonly id: 'cactus';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

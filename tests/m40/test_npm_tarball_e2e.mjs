@@ -80,10 +80,9 @@ async function main() {
         assert.ok(fs.existsSync(path.join(dest,filename)), pkg.name+' is missing '+filename);
       }
       const {default: theme} = await import(pathToFileURL(path.join(dest,'index.js')).href);
-      assert.equal(theme.apiVersion,1);
       assert.equal(theme.id,id);
-      assert.equal(theme.preset,id);
-      assert.equal(theme.presetCss,fs.readFileSync(path.join(installedTexelDir,'dist/themes',id+'.css'),'utf8'));
+      assert.ok(theme.stylesheet instanceof URL);
+      assert.equal(theme.css,fs.readFileSync(path.join(installedTexelDir,'dist/themes',id+'.css'),'utf8'));
     }
 
     // Verify licenses, third-party inventory, workers, assets, and NO `workspace:` protocol leaks!
@@ -196,9 +195,9 @@ async function main() {
     );
     const buildJson = JSON.parse(buildOut);
     assert.equal(buildJson.ok, true);
-    assert.ok(buildJson.pages >= 12, `Expected >= 12 pages, got ${buildJson.pages}`);
+    assert.ok(buildJson.pages >= 11, `Expected >= 11 pages, got ${buildJson.pages}`);
     assert.ok(fs.existsSync(path.join(userProject, 'dist', 'index.html')));
-    assert.ok(fs.existsSync(path.join(userProject, 'dist', 'graph.html')));
+    assert.ok(!fs.existsSync(path.join(userProject, 'dist', 'graph.html')));
     const homeHtml = fs.readFileSync(path.join(userProject, 'dist', 'index.html'), 'utf8');
     assert.ok(!homeHtml.includes('cdn.jsdelivr.net'));
     assert.match(homeHtml, /data-preset="github"/);
@@ -226,9 +225,9 @@ async function main() {
       import { defineThemeSet } from 'texel/theme';
       import github, { type GitHubOptions } from 'texel/themes/github';
       import folio from 'texel/themes/folio';
-      const options = {cards:{count:2}} satisfies GitHubOptions;
+      const options = {colorScheme:'dark',lineNumbers:true,cards:{count:2}} satisfies GitHubOptions;
       defineConfig({theme:defineThemeSet({initial:github.configure(options),alternatives:[folio]})});
-      defineConfig({theme:paper.configure({measure:50}),reader:{code:{lineNumbers:true}}});
+      defineConfig({theme:paper.configure({measure:50}),previewIds:true,graph:{enabled:true}});
       // @ts-expect-error invalid private setting for this package
       github.configure({measure:58});
       // @ts-expect-error no GitHub features on Paper

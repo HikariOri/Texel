@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use texel_compiler::engine_v2::{EngineCompileRequest, run_engine};
 use texel_compiler::{format_markdown, trust_notebook};
-use texel_core::ir_v3::{AttrValueV3, BlockIrV3, EngineConfig, WorkIrV3};
+use texel_core::ir_v3::{BlockIrV3, EngineConfig, WorkIrV3};
 use texel_core::{Severity, SourceFile};
 
 static DIR_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -33,7 +33,7 @@ impl Drop for TempV2Project {
 }
 
 #[test]
-fn v2_compiler_emits_pure_ir_v3_with_warnings_and_table_style_metadata() {
+fn v2_compiler_emits_pure_ir_v3_with_warnings_and_rejects_table_style_attr() {
     let proj = TempV2Project::new("pure-ir");
     fs::write(
         proj.path().join("books/demo/index.md"),
@@ -42,7 +42,7 @@ fn v2_compiler_emits_pure_ir_v3_with_warnings_and_table_style_metadata() {
     .unwrap();
     fs::write(
         proj.path().join("books/demo/ch01.md"),
-        "# Chapter One\n\n## Basics\n\n::: theorem {#def-wrong-prefix title=\"Prefix Warn\"}\nTriggers W0203 without blocking.\n:::\n\n::: table {#tab-sample style=\"normal\" caption=\"Normal override\"}\n| A | B |\n|---|---|\n| 1 | 2 |\n:::\n",
+        "# Chapter One\n\n## Basics\n\n::: theorem {#def-wrong-prefix title=\"Prefix Warn\"}\nTriggers W0203 without blocking.\n:::\n\n::: table {#tab-sample caption=\"Sample table\"}\n| A | B |\n|---|---|\n| 1 | 2 |\n:::\n",
     )
     .unwrap();
     fs::write(
@@ -79,21 +79,37 @@ fn v2_compiler_emits_pure_ir_v3_with_warnings_and_table_style_metadata() {
             _ => None,
         })
         .expect("book work");
-    let has_normal_table = book.chapters[0].sections.iter().any(|s| {
+    let has_table_without_style = book.chapters[0].sections.iter().any(|s| {
         s.blocks.iter().any(|b| match b {
             BlockIrV3::Table { meta, .. } => {
-                matches!(meta.attrs.get("style"), Some(AttrValueV3::String(s)) if s == "normal")
+                meta.id.as_deref() == Some("tab-sample") && !meta.attrs.contains_key("style")
             }
             _ => false,
         })
     });
     assert!(
-        has_normal_table,
-        "table style attribute must pass through as pure IR metadata"
+        has_table_without_style,
+        "table IR must not carry visual style attributes"
     );
     assert!(out_ir.join("site-ir.json").exists());
     assert!(out_ir.join("graph.json").exists());
     assert!(out_ir.join("search.json").exists());
+
+    // Visual table style attributes are rejected by the Rust engine.
+    fs::write(
+        proj.path().join("books/demo/ch01.md"),
+        "# Chapter One\n\n## Basics\n\n::: table {#tab-sample style=\"normal\" caption=\"Bad\"}\n| A | B |\n|---|---|\n| 1 | 2 |\n:::\n",
+    )
+    .unwrap();
+    let bad = run_engine(&EngineCompileRequest {
+        project_root: proj.path().to_path_buf(),
+        out_ir: None,
+        config: EngineConfig::default(),
+        execute: false,
+        no_cache: true,
+        jobs: None,
+    });
+    assert!(!bad.ok, "::: table {{style=...}} must be rejected");
 }
 
 #[test]

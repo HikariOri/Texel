@@ -2,15 +2,15 @@
 
 [ADR 0080](../adr/0080-theme-api-v2.md) · [完整配置](../manual/12-configuration.md) · [可打包的示例](../../examples/theme-paper/README.md) · [公共类型](../../packages/texel/src/theme-api.ts)
 
-## 选择与兼容
+## 选择与配置（[ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md)）
 
-站点的 `theme` 可省略，默认固定为 `'github'`。字符串只查询内置表。允许传入通过显式导入获得的选择、`defineThemeSet` 的返回值或 [v1 对象](THEME_SPEC.md)。不自动执行目录。主题在 Node 构建期运行，安装并导入前应审查来源。主题 API 版本独立于 IR 与产品版本。
+站点的 `theme` 可省略，默认固定为 `'github'`。字符串只查询内置表。允许传入内置短 ID、通过显式导入获得的主题或配置实例（含 `@texel/theme-*` 官方 v2 主题包）以及 `defineThemeSet` 的返回值。不自动执行目录，已彻底移除旧版 v1 主题对象兼容层（传入 `{ preset: ... }` 或 `{ apiVersion: 1, ... }` 等普通对象一律报 `E0002`）。主题在 Node 构建期运行，安装并导入前应审查来源。主题 API 版本独立于 IR 与产品版本。
 
-- `texel/themes/github` 默认导出可直接选择的 GitHub 主题，并导出 `GitHubOptions`、`ResolvedGitHubOptions` 类型。其他内置入口导出对应的短 ID。独立的 `@texel/theme-*` 包仍提供 v1 对象。
-- `texel/theme` 提供 v2 的 `defineTheme`、`defineThemeSet` 与类型。主入口 `texel` 的 `defineTheme` 保留 v1 签名。两个入口不能混用。
+- `texel/themes/github` 默认导出可直接选择的 GitHub 主题，并导出 `GitHubOptions`、`ResolvedGitHubOptions` 类型。其他内置入口导出对应的短 ID。独立的 `@texel/theme-*` 包导出绑定了 `Symbol.for('texel.theme.v2')` 的 `{ id, stylesheet, css }` 对象。
+- `texel/theme` 提供 `defineTheme`、`defineThemeSet` 与全部公共类型；主入口 `texel` 不再导出 `defineTheme`。
 - `configure(input)` 为每个实例绑定输入快照，不改动参数。类型由 schema 输入推导。只有接受空对象的主题可直接选择。JS 省略时按空对象校验。选择使用跨模块稳定标记，拒绝普通 `{id, options}`。
-- `reader` 由站点控制，支持字段见[配置规范](CONFIG_SPEC.md)。旧对象的阅读选项会映射到相同位置。与 reader 同时定义相同的一级字段（包括 code、table）报 E0002。兼容层继续暴露解析后的 v1 阅读字段。GitHub 以外的主题不读取分类色。
-- GitHub 的分类颜色、卡片、资料和活动选项按[完整配置](../manual/12-configuration.md)逐层补缺并严格校验。非法值、未知字段、缺少能力和重复标识报 E0002。配置、选项、插件函数、资源 URL 不进入 Rust 请求。
+- 明暗方案（`colorScheme`）、代码高亮配色与行号（`code.theme`、`code.lineNumbers`）以及表格视觉风格均归各主题自身管理，不再属于公共配置。公共站点级阅读开关（`exampleBook`、`previewSource`、`previewIds`、`showRelations`）平铺在 `texel.config.ts` 顶层。
+- `GitHubOptions` 支持顶层 `colorScheme`（`'system' | 'light' | 'dark'`，默认 `'system'`）与 `lineNumbers`（`boolean`，默认 `false`）；代码高亮配色固定为 `github-light` / `github-dark`，表格统一采用 Primer 网格边框与隔行底色。分类颜色、卡片、资料和活动选项按[完整配置](../manual/12-configuration.md)逐层补缺并严格校验。非法值、未知字段、缺少能力和重复标识报 `E0002`。配置、选项、插件函数、资源 URL 不进入 Rust 请求。
 - 按 [ADR 0092](../adr/0092-github-profile-details.md)，`GitHubOptions.profile` 除布尔开关外还接受可选的 `username`（1–39 个 ASCII 字母、数字或连字符，首尾不能是连字符）、非空文本 `pronouns` 和 `company`、Intl 支持的 `timeZone`、`website` 及至多四项的 `socialAccounts` URL 数组。链接仅允许不含凭据的 HTTP(S) 绝对地址。缺失值不填充模拟资料。
 - 按 [ADR 0093](../adr/0093-github-profile-status.md)，`profile.status` 的可选字段为 `preset`（vacation、sick、home、focusing）、`emoji`（单个 RGI 表情或本地 GitHub 短码）、`message`（最多 80 个字素簇）、布尔值 `busy`、`expiresAt`（UTC，格式 `YYYY-MM-DDTHH:mm:ssZ`）及 `visibleTo`（默认 `'everyone'` 或含非空字符串的 `{organization:string}`）。显式文字及表情覆盖预设。限定组织时不输出状态内容。
 
@@ -37,7 +37,12 @@ export default defineTheme({
     },
   },
   render({ options }) {
-    return { tokens: { accent: options.accent }, darkTokens: { accent: '#83bcff' } };
+    return {
+      colorScheme: 'system',
+      code: { lineNumbers: false },
+      tokens: { accent: options.accent },
+      darkTokens: { accent: '#83bcff' },
+    };
   },
 });
 ```
@@ -46,8 +51,8 @@ export default defineTheme({
 2. 实现同步 [Standard Schema v1](https://standardschema.dev/schema)。每个选中实例在加载配置时校验一次。输入和输出均为普通对象，递归只含有限数字、字符串、布尔、null、数组、普通对象。拒绝循环、函数、类实例与异步校验。主题负责严格校验固定字段、动态键、默认值、数组与 null 语义。核心只传递校验后的冻结输出，不做深合并。校验失败应返回 issues 和字段路径，诊断不回显私有值。
 3. 每个 HTML 路由按页面语言独立调用同步 `render({options,content,locale,t,asset})`。公开只读视图惰性生成，`content.posts` 只含公开文章，日期降序、ID 升序，无日期在后。字段为 id、href、title、lang、date、summary、categories、tags、readingMinutes。公开书籍 `content.books` 按站点顺序提供 id、title、href。`content.categoryHref(['数学','几何'])` 查询完整路径，缺失返回 null。所有链接相对于当前页。
 4. `messages` 结构为语言到键值字典的映射。`t(key)` 按精确语言、基础语言、fallbackLocale 查找本主题文案，缺失报错。公共 UI 由站点维护，GitHub 自带英文界面。
-5. skin 仅返回 `tokens`、`darkTokens`。普通键补 `--tx-`，以 `--` 起始的键原样使用。深色值覆盖普通值。layout 还可返回 [v1 规定的插槽与块组件](THEME_SPEC.md)，包括 layout、home、post、chapter、graph、footer。未覆盖时保留默认输出。覆盖方应保留 children 中的锚点、交互和可访问性。未开放客户端脚本、路由或 IR 修改接口。
-6. 标准页面提供 `data-tx-part`，取值为 header、navigation、main、prose、card、toc、footer，按页面内容出现，允许重复。优先对这些标记编写样式。
+5. skin 返回 `StylePlan`（支持 `tokens`、`darkTokens`、`colorScheme`、`code: { theme?: { light?, dark? }, lineNumbers? }`）。普通 token 键补 `--tx-`，以 `--` 起始的键原样使用。深色值覆盖普通值。layout 还可返回[主题规范规定的插槽与块组件](THEME_SPEC.md)，包括 `layout`、`home`、`post`、`chapter`、`graph`、`footer`。未覆盖时保留默认输出。覆盖方应保留 `children` 中的锚点、交互和可访问性。未开放客户端脚本、路由或 IR 修改接口。
+6. 标准页面提供 `data-tx-part`，取值为 `header`、`navigation`、`main`、`prose`、`card`、`toc`、`footer`，按页面内容出现，允许重复。优先对这些标记编写样式。
 
 ## 集合与样式
 

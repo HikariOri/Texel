@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'source';
-  preset: 'source';
-  presetCss: string;
+  readonly id: 'source';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

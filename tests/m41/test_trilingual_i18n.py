@@ -67,9 +67,10 @@ class TestM41TrilingualI18n(unittest.TestCase):
                 "texel.config.ts",
                 """export default {
   site: { title: 'TriMath' },
-  theme: { preset: 'folio' }, // GitHub fixes UI labels to English (ADR 0071).
+  theme: 'folio', // GitHub fixes UI labels to English (ADR 0071).
   i18n: { defaultLocale: 'zh-CN' },
   math: { renderer: 'katex' },
+  graph: { enabled: true },
 };
 """,
             )
@@ -229,9 +230,10 @@ $$ {{#eq-main}}
                 "texel.config.ts",
                 """export default {
   site: { title: '数学サイト' },
-  theme: { preset: 'folio' }, // Exercise localized UI as well as content.
+  theme: 'folio', // Exercise localized UI as well as content.
   i18n: { defaultLocale: 'ja' },
   math: { renderer: 'katex' },
+  graph: { enabled: true },
 };
 """,
             )

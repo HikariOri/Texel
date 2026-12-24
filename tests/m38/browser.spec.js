@@ -66,7 +66,8 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
     const config = await fs.readFile(configPath, 'utf8');
     expect(config).toContain("theme: 'github'");
     await fs.mkdir(path.dirname(themePath));
-    await fs.writeFile(themePath, "export default {preset:'github'};");
+    const github = "import github from 'texel/themes/github'; export default github.configure(";
+    await fs.writeFile(themePath, github + "{});");
     await fs.writeFile(configPath, "import reader from './theme/reader';\n" +
       config.replace("theme: 'github'", "theme: reader"));
 
@@ -117,23 +118,21 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
     // Wait briefly for EventSource('/__texel_hmr') to connect
     await page.waitForTimeout(300);
 
-    // Initially three-line table
-    await expect(page.locator('#tab-constants table.tx-table-three-line')).toBeVisible();
-    const initialBorder = await page
+    // GitHub default: lineNumbers false (attribute omitted on body) and Primer bordered table
+    await expect(page.locator('body')).not.toHaveAttribute('data-line-numbers');
+    await expect(page.locator('#tab-constants table.tx-table')).toBeVisible();
+    const ghBorder = await page
       .locator('#tab-constants table td')
       .first()
       .evaluate((el) => getComputedStyle(el).borderLeftStyle);
-    expect(initialBorder).toBe('none');
+    expect(ghBorder).toBe('solid');
 
     // Edit only the imported theme module. The site configuration stays unchanged.
-    await fs.writeFile(themePath, "export default {preset:'github', table:{style:'normal'}};");
+    const github = "import github from 'texel/themes/github'; export default github.configure(";
+    await fs.writeFile(themePath, github + "{colorScheme:'dark', lineNumbers:true});");
 
-    await expect(page.locator('#tab-constants table.tx-table-normal')).toBeVisible({ timeout: 10000 });
-    const updatedBorder = await page
-      .locator('#tab-constants table td')
-      .first()
-      .evaluate((el) => getComputedStyle(el).borderLeftStyle);
-    expect(updatedBorder).toBe('solid');
+    await expect(page.locator('body')).toHaveAttribute('data-line-numbers', 'true', { timeout: 10000 });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     // 2. Introduce E0105 blog title mismatch -> live error overlay appears while page stays intact
     const blogPath = path.join(projectDir, 'blogs', 'hello-texel', 'index.md');
@@ -150,16 +149,15 @@ test.describe('M38: create-texel + texel dev live-reload & error overlay + texel
     // 3. Fix blog title -> browser auto-reloads and overlay disappears
     await fs.writeFile(blogPath, origBlog, 'utf8');
     await expect(overlay).toHaveCount(0, { timeout: 10000 });
-    await expect(page.locator('#tab-constants table.tx-table-normal')).toBeVisible();
+    await expect(page.locator('body')).toHaveAttribute('data-line-numbers', 'true');
 
     // A v2 configuration error must keep the last working page, then recover on edit.
-    const github = "import github from 'texel/themes/github'; export default github.configure(";
     await fs.writeFile(themePath, github+"{cards:{count:0}});");
     await expect(overlay).toContainText('E0002',{timeout:10000});
-    await expect(page.locator('#tab-constants table.tx-table-normal')).toBeAttached();
+    await expect(page.locator('body')).toHaveAttribute('data-line-numbers', 'true');
     await fs.writeFile(themePath, github+"{cards:{count:1,showCategory:false}});");
     await expect(overlay).toHaveCount(0,{timeout:10000});
-    await expect(page.locator('#tab-constants table.tx-table-three-line')).toBeVisible();
+    await expect(page.locator('body')).not.toHaveAttribute('data-line-numbers');
     await page.goto(devUrl+'/');
     await expect(page.locator('[data-tx-part=card]')).toHaveCount(1);
     await expect(page.locator('.tx-gh-category')).toHaveCount(0);

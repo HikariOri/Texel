@@ -31,19 +31,14 @@ async function scaffoldV2Project(dir, { renderer, locale = 'zh-CN' }) {
     output: 'dist',
     footer: 'Texel v2 E2E Footer',
   },
-  theme: {
-    colorScheme: 'light',
-    fontFamily: 'sans',
-    table: { style: 'three-line' },
-    code: { theme: { light: 'github-light', dark: 'github-dark' } },
-    tokens: { accent: '#0f766e' },
-  },
+  theme: 'folio',
   i18n: { defaultLocale: '${locale}' },
   math: {
     renderer: '${renderer}',
     macros: { RR: '\\\\mathbb{R}' },
   },
   bibliography: { sources: ['bib/refs.bib'] },
+  graph: { enabled: true },
 };\n`,
     'utf8',
   );
@@ -129,7 +124,7 @@ $$ {#eq-euler}
 | $\\pi$ | 圆周率 |
 :::
 
-::: table {#tab-normal style="normal" caption="普通网格表覆盖"}
+::: table {#tab-normal caption="第二张表格"}
 | 方法 | 阶数 |
 | :---: | :---: |
 | Euler | 1 |
@@ -315,17 +310,17 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
     await expect(page.locator('pre.shiki code span').first()).toBeVisible();
     await expect(page.locator('.tx-code-block .tx-code-copy').first()).toBeVisible();
 
-    // Table styles: three-line vs per-table normal override
+    // Table style is theme-owned: Folio renders academic three-line tables (no vertical borders)
     const threeLineBorder = await page
-      .locator('#tab-three table.tx-table-three-line td')
+      .locator('#tab-three table.tx-table td')
       .first()
       .evaluate((el) => getComputedStyle(el).borderLeftStyle);
-    const normalBorder = await page
-      .locator('#tab-normal table.tx-table-normal td')
+    const secondBorder = await page
+      .locator('#tab-normal table.tx-table td')
       .first()
       .evaluate((el) => getComputedStyle(el).borderLeftStyle);
     expect(threeLineBorder).toBe('none');
-    expect(normalBorder).toBe('solid');
+    expect(secondBorder).toBe('none');
 
     // HoverPreview on cross-ref `.tx-ref`
     await page.locator('.tx-ref[data-target]').first().hover();

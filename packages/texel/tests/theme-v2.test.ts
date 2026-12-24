@@ -8,19 +8,22 @@ import { buildSite, defineConfig, ConfigError, extractEngineConfig, validateAndN
 import { defineTheme, defineThemeSet } from '../dist/theme-api.js';
 import github from '../dist/themes/github.js';
 
-test('reader defaults and GitHub overrides are isolated and never reach Rust', () => {
-  const theme = github.configure({cards:{count:2}, activity:{showCalendar:false}});
-  const reader = {code:{lineNumbers:true}, showRelations:true, exampleBook:'syntax'};
-  const config = resolve({theme,reader});
-  assert.equal(config.reader.code.lineNumbers,true);
-  assert.equal(config.reader.table.style,'three-line');
+test('top-level reading options and GitHub overrides are isolated and never reach Rust', () => {
+  const theme = github.configure({colorScheme:'dark', lineNumbers:true, cards:{count:2}, activity:{showCalendar:false}});
+  const config = resolve({theme, showRelations:true, exampleBook:'syntax'});
+  assert.equal(config.theme.colorScheme,'dark');
+  assert.equal(config.theme.code.lineNumbers,true);
+  assert.equal(config.theme.github?.colorScheme,'dark');
+  assert.equal(config.theme.github?.lineNumbers,true);
   assert.equal(config.theme.github?.cards.count,2);
   assert.equal(config.theme.github?.cards.showCategory,true);
   assert.equal(config.theme.github?.activity.showCalendar,false);
+  assert.equal(config.showRelations,true);
+  assert.equal(config.exampleBook,'syntax');
   assert.equal(resolve({theme:github}).theme.github?.cards.count,6);
+  assert.equal(resolve({theme:github}).theme.colorScheme,'system');
+  assert.equal(resolve({theme:github}).theme.code.lineNumbers,false);
   assert.deepEqual(extractEngineConfig(config),extractEngineConfig(resolve({})));
-  assert.deepEqual(config.reader,resolve({theme:reader}).reader);
-  assert.deepEqual(resolve({theme:{categoryColors:{数学:'#123456'}}}).theme.github?.categoryColors,{数学:'#123456'});
   const pair=defineThemeSet({initial:'folio',alternatives:[theme]});
   assert.deepEqual(Object.keys(resolve({theme:pair}).theme.choices),['folio','github']);
   assert.equal(resolve({theme:'folio'}).theme.github,undefined);
@@ -54,13 +57,10 @@ test('GitHub status validates presets, graphemes, time and visibility',()=>{
   }
 });
 
-test('strict reader, GitHub and set validation', () => {
-  for (const reader of [null,[],{foo:1},{exampleBook:'../bad'},{code:{lineNumbers:1}},
-    {table:{style:'grid'}},{code:{theme:{other:'x'}}},{showRelations:'yes'},{fontFamily:'sans'}]) {
-    assert.throws(()=>resolve({reader}),ConfigError);
-  }
-  assert.throws(()=>resolve({theme:{previewIds:true},reader:{previewIds:false}}),ConfigError);
-  for (const options of [{cards:{count:0}},{cards:{count:13}},{cards:{count:1.2}},
+test('strict top-level, GitHub and set validation', () => {
+  assert.throws(()=>resolve({reader:{showRelations:true}}),ConfigError);
+  for (const options of [{colorScheme:'auto'},{lineNumbers:'yes'},{table:{style:'normal'}},{code:{theme:{light:'x'}}},
+    {cards:{count:0}},{cards:{count:13}},{cards:{count:1.2}},
     {cards:{extra:true}},{profile:null},{activity:{showCalendar:'true'}},{dropCap:true},
     {categoryColors:{a:'red'}},{categoryColors:{a:'#114477',' a':'#224466'}}]) {
     assert.throws(()=>resolve({theme:github.configure(options as never)}),ConfigError);
@@ -109,8 +109,8 @@ test('required options, invalid output and incompatible selections', () => {
   if (false) {
     // @ts-expect-error The schema requires a color.
     defineConfig({theme:ink});
-    // @ts-expect-error A GitHub option cannot be placed in reader.
-    defineConfig({reader:{cards:{count:1}}});
+    // @ts-expect-error Legacy reader field is removed.
+    defineConfig({reader:{showRelations:true}});
   }
   assert.throws(()=>resolve({theme:ink}),/studio-ink.color/);
   const selected = ink.configure({color:'blue'});

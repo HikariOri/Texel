@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'atlas';
-  preset: 'atlas';
-  presetCss: string;
+  readonly id: 'atlas';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

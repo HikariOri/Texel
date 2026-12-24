@@ -1,39 +1,43 @@
-# Texel 主题规范 v1
+# Texel 主题规范
 
-本文适用于旧对象、独立样式包及共用插槽。新主题请使用 [Theme API v2](THEME_API_V2.md)，站点作者参阅[公共配置与 GitHub 选项](../manual/12-configuration.md)。
+本文规定主题 CSS 变量、插槽/块渲染契约、动效与 GitHub 主题布局行为；主题接口与选择方式以 [Theme API v2](THEME_API_V2.md) 和 [ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md) 为准，站点作者参阅[公共配置与 GitHub 选项](../manual/12-configuration.md)。旧版 v1 主题对象兼容层已彻底移除。
 
-按 [ADR 0078](../adr/0078-category-colors.md)，GitHub 首页文章卡片依次显示一级分类及色点、日期（如有）、阅读时间。其他布局沿用标签。可选的 `theme.categoryColors` 将分类名映射到 `#RRGGBB`。名称经 NFC 规范化和首尾去空白后不得为空或重复，非法配置报 E0002。未指定的分类按名称稳定取色，未分类使用 `#8b949e`。
+按 [ADR 0078](../adr/0078-category-colors.md)，GitHub 首页文章卡片依次显示一级分类及色点、日期（如有）、阅读时间。其他布局沿用标签。可选的 `github.configure({ categoryColors })` 将分类名映射到 `#RRGGBB`。名称经 NFC 规范化和首尾去空白后不得为空或重复，非法配置报 E0002。未指定的分类按名称稳定取色，未分类使用 `#8b949e`。
 
 GitHub 预设的顶栏图标按钮为 32 × 32 CSS 像素。搜索和预设选择器展开时保持 32px 高。顶栏头像为 32px，外圈向外延伸 1px，不占布局空间。
 
-[ADR 0064](../adr/0064-theme-api.md) · [配置](CONFIG_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [实现与测试](../design/THEME_IMPLEMENTATION.md)
+[ADR 0080](../adr/0080-theme-api-v2.md) · [ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md) · [配置](CONFIG_SPEC.md) · [主题参考](../manual/10-theme-reference.md) · [实现与测试](../design/THEME_IMPLEMENTATION.md)
 
-本规范适用于 Node 构建端的 `texel.config.ts`。输入仍是 [SiteIr v3](IR_SPEC.md)。主题版本与 IR 版本各自独立。公开类型以 [theme.ts](../../packages/texel/src/theme.ts) 和 [types.ts](../../packages/texel/src/types.ts) 为准。
+本规范适用于 Node 构建端的 `texel.config.ts`。输入仍是 [SiteIr v3](IR_SPEC.md)。主题版本与 IR 版本各自独立。公开类型以 [theme-api.ts](../../packages/texel/src/theme-api.ts)、[theme.ts](../../packages/texel/src/theme.ts) 和 [types.ts](../../packages/texel/src/types.ts) 为准。
 
 ## 1　加载与组合
 
-按 [ADR 0079](../adr/0079-theme-selection.md)，项目根配置只需选择主题。字符串 `theme: 'github'` 与 `theme: { preset: 'github' }` 等价。字符串仅接受内置 ID，区分大小写，未知 ID、路径、包名、数组、null 和布尔值均报 E0002。省略时使用 GitHub。需要独立配置时，从可信本地模块或 npm 包显式导入主题对象。原有对象写法继续兼容。
-
-以下定义可放在 `theme/field-notes.ts`，由站点导入。
+按 [ADR 0079](../adr/0079-theme-selection.md) 与 [ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md)，项目根配置仅通过 Theme API v2 选择主题：`theme: 'github'`、显式导入的 `texel/themes/*`、`@texel/theme-*` 官方 v2 主题包、使用 `defineTheme`（自 `texel/theme` 导入）定义的自定义主题，或 `defineThemeSet({ initial, alternatives })`。省略时使用 `'github'`。字符串仅接受内置 ID，区分大小写；旧版普通对象（如 `{ preset: 'github' }` 或 `{ apiVersion: 1, ... }`）、未知 ID、路径、数组、null 和布尔值均报 `E0002`。没有从文档、Frontmatter 或任意主题名自动加载代码的路径。
 
 ```ts
-import { defineTheme, h } from 'texel';
+// theme/field-notes.ts
+import { h } from 'texel';
+import { defineTheme } from 'texel/theme';
 
 export default defineTheme({
-  apiVersion: 1,
+  apiVersion: 2,
+  kind: 'layout',
   id: 'field-notes',
-  preset: 'folio',
-  tokens: { accent: '#11604b', measure: '46rem' },
-  darkTokens: { accent: '#81dfb2' },
-  css: '[data-texel-theme="field-notes"] .tx-prose h2 { font-weight: 600 }',
-  slots: {
-    footer: ({ children, href }) => h('div', null,
-      children, h('a', { href: href('index.html') }, '返回首页')),
-  },
-  components: {
-    callout: ({ block, children }) =>
-      h('div', { 'data-note': block.callout_kind }, children),
-  },
+  displayName: 'Field Notes',
+  stylesheet: new URL('./theme.css', import.meta.url),
+  schema: { '~standard': { version: 1, vendor: 'field-notes', validate: () => ({ value: {} }) } },
+  render: () => ({
+    tokens: { accent: '#11604b', measure: '46rem' },
+    darkTokens: { accent: '#81dfb2' },
+    slots: {
+      footer: ({ children, href }) => h('div', null,
+        children, h('a', { href: href('index.html') }, '返回首页')),
+    },
+    components: {
+      callout: ({ block, children }) =>
+        h('div', { 'data-note': block.callout_kind }, children),
+    },
+  }),
 });
 ```
 
@@ -44,19 +48,7 @@ import theme from './theme/field-notes';
 export default defineConfig({ theme });
 ```
 
-`defineTheme` 提供类型提示并返回原对象。`defineConfig` 接受整个 `theme` 对象。校验发生在 `validateAndNormalizeConfig`。允许把定义放在本地模块、工作区或显式安装的 npm 包中。没有从文档、Frontmatter 或任意主题名自动加载代码的路径。
-
-| 字段 | 约定 |
-| --- | --- |
-| `apiVersion`、`id` | 独立定义两者必填，版本为数字 `1`。ID 匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。一旦使用任一身份字段、`css`、`presetCss`、`slots` 或 `components`，必须提供完整身份。 |
-| `preset` | 可选，必须是 `themePresets` 的键，区分大小写。省略时统一采用 `github`，包括只开启选择器和自定义主题未声明基础布局的情况。`default` 不是合法 ID。自定义 ID 无需加入预设表。 |
-| `switcher` | 默认 `false`。为真时预加载所有内置样式，允许在同一文档内切换，保持站点级插槽、组件与配置。自定义 ID 不会自动加入菜单。 |
-| `tokens`、`darkTokens` | 字符串字典。前者适用于两种颜色模式，后者补充或替换深色值。可独立用于原配置。 |
-| `css` | 可信 CSS 字符串，写入 `assets/custom-theme.css`，在预设之后引入。建议用 `[data-texel-theme="…"]` 限定站点范围。 |
-| `presetCss` | 独立布局包的完整预设 CSS，必须显式指定 `preset`。替换该 ID 的内置样式，选择器模式下其他 ID 仍用内置版。一般定制应使用 `css`。 |
-| `slots`、`components` | 以表中公开名称为键的同步 React 函数字典。未知名称和非函数值报错。SSR 无浏览器对象或客户端事件。 |
-
-配置格式错误报告 `E0002`。扩展字段不会传给 Rust、写入浏览器设置或成为可执行的搜索索引内容。已有 `theme.preset`、`theme.tokens` 与未选主题的配置不要求补充身份。没有默认合并两个主题对象的过程。用对象展开组合时，嵌套表也要显式合并。
+配置格式错误报告 `E0002`。扩展字段不会传给 Rust、写入浏览器设置或成为可执行的搜索索引内容。
 
 ## 2　变量、状态与优先级
 
@@ -118,7 +110,7 @@ components: {
 
 ## 5　分发
 
-主题包默认导出 `ThemeDefinition` 兼容对象。纯布局包可直接提供结构类型和 CSS，无须在浏览器导入 React。`@texel/theme-<id>` 为本仓库的 18 个包，独立作者请使用自己的包名。建议声明兼容的 texel 版本并随包提供许可证、类型、使用示例和 CSS。升级接口主版本前保留 v1 校验与迁移说明。
+主题包默认导出经 `defineTheme`（`texel/theme`）绑定的 v2 主题对象；`@texel/theme-<id>` 为本仓库的 18 个官方预设包，导出带 `Symbol.for('texel.theme.v2')` 绑定的 `{ id, stylesheet, css }` 对象，独立作者请使用自己的包名。建议声明兼容的 texel 版本并随包提供许可证、类型、使用示例和 CSS。
 
 ### GitHub 首页活动
 
@@ -174,7 +166,7 @@ GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以�
 
 ### GitHub 正文排版与阅读界面
 
-按 [ADR 0073](../adr/0073-primer.md)、[ADR 0095](../adr/0095-github-reading-views.md) 与 [ADR 0096](../adr/0096-github-reading-polish.md)，Primer 规则限于 `github` 预设，并同时覆盖博客正文、书籍章节 `<section>`、引言容器以及表格、数学环境、Callout 与脚注内的行内代码和定义列表。普通正文采用 16px/24px；表格边框与隔行底色只作用于 `normal` 表格，学术三线表不附加隔行底色。代码块移除装饰圆点与行号竖线并采用 Primer 浅底标题栏；Callout 对齐 GitHub Alerts 左竖线与语义色；数学环境、Notebook 输出、标签页、脚注、悬浮预览卡片与返回顶部控件均映射到 Primer 语义色，宽内容仅在自身容器内横向滚动。博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 面包屑、左栏去重后的文档框、右栏 296px `About` 资料栏与粘性 `On this page` 滚动联动目录），窄屏自动隐藏右侧栏并恢复行内元信息与折叠目录；书籍阅读页采用等宽 960px 文档框、GitHub 文件树样式（含目录/文件/Notebook 图标与当前章左侧蓝色指示条）、文件列表式书目与双列对称翻页卡片。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
+按 [ADR 0073](../adr/0073-primer.md)、[ADR 0095](../adr/0095-github-reading-views.md)、[ADR 0096](../adr/0096-github-reading-polish.md) 与 [ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md)，Primer 规则限于 `github` 预设，并同时覆盖博客正文、书籍章节 `<section>`、引言容器以及表格、数学环境、Callout 与脚注内的行内代码和定义列表。普通正文采用 16px/24px；GitHub 主题为全部表格统一施加 Primer 1px 网格边框与隔行底色（学术主题保留默认三线表）。代码块移除装饰圆点与行号竖线并采用 Primer 浅底标题栏；Callout 对齐 GitHub Alerts 左竖线与语义色；数学环境、Notebook 输出、标签页、脚注、悬浮预览卡片与返回顶部控件均映射到 Primer 语义色，宽内容仅在自身容器内横向滚动。博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 面包屑、左栏去重后的文档框、右栏 296px `About` 资料栏与粘性 `On this page` 滚动联动目录），窄屏自动隐藏右侧栏并恢复行内元信息与折叠目录；书籍阅读页采用等宽 960px 文档框、GitHub 文件树样式（含目录/文件/Notebook 图标与当前章左侧蓝色指示条）、文件列表式书目与双列对称翻页卡片。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
 
 按 [ADR 0075](../adr/0075-github-fonts.md)，GitHub 的界面、正文和图谱标签采用 Primer 的 `--fontStack-sansSerif`，代码采用 `--fontStack-monospace`。固定 GitHub 的站点不生成字体按钮。切换器在 GitHub 下隐藏该按钮，字体渲染不受 `data-font` 影响，保留其他布局的配置和读者偏好。
 

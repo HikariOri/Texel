@@ -110,10 +110,10 @@ const themesDir = path.resolve(outDir,'../themes');
 await fs.mkdir(themesDir,{recursive:true});
 for (const id of Object.keys(themePresets)) {
   const {default: theme} = await import(`../../theme-${id}/index.js`);
-  if (theme.apiVersion !== 1 || theme.id !== id || theme.preset !== id || !theme.presetCss) {
+  if (theme.id !== id || !(theme.stylesheet instanceof URL) || typeof theme.css !== 'string' || !theme.css) {
     throw new Error('Invalid bundled theme '+id);
   }
-  await fs.writeFile(path.join(themesDir,id+'.css'),theme.presetCss);
+  await fs.writeFile(path.join(themesDir,id+'.css'),theme.css);
   if (id !== 'github') {
     await fs.writeFile(path.join(themesDir,id+'.js'),"export default '"+id+"';\n");
     await fs.writeFile(path.join(themesDir,id+'.d.ts'),"declare const preset: '"+id+"';\nexport default preset;\n");

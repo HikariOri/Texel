@@ -36,6 +36,7 @@ export default defineConfig({
     sources: ['references.bib'],
   },
   graph: {
+    enabled: true,
     maxLocalNodes: 300,
   },
   environments: {

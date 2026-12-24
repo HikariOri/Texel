@@ -14,18 +14,11 @@ import github from './themes/github.config';
 export default defineConfig({
   theme: github,
   site: { title: '我的笔记' },
-  reader: {
-    colorScheme: 'system',
-    previewSource: 'auto',
-    previewIds: false,
-    showRelations: false,
-    code: {
-      theme: { light: 'github-light', dark: 'github-dark' },
-      lineNumbers: false,
-    },
-    table: { style: 'three-line' },
-    // exampleBook: 'syntax', // 有 books/syntax/ 时再打开
-  },
+  previewSource: 'auto',
+  previewIds: false,
+  showRelations: false,
+  // exampleBook: 'syntax', // 有 books/syntax/ 时再打开
+  // graph: { enabled: true, maxLocalNodes: 300 },
 });
 ```
 
@@ -34,6 +27,8 @@ export default defineConfig({
 import github from 'texel/themes/github';
 
 export default github.configure({
+  colorScheme: 'system',
+  lineNumbers: false,
   categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
   cards: { count: 6, showCategory: true, showReadingTime: true },
   profile: { showStatus: true, showStats: true },
@@ -43,9 +38,9 @@ export default github.configure({
 
 除了两项示例配色，第二个文件显示的是默认值。可以只写 `github.configure({ cards: { count: 4 } })`，其他字段自动补全。独立声明选项时用 `import type { GitHubOptions } from 'texel/themes/github'` 和 `satisfies GitHubOptions` 获得字段提示。
 
-## 公共阅读选项
+## 顶层阅读开关
 
-以下路径相对于 `reader`。所有字段可省略，未知字段或类型错误会阻止构建。
+以下字段直接平铺在 `texel.config.ts` 顶层（与 `site`、`theme` 同级）。所有字段可省略，未知字段或类型错误会阻止构建。表格边框样式、代码高亮配色与行号、明暗方案均归各主题自身管理（ADR 0099）。
 
 | 路径 | 默认 | 用法 |
 | --- | --- | --- |
@@ -53,18 +48,15 @@ export default github.configure({
 | previewSource | auto | 引用预览来源。auto 同章隐藏、同书跨章显示章名、跨作品显示作品及章节名。always 总是展示完整来源，never 始终隐藏。 |
 | previewIds | false | 引用预览显示标识符，适合核对引用。 |
 | showRelations | false | 在支持的对象下展示依赖、证明、相关等已有关系，不改变图谱计算。 |
-| colorScheme | system | system 跟随系统，light 或 dark 指定初始明暗。浏览器保存的读者偏好优先。 |
-| code.theme.light | github-light | 浅色 Shiki 配色名。 |
-| code.theme.dark | github-dark | 深色 Shiki 配色名。两种配色在构建时生成，请使用随 Shiki 提供的主题。 |
-| code.lineNumbers | false | 显示代码行号。复制时不带行号。 |
-| table.style | three-line | three-line 三线表，normal 网格表。Markdown 的单表 style 和 Notebook 的 tbl-style 优先。 |
 
 ## GitHub 专属选项
 
-路径相对于 `github.configure(...)`。GitHub 使用固定字体和英文界面，正文语言、交叉引用和编号仍遵循作品设置。
+路径相对于 `github.configure(...)`。GitHub 使用固定字体、英文界面、Primer 网格表格和固定 Shiki 配色（`github-light` / `github-dark`），正文语言、交叉引用和编号仍遵循作品设置。
 
 | 路径 | 默认 | 用法和前提 |
 | --- | --- | --- |
+| colorScheme | system | `system` 跟随系统，`light` 或 `dark` 指定初始明暗。浏览器保存的读者偏好优先。 |
+| lineNumbers | false | 是否在代码块中显示行号。复制时不带行号。 |
 | categoryColors | {} | 一级分类名到六位十六进制颜色的映射，必须带 #。不接受短色、透明度或颜色名。 |
 | cards.count | 6 | 1–12 的整数。首页最多显示多少篇公开文章。日期降序，同日按 ID 升序，无日期排最后。不影响归档、全文检索或活动区。 |
 | cards.showCategory | true | 控制卡片的分类圆点、一级名称及摘要里的分类路径。关闭仍保留日期。 |
@@ -180,7 +172,7 @@ site: {
 
 ## 其余公共配置
 
-这些字段与 `site`、`reader`、`theme` 同级。以下示例只列默认值或空覆盖。具体的内容字段与目录约定见[配置规范](../spec/CONFIG_SPEC.md)。
+这些字段与 `site`、`theme` 同级。以下示例只列默认值或空覆盖。具体的内容字段与目录约定见[配置规范](../spec/CONFIG_SPEC.md)。
 
 ```ts
 i18n: { defaultLocale: 'zh-CN', locales: {} },
@@ -193,7 +185,7 @@ notebook: {
   timeoutSec: 120, totalTimeoutSec: 600,
   echo: true, output: true, eval: true, warning: true, cache: true,
 },
-graph: { maxLocalNodes: 300 },
+graph: { enabled: false, maxLocalNodes: 300 },
 includeDrafts: false,
 ```
 
@@ -212,7 +204,8 @@ includeDrafts: false,
 | notebook.timeoutSec、totalTimeoutSec | 每个单元和整个 Notebook 的超时秒数。 |
 | notebook.echo、output、eval、warning、cache | 分别控制展示源码、展示输出、允许求值、展示警告、复用缓存。只有显式指定 --execute 才会执行 Notebook，请仅执行可信文件。 |
 | notebook.maxConcurrency | 可选正整数。默认取 jobs 和 4 的较小值。 |
-| graph.maxLocalNodes | 局部知识图谱节点上限，正整数。 |
+| graph.enabled | 默认 `false`。设为 `true` 时生成 `graph.html`、`graph.json`、`graph-data.js` 与前端图谱脚本并显示页面导航入口。 |
+| graph.maxLocalNodes | 局部知识图谱节点上限，正整数（默认 300）。 |
 | includeDrafts | 默认 false。可通过构建参数包含草稿，首页最新文章和活动区仍排除所有草稿。 |
 
 ### 内置计数器
@@ -225,8 +218,8 @@ includeDrafts: false,
 | figure | chapter，`{chapter}.{n}` | figure、figure-group |
 | equation、model、video、table、algorithm | chapter，`{chapter}.{n}` | 各自独立，只包含同名成员 |
 
-## 切换与迁移
+## 多主题切换与自定义主题
 
-- 固定主题直接填选择。多个主题使用 `import { defineThemeSet } from 'texel/theme'` 后写 `defineThemeSet({ initial: github, alternatives: ['folio'] })`。参见[实验站集合](../../examples/playground/themes/demo.ts)。同源已保存的有效 ID 优先。固定主题不读取这个选择。
-- v1 的 `theme.preset` 改成 `theme` 短名称。把颜色移到 `github.configure`，把表格、代码和预览选项移到 `reader`。旧 `theme.switcher: true` 仍提供全部内置布局。不要在两个位置同时定义同一组阅读选项。
-- `fontFamily`、`tokens`、`darkTokens`、`css`、`presetCss`、`slots`、`components` 是旧对象或主题作者接口中的能力。GitHub 的公开选项限于上表。自行设计布局时参阅[第三方主题示例](../../examples/theme-paper/README.md)。
+- 固定主题直接填选择（如 `theme: 'github'` 或 `theme: github.configure(...)`）。多个主题使用 `import { defineThemeSet } from 'texel/theme'` 后写 `defineThemeSet({ initial: github, alternatives: ['folio'] })`。参见[实验站集合](../../examples/playground/themes/demo.ts)。同源已保存的有效 ID 优先；固定主题不读取该偏好。
+- 已彻底移除旧版 v1 主题对象（`theme: { preset, ... }`）与 `reader` 包装层，详见 [ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md)。
+- 自定义 `tokens`、`darkTokens`、`colorScheme`、`code`、`slots`、`components` 均通过 Theme API v2（`defineTheme` 自 `texel/theme` 导入）实现。自行设计主题时参阅[第三方主题示例](../../examples/theme-paper/README.md)与[自定义布局示例](../../examples/custom-theme/README.md)。

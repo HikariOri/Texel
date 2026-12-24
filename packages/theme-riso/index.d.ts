@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'riso';
-  preset: 'riso';
-  presetCss: string;
+  readonly id: 'riso';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

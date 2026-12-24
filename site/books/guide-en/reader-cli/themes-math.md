@@ -18,7 +18,7 @@ GitHub is the default layout for the documentation site, new projects and the pl
 
 ## Copy code & Shiki highlighting
 
-Syntax highlighting runs at build time with **Shiki** (zero client-side highlighter JS), supporting dual light/dark themes configured via `reader.code` in `texel.config.ts`. Click **Copy** at the top right of a code block or focus it and press Enter to copy with preserved indentation and line breaks. Inline code and raw notebook outputs have no copy button.
+Syntax highlighting runs at build time with **Shiki** (zero client-side highlighter JS), emitting dual light/dark tokens controlled by the active theme (GitHub uses `github-light` / `github-dark` and exposes `lineNumbers`). Click **Copy** at the top right of a code block or focus it and press Enter to copy with preserved indentation and line breaks. Inline code and raw notebook outputs have no copy button.
 
 ## Build-time math rendering (offline by default)
 

@@ -5,7 +5,7 @@ title: 表格
 
 # 表格
 
-用同一份数据对照 GFM 默认样式、三线表和网格表。表头下方的冒号控制列对齐，局部样式优先于站点配置。
+用同一份数据对照 GFM 表格与具名表格容器。表头下方的冒号控制列对齐，边框与底色由当前主题统一决定。
 
 ## GFM 表格与左右居中对齐 {#gfm-table}
 
@@ -21,10 +21,10 @@ title: 表格
 | $x^2$ | $2x$ | 4 |
 | $x^3$ | $3x^2$ | 12 |
 
-## 具名三线表 {#three-line}
+## 具名表格与表题 {#three-line}
 
 ````markdown
-::: table {#tbl-data caption="常见导数" style="three-line"}
+::: table {#tbl-data caption="常见导数"}
 | 函数 | 导数 | 在 $x=2$ 处 |
 | :--- | :---: | ---: |
 | $x^2$ | $2x$ | 4 |
@@ -32,17 +32,17 @@ title: 表格
 :::
 ````
 
-::: table {#tbl-data caption="常见导数" style="three-line"}
+::: table {#tbl-data caption="常见导数"}
 | 函数 | 导数 | 在 $x=2$ 处 |
 | :--- | :---: | ---: |
 | $x^2$ | $2x$ | 4 |
 | $x^3$ | $3x^2$ | 12 |
 :::
 
-## 带边框的普通表格 {#normal-table}
+## 省略锚点的带表题表格 {#normal-table}
 
 ````markdown
-::: table {caption="常见导数" style=normal}
+::: table {caption="常见导数"}
 | 函数 | 导数 | 在 $x=2$ 处 |
 | :--- | :---: | ---: |
 | $x^2$ | $2x$ | 4 |
@@ -50,7 +50,7 @@ title: 表格
 :::
 ````
 
-::: table {caption="常见导数" style=normal}
+::: table {caption="常见导数"}
 | 函数 | 导数 | 在 $x=2$ 处 |
 | :--- | :---: | ---: |
 | $x^2$ | $2x$ | 4 |

@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'butterfly';
-  preset: 'butterfly';
-  presetCss: string;
+  readonly id: 'butterfly';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

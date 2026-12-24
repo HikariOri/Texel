@@ -6,14 +6,15 @@ import * as texel from '../../packages/texel/dist/index.js';
 
 const base = 'http://127.0.0.1:18765/examples/';
 const build = name => execFileSync(process.execPath,['packages/texel/dist/cli.js','build','--project','examples/'+name]);
-test('official packages own their CSS and export v1 definitions', async () => {
+test('official packages own their CSS and export v2 definitions', async () => {
   expect(existsSync('packages/theme-github/theme.css')).toBe(true);
   expect(Object.keys(texel.themePresets)).toHaveLength(18);
   for (const id of Object.keys(texel.themePresets)) {
     const {default: spec} = await import('../../packages/theme-'+id+'/index.js');
-    expect(spec).toMatchObject({apiVersion:1,id,preset:id});
-    expect(spec.presetCss).toBe(readFileSync('packages/theme-'+id+'/theme.css','utf8'));
-    expect(spec.presetCss).toContain('--tx-motion-duration');
+    expect(spec).toMatchObject({id});
+    expect(spec.stylesheet).toBeInstanceOf(URL);
+    expect(spec.css).toBe(readFileSync('packages/theme-'+id+'/theme.css','utf8'));
+    expect(spec.css).toContain('--tx-motion-duration');
     expect(texel.validateAndNormalizeConfig({theme:spec}).theme.preset).toBe(id);
   }
 });
@@ -90,15 +91,16 @@ test('keyboard selection triggers the destination animation and Escape restores 
 });
 
 test('custom theme renders its own page slots and typed blocks offline',async ({page})=>{
-  expect(typeof texel.defineTheme).toBe('function');
+  const {defineTheme} = await import('../../packages/texel/dist/theme-api.js');
+  expect(typeof defineTheme).toBe('function');
   build('custom-theme');
   const fixed = readFileSync('examples/custom-theme/dist/assets/presets.css','utf8');
-  expect(fixed).toContain('[data-preset=folio]');
+  expect(fixed).toContain('.tide-cover');
   expect(fixed).not.toContain('[data-preset=github]');
   await page.goto(base+'custom-theme/dist/index.html');
   await expect(page.locator('[data-edition]')).toBeVisible();
   await page.locator('[data-first-chapter]').click();
-  await expect(page.locator('html')).toHaveAttribute('data-texel-theme','soundings');
+  await expect(page.locator('html')).toHaveAttribute('data-preset','soundings');
   await expect(page.locator('[data-observation] .tx-callout')).toBeVisible();
   await expect(page.locator('[data-log-table] table')).toBeVisible();
   await expect(page.locator('.katex').first()).toBeVisible();
@@ -150,7 +152,7 @@ test('v2 GitHub display options stay local when switching layouts',async ({page}
     });
     const theme = defineThemeSet({initial,alternatives:['folio']});
     const dir = 'target/m37/v2-'+process.pid+'-'+count;
-    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,reader:config.reader}),
+    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,exampleBook:config.exampleBook,previewSource:config.previewSource,previewIds:config.previewIds,showRelations:config.showRelations}),
       resolve(project,'.texel/ir'),{outDir:resolve(dir)});
     await page.goto('http://127.0.0.1:18765/'+dir+'/index.html');
     const choose = async id=>{
@@ -186,7 +188,7 @@ test('GitHub status handles text, emoji, empty, restricted and expired profiles'
   const dir = 'target/m37/status-'+process.pid;
   const show = async status=>{
     const theme = github.configure({profile:{status}});
-    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,reader:config.reader}),
+    await texel.renderSiteFromIr(project,texel.validateAndNormalizeConfig({theme,site:config.site,exampleBook:config.exampleBook,previewSource:config.previewSource,previewIds:config.previewIds,showRelations:config.showRelations}),
       resolve(project,'.texel/ir'),{outDir:resolve(dir)});
     await page.goto('http://127.0.0.1:18765/'+dir+'/index.html');
     await badge.hover();

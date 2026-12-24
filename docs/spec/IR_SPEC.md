@@ -173,7 +173,7 @@ export interface ListItemIr {
 }
 ```
 
-> **关于样式属性透传**：以表格为例，`::: table {style="normal"}` 或 Notebook `#| tbl-style: normal` 在 Rust 侧仅做合法值枚举校验，写入 `block.meta.attrs.style = "normal"`；未写时省略，由前端 `<TableBlock>` 按 `texel.config.ts` 中 `reader.table.style` 回退生效。
+> **视觉样式边界（ADR 0099）**：表格边框、隔行底色、明暗配色与代码行号均属于前端主题表现，Rust IR 不承载 `table.style` / `tbl-style` 等视觉属性。
 
 ### 2.4 行内节点、引用与 CSL 文献（结构化而非 HTML 字符串）
 

@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'codex';
-  preset: 'codex';
-  presetCss: string;
+  readonly id: 'codex';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

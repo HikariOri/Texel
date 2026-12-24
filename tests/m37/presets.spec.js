@@ -305,8 +305,8 @@ test('locale, tables, callouts, embeds and mobile reader', async ({page}) => {
   await page.setViewportSize({width:375,height:810});
   await page.goto(base+'books/notes/chapters/ch-markdown.html');
   await page.locator('.tx-theme-toggle').click();
-  await expect(page.locator('table[data-table-style=normal]').first()).toBeVisible();
-  await expect(page.locator('table[data-table-style=three-line]').first()).toBeVisible();
+  await expect(page.locator('table.tx-table').first()).toBeVisible();
+  await expect(page.locator('table[data-table-style]')).toHaveCount(0);
   for (const id of presets) {
     await choose(page,id);
     expect(await page.evaluate(() => document.documentElement.scrollWidth),id).toBeLessThanOrEqual(375);
@@ -734,7 +734,7 @@ test('GitHub activity keeps overlapping dates distinct and includes leap day', a
   await page.clock.setFixedTime(new Date('2025-01-01T12:00:00Z'));
   mkdirSync('target/m37',{recursive:true});
   const project = mkdtempSync('target/m37/activity-');
-  writeFileSync(project+'/texel.config.ts', "export default {site:{title:'Archive'},theme:{preset:'github'}};");
+  writeFileSync(project+'/texel.config.ts', "export default {site:{title:'Archive'},theme:'github'};");
   for (const [i,date] of ['2025-01-01',...Array(5).fill('2024-02-29'),'2024-01-01'].entries()) {
     const dir = project+'/blogs/post-'+i;
     mkdirSync(dir,{recursive:true});
@@ -1265,11 +1265,13 @@ test('GitHub Post and Book reading pages use Primer document chrome, About panel
   // Traffic-light dots on code bars are hidden in GitHub preset
   const codeBarDot = await page.locator('.tx-code-bar').first().evaluate(el => getComputedStyle(el,'::before').display);
   expect(codeBarDot).toBe('none');
-  // Three-line table does not get normal zebra striping while normal table does
-  const normalTableBorder = await page.locator('table[data-table-style=normal] td').first().evaluate(el => getComputedStyle(el).borderTopWidth);
-  expect(normalTableBorder).toBe('1px');
-  const threeLineBg = await page.locator('table[data-table-style=three-line] tbody tr').nth(1).evaluate(el => getComputedStyle(el).backgroundColor);
-  expect(threeLineBg).toBe('rgba(0, 0, 0, 0)');
+  // GitHub theme renders ALL tables with Primer borders and zebra striping (no per-table style overrides)
+  const ghTableBorder = await page.locator('table.tx-table td').first().evaluate(el => getComputedStyle(el).borderTopWidth);
+  expect(ghTableBorder).toBe('1px');
+  const ghTableLeft = await page.locator('table.tx-table td').first().evaluate(el => getComputedStyle(el).borderLeftWidth);
+  expect(ghTableLeft).toBe('1px');
+  const ghZebraBg = await page.locator('table.tx-table tbody tr').nth(1).evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(ghZebraBg).not.toBe('rgba(0, 0, 0, 0)');
   // Narrow viewport keeps reading pages free of horizontal overflow
   await page.setViewportSize({width:375,height:810});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

@@ -1,7 +1,6 @@
 export { createElement as h } from 'react';
-export { defineTheme } from './theme.js';
 export { themePresets } from './types.js';
-export type { ThemeSlot, ThemeExtension, ThemeDefinition, LayoutProps, BlockProps } from './theme.js';
+export type { ThemeSlot, ThemeExtension, LayoutProps, BlockProps } from './theme.js';
 export type { BlockIrV3, InlineIrV3, SiteIrV3 } from './types.js';
 export { defineConfig, loadConfig, validateAndNormalizeConfig, extractEngineConfig, ConfigError } from './config.js';
 export { createI18n, resolveLocale, formatDiagnosticTerminal } from './i18n.js';
@@ -33,21 +32,17 @@ export type {
   ResolvedTexelConfig,
   EngineConfigPayload,
   SiteConfig,
-  ReaderConfig,
-  ResolvedReaderConfig,
-  ThemeConfig,
   ThemePreset,
+  PreviewSourceMode,
   I18nConfig,
   MathConfig,
   NumberingConfig,
   BibliographyConfig,
   NotebookConfig,
   GraphConfig,
-  TableStyle,
   MathRenderer,
   MathFont,
   ColorScheme,
-  FontFamily,
   EngineDiagnosticV3,
   DiagnosticsReportV3,
   GraphV3,

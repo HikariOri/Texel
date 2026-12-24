@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'icarus';
-  preset: 'icarus';
-  presetCss: string;
+  readonly id: 'icarus';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

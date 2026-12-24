@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'claude';
-  preset: 'claude';
-  presetCss: string;
+  readonly id: 'claude';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

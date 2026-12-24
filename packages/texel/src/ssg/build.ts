@@ -178,22 +178,20 @@ export async function renderSiteFromIr(
 
   try {
     const resources = prepareThemes(absRoot,stagingDir,config.theme.extensions);
-    // Copy static UI assets (theme.css, theme.js, texel.js, graph.js, graph-canvas.js, favicon.svg)
+    const graphEnabled = config.graph.enabled;
+    // Copy static UI assets (theme.css, theme.js, texel.js, favicon.svg; graph.js & graph-canvas.js only when graph is enabled)
     for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
+      if (!graphEnabled && (file === 'graph.js' || file === 'graph-canvas.js')) continue;
       if (file === 'presets.css') {
-        const {preset, switcher, presetCss} = config.theme;
+        const {preset, switcher} = config.theme;
         const shared = fs.readFileSync(path.join(PKG_ASSETS_DIR,file),'utf8');
         const styles = (switcher ? Object.keys(config.theme.choices) : [preset]).map(id =>
-          id === preset && presetCss !== undefined ? presetCss :
-            resources.get(id)?.css ?? fs.readFileSync(path.join(PKG_ASSETS_DIR,'../themes',id+'.css'),'utf8'));
+          resources.get(id)?.css ?? fs.readFileSync(path.join(PKG_ASSETS_DIR,'../themes',id+'.css'),'utf8'));
         fs.writeFileSync(path.join(stagingDir,'assets',file),
           shared.replace('/* @texel-presets */', () => styles.join('\n')));
         continue;
       }
       fs.copyFileSync(path.join(PKG_ASSETS_DIR, file), path.join(stagingDir, 'assets', file));
-    }
-    if (config.theme.css) {
-      fs.writeFileSync(path.join(stagingDir,'assets','custom-theme.css'),config.theme.css);
     }
 
     // Copy content-hashed media & sanitized SVG assets from `.texel/ir/assets/`
@@ -218,7 +216,7 @@ export async function renderSiteFromIr(
       qrAssets.set(item.qrcode, copySiteMediaAsset(absRoot, item.qrcode, stagingDir, true)!);
     }
     const env: PageRenderEnv = {
-      reader: readerIndex(siteIr, config.reader.exampleBook),
+      reader: readerIndex(siteIr, config.exampleBook),
       blog: blogIndex(siteIr),
       qrAssets,
       siteIr,
@@ -248,8 +246,10 @@ export async function renderSiteFromIr(
     // Emit `search-data.js` (including pre-rendered rich previews for SearchPalette & HoverPreview!)
     emitSearchAndPreviewData(stagingDir, env, workEnvById, searchIr);
 
-    // Emit `graph-data.js` & `graph.json` with resolved root-relative `href`s for Knowledge Graph UI
-    emitGraphData(stagingDir, router, graphIr);
+    // Emit `graph-data.js` & `graph.json` with resolved root-relative `href`s only when Knowledge Graph is enabled
+    if (graphEnabled) {
+      emitGraphData(stagingDir, router, graphIr);
+    }
 
     // Render all SSG HTML routes via React 19 `renderToStaticMarkup`
     opts.onStage?.('render');
@@ -258,7 +258,9 @@ export async function renderSiteFromIr(
       pages.push([file,output(applyThemes(source,file,resources))]);
     }
     render('index.html', env, renderHomePage);
-    render('graph.html', env, renderGraphPage);
+    if (graphEnabled) {
+      render('graph.html', env, renderGraphPage);
+    }
 
     const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
     const blogs = siteIr.works.filter((w) => w.kind === 'blog');

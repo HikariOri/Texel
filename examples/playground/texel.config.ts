@@ -33,10 +33,10 @@ export default defineConfig({
     locales: { 'zh-CN': { env: { technique: '技巧' } } },
   },
   theme: playground,
-  reader: {
-    exampleBook: 'syntax',
-    showRelations: true,
-    code: { lineNumbers: true },
+  exampleBook: 'syntax',
+  showRelations: true,
+  graph: {
+    enabled: true,
   },
   math: {
     renderer: 'katex',

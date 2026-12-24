@@ -59,6 +59,8 @@ Texel 默认使用 GitHub 布局。在 `texel.config.ts` 中写 `theme: 'github'
 import github from 'texel/themes/github';
 
 export default github.configure({
+  colorScheme: 'system',
+  lineNumbers: true,
   categoryColors: { 数学: '#3178c6', 图形学: '#f34b7d' },
   cards: { count: 4 },
   activity: { showCalendar: false },
@@ -71,20 +73,24 @@ import github from './themes/github.config';
 
 export default defineConfig({
   theme: github,
-  reader: { code: { lineNumbers: true }, table: { style: 'three-line' } },
 });
 ```
 
-切换集合使用 `texel/theme` 导出的 `defineThemeSet`。完整选项见 `docs/manual/12-configuration.md`。第三方主题使用 `texel/theme` 的 `defineTheme` 和独立校验器，示例在 `examples/theme-paper`。下面是兼容 v1 的写法。
+切换集合使用 `texel/theme` 导出的 `defineThemeSet`。完整选项见 `docs/manual/12-configuration.md`。第三方与自定义主题统一使用 `texel/theme` 的 `defineTheme`（Theme API v2）与同步 Standard Schema 校验器，示例见 `examples/theme-paper` 与 `examples/custom-theme`：
 
 ```ts
-import { defineConfig, defineTheme, h } from 'texel';
+import { h } from 'texel';
+import { defineTheme } from 'texel/theme';
 
-export default defineConfig({
-  theme: defineTheme({
-    apiVersion: 1,
-    id: 'field-notes',
-    preset: 'folio',
+export default defineTheme({
+  apiVersion: 2,
+  kind: 'layout',
+  id: 'field-notes',
+  displayName: 'Field Notes',
+  stylesheet: new URL('./theme.css', import.meta.url),
+  schema: { '~standard': { version: 1, vendor: 'field-notes', validate: () => ({ value: {} }) } },
+  render: () => ({
+    colorScheme: 'light',
     tokens: { accent: '#00695c' },
     darkTokens: { accent: '#76e3c1' },
     components: {
@@ -95,7 +101,7 @@ export default defineConfig({
 });
 ```
 
-在仓库的 `examples/custom-theme` 中可以查看完整的书籍站点。`docs/manual/10-theme-reference.md` 列出逐套参考，`docs/spec/THEME_SPEC.md` 定义插槽、块组件与变量，`docs/design/THEME_IMPLEMENTATION.md` 说明实现和打包。
+在仓库的 `examples/custom-theme` 中可以查看完整的书籍站点。`docs/manual/10-theme-reference.md` 列出逐套参考，`docs/spec/THEME_API_V2.md` 与 `docs/spec/THEME_SPEC.md` 定义主题接口、插槽、块组件与变量，`docs/design/THEME_IMPLEMENTATION.md` 说明实现和打包。
 
 ## 数学渲染器（KaTeX 与 MathJax 4） {#sec-math-modes}
 
@@ -120,5 +126,5 @@ pnpm exec texel build --project site --renderer mathjax
 
 点击正文代码块右上角的“复制”，或聚焦按钮后按 Enter，即可保留缩进和换行复制代码。按钮会显示“已复制”或“复制失败”。行内代码和 Notebook 原始输出不显示复制按钮。
 
-- **构建期多语言代码高亮**：Node.js SSG 层集成 **Shiki**（支持浅/深双主题，可在 `texel.config.ts` 中配置 `reader.code.theme.light` 与 `reader.code.theme.dark`），构建期直接输出静态高亮 HTML，零客户端高亮脚本开销，悬停预览卡片内同样保持完整语法着色。
+- **构建期多语言代码高亮**：Node.js SSG 层集成 **Shiki**（构建期直接输出浅/深双主题静态高亮 HTML，默认由主题控制配色，例如 GitHub 固定 `github-light` / `github-dark` 并提供 `lineNumbers` 开关），零客户端高亮脚本开销，悬停预览卡片内同样保持完整语法着色。
 - **严格 CSP 与内容净化**：页面输出严格的 `Content-Security-Policy`（无未授权外链脚本与样式）；正文支持有限的排版标记，未允许的 HTML 标签按纯文本转义，`javascript:` 等危险链接被直接拒绝；所有用户 SVG 与 Notebook HTML 均在 Rust 引擎层经过严格白名单净化。

@@ -63,12 +63,18 @@ export function resolveGitHub(input: GitHubOptions, fail:Fail): ResolvedGitHubOp
       if (!keys.includes(k) || (path && k !== 'count' && typeof v !== 'boolean')) fail(path+k);
     }
   }
-  fields(input,'',['categoryColors','cards','profile','activity']);
+  fields(input,'',['colorScheme','lineNumbers','categoryColors','cards','profile','activity']);
   fields(input.cards,'cards.',['count','showCategory','showReadingTime']);
   fields(input.activity,'activity.',['enabled','showCalendar']);
+  const colorScheme = input.colorScheme ?? 'system';
+  if (!['system','light','dark'].includes(colorScheme)) fail('colorScheme');
+  const lineNumbers = input.lineNumbers ?? false;
+  if (typeof lineNumbers !== 'boolean') fail('lineNumbers');
   const count = input.cards?.count ?? 6;
   if (input.cards?.count === null || !Number.isInteger(count) || count < 1 || count > 12) fail('cards.count (1–12)');
   return {
+    colorScheme,
+    lineNumbers,
     categoryColors:normalizeColors(input.categoryColors,fail),
     cards:{showCategory:true,showReadingTime:true,...input.cards,count},
     profile:profileOptions(input.profile,fail),

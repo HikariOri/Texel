@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'kami';
-  preset: 'kami';
-  presetCss: string;
+  readonly id: 'kami';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

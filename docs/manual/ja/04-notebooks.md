@@ -25,6 +25,6 @@ pnpm exec texel build --project examples/textbook --execute
 print(6 * 7)
 ```
 
-コードを隠し、42 を表示します。先頭の `#|`、`cell.metadata.texel`、プロジェクト設定の順に優先されます。キーは重複させません。五つのスイッチは既定で true です。`echo` はコード、`output` は結果、`warning` は警告の表示を制御します。エラーは非表示になりません。`eval: false` は実行用コピーのセルを飛ばし古い出力を消します。`cache: false` は Notebook 全体のキャッシュを無効にします。単一の図や表には `label`、`fig-cap`、`tbl-cap`、`tbl-style`（`three-line` または `normal`）を使えます。
+コードを隠し、42 を表示します。先頭の `#|`、`cell.metadata.texel`、プロジェクト設定の順に優先されます。キーは重複させません。五つのスイッチは既定で true です。`echo` はコード、`output` は結果、`warning` は警告の表示を制御します。エラーは非表示になりません。`eval: false` は実行用コピーのセルを飛ばし古い出力を消します。`cache: false` は Notebook 全体のキャッシュを無効にします。単一の図や表には `label`、`fig-cap`、`tbl-cap` を使えます（表の見た目はテーマが統一管理します）。
 
 データファイルは `notebook.inputs` に登録します。コード、環境、制限時間、入力の情報から成功時の結果を再利用します。再実行には `--execute --no-cache` を使います。出力は Markdown、SVG、PNG、JPEG、LaTeX、HTML、平文の順で最初に使える形式を選びます。Markdown は再解析し、SVG と HTML は安全処理します。ウィジェットや任意の JavaScript は実行できません。

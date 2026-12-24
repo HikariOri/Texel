@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJiti } from 'jiti';
 import { themePresets } from './types.js';
-import { resolveTheme, resolveReader } from './theme-resolver.js';
-import { validateTheme } from './theme.js';
+import { resolveTheme } from './theme-resolver.js';
+import { plain } from './theme-binding.js';
 import type {
   EngineConfigPayload,
   EngineDiagnosticV3,
@@ -21,9 +21,12 @@ const CONFIG_FILENAMES = [
 
 const TOP_LEVEL_KEYS = [
   'site',
+  'exampleBook',
+  'previewSource',
+  'previewIds',
+  'showRelations',
   'i18n',
   'theme',
-  'reader',
   'math',
   'numbering',
   'environments',
@@ -137,29 +140,33 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     }
   }
 
-  const input = obj as TexelUserConfig;
+  const user = obj as TexelUserConfig;
   const fail = (field:string):never => {
     throw new ConfigError({code:'E0002',severity:'error',key:'invalid_config_value',
       params:{file:fileLabel,field},fallback_message:fileLabel+' · Invalid '+field});
   };
-  const {legacy, ...selection} = resolveTheme(input,fail);
-  const user = {...input, theme:legacy};
+  const selection = resolveTheme(user,fail);
 
   const output = user.site?.output ?? 'dist';
   assertSafeRelPosixPath(output, 'site.output');
 
-  validateTheme(legacy,fail);
-  const reader = resolveReader(input.reader,legacy,fail);
-  const fontFamily = user.theme?.fontFamily ?? 'sans';
-  if (fontFamily !== 'sans' && fontFamily !== 'serif') {
-    throw invalidEnum('theme.fontFamily', String(fontFamily), ['sans', 'serif']);
+  const exampleBook = user.exampleBook;
+  if (exampleBook !== undefined && (typeof exampleBook !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(exampleBook))) {
+    fail('exampleBook');
   }
+  const previewSource = user.previewSource ?? 'auto';
+  if (!['auto', 'always', 'never'].includes(previewSource)) {
+    fail('previewSource');
+  }
+  const previewIds = user.previewIds ?? false;
+  if (typeof previewIds !== 'boolean') fail('previewIds');
+  const showRelations = user.showRelations ?? false;
+  if (typeof showRelations !== 'boolean') fail('showRelations');
 
   const renderer = user.math?.renderer ?? 'mathjax';
   if (renderer !== 'mathjax' && renderer !== 'katex') {
     throw invalidEnum('math.renderer', String(renderer), ['mathjax', 'katex']);
   }
-
 
   const font = user.math?.font ?? 'newcm';
   if (font !== 'newcm' && font !== 'tex') {
@@ -230,16 +237,27 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     }
   }
 
-  const maxLocalNodes = user.graph?.maxLocalNodes ?? 300;
-  if (!Number.isInteger(maxLocalNodes) || maxLocalNodes < 1) {
+  const graph = user.graph;
+  if (graph !== undefined) {
+    if (!plain(graph)) fail('graph');
+    for (const key of Object.keys(graph)) {
+      if (!['enabled', 'maxLocalNodes'].includes(key)) fail('graph.' + key);
+    }
+  }
+  const rawGraphEnabled: unknown = graph?.enabled ?? false;
+  if (typeof rawGraphEnabled !== 'boolean') return fail('graph.enabled');
+  const graphEnabled: boolean = rawGraphEnabled;
+  const rawMaxLocalNodes: unknown = graph?.maxLocalNodes ?? 300;
+  if (typeof rawMaxLocalNodes !== 'number' || !Number.isInteger(rawMaxLocalNodes) || rawMaxLocalNodes < 1) {
     throw new ConfigError({
       code: 'E0002',
       severity: 'error',
       key: 'invalid_config_value',
-      params: { field: 'graph.maxLocalNodes', value: String(maxLocalNodes) },
+      params: { field: 'graph.maxLocalNodes', value: String(rawMaxLocalNodes) },
       fallback_message: '`graph.maxLocalNodes` must be a positive integer',
     });
   }
+  const maxLocalNodes: number = rawMaxLocalNodes;
 
   const maxConcurrency = user.notebook?.maxConcurrency;
   if (maxConcurrency !== undefined && (!Number.isInteger(maxConcurrency) || maxConcurrency < 1)) {
@@ -253,7 +271,6 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
   }
 
   return {
-    reader,
     site: {
       title: user.site?.title ?? 'Texel Notes',
       subtitle: user.site?.subtitle,
@@ -268,22 +285,16 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       nav: user.site?.nav ?? 'auto',
       footer: user.site?.footer,
     },
+    exampleBook,
+    previewSource,
+    previewIds,
+    showRelations,
     i18n: {
       defaultLocale: user.i18n?.defaultLocale ?? 'zh-CN',
       locales: user.i18n?.locales ?? {},
     },
     theme: {
-      apiVersion: user.theme?.apiVersion,
-      id: user.theme?.id,
-      css: user.theme?.css,
-      presetCss: user.theme?.presetCss,
-      darkTokens: user.theme?.darkTokens,
-      slots:legacy.slots,
-      components:legacy.components,
       ...selection,
-      ...reader, // v1 API mirror
-      fontFamily,
-      tokens: user.theme?.tokens ?? {},
     },
     math: {
       renderer,
@@ -312,6 +323,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       ...(maxConcurrency !== undefined ? { maxConcurrency } : {}),
     },
     graph: {
+      enabled: graphEnabled,
       maxLocalNodes,
     },
     includeDrafts: user.includeDrafts ?? false,

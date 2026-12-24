@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: '3-hexo';
-  preset: '3-hexo';
-  presetCss: string;
+  readonly id: '3-hexo';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

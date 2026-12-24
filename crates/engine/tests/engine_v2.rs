@@ -121,7 +121,7 @@ tags: [极限, 连续性]
 
 ## 函数连续 {#sec-cont}
 
-::: table {#tbl-normal caption="普通边框表示例" style="normal"}
+::: table {#tbl-normal caption="具名表格示例"}
 | 对象 | 说明 |
 |---|---|
 | $x^n$ | 幂函数 |
@@ -368,24 +368,20 @@ fn compiles_full_v2_site_to_pure_deterministic_ir_v3_with_zero_html() {
     let limits = &analysis.parts[0].chapters[0];
     assert_eq!(limits.title, "极限与连续");
     assert_eq!(limits.sections.len(), 2);
-    // Check table attrs passthrough on `sec-cont`
+    // Check tables carry no visual style metadata (owned by themes)
     let sec_cont = &limits.sections[1];
     let mut found_normal = false;
     let mut found_default = false;
     for blk in &sec_cont.blocks {
         if let BlockIrV3::Table { meta, .. } = blk {
+            assert!(
+                !meta.attrs.contains_key("style"),
+                "table IR must omit visual style attributes"
+            );
             if meta.id.as_deref() == Some("tbl-normal") {
-                assert_eq!(
-                    meta.attrs.get("style"),
-                    Some(&AttrValueV3::String("normal".into()))
-                );
                 found_normal = true;
             }
             if meta.id.as_deref() == Some("tbl-default") {
-                assert!(
-                    !meta.attrs.contains_key("style"),
-                    "default table must omit style so frontend config applies"
-                );
                 found_default = true;
             }
         }

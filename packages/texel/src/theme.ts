@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { BlockIrV3, InlineIrV3, ResolvedTexelConfig, SiteIrV3, ThemeConfig } from './types.js';
+import type { BlockIrV3, InlineIrV3, ResolvedTexelConfig, SiteIrV3 } from './types.js';
+import type { LayoutPlan } from './theme-api.js';
 import type { I18nContext } from './i18n.js';
 
 export type ThemeSlot = 'layout' | 'home' | 'post' | 'chapter' | 'graph' | 'footer';
@@ -25,19 +26,10 @@ export interface BlockProps<K extends BlockIrV3['kind'] = BlockIrV3['kind']> ext
 }
 
 export interface ThemeExtension {
-  apiVersion?: 1;
-  id?: string;
-  css?: string;
-  presetCss?: string;
+  tokens?: Record<string, string>;
   darkTokens?: Record<string, string>;
   slots?: Partial<Record<ThemeSlot, (props: LayoutProps) => ReactNode>>;
   components?: { [K in BlockIrV3['kind']]?: (props: BlockProps<K>) => ReactNode };
-}
-
-export type ThemeDefinition = ThemeConfig & { apiVersion: 1; id: string };
-
-export function defineTheme(theme: ThemeDefinition): ThemeDefinition {
-  return theme;
 }
 
 const slots = ['layout', 'home', 'post', 'chapter', 'graph', 'footer'] satisfies ThemeSlot[];
@@ -47,28 +39,35 @@ const kinds: Record<BlockIrV3['kind'], true> = {
   footnote:true, bibliography_slot:true, thematic_break:true,
 };
 
-export function validateTheme(theme: ThemeConfig, fail: (field: string) => never) {
-  const {apiVersion, id, css, presetCss, slots: layouts, components} = theme;
-  if ([apiVersion,id,css,presetCss,layouts,components].some(x => x !== undefined)) {
-    if (apiVersion !== 1) fail('theme.apiVersion');
-    if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) fail('theme.id');
-  }
-  if (presetCss !== undefined && !theme.preset) fail('theme.preset');
-  for (const [name, value] of Object.entries({css,presetCss})) {
-    if (value !== undefined && (typeof value !== 'string' || /@import\b|url\s*\(|<\/style/i.test(value))) fail('theme.'+name);
-  }
-  for (const [name, map] of Object.entries({tokens:theme.tokens, darkTokens:theme.darkTokens})) {
+export function validatePlan(plan: LayoutPlan, fail: (field: string) => never) {
+  for (const [name, map] of Object.entries({tokens:plan.tokens, darkTokens:plan.darkTokens})) {
     if (map === undefined) continue;
-    if (!map || typeof map !== 'object' || Array.isArray(map)) fail('theme.'+name);
+    if (!map || typeof map !== 'object' || Array.isArray(map)) fail(name);
     for (const [key, value] of Object.entries(map)) {
-      if (!/^(?:--)?[a-zA-Z0-9][\w-]*$/.test(key) || typeof value !== 'string' || /[;<>{}]|url\s*\(|\/\*/i.test(value)) fail('theme.'+name);
+      if (!/^(?:--)?[a-zA-Z0-9][\w-]*$/.test(key) || typeof value !== 'string' || /[;<>{}]|url\s*\(|\/\*/i.test(value)) fail(name);
     }
   }
-  for (const [name, map, keys] of [['slots',layouts,slots], ['components',components,Object.keys(kinds)]] as const) {
+  if (plan.colorScheme !== undefined && !['system','light','dark'].includes(plan.colorScheme)) {
+    fail('colorScheme');
+  }
+  if (plan.code !== undefined) {
+    if (!plan.code || typeof plan.code !== 'object' || Array.isArray(plan.code)) fail('code');
+    for (const key of Object.keys(plan.code)) {
+      if (!['theme','lineNumbers'].includes(key)) fail('code.'+key);
+    }
+    if (plan.code.lineNumbers !== undefined && typeof plan.code.lineNumbers !== 'boolean') fail('code.lineNumbers');
+    if (plan.code.theme !== undefined) {
+      if (!plan.code.theme || typeof plan.code.theme !== 'object' || Array.isArray(plan.code.theme)) fail('code.theme');
+      for (const [key, value] of Object.entries(plan.code.theme)) {
+        if (!['light','dark'].includes(key) || typeof value !== 'string' || !value.trim()) fail('code.theme.'+key);
+      }
+    }
+  }
+  for (const [name, map, keys] of [['slots',plan.slots,slots], ['components',plan.components,Object.keys(kinds)]] as const) {
     if (map === undefined) continue;
-    if (!map || typeof map !== 'object' || Array.isArray(map)) fail('theme.'+name);
+    if (!map || typeof map !== 'object' || Array.isArray(map)) fail(name);
     for (const [key, value] of Object.entries(map)) {
-      if (!(keys as string[]).includes(key) || typeof value !== 'function') fail('theme.'+name);
+      if (!(keys as string[]).includes(key) || typeof value !== 'function') fail(name);
     }
   }
 }

@@ -38,7 +38,7 @@ print("代码隐藏，输出保留")
 | `eval` | true | `false` 则执行时跳过该 cell（并清空其旧输出） |
 | `warning` | true | 是否显示 warning 文本（不影响错误） |
 | `cache` | true | `false` 则整个 notebook 不缓存 |
-| `label` `fig-cap` `tbl-cap` `tbl-style` | — | 给单个图/表输出编号、标题与表格样式（`three-line` / `normal`） |
+| `label` `fig-cap` `tbl-cap` | — | 给单个图/表输出编号与标题（表格视觉样式由主题统一控制） |
 
 重复或未知的指令会报错。
 

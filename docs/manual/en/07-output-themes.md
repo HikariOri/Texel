@@ -1,6 +1,6 @@
 # 07 Output, Themes & Offline Rendering
 
-GitHub is the default layout for all sites. Set `theme: { preset: 'github', switcher: true }` for the 18-layout picker. Omit `switcher` to ship only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [API v1](../../spec/THEME_SPEC.md) in Chinese.
+GitHub is the default layout for all sites. Use `defineThemeSet({ initial: github, alternatives: [...] })` from `texel/theme` to enable the layout picker; otherwise Texel ships only the selected layout. See the [complete example](../../../examples/custom-theme/README.md), [theme reference](../10-theme-reference.md) and [Theme API v2](../../spec/THEME_API_V2.md) in Chinese.
 
 [简体中文](../07-output-themes.md) · **English** · [日本語](../ja/07-output-themes.md)
 
@@ -8,23 +8,21 @@ GitHub is the default layout for all sites. Set `theme: { preset: 'github', swit
 
 ```text
 dist/
-  index.html  graph.html
+  index.html                         # plus graph.html when graph.enabled is true
   books/index.html  books/<slug>/index.html  books/<slug>/chapters/<ch>.html  books/<slug>/references.html
   blog/index.html  blog/archives/index.html  blog/<slug>/index.html
   tags/index.html  about/index.html
-  graph.json  graph-data.js  search-data.js
+  search-data.js                     # plus graph.json / graph-data.js when graph.enabled is true
   assets/   # bundled theme CSS, React islands, local math assets, content-hashed media
 ```
 
-## Themes, Table Styles & Tokens
+## Themes & Visual Styling
 
-Choose a built-in layout with `theme: 'github'` in `texel.config.ts`. For custom settings, import a [local theme module](../../../examples/playground/themes/github.config.ts) and pass it as the value of `theme`. Inline objects remain supported.
-- `reader.colorScheme`: `'system'` | `'light'` | `'dark'` with topbar toggle persisted in `localStorage`.
-- Legacy v1 `theme.fontFamily`: `'sans'` | `'serif'` toggleable from the topbar.
-- `reader.table.style`: `'three-line'` (academic booktabs, default) or `'normal'` (full grid borders), overridable per table via `::: table {style="normal"}`.
-- Legacy v1 `theme.tokens`: customize CSS variables (e.g. `{ accent: '#0f766e' }`).
-- In the default GitHub layout, **Books**, **Posts**, **Archives**, **Categories**, **Series**, **Tags**, and **About** share the desktop profile sidebar and offline search/filter toolbars using Repositories lists, a Commits-style year timeline, a directory browser with subcategory links, ordered series previews, synced tag cards, and an `about.md` Primer document box, while the **Graph** view uses Primer toolbars, preview cards, and high-contrast controls. Post pages render a deduplicated README-style document frame with a right-hand **About** panel and sticky scrollspy **On this page** outline on desktop (restoring inline metadata and TOC on narrow screens), while book pages use a GitHub file-tree sidebar, breadcrumb bar, and Primer-aligned Markdown and academic blocks.
-- Run `pnpm playground` from the repository root to compare [18 layouts](../../../examples/playground/README.md). Use the palette button or press Esc to dismiss the picker. Set `theme: { preset: 'github', switcher: true }` to offer readers the same choice. Omit `switcher` for a fixed preset. The browser remembers layout, light or dark mode and typeface independently.
+Choose a built-in layout with `theme: 'github'` in `texel.config.ts`. For custom settings, import a [local theme module](../../../examples/playground/themes/github.config.ts) (`github.configure(...)` or a custom Theme API v2 `defineTheme` module) and pass it as `theme`.
+- Color scheme, code line numbers, code highlight themes, and table styling are owned by each theme (e.g. `github.configure({ colorScheme: 'system', lineNumbers: false })` uses Primer bordered tables and `github-light` / `github-dark`, while academic presets render three-line booktabs tables).
+- Knowledge Graph output is opt-in via `graph: { enabled: true }` (default `false`).
+- In the default GitHub layout, **Books**, **Posts**, **Archives**, **Categories**, **Series**, **Tags**, and **About** share the desktop profile sidebar and offline search/filter toolbars using Repositories lists, a Commits-style year timeline, a directory browser with subcategory links, ordered series previews, synced tag cards, and an `about.md` Primer document box, while the **Graph** view (when enabled) uses Primer toolbars, preview cards, and high-contrast controls. Post pages render a deduplicated README-style document frame with a right-hand **About** panel and sticky scrollspy **On this page** outline on desktop (restoring inline metadata and TOC on narrow screens), while book pages use a GitHub file-tree sidebar, breadcrumb bar, and Primer-aligned Markdown and academic blocks.
+- Run `pnpm playground` from the repository root to compare [18 layouts](../../../examples/playground/README.md). Use the palette button or press Esc to dismiss the picker. Use `defineThemeSet({ initial: github, alternatives: [...] })` to offer readers the same choice. The browser remembers layout, light or dark mode and typeface independently.
 
 ## 100% Offline Math & Shiki Highlighting
 

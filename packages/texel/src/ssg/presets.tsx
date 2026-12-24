@@ -67,7 +67,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
   const books = siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book' && !w.meta.draft);
   const chapters = (book: BookWorkIrV3) => [...book.chapters, ...book.parts.flatMap(p=>p.chapters)];
   const posts = blog.timeline;
-  const examples = books.find(b => b.slug === env.config.reader.exampleBook);
+  const examples = books.find(b => b.slug === env.config.exampleBook);
   const start = examples ? router.pagePath(examples.id,'index') : posts.length ? router.pagePath(posts[0].id,'blog') :
     books.length ? router.pagePath(books[0].id,'index') : undefined;
   const profile = site.profile;
@@ -117,7 +117,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
         {site.description && <p>{site.description}</p>}
         <nav>
           {start && <a href={start}><BookOpen size={17}/>{ui(env.i18n,examples ? 'syntax' : 'startReading')}</a>}
-          <a href="graph.html"><Network size={17}/>{ui(env.i18n,'graph')}</a>
+          {env.config.graph.enabled && <a href="graph.html"><Network size={17}/>{ui(env.i18n,'graph')}</a>}
         </nav>
       </div>
       {env.bannerAssetRel && <img src={env.bannerAssetRel} alt=""/>}

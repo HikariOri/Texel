@@ -90,7 +90,7 @@ function builtInNavItems(env: PageRenderEnv) {
   const items: { label: string; toHtml: string; activeKey: string }[] = [
     { label: env.i18n.tUi('home'), toHtml: 'index.html', activeKey: 'home' },
   ];
-  const examples = env.siteIr.works.find(w => w.kind === 'book' && !w.meta.draft && w.slug === env.config.reader.exampleBook);
+  const examples = env.siteIr.works.find(w => w.kind === 'book' && !w.meta.draft && w.slug === env.config.exampleBook);
   if (examples) items.push({label: env.i18n.tUi('syntax'), toHtml: env.router.pagePath(examples.id, 'index'), activeKey: 'syntax'});
   if (hasBooks) items.push({ label: env.i18n.tUi('books'), toHtml: 'books/index.html', activeKey: 'books' });
   if (hasBlogs) {
@@ -179,10 +179,10 @@ function PageShell({
     tabPaths.has(currentHtmlPath) && navItems.some(item => item.toHtml === currentHtmlPath) &&
     navItems.some(item => item.toHtml !== currentHtmlPath && tabPaths.has(item.toHtml));
   const profileLink = github && config.site.profile?.social?.find(item=>item.icon==='github' && item.url);
-  const graphHref =
-    router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '');
-  let tokenCss = buildTokenOverrideCss(config.theme.tokens) +
-    buildTokenOverrideCss(config.theme.darkTokens ?? {}, true);
+  const graphHref = config.graph.enabled
+    ? router.relativeHref(currentHtmlPath, 'graph.html') + (graphFocus ? `?focus=${encodeURIComponent(graphFocus)}` : '')
+    : undefined;
+  let tokenCss = '';
   for (const [id,plan] of env.styles ?? []) {
     const scope = '[data-preset="'+id+'"]';
     tokenCss += buildTokenOverrideCss(plan.tokens ?? {},false,scope) +
@@ -206,8 +206,8 @@ function PageShell({
   const bodyDataset: Record<string, string | undefined> = {
     'data-tab-page': tabPage ? currentHtmlPath : undefined,
     'data-root-prefix': rootPrefix,
-    'data-preview-ids': config.reader.previewIds ? 'true' : undefined,
-    'data-line-numbers': config.reader.code.lineNumbers ? 'true' : undefined,
+    'data-preview-ids': config.previewIds ? 'true' : undefined,
+    'data-line-numbers': config.theme.code.lineNumbers ? 'true' : undefined,
     'data-math-renderer': config.math.renderer,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
@@ -218,9 +218,9 @@ function PageShell({
   };
 
   return (
-    <html lang={i18n.locale} data-theme={config.reader.colorScheme === 'system' ? undefined : config.reader.colorScheme}
-      data-font={config.theme.fontFamily} data-preset={preset}
-      data-texel-theme={config.theme.id ?? (switcher ? 'switcher' : preset)}
+    <html lang={i18n.locale} data-theme={config.theme.colorScheme === 'system' ? undefined : config.theme.colorScheme}
+      data-font="sans" data-preset={preset}
+      data-texel-theme={switcher ? 'switcher' : preset}
       data-presets={switcher ? Object.keys(config.theme.choices).join(' ') : undefined}>
       <head>
         <meta charSet="utf-8" />
@@ -246,7 +246,6 @@ function PageShell({
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/presets.css')} />
-        {config.theme.css && <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/custom-theme.css')} />}
         {needsKatexCss ? (
           <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/katex/katex.min.css')} />
         ) : null}
@@ -336,10 +335,12 @@ function PageShell({
                   <span className="tx-gh-command-tip" aria-hidden="true">Command palette <kbd>^ K</kbd></span>
                 </button>
               )}
-              <a className="tx-graph-link" href={graphHref} {...uiAttr(env.i18n,'title','graph')} {...uiAttr(env.i18n,'aria-label','graph')}>
-                <span className="tx-btn-label">{ui(env.i18n,'graph')}</span>
-                {github && <GitHubIcon icon={ShareAndroidIcon}/>}<Network size={18}/>
-              </a>
+              {graphHref && (
+                <a className="tx-graph-link" href={graphHref} {...uiAttr(env.i18n,'title','graph')} {...uiAttr(env.i18n,'aria-label','graph')}>
+                  <span className="tx-btn-label">{ui(env.i18n,'graph')}</span>
+                  {github && <GitHubIcon icon={ShareAndroidIcon}/>}<Network size={18}/>
+                </a>
+              )}
               {(switcher || preset !== 'github') && (
                 <button type="button" className="tx-font-toggle" {...uiAttr(env.i18n,'aria-label','serifFont')}>
                   <Type size={18}/><span className="tx-btn-label"/>
@@ -627,7 +628,9 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
   const current = `blog/${post.slug}/index.html`;
   const github = !!env.config.theme.github;
   const graphFocus = `${post.id}::blog`;
-  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
+  const graphHref = env.config.graph.enabled
+    ? `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`
+    : undefined;
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: post.id,
@@ -1057,7 +1060,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
     bibliography: book.bibliography,
     bibTargetHtmlPath: `books/${book.slug}/references.html`,
   };
-  if (book.slug === env.config.reader.exampleBook) {
+  if (book.slug === env.config.exampleBook) {
     return renderHtmlDocument(
       <PageShell env={env} currentHtmlPath={current} blocks={book.intro_blocks}
         title={`${book.meta.title} · ${env.config.site.title}`} shellClass="tx-shell-catalog" activeNav="syntax">
@@ -1134,7 +1137,9 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
   const current = `books/${book.slug}/parts/${part.id}.html`;
   const github = !!env.config.theme.github;
   const graphFocus = `${book.id}::${part.id}`;
-  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
+  const graphHref = env.config.graph.enabled
+    ? `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`
+    : undefined;
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: book.id,
@@ -1154,7 +1159,7 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
       title={`${part.title} · ${book.meta.title}`}
       githubTitle={`${part.title} · ${githubAccount(env)}/${book.slug}`}
       shellClass="tx-shell-book"
-      activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
+      activeNav={book.slug === env.config.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
       graphFocus={graphFocus}
     >
@@ -1210,7 +1215,9 @@ export function renderBookChapterPage(
   const bibTarget =
     chapter.bibliography.length > 0 ? current : `books/${book.slug}/references.html`;
   const graphFocus = `${book.id}::${chapter.id}`;
-  const graphHref = `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`;
+  const graphHref = env.config.graph.enabled
+    ? `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`
+    : undefined;
   const isNotebook = chapter.source_kind === 'notebook';
   const fileLabel = `${chapter.id}.${isNotebook ? 'ipynb' : 'md'}`;
   const ctx: RenderCtx = {
@@ -1226,7 +1233,7 @@ export function renderBookChapterPage(
     bibTargetHtmlPath: bibTarget,
   };
   const backlinks = collectPageBacklinks(env.siteIr, book.id, chapter.id);
-  const examples = book.slug === env.config.reader.exampleBook;
+  const examples = book.slug === env.config.exampleBook;
 
   return renderHtmlDocument(
     <PageShell
@@ -1360,7 +1367,7 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
       githubTitle={`${githubUi.tUi('references')} · ${githubAccount(env)}/${book.slug}`}
       alternateTitle={i18nForTitle(env,'references',book.meta.title)}
       shellClass="tx-shell-book"
-      activeNav={book.slug === env.config.reader.exampleBook ? 'syntax' : 'books'}
+      activeNav={book.slug === env.config.exampleBook ? 'syntax' : 'books'}
       hasSidebar={true}
     >
       <div className="tx-book-shell">

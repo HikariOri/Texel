@@ -771,9 +771,6 @@ pub enum BlockKind {
         header: Vec<Vec<Inline>>,
         /// Body rows containing cells of inline elements.
         rows: Vec<Vec<Vec<Inline>>>,
-        /// Optional per-table visual style override; `None` inherits project/work `[table].style`.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        style: Option<crate::TableStyle>,
     },
     /// Insertion point for the current scope's bibliography.
     Bibliography,

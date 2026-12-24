@@ -1,6 +1,6 @@
 # 10　主题参考与自定义实战
 
-[手册目录](README.md) · [输出与离线资源](07-output-themes.md) · [主题规范 v1](../spec/THEME_SPEC.md) · [实现文档](../design/THEME_IMPLEMENTATION.md)
+[手册目录](README.md) · [输出与离线资源](07-output-themes.md) · [Theme API v2](../spec/THEME_API_V2.md) · [主题规范](../spec/THEME_SPEC.md) · [实现文档](../design/THEME_IMPLEMENTATION.md)
 
 ## 先选使用方式
 
@@ -10,7 +10,11 @@
 // themes/github.config.ts
 import github from 'texel/themes/github';
 
-export default github.configure({ cards: { count: 4 } });
+export default github.configure({
+  colorScheme: 'system',
+  lineNumbers: true,
+  cards: { count: 4 },
+});
 ```
 
 ```ts
@@ -18,12 +22,12 @@ export default github.configure({ cards: { count: 4 } });
 import { defineConfig } from 'texel';
 import github from './themes/github.config';
 
-export default defineConfig({ theme: github, reader: { code: { lineNumbers: true } } });
+export default defineConfig({ theme: github });
 ```
 
 - 固定布局只输出所选样式与共享规则。允许读者比较时使用 [defineThemeSet](../../examples/playground/themes/demo.ts)。点击顶栏调色板，按 Tab 移动、Enter 选择、Esc 收起。浏览器仅恢复白名单内的主题。
-- [完整配置](12-configuration.md)列出 reader 和 GitHub 的选项。新主题作者请参阅 [Theme API v2](../spec/THEME_API_V2.md) 和[独立示例](../../examples/theme-paper/README.md)。
-- 独立包用于锁定某个布局版本或在项目内组合。当前源码仓库提供本地打包路径，见[打包说明](../design/THEME_IMPLEMENTATION.md)。注册表发布状态需要单独确认。
+- [完整配置](12-configuration.md)列出顶层阅读开关和 GitHub 的选项。新主题作者请参阅 [Theme API v2](../spec/THEME_API_V2.md) 和[独立示例](../../examples/theme-paper/README.md)。
+- 独立 `@texel/theme-*` 官方包导出 Theme API v2 绑定对象，可在项目中显式导入。当前源码仓库提供本地打包路径，见[打包说明](../design/THEME_IMPLEMENTATION.md)。注册表发布状态需要单独确认。
 
 ## 18 套布局怎么选
 
@@ -56,37 +60,15 @@ export default defineConfig({ theme: github, reader: { code: { lineNumbers: true
 
 在已构建 Rust 引擎的仓库根目录运行 `pnpm playground`，打开终端给出的本地地址。只需要发布目录时运行 `pnpm playground:build`。
 
-1. 进入“语法对照”，按 Markdown 或扩展类别筛选。进入例子后对照同一节的原文与渲染结果。`reader.exampleBook` 指向专门的样例书 slug，本仓库使用 `syntax`。
+1. 进入“语法对照”，按 Markdown 或扩展类别筛选。进入例子后对照同一节的原文与渲染结果。顶层 `exampleBook` 指向专门的样例书 slug，本仓库使用 `syntax`。
 2. 打开 `books/syntax/chapters/ch-callouts.html#fold-open`，切换 GitHub、Gazette、Frost，检查同一条提示的边框、行宽和折叠状态。滚动后换主题会尽量维持当前小节的位置。
-3. 在数学环境、引用、表格和图组分类中比较编号、表题、公式溢出和预览。用 Notebook 章节核对代码与已保存输出。代码高亮配色由 `reader.code.theme.light/dark` 独立控制。
-4. 进入文章 `blog/waves/index.html`，选中第二个标签，再切换 3-hexo 检查筛选栏。切到图谱检查深色下的节点和连线。
+3. 在数学环境、引用、表格和图组分类中比较编号、表题、公式溢出和预览。用 Notebook 章节核对代码与已保存输出。表格样式与代码高亮配色由各主题自身决定（如 GitHub 采用 Primer 网格表与 `github-light`/`github-dark` 配色，学术主题默认三线表）。
+4. 进入文章 `blog/waves/index.html`，选中第二个标签，再切换 3-hexo 检查筛选栏。开启 `graph: { enabled: true }` 后可切到图谱检查深色下的节点和连线。
 5. 用系统的“减少动态效果”重新执行操作。此时不要求动画，所有入口、键盘选择和锚点仍应可用。
 
-## 从现有主题派生（兼容 v1）
+## 写一个可复用的自定义主题（Theme API v2）
 
-```ts
-import { defineConfig } from 'texel';
-
-export default defineConfig({
-  theme: {
-    preset: 'claude',
-    tokens: {
-      accent: '#70462a',
-      measure: '43rem',
-      'callout-note': '#22596c',
-      'motion-duration': '190ms',
-      'motion-in': 'tx-fade',
-    },
-    darkTokens: { accent: '#efb995', 'callout-note': '#95d6ef' },
-  },
-});
-```
-
-`tokens` 的普通值同时作用于明暗两种模式。浅色下加深颜色时请一并检查深色背景。要更改一类内容的外观，优先改对应组件变量。要改变标签层级、增加封面、重排站点主内容时可用下面的接口。
-
-## 写一个可复用的自定义主题（兼容 v1）
-
-[潮汐手记](../../examples/custom-theme/README.md) 是完整项目。先在仓库根目录执行以下命令。
+[潮汐手记](../../examples/custom-theme/README.md) 是完整的 Theme API v2 `layout` 主题项目。先在仓库根目录执行以下命令。
 
 ```sh
 pnpm --filter texel build
@@ -94,28 +76,34 @@ node packages/texel/dist/cli.js build --project examples/custom-theme
 node packages/texel/dist/cli.js preview --project examples/custom-theme --port 4174
 ```
 
-打开首页后查看第一章，核对绿色提示块、观测记录标题、三线表与公式。下面是从该项目抽出的最小写法。
+打开首页后查看第一章，核对绿色提示块、观测记录标题、三线表与公式。下面是从该项目抽出的最小写法（需同目录提供 `theme.css`）：
 
 ```ts
 // theme.ts
-import { defineTheme, h } from 'texel';
+import { h } from 'texel';
+import { defineTheme } from 'texel/theme';
 
 export default defineTheme({
-  apiVersion: 1,
+  apiVersion: 2,
+  kind: 'layout',
   id: 'soundings',
-  preset: 'folio',
-  tokens: { accent: '#00695c' },
-  darkTokens: { accent: '#76e3c1' },
-  css: '[data-observation] .tx-callout { border-radius: 0 }',
-  slots: {
-    home: ({ children, site }) => h('div', null,
-      h('p', null, site.description), children),
-  },
-  components: {
-    callout: ({ block, children }) =>
-      h('div', { 'data-observation': block.callout_kind }, children),
-    table: ({ children }) => h('div', null, h('small', null, '观测记录'), children),
-  },
+  displayName: 'Soundings',
+  stylesheet: new URL('./theme.css', import.meta.url),
+  schema: { '~standard': { version: 1, vendor: 'soundings', validate: () => ({ value: {} }) } },
+  render: () => ({
+    colorScheme: 'light',
+    tokens: { accent: '#00695c' },
+    darkTokens: { accent: '#76e3c1' },
+    slots: {
+      home: ({ children, site }) => h('div', null,
+        h('p', null, site.description), children),
+    },
+    components: {
+      callout: ({ block, children }) =>
+        h('div', { 'data-observation': block.callout_kind }, children),
+      table: ({ children }) => h('div', null, h('small', null, '观测记录'), children),
+    },
+  }),
 });
 ```
 
@@ -132,12 +120,12 @@ export default defineConfig({ theme });
 
 | 现象 | 检查方法 |
 | --- | --- |
-| 刷新后显示上次选的布局 | 切换模式会读取同源 `texel-preset`。固定模式忽略此值，明暗与字体仍有独立偏好。 |
-| 自定义主题没有出现在选择器里 | `id` 标识整站扩展。选择器只包含预注册的 18 个 CSS 布局。切换后自定义组件与站点变量继续生效。 |
-| 改了布局包 CSS 没变化 | 使用短 ID 时重新构建 texel，再构建站点。若项目直接导入本地包，核对实际安装的包版本与 `presetCss`。 |
+| 刷新后显示上次选的布局 | 使用 `defineThemeSet` 时会读取同源 `texel-preset`。固定模式忽略此值，明暗与字体仍有独立偏好。 |
+| 自定义主题没有出现在选择器里 | 仅 `kind: 'skin'` 主题支持放进 `defineThemeSet` 切换器；`kind: 'layout'` 主题固定整站使用。 |
+| 改了布局包 CSS 没变化 | 使用短 ID 时重新构建 `texel`，再构建站点。若项目直接导入 `@texel/theme-*` 或本地 v2 主题，核对 `stylesheet` 指向的实际文件。 |
 | 深色对比不足 | 检查根节点 `data-theme`、`darkTokens`、组件自有色以及浏览器计算样式。 |
 | 没有整页动画 | 滚动后只过渡局部颜色。系统减少动态效果、隐藏页面、浏览器不支持视图过渡时直接切换。 |
-| 配置报 E0002 | 核对 `apiVersion`、`id`、预设拼写、组件键以及 CSS 中的外部资源引用。 |
+| 配置报 E0002 | 核对是否误用了已移除的旧版 `reader` 包装层或 v1 `theme: { preset, ... }` 普通对象，或检查 `defineTheme` 的 schema/stylesheet 校验错误。 |
 
 ### GitHub 贡献动态
 

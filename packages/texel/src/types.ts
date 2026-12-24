@@ -9,11 +9,10 @@ import type { ThemeExtension } from './theme.js';
 
 export const IR_V3_SCHEMA_VERSION = 3 as const;
 
-export type TableStyle = 'three-line' | 'normal';
 export type MathRenderer = 'mathjax' | 'katex';
 export type MathFont = 'newcm' | 'tex';
 export type ColorScheme = 'system' | 'light' | 'dark';
-export type FontFamily = 'sans' | 'serif';
+export type PreviewSourceMode = 'auto' | 'always' | 'never';
 export type BibliographyScope = 'book' | 'chapter';
 export type PartNumberStyle = 'roman' | 'arabic';
 export type ChapterNumberMode = 'global';
@@ -89,40 +88,6 @@ export const themePresets = {
 } as const;
 export type ThemePreset = keyof typeof themePresets;
 
-/** Legacy v1 adapter. Use reader and the selected theme's configure() for new sites. */
-export interface ThemeConfig extends ThemeExtension, ReaderConfig {
-  configure?: never;
-  categoryColors?: Record<string,string>;
-  preset?: ThemePreset;
-  switcher?: boolean;
-  fontFamily?: FontFamily;
-  tokens?: Record<string, string>;
-}
-
-export interface ReaderConfig {
-  exampleBook?: string;
-  previewSource?: 'auto' | 'always' | 'never';
-  previewIds?: boolean;
-  showRelations?: boolean;
-  colorScheme?: ColorScheme;
-  table?: {
-    style?: TableStyle;
-  };
-  code?: {
-    theme?: {
-      light?: string;
-      dark?: string;
-    };
-    lineNumbers?: boolean;
-  };
-}
-
-export interface ResolvedReaderConfig extends Required<Omit<ReaderConfig,'exampleBook'|'code'|'table'>> {
-  exampleBook?: string;
-  table: {style: TableStyle};
-  code: {theme:{light:string; dark:string}; lineNumbers:boolean};
-}
-
 export interface MathConfig {
   renderer?: MathRenderer;
   font?: MathFont;
@@ -174,7 +139,14 @@ export interface NotebookConfig {
 }
 
 export interface GraphConfig {
+  enabled?: boolean;
   maxLocalNodes?: number;
+}
+
+export interface OfficialThemePackage<Id extends ThemePreset = ThemePreset> {
+  readonly id: Id;
+  readonly stylesheet: URL;
+  readonly css: string;
 }
 
 /**
@@ -182,9 +154,12 @@ export interface GraphConfig {
  */
 export interface TexelUserConfig {
   site?: SiteConfig;
+  exampleBook?: string;
+  previewSource?: PreviewSourceMode;
+  previewIds?: boolean;
+  showRelations?: boolean;
   i18n?: I18nConfig;
-  theme?: ThemePreset | Selection<string> | ThemeSet | ThemeConfig;
-  reader?: ReaderConfig;
+  theme?: ThemePreset | Selection<string> | OfficialThemePackage | ThemeSet;
   math?: MathConfig;
   numbering?: NumberingConfig;
   environments?: Record<string, EnvironmentSpecConfig>;
@@ -212,20 +187,27 @@ export interface ResolvedTexelConfig {
     nav: 'auto' | NavItem[];
     footer?: string;
   };
+  exampleBook?: string;
+  previewSource: PreviewSourceMode;
+  previewIds: boolean;
+  showRelations: boolean;
   i18n: {
     defaultLocale: string;
     locales: Record<string, LocaleDictionaryOverride>;
   };
-  reader: ResolvedReaderConfig;
-  theme: ThemeExtension & ResolvedReaderConfig & {
-    categoryColors?: Record<string,string>;
+  theme: {
+    preset: string;
+    switcher: boolean;
     choices: Record<string,string>;
     github?: ResolvedGitHubOptions;
     extensions: ActiveTheme[];
-    preset: string;
-    switcher: boolean;
-    fontFamily: FontFamily;
-    tokens: Record<string, string>;
+    colorScheme: ColorScheme;
+    code: {
+      theme: { light: string; dark: string };
+      lineNumbers: boolean;
+    };
+    slots?: ThemeExtension['slots'];
+    components?: ThemeExtension['components'];
   };
   math: {
     renderer: MathRenderer;
@@ -254,6 +236,7 @@ export interface ResolvedTexelConfig {
     maxConcurrency?: number;
   };
   graph: {
+    enabled: boolean;
     maxLocalNodes: number;
   };
   includeDrafts: boolean;

@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'fluid';
-  preset: 'fluid';
-  presetCss: string;
+  readonly id: 'fluid';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

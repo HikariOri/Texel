@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'bloom';
-  preset: 'bloom';
-  presetCss: string;
+  readonly id: 'bloom';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

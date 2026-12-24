@@ -50,11 +50,6 @@ export default defineConfig({
     defaultLocale: 'zh-CN',
   },
   theme: 'github',
-  reader: {
-    colorScheme: 'system',
-    code: { lineNumbers: false },
-    table: { style: 'three-line' },
-  },
   math: {
     renderer: 'katex',        // 'katex' | 'mathjax'（默认）
     strict: true,
@@ -71,12 +66,13 @@ export default defineConfig({
     scope: 'book',
   },
   graph: {
+    enabled: false,           // 默认关闭；设为 true 时生成知识图谱
     maxLocalNodes: 300,
   },
 });
 ```
 
-站点使用 `theme` 选择布局，使用 `reader` 配置跨主题保留的阅读行为。GitHub 的选项单独放在 `themes/github.config.ts`，详见 @ref(ch-themes-math)。所有样式与视觉配置（主题、表格样式、代码高亮配色、i18n 界面文案、页脚与自定义顶栏导航 `nav`）统一归前端层 `texel.config.ts` 管理；命令行选项 `--renderer`、`--output` 优先级最高，便于快速切换构建目标。
+站点使用 `theme` 选择与配置布局（明暗方案、代码行号与表格视觉样式均由主题自身管理，例如 GitHub 的选项放在 `themes/github.config.ts`，详见 @ref(ch-themes-math)）；跨主题阅读开关（`exampleBook`、`previewSource`、`previewIds`、`showRelations`）直接平铺在配置顶层。所有前端与视觉配置（主题、i18n 界面文案、页脚与自定义顶栏导航 `nav`）统一归 `texel.config.ts` 管理；命令行选项 `--renderer`、`--output` 优先级最高，便于快速切换构建目标。
 
 ## 公式编号 {#sec-numbering}
 

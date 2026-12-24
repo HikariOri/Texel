@@ -44,13 +44,13 @@ describe('M36: texel.config.ts loader and validation', () => {
       fs.writeFileSync(
         path.join(dir, 'texel.config.ts'),
         `
-const tableStyle: 'normal' | 'three-line' = 'normal';
+import github from 'texel/themes/github';
 export default {
   site: { title: 'My Math Site', output: 'dist/site' },
   i18n: { defaultLocale: 'zh-CN' },
-  theme: { table: { style: tableStyle }, fontFamily: 'serif' },
+  theme: github.configure({ colorScheme: 'dark', lineNumbers: true }),
   math: { renderer: 'katex', macros: { RR: '\\\\mathbb{R}' } },
-  graph: { maxLocalNodes: 120 },
+  graph: { enabled: true, maxLocalNodes: 120 },
 };
 `,
         'utf8',
@@ -58,12 +58,15 @@ export default {
       const loaded = await loadConfig(dir);
       assert.ok(loaded.configPath?.endsWith('texel.config.ts'));
       assert.equal(loaded.config.site.title, 'My Math Site');
-      assert.equal(loaded.config.theme.table.style, 'normal');
+      assert.equal(loaded.config.theme.colorScheme, 'dark');
+      assert.equal(loaded.config.theme.code.lineNumbers, true);
+      assert.equal(loaded.config.graph.enabled, true);
       assert.equal(loaded.config.math.renderer, 'katex');
 
       const engine = extractEngineConfig(loaded.config);
       assert.deepEqual(engine.math.macros, { RR: '\\mathbb{R}' });
       assert.equal(engine.graph.max_local_nodes, 120);
+      assert.equal('enabled' in engine.graph, false);
       assert.equal('theme' in engine, false);
       assert.equal('site' in engine, false);
       assert.equal('i18n' in engine, false);
@@ -115,7 +118,7 @@ describe('M36: end-to-end npm CLI (`new`, `check`, trilingual diagnostics, `grap
         `export default {
   site: { title: 'Test Site' },
   i18n: { defaultLocale: 'zh-CN' },
-  theme: { table: { style: 'normal' } },
+  theme: 'github',
 };\n`,
         'utf8',
       );

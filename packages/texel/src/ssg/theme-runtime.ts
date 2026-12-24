@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import { ConfigError } from '../config.js';
 import { plain, type Manifest } from '../theme-binding.js';
-import { validateTheme } from '../theme.js';
+import { validatePlan } from '../theme.js';
 import type { LayoutPlan, ThemeContent } from '../theme-api.js';
 import type { ActiveTheme } from '../theme-resolver.js';
 import type { PageRenderEnv } from './pages.js';
@@ -137,15 +137,27 @@ export function applyThemes(env:PageRenderEnv, current:string, resources:ReturnT
     };
     const asset = (key:string)=>env.router.assetHref(current,assets.get(key) ?? invalid(id,'assets.'+key));
     const rendered = def.render(Object.freeze({options,content,locale,t,asset}));
-    const allowed = ['tokens','darkTokens'];
+    const allowed = ['tokens','darkTokens','colorScheme','code'];
     if (def.kind==='layout') allowed.push('slots','components');
     if (!plain(rendered) || Object.keys(rendered).some(k=>!allowed.includes(k))) invalid(id,'render');
     const plan:LayoutPlan = rendered;
     for (const tokens of [plan.tokens,plan.darkTokens]) {
       if (tokens && Object.values(tokens).some(value=>typeof value !== 'string' || /\\|(?:image(?:-set)?|src)\s*\(/i.test(value))) invalid(id,'tokens');
     }
-    validateTheme({apiVersion:1,id,...plan},key=>invalid(id,key));
+    validatePlan(plan,key=>invalid(id,key));
     styles.set(id,plan);
+    if (id === theme.preset) {
+      if (plan.colorScheme !== undefined) theme.colorScheme = plan.colorScheme;
+      if (plan.code) {
+        theme.code = {
+          lineNumbers: plan.code.lineNumbers ?? theme.code.lineNumbers,
+          theme: {
+            light: plan.code.theme?.light ?? theme.code.theme.light,
+            dark: plan.code.theme?.dark ?? theme.code.theme.dark,
+          },
+        };
+      }
+    }
     if (def.kind==='layout') {
       theme.slots = plan.slots;
       theme.components = plan.components;

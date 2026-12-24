@@ -437,7 +437,6 @@ impl<'a> LowerCtx<'a> {
                         align: align.clone(),
                         header,
                         rows,
-                        style: None,
                     },
                 })
             }
@@ -576,33 +575,6 @@ impl<'a> LowerCtx<'a> {
         let id = extract_id(attrs);
         let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
         let relations = extract_relations(attrs);
-        let style = match extract_string_attr(attrs, "style") {
-            Some((raw, sspan)) => match TableStyle::parse(&raw) {
-                Some(parsed) => Some(parsed),
-                None => {
-                    let mut diag = Diagnostic::error(
-                        "E0103",
-                        tr!(
-                            format,
-                            "未知的表格样式：{raw}",
-                            "Unknown table style: {raw}",
-                            "未知のテーブルスタイルです：{raw}"
-                        ),
-                        Some(sspan),
-                    );
-                    diag.hint = Some(tr!(
-                        format,
-                        "支持的表格样式：{}",
-                        "Supported table styles: {}",
-                        "対応しているテーブルスタイル：{}",
-                        TableStyle::VALID_NAMES
-                    ));
-                    self.diagnostics.push(diag);
-                    return None;
-                }
-            },
-            None => None,
-        };
         let (caption_inlines, caption_plain) = match extract_string_attr(attrs, "caption") {
             Some((raw, cspan)) => {
                 let inlines = self.parse_caption_inlines(&raw, &cspan);
@@ -631,7 +603,6 @@ impl<'a> LowerCtx<'a> {
                 align: align.clone(),
                 header,
                 rows,
-                style,
             },
         })
     }

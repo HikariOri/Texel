@@ -133,18 +133,17 @@ npm install -D texel
 
 ## 7. 表格（三线表与普通表格）
 
-普通 GFM 表格自动编号；具名或需单独配置样式的表格使用 `::: table` 容器（内部恰包含一个 GFM 表格）：
+普通 GFM 表格自动编号；具名或需添加表题的表格使用 `::: table` 容器（内部恰包含一个 GFM 表格）：
 
 ```markdown
-::: table {#tbl-derivatives caption="导数" style="normal"}
+::: table {#tbl-derivatives caption="导数"}
 | 函数 | 导数 |
 |---|---|
 | $x^2$ | $2x$ |
 :::
 ```
 
-- 可选属性 `style` 接受 `"three-line"` 或 `"normal"`（支持裸标识符，可省略 `#id` 与 `caption`），非法值报 `E0103`。
-- **职责分离**：Rust 仅校验 `style` 合法性并将其作为纯元数据写入 `BlockIr::Table.meta.attrs.style`；前端渲染 `<TableBlock>` 时按“单表属性 > `texel.config.ts` 中 `reader.table.style` > 默认 `three-line`”决定视觉样式。
+- **视觉样式归属主题（ADR 0099）**：`::: table` 不再接受 `style` 属性（传入未知属性报 `E0103`）；表格边框与底色完全由当前主题控制（例如学术主题默认三线表，GitHub 主题统一采用 Primer 网格边框与隔行底色）。
 - 列对齐遵循 GFM 的 `:---`、`:---:`、`---:` 规则。
 
 ---

@@ -32,4 +32,7 @@ export default defineConfig({
   math: {
     renderer: 'mathjax',
   },
+  graph: {
+    enabled: true,
+  },
 });

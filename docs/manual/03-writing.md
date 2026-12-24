@@ -112,7 +112,7 @@ i18n: { locales: { 'zh-CN': { env: { technique: '技巧' }, callout: { tip: '小
 :::
 ```
 
-- 普通 GFM 表格也会自动编号；表格样式默认继承 `texel.config.ts` 中的 `reader.table.style`（默认 `'three-line'` 三线表，可统一设为 `'normal'` 普通表格），单表可通过 `::: table {style="normal"}` 或 `::: table {style="three-line"}` 单独覆写（可省略 `#id` 与 `caption`）。数学里的竖线用 `\vert` 或 `\|`。
+- 普通 GFM 表格与具名 `::: table` 都会自动编号；表格边框与底色由当前主题统一控制（例如 GitHub 主题采用 Primer 网格边框与隔行底色，学术主题默认三线表）。数学里的竖线用 `\vert` 或 `\|`。
 - 独占一行的图片成为带编号的 Figure；路径相对当前源文件，必须在项目内。允许 png/jpg/jpeg/webp/svg/gif，SVG 会被净化。
 - `figure-group` 支持 `columns`（1–6 或 fr 权重）、`areas`、`gap`（0–64px），窄屏自动单列；子图编号如 `2.3(a)`。
 

@@ -10,7 +10,7 @@ Click the image to toggle between the initial view and 2× zoom. Use the wheel, 
 
 ## Explore a dependency
 
-Open `graph.html` or use the graph control from a page to center on its current object. In global mode nodes cluster by part and chapter. In local mode choose a depth of 1–3 and limit the size with `graph.maxLocalNodes` in `texel.config.ts`. Drag nodes, zoom with the wheel or buttons, and fit the view. Hover highlights neighbors. Click for a preview, double-click to read the source, or use the keyboard-accessible node list. Filter by kind, relation, part or text.
+Enable the Knowledge Graph in `texel.config.ts` with `graph: { enabled: true }` (default `false`), then open `graph.html` or use the graph control from a page to center on its current object. In global mode nodes cluster by part and chapter. In local mode choose a depth of 1–3 and limit the size with `graph.maxLocalNodes` in `texel.config.ts`. Drag nodes, zoom with the wheel or buttons, and fit the view. Hover highlights neighbors. Click for a preview, double-click to read the source, or use the keyboard-accessible node list. Filter by kind, relation, part or text.
 
 `graph.json` records a directed edge from the source to the target. Explicitly identified objects, document structure and cited works form the nodes. References do not imply dependencies. A cycle of `depends_on` edges produces W0601.
 

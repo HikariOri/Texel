@@ -394,7 +394,7 @@ blockquote {
 .tx-task { list-style: none; position: relative }
 .tx-task > input { position: absolute; inset-inline-start: -1.35em; top: .45em; accent-color: var(--tx-accent) }
 
-/* Tables (Three-line Academic Default & Normal Full-Grid Option) */
+/* Tables (Three-line Academic Default; themes override in their own stylesheet) */
 .tx-table-scroll { overflow-x: auto }
 
 table.tx-table {
@@ -430,20 +430,6 @@ table.tx-table thead th {
   border-bottom: 1px solid var(--tx-fg);
   color: var(--tx-fg);
   font-weight: 620;
-}
-
-table.tx-table.tx-table-normal {
-  border: 1px solid var(--tx-border-strong);
-}
-
-table.tx-table.tx-table-normal th,
-table.tx-table.tx-table-normal td {
-  border: 1px solid var(--tx-border-strong);
-}
-
-table.tx-table.tx-table-normal thead th {
-  background: var(--tx-table-head-bg);
-  border-bottom: 1px solid var(--tx-border-strong);
 }
 
 .tx-align-left { text-align: left; }

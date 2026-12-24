@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'frost';
-  preset: 'frost';
-  presetCss: string;
+  readonly id: 'frost';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

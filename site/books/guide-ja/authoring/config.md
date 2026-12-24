@@ -67,15 +67,15 @@ $$ {#eq-limit}
 | `site.profile` | オブジェクト | — | 管理者 `name`・`bio`・`avatar`・外部 `links` |
 | `site.nav` | 配列 | `[]` | 任意のカスタム上部ナビ項目（`label`, `href`） |
 | `i18n.defaultLocale` | 文字列 | `'zh-CN'` | サイト全体の UI ロケール |
-| `theme` | 文字列またはオブジェクト | `'github'` | 組み込み ID、設定済みのテーマ、または `defineThemeSet` の戻り値を指定します。 |
-| `reader.table.style` | 文字列 | `'three-line'` | `'three-line'`（三線表）または `'normal'`（枠線付き通常表）。個別の表は `::: table {style="..."}` で上書き可 |
-| `reader.code` | オブジェクト | github light/dark | Shiki の `theme.light` / `theme.dark` |
+| `theme` | 文字列または v2 テーマ | `'github'` | 組み込み ID、`github.configure({ colorScheme, lineNumbers, ... })`、または `defineThemeSet(...)`。表とコードの見た目は各テーマが管理します |
+| `previewSource` / `previewIds` / `showRelations` | トップレベル項目 | `'auto'` / `false` / `false` | 相互参照プレビューの出典表示・ID 表示・関連リンク表示 |
 | `math.renderer` | 文字列 | `'mathjax'` | `'katex'` または `'mathjax'`（ローカル資産を使用） |
 | `math.strict` | 真偽値 | `true` | KaTeX の厳格チェック |
 | `math.macros` | Record | `{}` | 英字キーから TeX 定義へのマップ |
 | `bibliography.sources` | 文字列配列 | `[]` | `.bib` ファイルのパス |
 | `bibliography.style` | 文字列 | `'gb-t-7714-2015-numeric'` | `'apa'`、`'ieee'`、ローカル `.csl` パスも可 |
 | `bibliography.scope` | 文字列 | `'book'` | `'book'` または `'chapter'` |
+| `graph.enabled` | 真偽値 | `false` | `true` にすると `graph.html`・グラフデータ・ナビ項目を生成 |
 | `graph.maxLocalNodes` | 整数 | `300` | 局所グラフの上限ノード数 |
 
 CLI 引数（`--renderer`、`--output`）は実行時に `texel.config.ts` を上書きします。

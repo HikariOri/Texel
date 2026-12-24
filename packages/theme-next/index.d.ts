@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'next';
-  preset: 'next';
-  presetCss: string;
+  readonly id: 'next';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

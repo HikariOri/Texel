@@ -1,10 +1,10 @@
 # @texel/theme-frost
 
-Texel theme API v1. Use in texel.config.ts with texel 0.2.0-alpha.0.
+Official Texel Theme API v2 package for the `frost` preset. Use in `texel.config.ts` with `texel` 0.2.0-alpha.0.
 
-~~~ts
+```ts
 import theme from "@texel/theme-frost";
 export default { theme };
-~~~
+```
 
-The bundled equivalent is theme.preset = "frost". This package provides the scoped stylesheet for the Texel reader, including dark mode and reduced motion support.
+The bundled equivalent is `theme: "frost"` (or `import theme from "texel/themes/frost"`). This package provides the scoped stylesheet for the Texel reader, including dark mode and reduced motion support.

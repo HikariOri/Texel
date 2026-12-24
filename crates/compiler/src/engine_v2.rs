@@ -2689,30 +2689,23 @@ fn convert_single_block(
             align,
             header,
             rows,
-            style,
-        } => {
-            if let Some(st) = style {
-                meta.attrs
-                    .insert("style".into(), AttrValueV3::String(st.as_str().to_owned()));
-            }
-            BlockIrV3::Table {
-                meta,
-                caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
-                alignments: align.clone(),
-                header: header
-                    .iter()
-                    .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
-                    .collect(),
-                rows: rows
-                    .iter()
-                    .map(|r| {
-                        r.iter()
-                            .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
-                            .collect()
-                    })
-                    .collect(),
-            }
-        }
+        } => BlockIrV3::Table {
+            meta,
+            caption: convert_inlines(caption, section_id, ref_ord, cite_ord, ctx),
+            alignments: align.clone(),
+            header: header
+                .iter()
+                .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
+                .collect(),
+            rows: rows
+                .iter()
+                .map(|r| {
+                    r.iter()
+                        .map(|c| convert_inlines(c, section_id, ref_ord, cite_ord, ctx))
+                        .collect()
+                })
+                .collect(),
+        },
         BlockKind::Figure {
             embed,
             asset,
@@ -3941,7 +3934,6 @@ fn build_internal_config(ec: &EngineConfig) -> Config {
         bibliography: BibliographyConfig::default(),
         notebook: NotebookConfig::default(),
         theme: ThemeConfig::default(),
-        table: TableConfig::default(),
         graph: GraphConfig::default(),
         environments: BTreeMap::new(),
     };

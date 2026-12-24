@@ -88,7 +88,7 @@ Windows 本地 HTTP 服务上的 48 项 Playwright 测试通过。最后调整�
 - **Archives / Categories / Series 页面**（[ADR 0097](../adr/0097-github-archives-categories-series.md)）：沿用 1216px 双栏个人页与随文档滚动顶栏，确保切换顶栏标签时左侧作者栏稳定不动；`Archives` 采用 GitHub Commits 年份时间轴与离线关键词/年份/分类筛选；`Categories` 索引采用带最新文章预览与分类色点的目录浏览器，详情页提供层级面包屑与子分类快捷入口；`Series` 索引采用 Lists/Milestones 预览卡片，详情页以 `01`/`02` 序号徽章呈现有序阅读列表。
 - **Tags / About / Graph 页面**（[ADR 0098](../adr/0098-github-tags-about-graph.md)）：`Tags` 与 `About` 统一接入 1216px 双栏个人页与随文档滚动顶栏——`Tags` 提供同步过滤顶部 topic 胶囊云与下方 Primer 标签卡片的离线搜索框，`About` 以 `account / about.md` Primer 文档框呈现 16px/24px 正文；`Graph` 在共享样式中修复全部主题的 `.tx-graph-panel` 卡片与 `.tx-graph-list` 裸圆点问题，并在 GitHub 预设下对齐 Primer 顶栏、控件栏、侧栏卡片与深色模式高对比主按钮。
 - **Post / Book 阅读界面**（[ADR 0095](../adr/0095-github-reading-views.md)、[ADR 0096](../adr/0096-github-reading-polish.md)）：博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 路径条、左栏隐藏重复元信息与行内目录的文档框、右侧 296px `About` 栏与粘性 `On this page` 滚动联动目录）；低于 `1012px` 恢复行内元信息与折叠目录。书籍各页统一为等宽 960px 文档框、GitHub 文件树侧栏（顶部对齐多行标题、目录/文件/Notebook 图标与当前章左侧 3px 蓝色指示条）、文件列表式书目与对称双列翻页卡片，并消除 `references.html` 双横线与章节标签缩进。
-- **Primer 正文与学术块对齐**：[primer.mjs](../../packages/texel/scripts/primer.mjs) 补充提取官方 Primer 强调色与语义色变量，将 `.markdown-body` 规则覆盖到书籍章节 `<section>`、引言容器以及表格/数学环境/Callout/脚注内的行内代码与定义列表；共享表面/边框/阴影 token 全部映射到 Primer 变量，数学环境采用 Primer 官方语义色，代码块隐藏装饰圆点与行号竖线，Notebook 输出统一为单层左强调框，Callout 对齐 GitHub Alerts 左竖线风格，三线表不叠加普通表格隔行底色。
+- **Primer 正文与学术块对齐**：[primer.mjs](../../packages/texel/scripts/primer.mjs) 补充提取官方 Primer 强调色与语义色变量，将 `.markdown-body` 规则覆盖到书籍章节 `<section>`、引言容器以及表格/数学环境/Callout/脚注内的行内代码与定义列表；共享表面/边框/阴影 token 全部映射到 Primer 变量，数学环境采用 Primer 官方语义色，代码块隐藏装饰圆点与行号竖线，Notebook 输出统一为单层左强调框，Callout 对齐 GitHub Alerts 左竖线风格，所有表格统一采用 Primer 1px 网格边框与隔行底色（ADR 0099）。
 
 ## 第一轮实施记录
 

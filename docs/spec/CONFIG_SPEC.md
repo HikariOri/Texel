@@ -10,13 +10,14 @@
 项目根目录使用 **`texel.config.ts`**（亦支持 `.mts`、`.js`、`.mjs`）作为唯一全局配置文件，**不再使用 `texel.toml` 或 `texel.json`**。
 
 配置按职责清晰分为两组：
-- **前端与样式层配置**（`site`、`i18n`、`theme`、`reader`）：仅由 Node SSG / React 前端消费，不传给 Rust 引擎。
+- **前端与样式层配置**（`site`、`exampleBook`、`previewSource`、`previewIds`、`showRelations`、`i18n`、`theme`、`graph.enabled`）：仅由 Node SSG / React 前端消费，不传给 Rust 引擎。
 - **编译器层配置**（`math.macros`、`numbering`、`environments`、`bibliography`、`notebook`、`graph.maxLocalNodes`）：由 Node CLI 提取并序列化为 JSON，通过 stdin 传给 `texel-engine`。
 
 ### 1.1 完整示例
 
 ```ts
 import { defineConfig } from 'texel';
+import github from 'texel/themes/github';
 
 export default defineConfig({
   // ── 站点与元信息（前端消费） ─────────────────────────────────
@@ -40,15 +41,23 @@ export default defineConfig({
     footer: '© 2026 林知 · CC BY 4.0',
   },
 
+  // ── 阅读器与演示开关（顶层平铺，前端消费） ───────────────────
+  // exampleBook: 'syntax',           // 可选：对照式语法示例书 slug
+  previewSource: 'auto',                // 'auto' | 'always' | 'never'
+  previewIds: false,                    // 是否在悬浮预览中显示块 ID
+  showRelations: false,                 // 是否展示依赖与反链关系区块
+
   // ── 前端国际化（前端消费） ───────────────────────────────────
   i18n: {
     defaultLocale: 'zh-CN',             // 界面、标签与诊断默认语言：'zh-CN' | 'en' | 'ja' | 自定义
     locales: {},                        // 可选：覆盖或新增任意语言的界面/标签词条
   },
 
-  // ── 主题与视觉样式（全部由前端消费） ─────────────────────────
-  theme: 'github',
-  reader: { colorScheme: 'system', code: { lineNumbers: false }, table: { style: 'three-line' } },
+  // ── 主题与视觉样式（全部由主题自身管理，前端消费） ─────────────
+  theme: github.configure({
+    colorScheme: 'system',              // 'system' | 'light' | 'dark'
+    lineNumbers: false,                 // 是否显示代码行号
+  }),
 
   // ── 数学公式（宏与严格校验传给 Rust；渲染与打包由前端完成） ──
   math: {
@@ -103,8 +112,9 @@ export default defineConfig({
     maxConcurrency: 4,                  // 可选：`--execute` 同时运行的最大 Python 内核数（默认 min(jobs, 4)）
   },
 
-  // ── 知识图谱（数据上限传 Rust；视觉交互归前端） ──────────────
+  // ── 知识图谱（默认关闭；开启后数据上限传 Rust，视觉交互归前端）
   graph: {
+    enabled: false,                     // 默认 false；设为 true 时生成 graph.html 及相关入口
     maxLocalNodes: 300,
   },
 });
@@ -117,35 +127,27 @@ site.description 提供默认页面描述，文章摘要优先。site.url 为 HT
 site.profile 支持 location、avatarShape（circle、rounded、square）、stats（默认 false，统计文章、书籍、分类路径节点和博客标签）。social 数组在 links 后展示。每项需要非空 name，可选 icon（github、mail、wechat、qrcode），url 与 qrcode 二选一。链接仅允许 HTTP(S) 或 mailto，二维码限站点 assets/ 下的 PNG、JPEG、WebP，禁止越界及符号链接。
 
 ### 1.2 配置校验与路径安全
-- 未知顶级配置键默认报错（`E0002`）并附近似键提示。
+- 未知顶级配置键默认报错（`E0002`）并附近似键提示（含已废除的旧 `reader` 键与旧版 v1 `theme: { preset, ... }` 对象写法）。
 - 所有项目路径必须为项目根内相对 POSIX 路径（`notebook.python` 可为绝对路径）；禁止 `..`、反斜杠、Windows 保留设备名、符号链接/重解析点。
 - `site.output` 不得与源文件目录或 `.texel` 缓存目录重叠。
 - 外部链接仅允许 `https://`、`http://`、`mailto:`，拒绝 `javascript:`、`data:` 等不安全协议。
 
 ---
 
-### 阅读主题（ADR 0061、[ADR 0079](../adr/0079-theme-selection.md)）
+### 阅读主题与顶层阅读开关（ADR 0061、[ADR 0079](../adr/0079-theme-selection.md)、[ADR 0099](../adr/0099-config-v2-cleanup-and-theme-ownership.md)）
 
-`theme` 接受内置短 ID、显式导入的主题或配置实例、`defineThemeSet` 集合以及旧版对象。省略时固定使用 GitHub。私有字段由主题入口校验，例如 `github.configure({ cards: { count: 4 } })`。见 [Theme API v2](THEME_API_V2.md) 和[全部配置与默认值](../manual/12-configuration.md)。
+`theme` 仅接受内置短 ID、`texel/themes/*` 入口、`@texel/theme-*` 官方 v2 主题包、`texel/theme` 定义并绑定的 v2 主题实例，以及 `defineThemeSet(...)` 集合。省略时固定使用 `'github'`。已彻底移除旧版 v1 主题对象兼容层，传入普通对象（如 `{ preset: 'github' }`）一律报 `E0002`。详见 [Theme API v2](THEME_API_V2.md) 和[全部配置与默认值](../manual/12-configuration.md)。
 
-以下选项属于站点的 `reader`。旧版对象中的同名字段继续适配，重复指定同一组字段时报 E0002。
+- **表格样式、明暗方案与代码样式归属主题**：公共配置与 Rust 编译引擎不再包含 `table.style`、`colorScheme`、`code.theme`、`code.lineNumbers`。表格样式完全由当前主题的 CSS 控制（学术主题默认三线表，GitHub 主题统一采用 Primer 网格边框与隔行底色）。`github.configure(...)` 暴露 `colorScheme`（默认 `'system'`）与 `lineNumbers`（默认 `false`），代码配色固定为 `github-light` / `github-dark`；自定义 v2 主题可在 `StylePlan` 中返回 `colorScheme` 与 `code`。
+- **`theme` 内置短 ID**：`folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`source`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`（区分大小写，非法 ID 报 `E0002`）。启用多主题切换请使用 `defineThemeSet({ initial, alternatives })`。
+- **`exampleBook`**（顶层可选）：取非空书籍 slug，允许 ASCII 字母、数字、下划线和短横线，默认关闭。匹配的书籍首页按分部、章节、节列出示例。各节首块为语言标识 `markdown` 的代码块时，左栏显示该块，右栏照常渲染剩余块。默认导航增加匹配的公开书籍入口，自定义 `site.nav` 仍由作者控制。详见 [ADR 0062](../adr/0062-syntax-comparison.md)。
+- **`previewSource`**（顶层可选）：默认 `'auto'`。同章隐藏来源，同书跨章显示章名，跨作品显示书名与章名或博客标题。`'always'` 显示完整来源，`'never'` 隐藏来源。
+- **`previewIds`** / **`showRelations`**（顶层可选）：默认均为 `false`。以上选项仅影响 Node 渲染，不改变引用解析和图谱。
+- **`graph.enabled`**：默认 `false`。关闭时不生成 `graph.html`、`graph.json`、`graph-data.js`、`assets/graph.js`、`assets/graph-canvas.js`，并隐藏页面内所有知识图谱导航入口。
 
-| 选项 | 默认值 | 可选值或用途 |
-| --- | --- | --- |
-| `colorScheme` | `system` | `system`、`light`、`dark` |
-| `table.style` | `three-line` | `three-line`、`normal`，允许单表覆盖 |
-| `code.theme.light`、`code.theme.dark` | `github-light`、`github-dark` | Shiki 代码配色 |
-| `code.lineNumbers` | `false` | 显示代码行号 |
+预设由前端渲染，启用时额外加载本地 `assets/presets.css`。首页用 `site.title` 作品牌，标题优先使用 `site.subtitle`，按发布日期默认展示至多六篇公开文章，GitHub 可用 `cards.count` 改为 1–12 篇。3-hexo 可按一级分类、标题或标签检索全部公开文章。读者选择存入同源 `localStorage` 的 `texel-preset`，仅在使用 `defineThemeSet` 且值在白名单内时读取。切换更新根元素的 `data-preset` 并通知图谱重绘。固定主题忽略存储。页面路由与引擎输入不随预设变化。
 
-`theme` 短 ID 或旧 `theme.preset` 可选值为 `folio`、`atlas`、`kami`、`codex`、`bloom`、`frost`、`riso`、`gazette`、`claude`、`github`、`source`、`next`、`butterfly`、`3-hexo`、`icarus`、`fluid`、`cactus`、`material`。按小写 ID 校验。`theme.switcher` 是布尔值，默认关闭。省略布局时采用 GitHub。只有开启切换器后才读取同源已保存的布局。非法 ID 或类型报 E0002。
-
-`reader.exampleBook` 可选，取非空书籍 slug，允许 ASCII 字母、数字、下划线和短横线。默认关闭。匹配的书籍首页按分部、章节、节列出示例。各节首块为语言标识 `markdown` 的代码块时，左栏显示该块，右栏照常渲染剩余块。其他节保留正文。默认导航增加匹配的公开书籍入口，自定义 `site.nav` 仍由作者控制。详见 [ADR 0062](../adr/0062-syntax-comparison.md)。
-
-`reader.previewSource` 默认 `auto`。同章隐藏来源，同书跨章显示章名，跨作品显示书名与章名或博客标题。`always` 显示完整来源，`never` 隐藏来源。`reader.previewIds` 和 `reader.showRelations` 默认为 false。实验站单独打开关系展示。以上选项仅影响 Node 渲染，不改变引用解析和图谱。
-
-预设由前端渲染，启用时额外加载本地 `assets/presets.css`。首页用 `site.title` 作品牌，标题优先使用 `site.subtitle`，按发布日期默认展示至多六篇公开文章，GitHub 可用 cards.count 改为 1–12 篇。3-hexo 可按一级分类、标题或标签检索全部公开文章。读者选择存入同源 `localStorage` 的 `texel-preset`，仅在启用选择器且值在白名单内时读取。切换更新根元素的 `data-preset` 并通知图谱重绘。固定主题忽略存储。明暗与正文字体分别以读者保存值、配置、默认值为优先顺序。页面路由与引擎输入不随预设变化。
-
-主题字段的版本校验、CSS 变量优先级、页面插槽、React 块组件与独立包见[主题规范 v1](THEME_SPEC.md)。[主题参考](../manual/10-theme-reference.md)列出每个布局的内容要求与动效。
+主题渲染契约、CSS 变量优先级、页面插槽、React 块组件与 GitHub 布局细节见 [Theme API v2](THEME_API_V2.md) 与[主题规范](THEME_SPEC.md)。[主题参考](../manual/10-theme-reference.md)列出每个布局的内容要求与动效。
 
 ## 2. 项目目录约定与 Markdown / YAML Frontmatter 组织
 

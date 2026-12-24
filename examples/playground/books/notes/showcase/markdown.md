@@ -237,19 +237,19 @@ $$E = mc^2$$
 
 如 @tbl-md-summary 所示，具名三线表支持显式 ID、表题与跨页富文本悬浮预览。
 
-### 普通边框表格覆写 {#sec-md-normal-table}
+### 主题自适应表格样式 {#sec-md-normal-table}
 
-在默认三线表配置下，可通过 `style="normal"` 为单个表格切换为带完整单元格边框与表头底色的普通表格（也可在 `texel.config.ts` 的 `theme.table.style` 中统一配置为 `'normal'`）：
+表格边框与底色完全由当前主题的样式表控制（例如 GitHub 主题使用网格边框与隔行底色，学术/出版主题默认使用三线表），无需在正文或配置中单独指定：
 
-::: table {#tbl-md-normal caption="普通边框表格样式示例" style="normal"}
-| 配置层级 | 写法 | 适用范围 |
+::: table {#tbl-md-normal caption="具名表格属性示例"}
+| 属性 | 写法 | 说明 |
 |:---|:---|:---|
-| 全站统一配置 | `texel.config.ts` 中 `theme: { table: { style: 'normal' } }` | 全站所有未单独指定样式的表格 |
-| 单表覆写 | `::: table {style="normal"}` 或 `style="three-line"` | 仅当前表格（支持省略 `#id` 与 `caption`） |
-| Notebook 单元格 | `#\| tbl-style: normal` 或 `three-line` | 当前代码单元格生成的表格输出 |
+| 锚点与表题 | `::: table {#tbl-id caption="..."}` | 生成编号并支持 `@ref(tbl-id)` 交叉引用 |
+| 关闭编号 | `::: table {numbered=false}` | 仅展示表格与表题，不占用表格计数器 |
+| Notebook 表格 | `#\| tbl-cap: ...` | 为代码单元格生成的表格输出提供表题 |
 :::
 
-如 @tbl-md-normal 所示，普通表格同样支持编号、表题、列对齐与浅/深色主题自适应。
+如 @tbl-md-normal 所示，表格支持编号、表题、列对齐与浅/深色主题自适应。
 
 ---
 

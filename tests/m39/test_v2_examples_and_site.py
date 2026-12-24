@@ -66,13 +66,13 @@ class TestTexelV2Migration(unittest.TestCase):
 
     def test_migrated_v2_examples_and_official_site_build_cleanly(self) -> None:
         cases = [
-            ("examples/minimal-book", 5),
-            ("examples/minimal-blog", 5),
-            ("examples/site", 12),
-            ("examples/textbook", 16),
-            ("site", 50),
+            ("examples/minimal-book", 4, False),
+            ("examples/minimal-blog", 4, False),
+            ("examples/site", 12, True),
+            ("examples/textbook", 15, False),
+            ("site", 50, True),
         ]
-        for rel_project, min_pages in cases:
+        for rel_project, min_pages, expect_graph in cases:
             with self.subTest(project=rel_project):
                 src = ROOT / rel_project
                 with tempfile.TemporaryDirectory(prefix="texel-m39-") as td:
@@ -87,7 +87,7 @@ class TestTexelV2Migration(unittest.TestCase):
                     self.assertTrue(payload["ok"])
                     self.assertGreaterEqual(payload["pages"], min_pages)
                     self.assertTrue((out_dir / "index.html").is_file())
-                    self.assertTrue((out_dir / "graph.html").is_file())
+                    self.assertEqual((out_dir / "graph.html").is_file(), expect_graph)
                     self.assertTrue((out_dir / "search-data.js").is_file())
                 dot_texel = src / ".texel"
                 if dot_texel.exists():

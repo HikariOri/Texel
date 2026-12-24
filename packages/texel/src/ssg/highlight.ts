@@ -60,8 +60,8 @@ export async function prepareCodeHighlights(
   if (siteIr.about) collectBlocks(siteIr.about.blocks);
 
   const map: HighlightMap = new Map();
-  const lightTheme = config.reader.code.theme.light;
-  const darkTheme = config.reader.code.theme.dark;
+  const lightTheme = config.theme.code.theme.light;
+  const darkTheme = config.theme.code.theme.dark;
 
   await Promise.all(
     Array.from(unique.entries()).map(async ([k, item]) => {

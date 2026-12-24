@@ -1,7 +1,7 @@
 declare const theme: {
-  apiVersion: 1;
-  id: 'gazette';
-  preset: 'gazette';
-  presetCss: string;
+  readonly id: 'gazette';
+  readonly stylesheet: URL;
+  readonly css: string;
 };
+
 export default theme;

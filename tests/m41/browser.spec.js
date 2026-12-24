@@ -45,7 +45,7 @@ test.describe('M41: Trilingual frontend i18n (zh-CN / en / ja) and work-level la
     await fs.mkdir(path.join(jaProj, 'books', 'alg'), { recursive: true });
     await fs.writeFile(
       path.join(jaProj, 'texel.config.ts'),
-      "export default { site: { title: '数学ノート' }, theme: { preset: 'source' }, i18n: { defaultLocale: 'ja' }, math: { renderer: 'katex' } };\n",
+      "export default { site: { title: '数学ノート' }, theme: 'source', i18n: { defaultLocale: 'ja' }, math: { renderer: 'katex' }, graph: { enabled: true } };\n",
       'utf8',
     );
     await fs.writeFile(

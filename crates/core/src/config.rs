@@ -32,9 +32,6 @@ pub struct Config {
     /// Reader style selection.
     #[serde(default)]
     pub theme: ThemeConfig,
-    /// Table presentation defaults.
-    #[serde(default)]
-    pub table: TableConfig,
     /// Local graph limits.
     #[serde(default)]
     pub graph: GraphConfig,
@@ -730,49 +727,6 @@ impl Default for ThemeConfig {
     }
 }
 
-/// Visual border style for rendered tables.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum TableStyle {
-    /// Academic three-line (booktabs) table with top, bottom, and header rules and no vertical lines.
-    #[default]
-    #[serde(rename = "three-line")]
-    ThreeLine,
-    /// Standard full-grid bordered table with subtle header shading.
-    #[serde(rename = "normal")]
-    Normal,
-}
-
-impl TableStyle {
-    /// Canonical list of supported table style names for diagnostics.
-    pub const VALID_NAMES: &'static str = "three-line, normal";
-
-    /// Parse an exact table style name (`three-line` or `normal`).
-    pub fn parse(raw: &str) -> Option<Self> {
-        match raw {
-            "three-line" => Some(Self::ThreeLine),
-            "normal" => Some(Self::Normal),
-            _ => None,
-        }
-    }
-
-    /// Return the canonical lowercase configuration and attribute spelling.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::ThreeLine => "three-line",
-            Self::Normal => "normal",
-        }
-    }
-}
-
-/// Table presentation defaults for a project or work.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TableConfig {
-    /// Default visual style applied to tables without a per-table override.
-    #[serde(default)]
-    pub style: TableStyle,
-}
-
 /// Ordered structure used for a single book.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1113,15 +1067,3 @@ pub const BODY_PART: &str = "part-texel-body";
 pub const BACK_PART: &str = "part-texel-appendices";
 /// Synthetic part wrapping a blog article.
 pub const POST_PART: &str = "part-texel-post";
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn table_style_parses_three_line_and_normal_only() {
-        assert_eq!(TableStyle::parse("three-line"), Some(TableStyle::ThreeLine));
-        assert_eq!(TableStyle::parse("normal"), Some(TableStyle::Normal));
-        assert_eq!(TableStyle::parse("fancy"), None);
-    }
-}

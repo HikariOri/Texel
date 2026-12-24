@@ -194,7 +194,8 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       const chDir = path.join(tmp, 'dist', 'books', 'notes', 'chapters');
       const chFile = fs.readdirSync(chDir).find((f) => f.endsWith('.html'))!;
       const chBefore = (await httpRequest(`${dev.url}books/notes/chapters/${chFile}`)).body.toString('utf8');
-      assert.ok(chBefore.includes('tx-table-three-line'));
+      assert.ok(!chBefore.includes('data-line-numbers="true"'));
+      assert.ok(!chBefore.includes('data-theme="dark"'));
 
       // 1. Style-only edit in `texel.config.ts` -> MUST skip texel-engine!
       const pStyle = waitForNextBuild();
@@ -202,7 +203,8 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       const origCfg = fs.readFileSync(cfgPath, 'utf8');
       fs.writeFileSync(
         cfgPath,
-        origCfg.replace("theme: 'github'", "theme: {preset:'github', table:{style:'normal'}}"),
+        `import github from 'texel/themes/github';\n` +
+          origCfg.replace("theme: 'github'", "theme: github.configure({ colorScheme: 'dark', lineNumbers: true })"),
         'utf8',
       );
       const styleEvt = await pStyle;
@@ -212,7 +214,8 @@ test.describe('M38: create-texel, texel init, texel preview (Range), and texel d
       assert.equal(dev.getStats().styleOnlyRuns, 1);
 
       const chAfterStyle = (await httpRequest(`${dev.url}books/notes/chapters/${chFile}`)).body.toString('utf8');
-      assert.ok(chAfterStyle.includes('tx-table-normal'));
+      assert.ok(chAfterStyle.includes('data-line-numbers="true"'));
+      assert.ok(chAfterStyle.includes('data-theme="dark"'));
 
       // 2. Content edit in Markdown -> MUST run texel-engine!
       const pContent = waitForNextBuild();
