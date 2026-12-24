@@ -417,7 +417,8 @@
   gap: 0.85rem;
 }
 
-.tx-graph-card {
+.tx-graph-card,
+.tx-graph-panel {
   padding: 1rem 1.05rem;
   border: 1px solid var(--tx-border);
   border-radius: var(--tx-radius-md);
@@ -425,7 +426,8 @@
   font-family: var(--tx-font-sans);
 }
 
-.tx-graph-card h2 {
+.tx-graph-card h2,
+.tx-graph-panel h2 {
   margin: 0 0 0.65rem;
   padding-bottom: 0.4rem;
   font-size: 0.94rem;
@@ -494,7 +496,8 @@
   background: var(--tx-surface);
 }
 
-.tx-graph-node-list {
+.tx-graph-node-list,
+.tx-graph-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -505,7 +508,8 @@
   gap: 0.35rem;
 }
 
-.tx-graph-node-list li {
+.tx-graph-node-list li,
+.tx-graph-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -513,7 +517,8 @@
   margin: 0;
 }
 
-.tx-graph-node-list li a {
+.tx-graph-node-list li a,
+.tx-graph-list li a {
   flex: 0 0 auto;
   white-space: nowrap;
   font-size: 0.78rem;
@@ -525,7 +530,8 @@
   color: var(--tx-accent);
 }
 
-.tx-graph-node-list li a:hover {
+.tx-graph-node-list li a:hover,
+.tx-graph-list li a:hover {
   border-color: var(--tx-accent);
   background: var(--tx-accent-soft);
   text-decoration: none;

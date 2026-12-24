@@ -1418,3 +1418,98 @@ test('GitHub Archives, Categories and Series views use two-column profile layout
   await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
   await expect(page.locator('.tx-gh-list-toolbar')).toBeHidden();
 });
+
+test('github tags, about, and graph views use Primer layouts, filtering, and card parity', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'tags/index.html');
+  await choose(page,'github');
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+
+  // 1. Tags: profile rail + scrolling topbar + synced cloud/section filter + Primer tag cards
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  const tagGeo = await page.evaluate(()=>({
+    aside: document.querySelector('.tx-gh-profile-aside').getBoundingClientRect().right,
+    col: document.querySelector('.tx-gh-works-col').getBoundingClientRect().left,
+    pos: getComputedStyle(document.querySelector('.tx-topbar')).position,
+  }));
+  expect(tagGeo.aside).toBeLessThan(tagGeo.col);
+  expect(tagGeo.pos).toBe('relative');
+
+  const totalTags = await page.locator('.tx-tag-section').count();
+  expect(totalTags).toBeGreaterThan(2);
+  await expect(page.locator('.tx-gh-tag-head').first()).toBeVisible();
+  await expect(page.locator('.tx-gh-list-head[data-gh-list-kind="tags"] .tx-gh-list-search')).toBeVisible();
+
+  await page.locator('.tx-gh-list-search').fill('Desmos');
+  await expect(page.locator('.tx-tag-section:visible')).toHaveCount(1);
+  await expect(page.locator('.tx-tag-cloud .tx-tag-pill:visible')).toHaveCount(1);
+  await expect(page.locator('.tx-gh-list-status')).toBeVisible();
+
+  await page.locator('.tx-gh-list-search').fill('no-such-tag-zzz');
+  await expect(page.locator('.tx-tag-section:visible')).toHaveCount(0);
+  await expect(page.locator('.tx-tag-cloud')).toBeHidden();
+  await expect(page.locator('.tx-gh-list-empty')).toBeVisible();
+
+  await page.locator('.tx-gh-list-clear').click();
+  await expect(page.locator('.tx-tag-section:visible')).toHaveCount(totalTags);
+  await expect(page.locator('.tx-tag-cloud .tx-tag-pill:visible')).toHaveCount(totalTags);
+
+  // 2. About: profile rail + Primer about.md document box + preserved heading id
+  await page.goto(base+'about/index.html');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  const aboutGeo = await page.evaluate(()=>({
+    aside: document.querySelector('.tx-gh-profile-aside').getBoundingClientRect().right,
+    col: document.querySelector('.tx-gh-works-col').getBoundingClientRect().left,
+    pos: getComputedStyle(document.querySelector('.tx-topbar')).position,
+    fontSize: parseFloat(getComputedStyle(document.querySelector('.tx-prose')).fontSize),
+    lineHeight: parseFloat(getComputedStyle(document.querySelector('.tx-prose')).lineHeight),
+  }));
+  expect(aboutGeo.aside).toBeLessThan(aboutGeo.col);
+  expect(aboutGeo.pos).toBe('relative');
+  expect(aboutGeo.fontSize).toBeCloseTo(16, 1);
+  expect(aboutGeo.lineHeight).toBeCloseTo(24, 1);
+  await expect(page.locator('.tx-gh-doc-box .tx-gh-box-head')).toContainText('about.md');
+  await expect(page.locator('#sec-texel-post')).toBeVisible();
+
+  // 3. Graph: Primer panels, bullet-free node list, and high-contrast dark primary CTA
+  await page.goto(base+'graph.html');
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+  await expect(page.locator('#tx-graph-canvas canvas')).toBeVisible();
+  await expect(page.locator('.tx-gh-graph-head')).toBeVisible();
+  await expect(page.locator('#tx-graph-open')).toBeVisible();
+  const graphStyle = await page.evaluate(()=>{
+    const panel = getComputedStyle(document.querySelector('#tx-graph-preview'));
+    const list = getComputedStyle(document.querySelector('#tx-graph-list'));
+    const open = getComputedStyle(document.querySelector('#tx-graph-open'));
+    return {
+      panelBorder: parseFloat(panel.borderTopWidth),
+      panelPad: parseFloat(panel.paddingTop),
+      listStyle: list.listStyleType,
+      openColor: open.color,
+      openBg: open.backgroundColor,
+    };
+  });
+  expect(graphStyle.panelBorder).toBeGreaterThanOrEqual(1);
+  expect(graphStyle.panelPad).toBeGreaterThanOrEqual(10);
+  expect(graphStyle.listStyle).toBe('none');
+  expect(graphStyle.openColor).toBe('rgb(255, 255, 255)');
+  expect(graphStyle.openBg).toBe('rgb(31, 111, 235)');
+
+  // 4. Mobile zero overflow & Source theme isolation
+  await page.setViewportSize({width:375,height:810});
+  for (const route of ['tags/index.html','about/index.html','graph.html']) {
+    await page.goto(base+route);
+    if (route !== 'graph.html') await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth), route).toBeLessThanOrEqual(375);
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'tags/index.html');
+  await choose(page,'source');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+  await expect(page.locator('.tx-gh-list-toolbar')).toBeHidden();
+  await page.goto(base+'about/index.html');
+  await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+  await expect(page.locator('.tx-gh-box-head')).toBeHidden();
+  await page.goto(base+'graph.html');
+  expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#tx-graph-list')).listStyleType)).toBe('none');
+});

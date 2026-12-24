@@ -168,6 +168,8 @@ GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以�
 
 按 [ADR 0097](../adr/0097-github-archives-categories-series.md)，GitHub 预设的 `Archives`（`blog/archives/index.html`）、`Categories`（索引与详情页）及 `Series`（索引与详情页）沿用相同的 1216px 双栏个人页与随文档滚动顶栏：`Archives` 采用 GitHub Commits 竖线年份时间轴与离线关键词/年份/分类筛选，条目展示分类色点、系列、阅读时长与等宽日期徽章；`Categories` 索引页采用带最新文章预览与数量胶囊的 GitHub 目录树列表，详情页提供可点击父级面包屑与子分类快捷入口；`Series` 索引页展示有序篇目预览与总阅读量，详情页按 `01`/`02` 序号徽章排列阅读顺序。所有页面在 `< 768px` 隐藏重复作者栏并保持零横向溢出，切换其他预设恢复各自原样式。
 
+按 [ADR 0098](../adr/0098-github-tags-about-graph.md)，GitHub 预设的 `Tags`（`tags/index.html`）与 `About`（`about/index.html`）同样沿用 1216px 双栏个人页与随文档滚动顶栏：`Tags` 提供离线关键词筛选并同步更新顶部 Primer topic 胶囊云与下方带 `TagIcon` / 计数徽标的标签分组卡片（保留各标签锚点与目标的书籍/文章图标）；`About` 采用带 `account / about.md` 标题栏与字数/时长统计的 Primer 文档框并保留 `#sec-texel-post` 与 16px/24px 排版。`Graph`（`graph.html`）保持全部现有图谱控件 ID 与多语言文案，共享样式修复所有主题的 `.tx-graph-panel` 卡片边框与 `.tx-graph-list` 去圆点列表，GitHub 预设补充 Primer 顶栏、工具栏、侧栏卡片与高对比主按钮（深色模式白字 `--fgColor-onEmphasis` 配 `--bgColor-accent-emphasis`）。
+
 按 [ADR 0077](../adr/0077-github-tab-navigation.md)，GitHub 布局通过 HTTP(S) 切换同站索引标签时保留顶栏，显示 3px 蓝色加载条，完成后同步正文、标题、元数据、当前标签和浏览器历史。加载条独立于阅读进度，减少动态效果时静态显示。连续选择以最后一次为准。仅兼容的内置索引页（含语法目录和关于页）标记为可切换，包含 GitHub 的布局选择器也支持该能力。这些页面采用 `connect-src 'self'`，其他生产页面沿用 `connect-src 'none'`。保留独立 HTML、组合键点击和新标签页。自定义布局、首页或页脚插槽、不同嵌入媒体策略、加载失败时使用文档导航。
 
 ### GitHub 正文排版与阅读界面

@@ -40,7 +40,7 @@ export default defineConfig({ theme: github, reader: { code: { lineNumbers: true
 | `riso` | 双色印刷、错位阴影和反排图文 | 标题叠印，标签组硬边错版。适合视觉实验和小刊物 | 145 ms 横向揭示，悬停错位 |
 | `gazette` | 报头与双栏文章，黑白头图和衬线标题 | 双线分节，斜体表题，宽屏文章配图靠右。适合期刊和研究简报 | 195 ms 横向揭示 |
 | `claude` | 暖纸色窄栏、轻边线、文件树 | 44rem 目标行宽，衬线标题和引文。适合推导与写作 | 265 ms 淡入 |
-| `github` | 左侧作者资料、双列文章卡片、贡献动态，以及带离线筛选排序的 Repositories 风格 Books / Posts、Commits 时间轴 Archives、目录树 Categories 与有序 Series 列表 | 双栏 README 文档框 + `About` 资料栏与粘性滚动联动目录、GitHub 文件树章节导航与 Primer 正文/Alerts/学术块排版，窄屏单列，支持明暗切换 | 120 ms 淡入 |
+| `github` | 左侧作者资料、双列文章卡片、贡献动态，以及带离线筛选排序的 Repositories 风格 Books / Posts、Commits 时间轴 Archives、目录树 Categories、有序 Series、同步筛选 Tags 与 `about.md` 文档框 | 双栏 README 文档框 + `About` 资料栏与粘性滚动联动目录、GitHub 文件树章节导航、Primer 正文/Alerts/学术块与图谱卡片排版，窄屏单列，支持明暗切换 | 120 ms 淡入 |
 | `source` | 原 GitHub 文件列表、章链接、右侧作者资料 | README 式标题细线与表格隔行底色，选中导航带暖色标识。适合技术文档 | 120 ms 淡入，行背景反馈 |
 | `next` | 黑白站名栏，宽屏文章目录在左 | 居中节标题下方短线。适合分节明确的教程 | 220 ms 横向揭示 |
 | `butterfly` | 大幅题图，作者侧栏，文章封面交替 | 亮蓝节标与浮层标签，宽屏文章目录在右。适合有丰富封面的博客 | 305 ms 上浮和投影 |

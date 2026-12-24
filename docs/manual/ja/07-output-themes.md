@@ -23,6 +23,6 @@ dist/
 - リポジトリのルートで `pnpm playground` を実行し、右上のパレットから [18 種類のテーマ](../../../examples/playground/README.md)を比較できます。`theme: { preset: 'github', switcher: true }` で選択を有効にし、`switcher` を省くと固定できます。テーマ、明暗、書体は個別に保存されます。
 
 - 組み込みテーマは `texel.config.ts` に `theme: 'github'` と書くだけで選択できます。個別の設定は[テーマモジュール](../../../examples/playground/themes/github.config.ts)にまとめ、インポートして `theme` に渡します。共通の閲覧設定は `reader` に記述します。従来のオブジェクト形式も使えます。
-- 既定の GitHub レイアウトでは、**Books**・**Posts**・**Archives**・**Categories**・**Series** がデスクトップのプロフィール欄とオフライン検索・絞り込みを共有し、リポジトリ一覧・Commits 風年別タイムライン・ディレクトリ風カテゴリー一覧・順序付きシリーズ一覧として表示されます。記事ページはデスクトップで README 風フレーム＋右側の About パネルおよびスクロール連動の追従目次（狭い画面では本文内のメタ情報と折りたたみ目次を復元）、書籍ページはファイルツリー風サイドバーとパンくずバー、Primer 準拠の本文・学術ブロックを備えます。
+- 既定の GitHub レイアウトでは、**Books**・**Posts**・**Archives**・**Categories**・**Series**・**Tags**・**About** がデスクトップのプロフィール欄とオフライン検索・絞り込みを共有し、リポジトリ一覧・Commits 風年別タイムライン・ディレクトリ風カテゴリー一覧・順序付きシリーズ一覧・同期絞り込み付きタグカード・`about.md` ドキュメント枠として表示されます。**Graph** ページも Primer 準拠のツールバー・プレビューカード・高コントラストボタンを備えます。記事ページはデスクトップで README 風フレーム＋右側の About パネルおよびスクロール連動の追従目次（狭い画面では本文内のメタ情報と折りたたみ目次を復元）、書籍ページはファイルツリー風サイドバーとパンくずバー、Primer 準拠の本文・学術ブロックを備えます。
 math.renderer で KaTeX または MathJax を選びます。ブラウザーはローカルの資産だけで数式を組版します。MathJax は右クリックで Copy to Clipboard → TeX Commands を選択します。KaTeX は選択して Ctrl+C または ⌘C でコピーします。JavaScript 無効時には TeX が表示されます。
 - 出力 HTML は厳格な `'self'` CSP、HTML エスケープ、SVG・Notebook HTML サニタイズを備えます。

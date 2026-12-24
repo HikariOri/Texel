@@ -588,7 +588,8 @@ main.tx-post-bib-main {
   margin-top: 2rem;
 }
 
-.tx-tag-section > h2 {
+.tx-tag-section > h2,
+.tx-tag-section > .tx-gh-tag-head > h2 {
   font-size: 1.12rem;
   margin: 0 0 0.6rem;
 }

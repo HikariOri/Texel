@@ -6,6 +6,9 @@ export function initGitHubList(signal: AbortSignal) {
   const kind = head.dataset.ghListKind || 'posts';
   const workList = col.querySelector<HTMLElement>('.tx-work-list');
   const archiveGroups = Array.from(col.querySelectorAll<HTMLElement>('.tx-archive-group'));
+  const tagSections = Array.from(col.querySelectorAll<HTMLElement>('.tx-tag-section'));
+  const tagCloud = col.querySelector<HTMLElement>('.tx-tag-cloud');
+  const tagPills = tagCloud ? Array.from(tagCloud.querySelectorAll<HTMLElement>('.tx-tag-pill')) : [];
   const dirBox = col.querySelector<HTMLElement>('.tx-gh-box');
   const dirList = col.querySelector<HTMLElement>('.tx-directory');
 
@@ -13,9 +16,11 @@ export function initGitHubList(signal: AbortSignal) {
     ? Array.from(workList.querySelectorAll<HTMLElement>(':scope > .tx-work-item'))
     : archiveGroups.length > 0
       ? archiveGroups.flatMap((g) => Array.from(g.querySelectorAll<HTMLElement>('.tx-archive-list > li')))
-      : dirList
-        ? Array.from(dirList.querySelectorAll<HTMLElement>(':scope > li'))
-        : [];
+      : tagSections.length > 0
+        ? tagSections
+        : dirList
+          ? Array.from(dirList.querySelectorAll<HTMLElement>(':scope > li'))
+          : [];
   if (items.length === 0) return;
 
   const search = head.querySelector<HTMLInputElement>('.tx-gh-list-search');
@@ -39,6 +44,8 @@ export function initGitHubList(signal: AbortSignal) {
     } else {
       for (const item of items) item.hidden = false;
       for (const group of archiveGroups) group.hidden = false;
+      for (const pill of tagPills) pill.hidden = false;
+      if (tagCloud) tagCloud.hidden = false;
       if (dirBox) dirBox.hidden = false;
     }
     if (status) status.hidden = true;
@@ -75,6 +82,7 @@ export function initGitHubList(signal: AbortSignal) {
       : items;
 
     let visible = 0;
+    const visibleTagSlugs = tagSections.length > 0 ? new Set<string>() : null;
     for (const item of ordered) {
       let match = true;
       if (query) {
@@ -93,7 +101,10 @@ export function initGitHubList(signal: AbortSignal) {
         }
       }
       item.hidden = !match;
-      if (match) visible++;
+      if (match) {
+        visible++;
+        if (visibleTagSlugs && item.id) visibleTagSlugs.add(item.id);
+      }
       if (workList) workList.append(item);
     }
 
@@ -101,7 +112,14 @@ export function initGitHubList(signal: AbortSignal) {
       const hasVisible = Array.from(group.querySelectorAll<HTMLElement>('.tx-archive-list > li')).some((li) => !li.hidden);
       group.hidden = !hasVisible;
     }
-    if (dirBox && !workList && archiveGroups.length === 0) {
+    if (visibleTagSlugs) {
+      for (const pill of tagPills) {
+        const slug = pill.dataset.ghTagSlug || (pill.getAttribute('href') || '').replace(/^#/, '');
+        pill.hidden = !visibleTagSlugs.has(slug);
+      }
+      if (tagCloud) tagCloud.hidden = visible === 0;
+    }
+    if (dirBox && !workList && archiveGroups.length === 0 && tagSections.length === 0) {
       dirBox.hidden = visible === 0;
     }
 

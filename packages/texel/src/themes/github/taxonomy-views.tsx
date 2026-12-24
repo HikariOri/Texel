@@ -29,7 +29,7 @@ export function GitHubTaxonomyToolbar({
   filters,
   total,
 }: {
-  kind: 'archives' | 'categories' | 'series';
+  kind: 'archives' | 'categories' | 'series' | 'tags';
   filters: { name: 'year' | 'category'; label: string; options: string[] }[];
   total: number;
 }) {
@@ -38,9 +38,17 @@ export function GitHubTaxonomyToolbar({
       ? 'Find in archives…'
       : kind === 'categories'
         ? 'Find a category…'
-        : 'Find a series…';
+        : kind === 'series'
+          ? 'Find a series…'
+          : 'Find a tag…';
   const emptyNoun =
-    kind === 'archives' ? 'archived posts' : kind === 'categories' ? 'categories' : 'series';
+    kind === 'archives'
+      ? 'archived posts'
+      : kind === 'categories'
+        ? 'categories'
+        : kind === 'series'
+          ? 'series'
+          : 'tags';
   return (
     <div className="tx-gh-only tx-gh-list-head" data-gh-list-kind={kind} data-gh-list-total={total}>
       <div className="tx-gh-list-toolbar">

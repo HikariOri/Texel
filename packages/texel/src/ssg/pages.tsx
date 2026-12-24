@@ -805,6 +805,7 @@ export function renderArchivesPage(env: PageRenderEnv): string {
 
 export function renderTagsPage(env: PageRenderEnv): string {
   const current = 'tags/index.html';
+  const github = !!env.config.theme.github;
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -814,31 +815,69 @@ export function renderTagsPage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="tags"
     >
-      <main data-tx-part="main" className="tx-home">
-        <h1>{ui(env.i18n,'tags')}</h1>
-        <div className="tx-tag-cloud">
-          {env.siteIr.tags.map((entry) => (
-            <a key={entry.slug} className="tx-tag-pill" href={`#${entry.slug}`}>
-              {entry.tag} <span>{entry.targets.length}</span>
-            </a>
-          ))}
+      <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+        <div className={github ? 'tx-gh-works-page' : undefined}>
+          <GitHubProfileAside env={env} current={current} />
+          <div className={github ? 'tx-gh-works-col' : undefined}>
+            <h1>{ui(env.i18n,'tags')}</h1>
+            {github && (
+              <GitHubTaxonomyToolbar kind="tags" filters={[]} total={env.siteIr.tags.length} />
+            )}
+            <div className="tx-tag-cloud">
+              {env.siteIr.tags.map((entry) => (
+                <a
+                  key={entry.slug}
+                  className="tx-tag-pill"
+                  href={`#${entry.slug}`}
+                  data-gh-tag-slug={github ? entry.slug : undefined}
+                >
+                  {entry.tag} <span>{entry.targets.length}</span>
+                </a>
+              ))}
+            </div>
+            {env.siteIr.tags.map((entry) => {
+              const searchText = [
+                entry.tag,
+                entry.slug,
+                ...entry.targets.flatMap((t) => [t.title, t.book_title]),
+              ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+              return (
+                <section
+                  key={entry.slug}
+                  id={entry.slug}
+                  className="tx-tag-section"
+                  data-gh-search={github ? searchText : undefined}
+                >
+                  <div className={github ? 'tx-gh-tag-head' : undefined}>
+                    {github && <GitHubIcon icon={TagIcon} />}
+                    <h2>{entry.tag}</h2>
+                    {github && <span className="tx-gh-only tx-gh-count">{entry.targets.length}</span>}
+                  </div>
+                  <ul>
+                    {entry.targets.map((t, idx) => {
+                      const dest = env.router.pagePath(t.work_id, t.page_id);
+                      return (
+                        <li key={idx}>
+                          {github && <GitHubIcon icon={t.book_title ? BookIcon : FileIcon} />}
+                          <a href={env.router.relativeHref(current, dest)}>{t.title}</a>
+                          {t.book_title ? (
+                            <span className="tx-muted">
+                              <span className="tx-gh-hide"> · </span>
+                              {t.book_title}
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         </div>
-        {env.siteIr.tags.map((entry) => (
-          <section key={entry.slug} id={entry.slug} className="tx-tag-section">
-            <h2>{entry.tag}</h2>
-            <ul>
-              {entry.targets.map((t, idx) => {
-                const dest = env.router.pagePath(t.work_id, t.page_id);
-                return (
-                  <li key={idx}>
-                    <a href={env.router.relativeHref(current, dest)}>{t.title}</a>
-                    {t.book_title ? <span className="tx-muted"> · {t.book_title}</span> : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
       </main>
     </PageShell>,
   );
@@ -846,7 +885,9 @@ export function renderTagsPage(env: PageRenderEnv): string {
 
 export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
   const current = 'about/index.html';
+  const github = !!env.config.theme.github;
   const displayTitle = about.title ?? env.i18n.tUi('about');
+  const aboutFile = about.source ? about.source.split(/[\\/]/).at(-1) || 'about.md' : 'about.md';
   const ctx: RenderCtx = {
     currentHtmlPath: current,
     currentWorkId: 'about',
@@ -867,13 +908,26 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
       shellClass="tx-shell-home"
       activeNav="about"
     >
-      <main data-tx-part="main" className="tx-home">
-        <article className="tx-prose" data-tx-part="prose">
-          <h1 id="sec-texel-post">{displayTitle}</h1>
-          <RenderBlocks blocks={about.blocks} ctx={ctx} />
-          <Footnotes ctx={ctx}/>
-          <BibliographyList entries={about.bibliography} title={ui(env.i18n,'references')} />
-        </article>
+      <main data-tx-part="main" className={github ? 'tx-home tx-gh-works-main' : 'tx-home'}>
+        <div className={github ? 'tx-gh-works-page' : undefined}>
+          <GitHubProfileAside env={env} current={current} />
+          <div className={github ? 'tx-gh-works-col' : undefined}>
+            <div className={github ? 'tx-gh-doc-box' : undefined}>
+              <GitHubBoxHead
+                env={env}
+                icon={PersonIcon}
+                label={`${githubAccount(env)} / ${aboutFile}`}
+                meta={`${about.word_count.toLocaleString('en-US')} words · ${about.reading_minutes} min read`}
+              />
+              <article className="tx-prose" data-tx-part="prose">
+                <h1 id="sec-texel-post">{displayTitle}</h1>
+                <RenderBlocks blocks={about.blocks} ctx={ctx} />
+                <Footnotes ctx={ctx}/>
+                <BibliographyList entries={about.bibliography} title={ui(env.i18n,'references')} />
+              </article>
+            </div>
+          </div>
+        </div>
       </main>
     </PageShell>,
   );
@@ -1332,6 +1386,7 @@ export function renderBookReferencesPage(env: PageRenderEnv, book: BookWorkIrV3)
 
 export function renderGraphPage(env: PageRenderEnv): string {
   const { i18n, config } = env;
+  const github = !!config.theme.github;
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -1343,7 +1398,20 @@ export function renderGraphPage(env: PageRenderEnv): string {
       includeGraphScripts={true}
     >
       <main data-tx-part="main" className="tx-graph-main">
-        <h1>{ui(env.i18n,'graph')}</h1>
+        <div className={github ? 'tx-gh-graph-head' : undefined}>
+          <div className={github ? 'tx-gh-graph-title' : undefined}>
+            {github && <GitHubIcon icon={ShareAndroidIcon} />}
+            <h1>{ui(env.i18n,'graph')}</h1>
+          </div>
+          {github && (
+            <div className="tx-gh-only tx-gh-doc-actions">
+              <a className="tx-gh-btn" href={env.router.relativeHref('graph.html', 'index.html')}>
+                <GitHubIcon icon={BookIcon} />
+                <span>Overview</span>
+              </a>
+            </div>
+          )}
+        </div>
         <div className="tx-graph-toolbar">
           <label>
             {ui(env.i18n,'graphMode')}
