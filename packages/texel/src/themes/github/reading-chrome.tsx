@@ -202,6 +202,9 @@ export function GitHubPostAside({
           </ul>
         </section>
       )}
+      {post.options.show_toc && post.toc.length > 0 && (
+        <section className="tx-gh-aside-section tx-gh-aside-outline" />
+      )}
     </aside>
   );
 }

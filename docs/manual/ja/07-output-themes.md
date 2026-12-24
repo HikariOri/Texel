@@ -23,6 +23,6 @@ dist/
 - リポジトリのルートで `pnpm playground` を実行し、右上のパレットから [18 種類のテーマ](../../../examples/playground/README.md)を比較できます。`theme: { preset: 'github', switcher: true }` で選択を有効にし、`switcher` を省くと固定できます。テーマ、明暗、書体は個別に保存されます。
 
 - 組み込みテーマは `texel.config.ts` に `theme: 'github'` と書くだけで選択できます。個別の設定は[テーマモジュール](../../../examples/playground/themes/github.config.ts)にまとめ、インポートして `theme` に渡します。共通の閲覧設定は `reader` に記述します。従来のオブジェクト形式も使えます。
-- 既定の GitHub レイアウトでは、**Books** と **Posts** が GitHub リポジトリ一覧風の表示（オフライン検索・絞り込み・並び替え付き）となり、記事ページは README 風フレーム＋右側の About パネル、書籍ページはファイルツリー風サイドバーとパンくずバーを備えます。
+- 既定の GitHub レイアウトでは、**Books** と **Posts** が GitHub リポジトリ一覧風の表示（オフライン検索・絞り込み・並び替え付き）となり、記事ページはデスクトップで README 風フレーム＋右側の About パネルおよびスクロール連動の追従目次（狭い画面では本文内のメタ情報と折りたたみ目次を復元）、書籍ページはファイルツリー風サイドバーとパンくずバー、Primer 準拠の本文・学術ブロックを備えます。
 math.renderer で KaTeX または MathJax を選びます。ブラウザーはローカルの資産だけで数式を組版します。MathJax は右クリックで Copy to Clipboard → TeX Commands を選択します。KaTeX は選択して Ctrl+C または ⌘C でコピーします。JavaScript 無効時には TeX が表示されます。
 - 出力 HTML は厳格な `'self'` CSP、HTML エスケープ、SVG・Notebook HTML サニタイズを備えます。

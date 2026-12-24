@@ -12,7 +12,8 @@ const rules = [];
 const markdown = postcss.parse(read('css/dist/markdown.css'));
 // Only ordinary Markdown blocks. Keep Texel environments, notebook outputs,
 // Shiki blocks and three-line tables under their own renderers.
-const blocks = new Set(['p','blockquote','ul','ol','dl','hr','h1','h2','h3','h4','h5','h6',
+const blocks = new Set(['p','blockquote','ul','ol','dl','dl dt','dl dt+dt','dl dd','hr','h1','h2','h3','h4','h5','h6',
+  'h1 code','h2 code','h3 code','h4 code','h5 code','h6 code',
   'blockquote>:first-child','blockquote>:last-child','ul ul','ul ol','ol ol','ol ul',
   'table th','table td','table tr','table tr:nth-child(2n)','li+li','li>p','code']);
 markdown.walkRules(rule=>{
@@ -21,7 +22,7 @@ markdown.walkRules(rule=>{
     if (selector === '.markdown-body') selectors.push(prose);
     const name = selector.slice('.markdown-body '.length);
     if (!selector.startsWith('.markdown-body ') || !blocks.has(name)) continue;
-    if (name === 'code') selectors.push(proseHost+' > :is(p,ul,ol,blockquote) code:not(pre code)');
+    if (name === 'code') selectors.push(prose+' :not(pre) > code');
     else if (name.startsWith('table ')) selectors.push(prose+' table[data-table-style=normal] '+name.slice(6));
     else if (name.startsWith('li')) selectors.push(proseHost+' > :is(ul,ol) '+name);
     else selectors.push(proseHost+' > '+name);
@@ -38,8 +39,9 @@ const tokens = (file,names,selector=scope)=>{
 };
 const colors = ['fgColor-default','fgColor-muted','fgColor-accent','fgColor-onEmphasis',
   'fgColor-success','fgColor-attention','fgColor-danger','fgColor-done',
-  'borderColor-default','borderColor-muted','borderColor-accent-emphasis',
+  'borderColor-default','borderColor-muted','borderColor-accent-emphasis','borderColor-danger-emphasis',
   'bgColor-default','bgColor-muted','bgColor-neutral-muted','bgColor-accent-muted','bgColor-accent-emphasis',
+  'bgColor-danger-muted',
   'overlay-bgColor','overlay-backdrop-bgColor','shadow-floating-small',
   'control-transparent-bgColor-hover','control-transparent-bgColor-active'];
 const typography = 'functional/typography/typography';

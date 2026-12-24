@@ -284,27 +284,60 @@ export function initBookSidebar(): void {
 }
 
 export function initBookAsideSpy(): void {
-  const aside = document.querySelector('.tx-book-aside');
-  if (!aside) return;
-  const links = Array.from(aside.querySelectorAll<HTMLAnchorElement>('.tx-outline a[href^="#"]'));
-  if (links.length === 0) return;
-  const targets = links
-    .map((link) => {
-      const id = decodeHashId(link.getAttribute('href'));
-      return { link, el: id ? document.getElementById(id) : null };
+  const toc = document.querySelector<HTMLElement>('.tx-article-toc');
+  const postSlot = document.querySelector<HTMLElement>('.tx-gh-aside-outline');
+  const postHeader = document.querySelector<HTMLElement>('.tx-post-header');
+  const mqDesktop = window.matchMedia?.('(min-width: 1012px)') ?? null;
+
+  const syncPostTocPlacement = () => {
+    if (!toc || !postSlot || !postHeader) return;
+    const useAside =
+      document.documentElement.dataset.preset === 'github' && (mqDesktop ? mqDesktop.matches : window.innerWidth >= 1012);
+    if (useAside) {
+      if (toc.parentElement !== postSlot) postSlot.append(toc);
+    } else if (toc.parentElement === postSlot) {
+      postHeader.after(toc);
+    }
+  };
+  syncPostTocPlacement();
+  mqDesktop?.addEventListener?.('change', syncPostTocPlacement);
+  document.addEventListener('tx-theme-change', syncPostTocPlacement);
+
+  const outlines = Array.from(
+    document.querySelectorAll<HTMLElement>('.tx-book-aside .tx-outline, .tx-article-toc'),
+  );
+  if (outlines.length === 0) return;
+  const groups = outlines
+    .map((outline) => {
+      const targets = Array.from(outline.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
+        .map((link) => {
+          const id = decodeHashId(link.getAttribute('href'));
+          return { link, el: id ? document.getElementById(id) : null };
+        })
+        .filter((pair): pair is { link: HTMLAnchorElement; el: HTMLElement } => Boolean(pair.el));
+      return { outline, targets };
     })
-    .filter((pair): pair is { link: HTMLAnchorElement; el: HTMLElement } => Boolean(pair.el));
-  if (targets.length === 0) return;
+    .filter((group) => group.targets.length > 0);
+  if (groups.length === 0) return;
 
   const updateSpy = () => {
-    let active = targets[0];
-    for (const pair of targets) {
-      if (pair.el.getBoundingClientRect().top <= 115) active = pair;
-      else break;
+    const topbar = document.querySelector<HTMLElement>('.tx-topbar');
+    const stickyBottom =
+      topbar && getComputedStyle(topbar).position === 'sticky'
+        ? Math.ceil(topbar.getBoundingClientRect().bottom)
+        : 0;
+    const cutoff = Math.max(115, stickyBottom + 24);
+    for (const { targets } of groups) {
+      let active = targets[0];
+      for (const pair of targets) {
+        if (pair.el.getBoundingClientRect().top <= cutoff) active = pair;
+        else break;
+      }
+      targets.forEach((pair) => pair.link.classList.toggle('is-active', pair === active));
     }
-    targets.forEach((pair) => pair.link.classList.toggle('is-active', pair === active));
   };
   window.addEventListener('scroll', updateSpy, { passive: true });
+  document.addEventListener('tx-theme-change', updateSpy);
   updateSpy();
 }
 

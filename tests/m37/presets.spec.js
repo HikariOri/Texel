@@ -1283,3 +1283,72 @@ test('GitHub Post and Book reading pages use Primer document chrome, About panel
   await expect(page.locator('.tx-gh-doc-aside')).toBeHidden();
   await expect(page.locator('.tx-gh-box-head')).toBeHidden();
 });
+
+test('GitHub reading views deduplicate desktop post chrome, pin post outline with scrollspy, and align book blocks', async ({page}) => {
+  await page.setViewportSize({width:1440,height:960});
+  await page.emulateMedia({colorScheme:'dark'});
+
+  // 1. Desktop blog post deduplicates header metadata and slots the single TOC into sticky right rail
+  await page.goto(base+'blog/knots/index.html');
+  await expect(page.locator('.tx-post-header .tx-post-info')).toBeHidden();
+  await expect(page.locator('.tx-post-header .tx-meta-line')).toBeHidden();
+  await expect(page.locator('.tx-post-header .tx-tag-list')).toBeHidden();
+  await expect(page.locator('.tx-post-card .tx-article-toc')).toHaveCount(0);
+  const postOutline = page.locator('.tx-gh-aside-outline .tx-article-toc');
+  await expect(postOutline).toBeVisible();
+  await expect(page.locator('.tx-gh-aside-outline')).toHaveCSS('position','sticky');
+  const outlineLinks = postOutline.locator('a');
+  await expect(outlineLinks.first()).toHaveClass(/is-active/);
+  // Scrolling to last section updates active outline link via scrollspy
+  const lastHref = await outlineLinks.last().getAttribute('href');
+  await page.locator(lastHref).scrollIntoViewIfNeeded();
+  await page.evaluate(id => {
+    const el = document.getElementById(id.slice(1));
+    if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 110);
+  }, lastHref);
+  await expect(outlineLinks.last()).toHaveClass(/is-active/);
+
+  // Post with toc: false does not render right-rail outline
+  await page.goto(base+'blog/geometry/index.html');
+  await expect(page.locator('.tx-gh-aside-outline')).toHaveCount(0);
+
+  // Mobile (< 1012px) restores inline post metadata and TOC inside the card when right rail is hidden
+  await page.setViewportSize({width:375,height:810});
+  await page.goto(base+'blog/knots/index.html');
+  await expect(page.locator('.tx-gh-doc-aside')).toBeHidden();
+  await expect(page.locator('.tx-post-header .tx-meta-line')).toBeVisible();
+  await expect(page.locator('.tx-post-card .tx-article-toc')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+  // 2. Book views: consistent main width, chapter tags without list indent, single-border notebook output, Primer inline code everywhere
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto(base+'books/notes/index.html');
+  const homeMainBox = await page.locator('main.tx-book-main').boundingBox();
+  expect(homeMainBox.width).toBeGreaterThanOrEqual(850);
+
+  await page.goto(base+'books/notes/references.html');
+  const refsMainBox = await page.locator('main.tx-book-main').boundingBox();
+  expect(refsMainBox.width).toBeGreaterThanOrEqual(850);
+  await expect(page.locator('.tx-prose > h1 + .tx-bibliography')).toHaveCSS('border-top-width','0px');
+
+  await page.goto(base+'books/notes/chapters/ch-limits.html');
+  await expect(page.locator('.tx-prose > ul.tx-tag-list')).toHaveCSS('padding-left','0px');
+  // Primer semantic border colors on math environments (definition -> Primer dark accent #4493f8)
+  await expect(page.locator('.tx-env[data-env="definition"]').first()).toHaveCSS('border-left-color','rgb(68, 147, 248)');
+
+  await page.goto(base+'books/notes/chapters/ch-ch-integral.html');
+  await expect(page.locator('.tx-nb-output pre').first()).toHaveCSS('border-top-width','0px');
+  await expect(page.locator('.tx-nb-output pre').first()).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+
+  await page.goto(base+'books/notes/chapters/ch-markdown.html');
+  // Inline code inside tables and footnotes gets Primer pill styling
+  await expect(page.locator('.tx-prose table code').first()).toHaveCSS('border-radius','6px');
+  await expect(page.locator('.tx-footnotes code').first()).toHaveCSS('border-radius','6px');
+
+  // Switching to Source restores inline post metadata and returns TOC inside .tx-post-card
+  await page.goto(base+'blog/knots/index.html');
+  await choose(page,'source');
+  await expect(page.locator('.tx-post-header .tx-meta-line')).toBeVisible();
+  await expect(page.locator('.tx-post-card .tx-article-toc')).toBeVisible();
+  await expect(page.locator('.tx-gh-aside-outline')).toBeHidden();
+});

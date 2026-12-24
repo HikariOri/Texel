@@ -82,11 +82,11 @@ Windows 本地 HTTP 服务上的 48 项 Playwright 测试通过。最后调整�
 - [x] 检查固定 GitHub、固定 Source 和开启切换器三种构建。切换后保留阅读位置、图谱过滤条件与标签页选中状态，其他主题恢复原有语言和样式。
 - [x] 先补失败用例，再运行 [主题浏览器测试](../../tests/m37/presets.spec.js)和[独立主题包测试](../../tests/m37/themes.spec.js)。记录 Windows、Linux 验证结果和剩余差异。
 
-## 列表页与阅读界面打磨（ADR 0094 · ADR 0095）
+## 列表页与阅读界面打磨（ADR 0094 · ADR 0095 · ADR 0096）
 
 - **Books / Posts 列表页**（[ADR 0094](../adr/0094-github-works-lists.md)）：`books/index.html` 与 `blog/index.html` 在有作者资料时沿用 1216px 双栏个人页（296px / 256px 侧栏 + 右侧流体列表，顶栏随页面滚动；`< 768px` 隐藏重复作者栏），提供 GitHub Repositories 风格的离线搜索、分类/主题筛选、排序与清除栏；列表行去掉外框，采用 20px 蓝色标题、`Book`/`Post`/`Pinned` 徽标、Primer 蓝色 topic 胶囊、一级分类色点、章数或字数/阅读时长、日期与右侧 Primer 次级按钮。
-- **Post / Book 阅读界面**（[ADR 0095](../adr/0095-github-reading-views.md)）：博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 路径条、带文件名与阅读量标题条的文档框、右侧 296px `About` 栏）；书籍阅读页采用 GitHub 文件树侧栏（含目录/文件/Notebook 图标与当前章左侧 3px 蓝色指示条）、文件列表式书目与顶部路径条。
-- **Primer 正文扩展**：[primer.mjs](../../packages/texel/scripts/primer.mjs) 补充提取官方 Primer 强调色与 Alert 语义色变量，并将 `.markdown-body` 规则同步覆盖到书籍章节 `<section>` 与引言容器；GitHub 预设隐藏代码块装饰圆点，将 Callout 对齐 GitHub Alerts 左竖线风格，三线表不再叠加普通表格的隔行底色。
+- **Post / Book 阅读界面**（[ADR 0095](../adr/0095-github-reading-views.md)、[ADR 0096](../adr/0096-github-reading-polish.md)）：博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 路径条、左栏隐藏重复元信息与行内目录的文档框、右侧 296px `About` 栏与粘性 `On this page` 滚动联动目录）；低于 `1012px` 恢复行内元信息与折叠目录。书籍各页统一为等宽 960px 文档框、GitHub 文件树侧栏（顶部对齐多行标题、目录/文件/Notebook 图标与当前章左侧 3px 蓝色指示条）、文件列表式书目与对称双列翻页卡片，并消除 `references.html` 双横线与章节标签缩进。
+- **Primer 正文与学术块对齐**：[primer.mjs](../../packages/texel/scripts/primer.mjs) 补充提取官方 Primer 强调色与语义色变量，将 `.markdown-body` 规则覆盖到书籍章节 `<section>`、引言容器以及表格/数学环境/Callout/脚注内的行内代码与定义列表；共享表面/边框/阴影 token 全部映射到 Primer 变量，数学环境采用 Primer 官方语义色，代码块隐藏装饰圆点与行号竖线，Notebook 输出统一为单层左强调框，Callout 对齐 GitHub Alerts 左竖线风格，三线表不叠加普通表格隔行底色。
 
 ## 第一轮实施记录
 

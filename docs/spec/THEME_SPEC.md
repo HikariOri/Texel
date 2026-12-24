@@ -170,7 +170,7 @@ GitHub 顶栏隐藏阅读进度条，保留当前导航项的选中线，并以�
 
 ### GitHub 正文排版与阅读界面
 
-按 [ADR 0073](../adr/0073-primer.md) 与 [ADR 0095](../adr/0095-github-reading-views.md)，Primer 规则限于 `github` 预设，并同时覆盖博客正文与书籍章节 `<section>` 及引言容器。普通正文采用 16px/24px；表格边框与隔行底色只作用于 `normal` 表格，学术三线表不附加隔行底色。代码块移除装饰圆点并采用 Primer 浅底标题栏；Callout 对齐 GitHub Alerts 左竖线与语义色；数学环境、标签页与 Notebook 输出保持离线渲染并在自身容器内横向滚动。博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 面包屑、左栏带文件标题条的文档框、右栏 296px `About` 资料栏），窄屏自动隐藏重复的 `About` 栏；书籍阅读页采用 GitHub 文件树样式（含目录/文件/Notebook 图标与当前章左侧蓝色指示条）、文件列表式书目与页面顶部路径栏。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
+按 [ADR 0073](../adr/0073-primer.md)、[ADR 0095](../adr/0095-github-reading-views.md) 与 [ADR 0096](../adr/0096-github-reading-polish.md)，Primer 规则限于 `github` 预设，并同时覆盖博客正文、书籍章节 `<section>`、引言容器以及表格、数学环境、Callout 与脚注内的行内代码和定义列表。普通正文采用 16px/24px；表格边框与隔行底色只作用于 `normal` 表格，学术三线表不附加隔行底色。代码块移除装饰圆点与行号竖线并采用 Primer 浅底标题栏；Callout 对齐 GitHub Alerts 左竖线与语义色；数学环境、Notebook 输出、标签页、脚注、悬浮预览卡片与返回顶部控件均映射到 Primer 语义色，宽内容仅在自身容器内横向滚动。博客详情页在 `>= 1012px` 采用 1216px 双栏仓库阅读布局（顶部 `account / slug` 面包屑、左栏去重后的文档框、右栏 296px `About` 资料栏与粘性 `On this page` 滚动联动目录），窄屏自动隐藏右侧栏并恢复行内元信息与折叠目录；书籍阅读页采用等宽 960px 文档框、GitHub 文件树样式（含目录/文件/Notebook 图标与当前章左侧蓝色指示条）、文件列表式书目与双列对称翻页卡片。文献定位中的页码和章号标签沿用作品语言。样式随主题包离线分发。
 
 按 [ADR 0075](../adr/0075-github-fonts.md)，GitHub 的界面、正文和图谱标签采用 Primer 的 `--fontStack-sansSerif`，代码采用 `--fontStack-monospace`。固定 GitHub 的站点不生成字体按钮。切换器在 GitHub 下隐藏该按钮，字体渲染不受 `data-font` 影响，保留其他布局的配置和读者偏好。
 
