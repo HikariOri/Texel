@@ -1275,6 +1275,7 @@ test('GitHub Post and Book reading pages use Primer document chrome, About panel
   expect(ghTableLeft).toBe('1px');
   const ghZebraBg = await page.locator('table.tx-table tbody tr').nth(1).evaluate(el => getComputedStyle(el).backgroundColor);
   expect(ghZebraBg).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(page.locator('.tx-prose .tx-table-caption').first()).toHaveCSS('text-align','center');
   // Narrow viewport keeps reading pages free of horizontal overflow
   await page.setViewportSize({width:375,height:810});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

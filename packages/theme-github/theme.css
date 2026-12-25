@@ -1127,7 +1127,7 @@
     margin:6px 0 16px; gap:6px 12px; font:400 12px/18px var(--tx-font-sans); color:var(--tx-muted);
   }
   & .tx-prose .tx-table-wrap { margin:16px 0 }
-  & .tx-prose .tx-table-caption { margin:0 0 8px; font:500 13px/20px var(--tx-font-sans); color:var(--tx-muted) }
+  & .tx-prose .tx-table-caption { margin:0 0 8px; text-align:center; font:500 13px/20px var(--tx-font-sans); color:var(--tx-muted) }
   & .tx-prose .tx-table-caption .tx-caption-label { color:var(--tx-fg); font-weight:600 }
   & .tx-prose table.tx-table { margin:0; border:0; font-size:14px; line-height:1.5; font-variant-numeric:tabular-nums }
   & .tx-prose .tx-figure figcaption, & .tx-prose .tx-subfig figcaption, & .tx-prose .tx-figure-group-caption {
