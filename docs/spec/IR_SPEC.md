@@ -66,6 +66,8 @@ export interface BookWorkIr {
   id: string;
   slug: string;
   meta: WorkMeta;
+  word_count: number;                  // 整书所有章节与附录的编译期确定性字数之和
+  reading_minutes: number;             // 整书所有章节与附录的预计阅读分钟数之和
   intro_blocks: BlockIr[];             // books/<slug>/index.md 正文（可选）
   has_parts: boolean;                  // true: 形态 A（有 Part）；false: 形态 B（无 Part）
   parts: PartIr[];                     // 无 Part 时仍用单个隐式容器或直接空 parts + chapters，见下说明

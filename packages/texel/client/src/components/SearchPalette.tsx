@@ -26,7 +26,7 @@ function RichPreview({
     if (!ref.current) return;
     populateRichPreview(ref.current, richHtml, fallbackText, stripLinks);
   }, [richHtml, fallbackText, stripLinks]);
-  return <div ref={ref} className="tx-search-item-preview" />;
+  return <div ref={ref} className="tx-search-item-preview tx-prose" />;
 }
 
 const KIND_ORDER = ['blog', 'book', 'chapter', 'section', 'theorem', 'definition', 'lemma', 'proposition', 'corollary', 'example', 'remark', 'proof', 'figure', 'table', 'equation', 'video', 'bibliography'];

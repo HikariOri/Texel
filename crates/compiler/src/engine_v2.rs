@@ -2186,10 +2186,21 @@ fn assemble_v3_artifacts(
                     );
                 }
 
+                let (book_word_count, book_reading_minutes) = parts_v3
+                    .iter()
+                    .flat_map(|p| p.chapters.iter())
+                    .chain(flat_chapters_v3.iter())
+                    .chain(appendices_v3.iter())
+                    .fold((0usize, 0usize), |(wc, mins), ch| {
+                        (wc + ch.word_count, mins + ch.reading_minutes)
+                    });
+
                 works_v3.push(WorkIrV3::Book(BookWorkIrV3 {
                     id: work.id.clone(),
                     slug: work.slug.clone(),
                     meta: work.meta.clone(),
+                    word_count: book_word_count,
+                    reading_minutes: book_reading_minutes,
                     intro_blocks: intro_v3,
                     has_parts: *has_parts,
                     parts: parts_v3,

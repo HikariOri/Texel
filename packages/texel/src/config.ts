@@ -192,6 +192,16 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
         origin.pathname !== '/' || origin.search || origin.hash) invalidSite('site.url');
   }
   if (user.site?.description !== undefined && typeof user.site.description !== 'string') invalidSite('site.description');
+  if (user.site?.favicon !== undefined) {
+    const favicon = user.site.favicon;
+    if (
+      typeof favicon !== 'string' ||
+      !/^(?:[^/\\:\0]+\/)*[^/\\:\0]+\.(svg|png|ico)$/i.test(favicon) ||
+      favicon.split('/').some((part) => part === '.' || part === '..' || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))
+    ) {
+      invalidSite('site.favicon');
+    }
+  }
   if (user.site?.profile) {
     const p = user.site.profile;
     if (p.stats !== undefined && typeof p.stats !== 'boolean') invalidSite('site.profile.stats');
@@ -277,6 +287,7 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       base: user.site?.base ?? '/',
       output,
       logo: user.site?.logo,
+      favicon: user.site?.favicon,
       banner: user.site?.banner,
       profile: user.site?.profile,
       description: user.site?.description,

@@ -55,6 +55,22 @@ function profileOptions(profile:GitHubOptions['profile'] = {}, fail:Fail) {
   return resolved;
 }
 
+function paginationOptions(pagination:GitHubOptions['pagination'], fail:Fail) {
+  if (pagination === undefined) return {enabled:true, pageSize:30};
+  if (typeof pagination === 'boolean') return {enabled:pagination, pageSize:30};
+  if (!plain(pagination)) return fail('pagination');
+  for (const key of Object.keys(pagination)) {
+    if (!['enabled','pageSize'].includes(key)) fail('pagination.'+key);
+  }
+  const enabled = pagination.enabled ?? true;
+  if (typeof enabled !== 'boolean') fail('pagination.enabled');
+  const pageSize = pagination.pageSize ?? 30;
+  if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    fail('pagination.pageSize (1–100)');
+  }
+  return {enabled, pageSize};
+}
+
 export function resolveGitHub(input: GitHubOptions, fail:Fail): ResolvedGitHubOptions {
   function fields(value:unknown, path:string, keys:string[]) {
     if (value === undefined) return;
@@ -63,9 +79,11 @@ export function resolveGitHub(input: GitHubOptions, fail:Fail): ResolvedGitHubOp
       if (!keys.includes(k) || (path && k !== 'count' && typeof v !== 'boolean')) fail(path+k);
     }
   }
-  fields(input,'',['colorScheme','lineNumbers','categoryColors','cards','profile','activity']);
+  fields(input,'',['colorScheme','lineNumbers','categoryColors','cards','profile','activity','pagination','posts','books']);
   fields(input.cards,'cards.',['count','showCategory','showReadingTime']);
   fields(input.activity,'activity.',['enabled','showCalendar']);
+  fields(input.posts,'posts.',['showReadingTime','showWordCount']);
+  fields(input.books,'books.',['showReadingTime','showWordCount']);
   const colorScheme = input.colorScheme ?? 'system';
   if (!['system','light','dark'].includes(colorScheme)) fail('colorScheme');
   const lineNumbers = input.lineNumbers ?? false;
@@ -79,5 +97,8 @@ export function resolveGitHub(input: GitHubOptions, fail:Fail): ResolvedGitHubOp
     cards:{showCategory:true,showReadingTime:true,...input.cards,count},
     profile:profileOptions(input.profile,fail),
     activity:{enabled:true,showCalendar:true,...input.activity},
+    pagination:paginationOptions(input.pagination,fail),
+    posts:{showReadingTime:true,showWordCount:true,...input.posts},
+    books:{showReadingTime:true,showWordCount:true,...input.books},
   };
 }

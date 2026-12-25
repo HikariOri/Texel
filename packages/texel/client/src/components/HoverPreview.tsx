@@ -196,7 +196,7 @@ export function HoverPreview({ searchById, previewsById }: Props) {
         {document.body.dataset.previewIds === 'true' && <span className="tx-hover-card-id">#{item.id}</span>}
       </div>
       {source && <div className="tx-hover-card-context">{source}</div>}
-      <div ref={bodyRef} className="tx-hover-card-body" />
+      <div ref={bodyRef} className="tx-hover-card-body tx-prose" />
     </div>
   );
 }

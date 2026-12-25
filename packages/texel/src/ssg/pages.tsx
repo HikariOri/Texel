@@ -2,7 +2,7 @@ import { GitHubIcon } from './github-icon.js';
 import { GitHubDrawer } from '../themes/github/drawer.js';
 import { githubAccount } from '../themes/github/profile-details.js';
 import {
-  bookChapterStats, GitHubBookRowMeta, GitHubListToolbar,
+  bookChapterStats, GitHubBookRowMeta, GitHubListPagination, GitHubListToolbar,
   GitHubPostRowMeta, GitHubPostRowTopics, GitHubProfileAside, GitHubWorkBadges, tagSlugMap,
 } from '../themes/github/works-list.js';
 import {
@@ -62,6 +62,7 @@ export interface PageRenderEnv {
   math: { hasMath: boolean };
   highlights: HighlightMap;
   logoAssetRel?: string;
+  faviconAsset?: { relPath: string; mimeType: string };
   bannerAssetRel?: string;
   avatarAssetRel?: string;
 }
@@ -259,7 +260,11 @@ function PageShell({
             <link rel="alternate" type="application/atom+xml" title="Atom" href={publicUrl(env,'atom.xml')}/>
           </>}
         </>}
-        <link rel="icon" type="image/svg+xml" href={router.assetHref(currentHtmlPath, 'assets/favicon.svg')} />
+        <link
+          rel="icon"
+          type={env.faviconAsset?.mimeType ?? 'image/svg+xml'}
+          href={router.assetHref(currentHtmlPath, env.faviconAsset?.relPath ?? 'assets/favicon.svg')}
+        />
         <script src={router.assetHref(currentHtmlPath, 'assets/theme.js')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/theme.css')} />
         <link rel="stylesheet" href={router.assetHref(currentHtmlPath, 'assets/presets.css')} />
@@ -297,7 +302,7 @@ function PageShell({
                 <GitHubIcon icon={MarkGithubIcon} size={32}/>
               </a>}
               <a className="tx-brand" href={router.relativeHref(currentHtmlPath, 'index.html')}>
-                {env.logoAssetRel ? (
+                {env.logoAssetRel && !(github && !switcher && profileLink) ? (
                   <img
                     className="tx-logo"
                     src={router.assetHref(currentHtmlPath, env.logoAssetRel)}
@@ -467,17 +472,19 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
         <div className={github ? 'tx-gh-works-page' : undefined}>
           <GitHubProfileAside env={env} current={current} />
           <div className={github ? 'tx-gh-works-col' : undefined}>
-            <div className={folio ? 'tx-fl-page-head' : undefined}>
-              <h1>{ui(env.i18n,'books')}</h1>
-              {folio && (
+            {folio ? (
+              <div className="tx-fl-page-head">
+                <h1>{ui(env.i18n,'books')}</h1>
                 <FolioListToolbar
                   env={env}
                   kind="books"
                   filters={[{ name: 'tag', label: env.i18n.tUi('tags'), options: bookTags }]}
                   total={books.length}
                 />
-              )}
-            </div>
+              </div>
+            ) : (
+              <h1>{ui(env.i18n,'books')}</h1>
+            )}
             {github && (
               <GitHubListToolbar
                 kind="books"
@@ -555,6 +562,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
                 );
               })}
             </div>
+            {github && <GitHubListPagination pagination={env.config.theme.github!.pagination} />}
           </div>
         </div>
       </main>
@@ -611,17 +619,19 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
         <div className={github ? 'tx-gh-works-page' : undefined}>
           <GitHubProfileAside env={env} current={current} />
           <div className={github ? 'tx-gh-works-col' : undefined}>
-            <div className={folio ? 'tx-fl-page-head' : undefined}>
-              <h1>{ui(env.i18n,'blog')}</h1>
-              {folio && (
+            {folio ? (
+              <div className="tx-fl-page-head">
+                <h1>{ui(env.i18n,'blog')}</h1>
                 <FolioListToolbar
                   env={env}
                   kind="posts"
                   filters={[{ name: 'category', label: env.i18n.tUi('categories'), options: postCategories }]}
                   total={blogs.length}
                 />
-              )}
-            </div>
+              </div>
+            ) : (
+              <h1>{ui(env.i18n,'blog')}</h1>
+            )}
             {github && (
               <GitHubListToolbar
                 kind="posts"
@@ -684,6 +694,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
               </div>
               <ReadingSidebar env={env} current={current}/>
             </div>
+            {github && <GitHubListPagination pagination={env.config.theme.github!.pagination} />}
           </div>
         </div>
       </main>
@@ -740,7 +751,10 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
               env={env}
               icon={BookIcon}
               label={`${post.slug}.md`}
-              meta={`${post.word_count.toLocaleString('en-US')} words · ${post.reading_minutes} min read`}
+              meta={[
+                env.config.theme.github?.posts.showWordCount ? `${post.word_count.toLocaleString('en-US')} words` : null,
+                env.config.theme.github?.posts.showReadingTime ? `${post.reading_minutes} min read` : null,
+              ].filter(Boolean).join(' · ') || undefined}
             />
             <div className="tx-gh-box-body">
               <header className="tx-post-header" id="sec-texel-post">
@@ -1168,7 +1182,11 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
               env={env}
               icon={BookIcon}
               label="README.md"
-              meta={`${stats.chapters} ${stats.chapters === 1 ? 'chapter' : 'chapters'}`}
+              meta={[
+                `${stats.chapters} ${stats.chapters === 1 ? 'chapter' : 'chapters'}`,
+                env.config.theme.github?.books.showWordCount && stats.wordCount > 0 ? `${stats.wordCount.toLocaleString('en-US')} words` : null,
+                env.config.theme.github?.books.showReadingTime && stats.readingMinutes > 0 ? `${stats.readingMinutes} min read` : null,
+              ].filter(Boolean).join(' · ')}
             />
             <article className="tx-prose" data-tx-part="prose">
               <h1>{book.meta.title}</h1>
@@ -1356,7 +1374,10 @@ export function renderBookChapterPage(
                 env={env}
                 icon={isNotebook ? FileCodeIcon : FileIcon}
                 label={fileLabel}
-                meta={`${chapter.word_count.toLocaleString('en-US')} words · ${chapter.reading_minutes} min read`}
+                meta={[
+                  env.config.theme.github?.books.showWordCount ? `${chapter.word_count.toLocaleString('en-US')} words` : null,
+                  env.config.theme.github?.books.showReadingTime ? `${chapter.reading_minutes} min read` : null,
+                ].filter(Boolean).join(' · ') || undefined}
               />
             )}
             <article className="tx-prose" data-tx-part="prose">

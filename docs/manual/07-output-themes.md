@@ -17,7 +17,7 @@ dist/
   assets/                            本地样式、交互岛、Shiki/公式字体与内容哈希媒体
 ```
 
-相同输入得到确定性的静态输出，可直接部署到 GitHub Pages、任意静态托管或通过 `texel preview` 本地预览。中间纯数据 IR 产物存放在 `.texel/ir/`（`site-ir.json`、`graph.json`、`search.json`、`diagnostics.json`、`assets-manifest.json`）。
+相同输入得到确定性的静态输出，可直接部署到 GitHub Pages、任意静态托管或通过 `texel preview` 本地预览。编译器在发布前自动裁剪所有未被页面、脚本、样式或订阅源引用的无用文件（包括未启用图谱/公式/默认图标、草稿独占资源、未引用的主题或品牌图片等），并对主题样式表、图谱画布脚本与 `graph.json` 压缩输出以尽量缩小产物（详见 [ADR 0103](../adr/0103-prune-unused-output-assets.md)）。中间纯数据 IR 产物存放在 `.texel/ir/`（`site-ir.json`、`graph.json`、`search.json`、`diagnostics.json`、`assets-manifest.json`）。
 
 ## 主题与视觉样式定制
 

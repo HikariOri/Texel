@@ -65,7 +65,22 @@ function stylesheet(def:Manifest, css:string, urls:Map<string,string>) {
     if (/url\s*\(/i.test(rewritten.replace(/url\("[a-f0-9]{64}\.\w+"\)/g,''))) invalid(id,'assets');
     decl.value = rewritten;
   });
-  return scope+'{--paper:#fff;--ink:#20232a;--dye:#155cc5;--light:#83bcff;--night:#12161e}\n'+tree.toString();
+  tree.walkComments(c => {
+    if (!c.text.startsWith('!')) c.remove();
+  });
+  tree.walk(node => {
+    node.raws.before = '';
+    if ('between' in node.raws) node.raws.between = node.type === 'decl' ? ':' : '';
+    if ('after' in node.raws) node.raws.after = '';
+    if ('afterName' in node.raws && node.type === 'atrule') node.raws.afterName = ' ';
+    if (node.type === 'rule') {
+      node.selector = node.selector.replace(/\s*\n\s*/g, ' ').replace(/\s*,\s*/g, ',');
+      node.raws.semicolon = false;
+    } else if (node.type === 'decl') {
+      node.value = node.value.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+  });
+  return scope+'{--paper:#fff;--ink:#20232a;--dye:#155cc5;--light:#83bcff;--night:#12161e}'+tree.toString();
 }
 
 export function prepareThemes(root:string, out:string, extensions:ActiveTheme[]) {

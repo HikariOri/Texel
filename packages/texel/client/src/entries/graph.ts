@@ -225,7 +225,7 @@ function initGraph(): void {
     const richPreview = window.TEXEL_PREVIEWS?.[id];
     if (richPreview || searchItem?.preview) {
       const p = document.createElement('div');
-      p.className = 'tx-backlink-snippet';
+      p.className = 'tx-backlink-snippet tx-prose';
       if (typeof window.texelRenderPreview === 'function') {
         window.texelRenderPreview(p, richPreview, searchItem?.preview, false);
       } else {

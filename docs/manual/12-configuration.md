@@ -33,6 +33,9 @@ export default github.configure({
   cards: { count: 6, showCategory: true, showReadingTime: true },
   profile: { showStatus: true, showStats: true },
   activity: { enabled: true, showCalendar: true },
+  posts: { showReadingTime: true, showWordCount: true },
+  books: { showReadingTime: true, showWordCount: true },
+  pagination: { enabled: true, pageSize: 30 },
 });
 ```
 
@@ -65,6 +68,11 @@ export default github.configure({
 | profile.showStats | true | 控制文章、书籍、分类、标签和站点总量统计，沿用 site.profile.stats 前提。 |
 | activity.enabled | true | 首页活动区总开关。公开文章和书籍均无有效日期时自动省略。 |
 | activity.showCalendar | true | 只控制热力图和图例，关闭后仍有按年、月组织的活动列表。enabled 为 false 时此项无效。 |
+| posts.showReadingTime | true | 控制文章列表、正文栏头与侧栏、归档、分类及系列页中的阅读分钟数（`min read` / `min total`）。 |
+| posts.showWordCount | true | 控制文章列表、正文栏头与侧栏、分类及系列页中的字数统计（`words`）。 |
+| books.showReadingTime | true | 控制书籍列表、书主页 `README.md` 栏头与章节栏头中的阅读分钟数（`min read`）。 |
+| books.showWordCount | true | 控制书籍列表、书主页 `README.md` 栏头与章节栏头中的字数统计（`words`）。 |
+| pagination | `{ enabled: true, pageSize: 30 }` | 控制 Posts / Books 列表底部 Primer `< Previous` / `Next >` 翻页栏。支持简写布尔值（如 `pagination: false` 关闭分页）或对象 `{ enabled?: boolean, pageSize?: number }`（`pageSize` 为 1–100 整数，默认 30，与 GitHub Repositories 一致）。结果不超过单页时自动隐藏翻页栏；筛选、搜索或排序会跨全部条目执行并重置回第 1 页。 |
 
 分类取 `categories` 的第一项，例 `[数学, 几何]` 对应数学。键先做 Unicode NFC 规范化，再去首尾空白，大小写敏感。空键或规范化后重名会报错。显式颜色优先，未分类为 `#8b949e`。其他名称按 UTF-8 字节计算 32 位 FNV-1a，再对[固定 24 色表](../../packages/texel/src/themes/github/category-color.ts)长度取余。数学自动色为 `#0969da`，本例覆盖为 `#3178c6`。新增文章不会改变已有分类颜色，不同分类可能同色。
 
@@ -169,6 +177,7 @@ site: {
   base: '/notes/',
   output: 'dist',
   logo: 'assets/logo.svg',
+  favicon: 'assets/favicon.svg',
   banner: 'assets/banner.svg',
   license: 'CC-BY-4.0',
   nav: 'auto',
@@ -195,6 +204,7 @@ site: {
 | site.title、subtitle、description | 标题默认 Texel Notes。副标题与简介可省略。布局决定展示位置。 |
 | site.url、base、output | url 可省略，填写 HTTP(S) 源，不含部署子目录。base 默认 /，子目录写这里。output 默认 dist，项目内相对目录。 |
 | site.logo、banner、footer | 可选的本地标志、横幅和页脚文字。GitHub 有文章时收起首页介绍横幅。 |
+| site.favicon | 可选的项目内相对路径，支持 `.svg`、`.png`、`.ico`。自动拷贝为内容哈希资产并生成对应 MIME 的 `<link rel="icon">`；省略时使用内置 `assets/favicon.svg`。 |
 | site.nav | 默认 auto。可替换成有序的 `[{label:'文章', href:'blog/index.html'}]`。 |
 | site.license | 默认无。公开文章末尾可用 CC-BY-4.0、CC-BY-SA-4.0、CC-BY-ND-4.0、CC-BY-NC-4.0、CC-BY-NC-SA-4.0、CC-BY-NC-ND-4.0。 |
 | site.profile | 整组可省略。提供时 name 必填且非空。bio、location、avatar 均可选。GitHub 顶栏头像为 32 CSS 像素，外圈向外延伸 1 像素。 |

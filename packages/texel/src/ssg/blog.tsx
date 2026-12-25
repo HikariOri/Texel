@@ -63,13 +63,17 @@ export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']
   const github = env.config.theme.github;
   if (group) {
     const totals = groupTotals(group.posts);
+    const groupMeta = [
+      github?.posts.showWordCount ? `${totals.words.toLocaleString('en-US')} words` : null,
+      github?.posts.showReadingTime ? `${totals.minutes} min total` : null,
+    ].filter(Boolean).join(' · ') || undefined;
     return (
       <div className={github ? 'tx-gh-box' : undefined}>
         <GitHubBoxHead
           env={env}
           icon={kind === 'series' ? StackIcon : FileDirectoryIcon}
           label={kind === 'series' ? 'Reading order' : `Posts in ${group.path.join(' / ')}`}
-          meta={`${totals.words.toLocaleString('en-US')} words · ${totals.minutes} min total`}
+          meta={groupMeta}
         />
         <ol className={`tx-directory${github ? ` tx-gh-dir-detail tx-gh-dir-${kind}` : ''}`}>
           {group.posts.map((post, idx) => {
@@ -105,14 +109,18 @@ export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']
                           <span>{post.options.series}</span>
                         </span>
                       )}
-                      <span className="tx-gh-meta-item">
-                        <GitHubIcon icon={ClockIcon} />
-                        <span>{post.reading_minutes} min read</span>
-                      </span>
-                      <span className="tx-gh-meta-item">
-                        <GitHubIcon icon={TypographyIcon} />
-                        <span>{post.word_count.toLocaleString('en-US')} words</span>
-                      </span>
+                      {github.posts.showReadingTime && (
+                        <span className="tx-gh-meta-item">
+                          <GitHubIcon icon={ClockIcon} />
+                          <span>{post.reading_minutes} min read</span>
+                        </span>
+                      )}
+                      {github.posts.showWordCount && (
+                        <span className="tx-gh-meta-item">
+                          <GitHubIcon icon={TypographyIcon} />
+                          <span>{post.word_count.toLocaleString('en-US')} words</span>
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -179,14 +187,18 @@ export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']
                           <span>{primary}</span>
                         </span>
                       )}
-                      <span className="tx-gh-meta-item">
-                        <GitHubIcon icon={ClockIcon} />
-                        <span>{totals.minutes} min total</span>
-                      </span>
-                      <span className="tx-gh-meta-item">
-                        <GitHubIcon icon={TypographyIcon} />
-                        <span>{totals.words.toLocaleString('en-US')} words</span>
-                      </span>
+                      {github.posts.showReadingTime && (
+                        <span className="tx-gh-meta-item">
+                          <GitHubIcon icon={ClockIcon} />
+                          <span>{totals.minutes} min total</span>
+                        </span>
+                      )}
+                      {github.posts.showWordCount && (
+                        <span className="tx-gh-meta-item">
+                          <GitHubIcon icon={TypographyIcon} />
+                          <span>{totals.words.toLocaleString('en-US')} words</span>
+                        </span>
+                      )}
                       {latestDate && <time dateTime={totals.latestDate || undefined}>Updated {latestDate}</time>}
                     </div>
                   )}

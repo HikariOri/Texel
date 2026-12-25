@@ -22,6 +22,15 @@ test('top-level reading options and GitHub overrides are isolated and never reac
   assert.equal(config.showRelations,true);
   assert.equal(config.exampleBook,'syntax');
   assert.equal(resolve({theme:github}).theme.github?.cards.count,6);
+  assert.deepEqual(resolve({theme:github}).theme.github?.pagination,{enabled:true,pageSize:30});
+  assert.deepEqual(resolve({theme:github.configure({pagination:false})}).theme.github?.pagination,{enabled:false,pageSize:30});
+  assert.deepEqual(resolve({theme:github.configure({pagination:true})}).theme.github?.pagination,{enabled:true,pageSize:30});
+  assert.deepEqual(resolve({theme:github.configure({pagination:{pageSize:10}})}).theme.github?.pagination,{enabled:true,pageSize:10});
+  assert.deepEqual(resolve({theme:github.configure({pagination:{enabled:false,pageSize:15}})}).theme.github?.pagination,{enabled:false,pageSize:15});
+  assert.deepEqual(resolve({theme:github}).theme.github?.posts,{showReadingTime:true,showWordCount:true});
+  assert.deepEqual(resolve({theme:github}).theme.github?.books,{showReadingTime:true,showWordCount:true});
+  assert.deepEqual(resolve({theme:github.configure({posts:{showReadingTime:false},books:{showWordCount:false}})}).theme.github?.posts,{showReadingTime:false,showWordCount:true});
+  assert.deepEqual(resolve({theme:github.configure({posts:{showReadingTime:false},books:{showWordCount:false}})}).theme.github?.books,{showReadingTime:true,showWordCount:false});
   assert.equal(resolve({theme:github}).theme.colorScheme,'system');
   assert.equal(resolve({theme:github}).theme.code.lineNumbers,false);
   assert.deepEqual(extractEngineConfig(config),extractEngineConfig(resolve({})));
@@ -63,6 +72,10 @@ test('strict top-level, GitHub and set validation', () => {
   for (const options of [{colorScheme:'auto'},{lineNumbers:'yes'},{table:{style:'normal'}},{code:{theme:{light:'x'}}},
     {cards:{count:0}},{cards:{count:13}},{cards:{count:1.2}},
     {cards:{extra:true}},{profile:null},{activity:{showCalendar:'true'}},{dropCap:true},
+    {pagination:null},{pagination:'yes'},{pagination:{enabled:'true'}},{pagination:{pageSize:0}},
+    {pagination:{pageSize:101}},{pagination:{pageSize:2.5}},{pagination:{extra:true}},
+    {posts:null},{posts:{showReadingTime:'false'}},{posts:{showWordCount:1}},{posts:{extra:true}},
+    {books:null},{books:{showReadingTime:'true'}},{books:{showWordCount:0}},{books:{extra:true}},
     {categoryColors:{a:'red'}},{categoryColors:{a:'#114477',' a':'#224466'}}]) {
     assert.throws(()=>resolve({theme:github.configure(options as never)}),ConfigError);
   }

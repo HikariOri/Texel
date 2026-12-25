@@ -183,6 +183,12 @@ pub struct BookWorkIrV3 {
     pub slug: String,
     /// Book metadata from `books/<slug>/index.md` Frontmatter.
     pub meta: WorkMetaV3,
+    /// Total deterministic CJK + Latin word count summed across all chapters and appendices.
+    #[serde(default)]
+    pub word_count: usize,
+    /// Total estimated reading duration in whole minutes summed across all chapters and appendices.
+    #[serde(default)]
+    pub reading_minutes: usize,
     /// Optional preface/intro blocks from `books/<slug>/index.md` body.
     pub intro_blocks: Vec<BlockIrV3>,
     /// `true` when book uses `parts`; `false` when book declares flat `chapters`.

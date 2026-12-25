@@ -111,8 +111,9 @@ export function Journal({env}: {env: PageRenderEnv}) {
     </nav>
   </>;
   const hasFolio = !!env.config.theme.folio;
+  const showLead = !(github && !env.config.theme.switcher && posts.length > 0);
   return <main data-tx-part="main" className={hasFolio ? 'tx-journal tx-fl-hide' : 'tx-journal'}>
-    <div className="tx-lead">
+    {showLead && <div className="tx-lead">
       <div>
         <h1>{site.subtitle || site.title}</h1>
         {site.description && <p>{site.description}</p>}
@@ -122,7 +123,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
         </nav>
       </div>
       {env.bannerAssetRel && <img src={env.bannerAssetRel} alt=""/>}
-    </div>
+    </div>}
     {Object.hasOwn(env.config.theme.choices,'3-hexo') && <PostBrowser env={env} current="index.html"/>}
     {github ? <div className="tx-gh-column">{column}</div> : column}
     {profile && <section className="tx-author">

@@ -132,7 +132,7 @@ test('static tab destinations work without JavaScript and outside GitHub', async
     await plain.locator('[data-nav=books]').click();
     await expect(plain).toHaveURL(base+'books/index.html');
     await expect(plain).toHaveTitle('Your Books');
-    await expect(plain.locator('main h1').first()).toBeVisible();
+    await expect(plain.locator('.tx-work-list .tx-work-item').first()).toBeVisible();
   } finally {
     await plain.close();
   }
@@ -1187,6 +1187,7 @@ test('GitHub Books and Posts pages match repository list layout with live filter
   expect(Math.round(profileBox.width)).toBe(296);
   expect(Math.round(listBox.x - profileBox.x - profileBox.width)).toBe(24);
   await expect(page.locator('main.tx-home')).toHaveCSS('border-top-width','0px');
+  await expect(page.locator('.tx-gh-works-col h1')).toBeHidden();
   await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
   const initialCount = await page.locator('.tx-feed-item:visible').count();
   expect(initialCount).toBe(8);
@@ -1194,7 +1195,8 @@ test('GitHub Books and Posts pages match repository list layout with live filter
   await expect(page.locator('.tx-feed-item .tx-gh-category').first()).toBeVisible();
   await expect(page.locator('.tx-feed-item .tx-gh-topics a').first()).toBeVisible();
   // Filter by category and keyword, then clear
-  await page.locator('.tx-gh-list-toolbar select[data-gh-filter="category"]').selectOption('图形学');
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] > summary').click();
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] .tx-gh-select-item[data-gh-option="图形学"]').click();
   await expect(page.locator('.tx-feed-item:visible')).toHaveCount(3);
   await expect(page.locator('.tx-gh-list-status')).toBeVisible();
   await page.locator('.tx-gh-list-search').fill('正弦波');
@@ -1207,9 +1209,11 @@ test('GitHub Books and Posts pages match repository list layout with live filter
   await expect(page.locator('.tx-feed-item:visible')).toHaveCount(initialCount);
   await expect(page.locator('.tx-gh-list-status')).toBeHidden();
   // Sort by name
-  await page.locator('.tx-gh-list-toolbar select[data-gh-sort]').selectOption('name');
+  await page.locator('.tx-gh-select-menu[data-gh-sort] > summary').click();
+  await page.locator('.tx-gh-select-menu[data-gh-sort] .tx-gh-select-item[data-gh-option="name"]').click();
   const firstByName = await page.locator('.tx-feed-item:visible h2').first().innerText();
-  await page.locator('.tx-gh-list-toolbar select[data-gh-sort]').selectOption('default');
+  await page.locator('.tx-gh-select-menu[data-gh-sort] > summary').click();
+  await page.locator('.tx-gh-select-menu[data-gh-sort] .tx-gh-select-item[data-gh-option="default"]').click();
   await expect(page.locator('.tx-feed-item:visible h2').first()).toHaveText('用一条参数曲线画出三叶结');
   expect(firstByName).not.toBe('用一条参数曲线画出三叶结');
 
@@ -1217,6 +1221,7 @@ test('GitHub Books and Posts pages match repository list layout with live filter
   await page.locator('[data-nav=books]').click();
   await expect(page).toHaveURL(base+'books/index.html');
   await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col h1')).toBeHidden();
   await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
   await expect(page.locator('.tx-work-item:visible')).toHaveCount(3);
   await expect(page.locator('.tx-work-item .tx-gh-badge').first()).toBeVisible();
@@ -1234,6 +1239,7 @@ test('GitHub Books and Posts pages match repository list layout with live filter
   await choose(page,'source');
   await expect(page.locator('.tx-gh-list-toolbar')).toBeHidden();
   await expect(page.locator('.tx-gh-profile-aside')).toBeHidden();
+  await expect(page.locator('main h1').first()).toBeVisible();
 });
 
 test('GitHub Post and Book reading pages use Primer document chrome, About panel and file-tree styles', async ({page}) => {
@@ -1370,11 +1376,13 @@ test('GitHub Archives, Categories and Series views use two-column profile layout
   const archProfile = await page.locator('.tx-gh-profile-aside').boundingBox();
   const archCol = await page.locator('.tx-gh-works-col').boundingBox();
   expect(archProfile.x + archProfile.width).toBeLessThan(archCol.x);
+  await expect(page.locator('.tx-gh-works-col > h1')).toBeHidden();
   await expect(page.locator('.tx-gh-list-toolbar')).toBeVisible();
   await expect(page.locator('.tx-archive-group .octicon-git-commit').first()).toBeVisible();
   await expect(page.locator('.tx-archive-list > li')).toHaveCount(8);
   // Filter by category and keyword
-  await page.locator('.tx-gh-list-toolbar select[data-gh-filter="category"]').selectOption('图形学');
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] > summary').click();
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] .tx-gh-select-item[data-gh-option="图形学"]').click();
   await expect(page.locator('.tx-archive-list > li:visible')).toHaveCount(3);
   await page.locator('.tx-gh-list-search').fill('no-such-archive-xyz');
   await expect(page.locator('.tx-archive-group:visible')).toHaveCount(0);
@@ -1386,6 +1394,7 @@ test('GitHub Archives, Categories and Series views use two-column profile layout
   await page.goto(base+'categories/index.html');
   await expect(page.locator('.tx-topbar')).toHaveCSS('position','relative');
   await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col > h1')).toBeHidden();
   await expect(page.locator('.tx-gh-box .tx-gh-box-head')).toBeVisible();
   await expect(page.locator('.tx-directory .octicon-file-directory').first()).toBeVisible();
   await expect(page.locator('.tx-directory .tx-gh-dir-preview').first()).toBeVisible();
@@ -1395,6 +1404,7 @@ test('GitHub Archives, Categories and Series views use two-column profile layout
   await page.locator('.tx-directory a').filter({hasText:'数学'}).first().click();
   await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
   await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col > h1.tx-gh-detail-title')).toBeVisible();
   await expect(page.locator('.tx-gh-subgroups a').first()).toBeVisible();
   await expect(page.locator('.tx-directory > li')).toHaveCount(5);
 
@@ -1402,12 +1412,14 @@ test('GitHub Archives, Categories and Series views use two-column profile layout
   await page.goto(base+'series/index.html');
   await expect(page.locator('.tx-topbar')).toHaveCSS('position','relative');
   await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col > h1')).toBeHidden();
   await expect(page.locator('.tx-directory .octicon-stack').first()).toBeVisible();
   await expect(page.locator('.tx-directory .tx-gh-series-preview').first()).toBeVisible();
   await page.locator('.tx-gh-list-search').fill('曲线');
   await expect(page.locator('.tx-directory > li:visible')).toHaveCount(1);
   await page.locator('.tx-directory > li:visible a').first().click();
   await expect(page.locator('.tx-gh-doc-header')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col > h1.tx-gh-detail-title')).toBeVisible();
   await expect(page.locator('.tx-directory .tx-gh-step').first()).toHaveText('01');
   await expect(page.locator('.tx-directory a')).toHaveCount(2);
 
@@ -1433,6 +1445,7 @@ test('github tags, about, and graph views use Primer layouts, filtering, and car
 
   // 1. Tags: profile rail + scrolling topbar + synced cloud/section filter + Primer tag cards
   await expect(page.locator('.tx-gh-profile-aside')).toBeVisible();
+  await expect(page.locator('.tx-gh-works-col > h1')).toBeHidden();
   const tagGeo = await page.evaluate(()=>({
     aside: document.querySelector('.tx-gh-profile-aside').getBoundingClientRect().right,
     col: document.querySelector('.tx-gh-works-col').getBoundingClientRect().left,
@@ -1519,3 +1532,301 @@ test('github tags, about, and graph views use Primer layouts, filtering, and car
   await page.goto(base+'graph.html');
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('#tx-graph-list')).listStyleType)).toBe('none');
 });
+
+test('GitHub Posts and Books lists paginate with Primer Previous/Next controls by default and support disabling pagination', async ({page}) => {
+  mkdirSync('target/m37', {recursive:true});
+  const project = mkdtempSync('target/m37/pagination-');
+  const writeConfig = (githubExpr) => writeFileSync(
+    project+'/texel.config.ts',
+    `import { defineThemeSet } from 'texel/theme';\nimport github from 'texel/themes/github';\nexport default { site: { title: 'Paginated' }, theme: defineThemeSet({ initial: ${githubExpr}, alternatives: ['source'] }) };\n`,
+  );
+  for (let i = 1; i <= 5; i++) {
+    const slug = `post-${String(i).padStart(2,'0')}`;
+    const dir = `${project}/blogs/${slug}`;
+    mkdirSync(dir, {recursive:true});
+    const cat = i <= 3 ? 'Math' : 'Graphics';
+    writeFileSync(`${dir}/index.md`, `---\ntitle: Post ${i}\ndate: 2026-01-${String(10 + i).padStart(2,'0')}\ncategories: ${cat}\n---\n\n# Post ${i}\n\nBody ${i}.\n`);
+  }
+  for (let i = 1; i <= 3; i++) {
+    const dir = `${project}/books/book-${i}`;
+    mkdirSync(dir, {recursive:true});
+    writeFileSync(`${dir}/index.md`, `---\ntitle: Book ${i}\nchapters: [ch1.md]\n---\n`);
+    writeFileSync(`${dir}/ch1.md`, `# Chapter 1\n\nBook ${i}.\n`);
+  }
+
+  // 1. Paginated mode (pageSize: 2 -> 3 pages of posts, 2 pages of books)
+  writeConfig('github.configure({ pagination: { pageSize: 2 } })');
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+  const projBase = 'http://127.0.0.1:18765/' + project.replaceAll('\\','/') + '/dist/';
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(projBase + 'blog/index.html');
+
+  const pager = page.locator('.tx-gh-paginate-container');
+  const prev = page.locator('.tx-gh-page-prev');
+  const next = page.locator('.tx-gh-page-next');
+  await expect(pager).toBeVisible();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+  await expect(prev).toBeDisabled();
+  await expect(next).toBeEnabled();
+  // Primer dark tokens: disabled #656c76, accent #4493f8
+  await expect(prev).toHaveCSS('color', 'rgb(101, 108, 118)');
+  await expect(next).toHaveCSS('color', 'rgb(68, 147, 248)');
+
+  // Navigate to page 2 -> both buttons enabled, URL updates to ?page=2
+  await next.click();
+  await expect(page).toHaveURL(/blog\/index\.html\?page=2$/);
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+  await expect(prev).toBeEnabled();
+  await expect(next).toBeEnabled();
+
+  // Navigate to page 3 (last page, 1 item) -> Next disabled
+  await next.click();
+  await expect(page).toHaveURL(/blog\/index\.html\?page=3$/);
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(1);
+  await expect(prev).toBeEnabled();
+  await expect(next).toBeDisabled();
+
+  // Browser Back returns to page 2
+  await page.goBack();
+  await expect(page).toHaveURL(/blog\/index\.html\?page=2$/);
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+
+  // Filtering across all posts resets to page 1 and hides pagination when results fit on one page
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] > summary').click();
+  await page.locator('.tx-gh-select-menu[data-gh-filter="category"] .tx-gh-select-item[data-gh-option="Graphics"]').click();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+  await expect(pager).toBeHidden();
+  await page.locator('.tx-gh-list-clear').click();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+  await expect(pager).toBeVisible();
+  await expect(prev).toBeDisabled();
+
+  // Switching to Source reveals all items and hides GitHub pagination
+  await choose(page, 'source');
+  await expect(pager).toBeHidden();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(5);
+  await choose(page, 'github');
+  await expect(pager).toBeVisible();
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(2);
+
+  // Books list also paginates
+  await page.locator('[data-nav=books]').click();
+  await expect(page).toHaveURL(projBase + 'books/index.html');
+  await expect(pager).toBeVisible();
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(2);
+  await next.click();
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(1);
+  await expect(next).toBeDisabled();
+
+  // 2. Disabled pagination (`pagination: false`) renders all items with no pager container
+  writeConfig('github.configure({ pagination: false })');
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+  await page.goto(projBase + 'blog/index.html');
+  await expect(page.locator('.tx-gh-paginate-container')).toHaveCount(0);
+  await expect(page.locator('.tx-feed-item:visible')).toHaveCount(5);
+  await page.goto(projBase + 'books/index.html');
+  await expect(page.locator('.tx-gh-paginate-container')).toHaveCount(0);
+  await expect(page.locator('.tx-work-item:visible')).toHaveCount(3);
+});
+
+test('GitHub Posts and Books display configurable reading time and word count metrics', async ({page}) => {
+  mkdirSync('target/m37', {recursive:true});
+  const project = mkdtempSync('target/m37/metrics-');
+  const writeConfig = (githubExpr) => writeFileSync(
+    project+'/texel.config.ts',
+    `import github from 'texel/themes/github';\nexport default { site: { title: 'Metrics' }, theme: ${githubExpr} };\n`,
+  );
+  mkdirSync(`${project}/blogs/alpha`, {recursive:true});
+  writeFileSync(`${project}/blogs/alpha/index.md`, '---\ntitle: Alpha Post\ndate: 2026-02-01\ncategories: Math\n---\n\n# Alpha Post\n\nOne two three four five.\n');
+  mkdirSync(`${project}/books/algebra`, {recursive:true});
+  writeFileSync(`${project}/books/algebra/index.md`, '---\ntitle: Algebra\nchapters: [ch1.md]\n---\n');
+  writeFileSync(`${project}/books/algebra/ch1.md`, '# Chapter 1\n\nLinear spaces and matrices.\n');
+
+  // 1. Default: both Posts and Books show reading time and word count
+  writeConfig('github');
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+  const projBase = 'http://127.0.0.1:18765/' + project.replaceAll('\\','/') + '/dist/';
+
+  await page.goto(projBase + 'blog/index.html');
+  await expect(page.locator('.tx-feed-item .tx-gh-row-meta').first()).toContainText('min read');
+  await expect(page.locator('.tx-feed-item .tx-gh-row-meta').first()).toContainText('words');
+  await page.goto(projBase + 'books/index.html');
+  await expect(page.locator('.tx-work-item .tx-gh-row-meta').first()).toContainText('min read');
+  await expect(page.locator('.tx-work-item .tx-gh-row-meta').first()).toContainText('words');
+  await page.goto(projBase + 'books/algebra/index.html');
+  await expect(page.locator('.tx-gh-box-meta')).toContainText('words');
+  await expect(page.locator('.tx-gh-box-meta')).toContainText('min read');
+
+  // 2. Toggle off selectively: hide posts metrics, hide books reading time only
+  writeConfig('github.configure({ posts: { showReadingTime: false, showWordCount: false }, books: { showReadingTime: false, showWordCount: true } })');
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+
+  await page.goto(projBase + 'blog/index.html');
+  await expect(page.locator('.tx-feed-item .tx-gh-row-meta').first()).not.toContainText('min read');
+  await expect(page.locator('.tx-feed-item .tx-gh-row-meta').first()).not.toContainText('words');
+  await page.goto(projBase + 'blog/alpha/index.html');
+  await expect(page.locator('.tx-gh-doc-aside')).not.toContainText('min read');
+  await expect(page.locator('.tx-gh-doc-aside')).not.toContainText('words');
+  await page.goto(projBase + 'blog/archives/index.html');
+  await expect(page.locator('.tx-archive-list').first()).not.toContainText('min read');
+  await page.goto(projBase + 'books/index.html');
+  await expect(page.locator('.tx-work-item .tx-gh-row-meta').first()).not.toContainText('min read');
+  await expect(page.locator('.tx-work-item .tx-gh-row-meta').first()).toContainText('words');
+  await page.goto(projBase + 'books/algebra/chapters/ch-ch1.html');
+  await expect(page.locator('.tx-gh-box-meta')).not.toContainText('min read');
+  await expect(page.locator('.tx-gh-box-meta')).toContainText('words');
+});
+
+test('GitHub reader matches Primer .markdown-body typography, nested lists, blocks, code, tables, kbd and alerts', async ({page}) => {
+  mkdirSync('target/m37', {recursive:true});
+  const project = mkdtempSync('target/m37/gh-reader-');
+  writeFileSync(
+    project+'/texel.config.ts',
+    `import github from 'texel/themes/github';\nexport default { site: { title: 'Reader' }, theme: github.configure({ colorScheme: 'dark' }) };\n`,
+  );
+  mkdirSync(`${project}/blogs/parity`, {recursive:true});
+  writeFileSync(
+    `${project}/blogs/parity/index.md`,
+    [
+      '---',
+      'title: Reader Parity',
+      'date: 2026-03-01',
+      '---',
+      '',
+      '# Reader Parity',
+      '',
+      '> [!NOTE]',
+      '> Alert note body.',
+      '',
+      '## Section Heading `fn()`',
+      '',
+      'Intro with **bold** and `inline`.',
+      '',
+      '- Level 1 A',
+      '  - Level 2 A',
+      '    - Level 3 A',
+      '  - Level 2 B',
+      '- Level 1 B',
+      '',
+      '1. Ordered 1',
+      '   1. Ordered 2',
+      '      1. Ordered 3',
+      '',
+      '- Multi paragraph item',
+      '',
+      '  Second paragraph in item.',
+      '',
+      '- [x] Checked task',
+      '- [ ] Open task',
+      '',
+      '> Outer quote',
+      '>',
+      '>> Nested quote',
+      '',
+      '```ts',
+      'const x = 1;',
+      '```',
+      '',
+      '::: table {#tbl-parity caption="Summary Table"}',
+      '| Col A | Col B |',
+      '| --- | --- |',
+      '| 1 | 2 |',
+      ':::',
+      '',
+      'See @tbl-parity.',
+      '',
+    ].join('\n'),
+  );
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+  const projBase = 'http://127.0.0.1:18765/' + project.replaceAll('\\','/') + '/dist/';
+  await page.goto(projBase + 'blog/parity/index.html');
+
+  const prose = page.locator('.tx-prose');
+
+  // 1. Nested unordered list markers: disc -> circle -> square, 2em (32px) indent, tight spacing
+  const ul1 = prose.locator('> ul').first();
+  const ul2 = ul1.locator('> li > ul').first();
+  const ul3 = ul2.locator('> li > ul').first();
+  await expect(ul1).toHaveCSS('list-style-type', 'disc');
+  await expect(ul2).toHaveCSS('list-style-type', 'circle');
+  await expect(ul3).toHaveCSS('list-style-type', 'square');
+  await expect(ul1).toHaveCSS('padding-left', '32px');
+  await expect(ul2).toHaveCSS('padding-left', '32px');
+  await expect(ul2).toHaveCSS('margin-top', '0px');
+  await expect(ul2).toHaveCSS('margin-bottom', '0px');
+  await expect(ul2.locator('> li').first()).toHaveCSS('margin-top', '0px');
+  await expect(ul2.locator('> li').first()).toHaveCSS('margin-bottom', '0px');
+  await expect(ul2.locator('> li > p').first()).toHaveCSS('margin-top', '0px');
+  await expect(ul2.locator('> li > p').first()).toHaveCSS('margin-bottom', '0px');
+  await expect(ul2.locator('> li').nth(1)).toHaveCSS('margin-top', '4px');
+
+  // 2. Nested ordered list markers: decimal -> lower-roman -> lower-alpha
+  const ol1 = prose.locator('> ol').first();
+  const ol2 = ol1.locator('> li > ol').first();
+  const ol3 = ol2.locator('> li > ol').first();
+  await expect(ol1).toHaveCSS('list-style-type', 'decimal');
+  await expect(ol2).toHaveCSS('list-style-type', 'lower-roman');
+  await expect(ol3).toHaveCSS('list-style-type', 'lower-alpha');
+
+  // 3. Multi-paragraph list item separates second paragraph by 16px; task list stays compact without bullet
+  const multiLi = prose.locator('> ul').nth(1).locator('> li').first();
+  await expect(multiLi.locator('> p').nth(0)).toHaveCSS('margin-top', '0px');
+  await expect(multiLi.locator('> p').nth(1)).toHaveCSS('margin-top', '16px');
+  const taskLi = prose.locator('li.tx-task').first();
+  await expect(taskLi).toHaveCSS('list-style-type', 'none');
+  await expect(taskLi.locator('> p').first()).toHaveCSS('margin-top', '0px');
+
+  // 4. Nested blockquote keeps Primer styling
+  const nestedQuote = prose.locator('blockquote blockquote').first();
+  await expect(nestedQuote).toHaveCSS('border-left-width', '4px');
+  await expect(nestedQuote).toHaveCSS('padding-left', '16px');
+
+  // 5. Headings, heading code & strong match GitHub (letter-spacing normal, weight 600, inherit code size)
+  await expect(prose.locator('h2').first()).toHaveCSS('letter-spacing', 'normal');
+  await expect(prose.locator('h2').first()).toHaveCSS('font-weight', '600');
+  await expect(prose.locator('h2 code').first()).toHaveCSS('font-size', '24px');
+  await expect(prose.locator('strong').first()).toHaveCSS('font-weight', '600');
+
+  // 6. Code block matches GitHub: borderless muted <pre>, hidden language bar, floating Octicon copy icon, 13.6px code
+  const pre = prose.locator('pre').first();
+  await expect(pre).toHaveCSS('border-top-width', '0px');
+  await expect(pre).toHaveCSS('border-radius', '6px');
+  await expect(prose.locator('.tx-code-bar .tx-code-language').first()).toBeHidden();
+  await expect(prose.locator('.tx-code-copy .tx-code-copy-icon svg').first()).toBeVisible();
+  const codeFontSize = await prose.locator('pre > code').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(Math.abs(codeFontSize - 13.6)).toBeLessThan(0.2);
+
+  // 7. Table body font-size matches 16px Primer markdown-body; hover preview card also uses Primer table borders & centered caption
+  await expect(prose.locator('table.tx-table').first()).toHaveCSS('font-size', '16px');
+  await prose.locator('a.tx-ref').first().hover();
+  const hoverCard = page.locator('.tx-hover-card');
+  await expect(hoverCard).toBeVisible();
+  await expect(hoverCard.locator('table.tx-table td').first()).toHaveCSS('border-left-width', '1px');
+  await expect(hoverCard.locator('.tx-table-caption').first()).toHaveCSS('text-align', 'center');
+
+  // 8. GitHub Alert uses emphasis border color (#1f6feb in dark mode) and 16px title
+  const noteAlert = prose.locator('.tx-callout-note').first();
+  await expect(noteAlert).toHaveCSS('border-left-color', 'rgb(31, 111, 235)');
+  await expect(noteAlert.locator('.tx-callout-title')).toHaveCSS('font-size', '16px');
+
+  // 9. Post header omits redundant "← Posts" back button
+  await expect(page.locator('.tx-gh-doc-header .tx-gh-doc-actions a', { hasText: 'Posts' })).toHaveCount(0);
+
+  // 10. Posts toolbar uses Primer SelectMenu (<details>) instead of native <select>
+  await page.goto(projBase + 'blog/index.html');
+  await expect(page.locator('.tx-gh-list-toolbar select')).toHaveCount(0);
+  const sortMenu = page.locator('.tx-gh-select-menu[data-gh-sort]');
+  await expect(sortMenu).toBeVisible();
+  await sortMenu.locator('> summary').click();
+  await expect(sortMenu).toHaveAttribute('open', '');
+  await expect(sortMenu.locator('.tx-gh-select-title')).toHaveText('Select order');
+  await expect(sortMenu.locator('.tx-gh-select-item[data-gh-option="default"]')).toHaveAttribute('aria-checked', 'true');
+  await sortMenu.locator('.tx-gh-select-item[data-gh-option="name"]').click();
+  await expect(sortMenu).not.toHaveAttribute('open', '');
+  await expect(sortMenu.locator('.tx-gh-select-item[data-gh-option="name"]')).toHaveAttribute('aria-checked', 'true');
+  await sortMenu.locator('> summary').click();
+  await sortMenu.locator('.tx-gh-select-close').click();
+  await expect(sortMenu).not.toHaveAttribute('open', '');
+});
+
+

@@ -109,15 +109,52 @@ export function initAnchorHighlight(): void {
   });
 }
 
+function octiconSvg(paths: string[], cls: string): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('class', 'octicon ' + cls);
+  for (const d of paths) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+const COPY_PATHS = [
+  'M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z',
+  'M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z',
+];
+const CHECK_PATHS = [
+  'M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z',
+];
+
 export function initCodeCopy(signal: AbortSignal): void {
-  document.addEventListener('tx-ui-language', () => {
-    document.querySelectorAll('.tx-code-copy').forEach(button => { button.textContent = labels()[0]; });
-  }, {signal});
   const labels = () => [
     t('复制', 'Copy', 'コピー'),
     t('已复制', 'Copied', 'コピー済み'),
     t('复制失败', 'Copy failed', 'コピー失敗'),
   ];
+  const setButtonLabel = (button: HTMLButtonElement, text: string) => {
+    const label = button.querySelector<HTMLElement>('.tx-code-copy-label');
+    if (label) label.textContent = text;
+    else button.textContent = text;
+    button.setAttribute('aria-label', text);
+    button.title = text;
+  };
+  document.addEventListener('tx-ui-language', () => {
+    const text = labels()[0];
+    document.querySelectorAll<HTMLButtonElement>('.tx-code-copy').forEach(button => {
+      delete button.dataset.copied;
+      setButtonLabel(button, text);
+    });
+  }, {signal});
   document.querySelectorAll<HTMLElement>('article pre:not(.tx-output) > code, main pre:not(.tx-output) > code').forEach((code) => {
     const pre = code.parentElement;
     if (!pre || pre.parentElement?.classList.contains('tx-code-block')) return;
@@ -126,24 +163,38 @@ export function initCodeCopy(signal: AbortSignal): void {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'tx-code-copy';
-    button.textContent = labels()[0];
     button.setAttribute('aria-live', 'polite');
+    const copyIcon = document.createElement('span');
+    copyIcon.className = 'tx-gh-only tx-code-copy-icon';
+    copyIcon.setAttribute('aria-hidden', 'true');
+    copyIcon.append(octiconSvg(COPY_PATHS, 'octicon-copy'));
+    const checkIcon = document.createElement('span');
+    checkIcon.className = 'tx-gh-only tx-code-copy-check';
+    checkIcon.setAttribute('aria-hidden', 'true');
+    checkIcon.append(octiconSvg(CHECK_PATHS, 'octicon-check'));
+    const label = document.createElement('span');
+    label.className = 'tx-code-copy-label';
+    button.append(copyIcon, checkIcon, label);
+    setButtonLabel(button, labels()[0]);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;
     button.addEventListener('click', async () => {
       if (pending) return;
       pending = true;
       clearTimeout(timer);
-      button.textContent = labels()[0];
+      delete button.dataset.copied;
+      setButtonLabel(button, labels()[0]);
       try {
         await navigator.clipboard.writeText(code.textContent || '');
-        button.textContent = labels()[1];
+        button.dataset.copied = 'true';
+        setButtonLabel(button, labels()[1]);
       } catch {
-        button.textContent = labels()[2];
+        setButtonLabel(button, labels()[2]);
       }
       pending = false;
       timer = setTimeout(() => {
-        button.textContent = labels()[0];
+        delete button.dataset.copied;
+        setButtonLabel(button, labels()[0]);
       }, 2000);
     });
     pre.replaceWith(block);

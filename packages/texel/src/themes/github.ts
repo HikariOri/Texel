@@ -22,6 +22,9 @@ export interface GitHubOptions {
     status?:GitHubStatus;
   };
   activity?: {enabled?:boolean; showCalendar?:boolean};
+  pagination?: boolean | {enabled?:boolean; pageSize?:number};
+  posts?: {showReadingTime?:boolean; showWordCount?:boolean};
+  books?: {showReadingTime?:boolean; showWordCount?:boolean};
 }
 export interface ResolvedGitHubOptions {
   readonly colorScheme: ColorScheme;
@@ -30,6 +33,9 @@ export interface ResolvedGitHubOptions {
   readonly cards: Readonly<Required<NonNullable<GitHubOptions['cards']>>>;
   readonly profile: Readonly<NonNullable<GitHubOptions['profile']> & {showStatus:boolean; showStats:boolean}>;
   readonly activity: Readonly<Required<NonNullable<GitHubOptions['activity']>>>;
+  readonly pagination: Readonly<{enabled:boolean; pageSize:number}>;
+  readonly posts: Readonly<{showReadingTime:boolean; showWordCount:boolean}>;
+  readonly books: Readonly<{showReadingTime:boolean; showWordCount:boolean}>;
 }
 
 const github: Selection<'github'> & {

@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowLeftIcon, BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileIcon,
+  BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileIcon,
   HistoryIcon, LawIcon, PersonIcon, PinIcon, RepoIcon, RssIcon,
   ShareAndroidIcon, StackIcon, TypographyIcon,
 } from '@primer/octicons-react';
@@ -63,18 +63,14 @@ export function GitHubPostHeader({
           </span>
         )}
       </div>
-      <div className="tx-gh-doc-actions">
-        <a className="tx-gh-btn" href={env.router.relativeHref(current, 'blog/index.html')}>
-          <GitHubIcon icon={ArrowLeftIcon} />
-          <span>Posts</span>
-        </a>
-        {graphHref && (
+      {graphHref && (
+        <div className="tx-gh-doc-actions">
           <a className="tx-gh-btn" href={graphHref}>
             <GitHubIcon icon={ShareAndroidIcon} />
             <span>Graph</span>
           </a>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -168,14 +164,18 @@ export function GitHubPostAside({
               <time dateTime={post.meta.updated ?? undefined}>Updated {updated}</time>
             </li>
           )}
-          <li>
-            <GitHubIcon icon={TypographyIcon} />
-            <span>{post.word_count.toLocaleString('en-US')} words</span>
-          </li>
-          <li>
-            <GitHubIcon icon={ClockIcon} />
-            <span>{post.reading_minutes} min read</span>
-          </li>
+          {github.posts.showWordCount && (
+            <li>
+              <GitHubIcon icon={TypographyIcon} />
+              <span>{post.word_count.toLocaleString('en-US')} words</span>
+            </li>
+          )}
+          {github.posts.showReadingTime && (
+            <li>
+              <GitHubIcon icon={ClockIcon} />
+              <span>{post.reading_minutes} min read</span>
+            </li>
+          )}
           {license && (
             <li>
               <GitHubIcon icon={LawIcon} />
@@ -248,18 +248,14 @@ export function GitHubBookHeader({
         )}
         <span className="tx-gh-badge">{badge ?? 'Book'}</span>
       </div>
-      <div className="tx-gh-doc-actions">
-        <a className="tx-gh-btn" href={env.router.relativeHref(current, 'books/index.html')}>
-          <GitHubIcon icon={BookIcon} />
-          <span>Books</span>
-        </a>
-        {graphHref && (
+      {graphHref && (
+        <div className="tx-gh-doc-actions">
           <a className="tx-gh-btn" href={graphHref}>
             <GitHubIcon icon={ShareAndroidIcon} />
             <span>Graph</span>
           </a>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

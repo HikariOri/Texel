@@ -1,7 +1,7 @@
 import React from 'react';
 import {
-  BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileDirectoryIcon,
-  PersonIcon, PinIcon, SearchIcon, TypographyIcon, XCircleFillIcon,
+  BookIcon, CalendarIcon, CheckIcon, ClockIcon, FileCodeIcon, FileDirectoryIcon,
+  PersonIcon, PinIcon, SearchIcon, TriangleDownIcon, TypographyIcon, XCircleFillIcon, XIcon,
 } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import { ProfileDetails } from '../../ssg/blog.js';
@@ -24,18 +24,83 @@ export function formatGitHubDate(value?: string | null): string | undefined {
 
 export function bookChapterStats(book: BookWorkIrV3) {
   const chapters = [...book.chapters, ...book.parts.flatMap((p) => p.chapters)];
+  const allPages = [...chapters, ...book.appendices];
   const notebooks = chapters.filter((c) => c.source_kind === 'notebook').length;
+  const wordCount = typeof book.word_count === 'number'
+    ? book.word_count
+    : allPages.reduce((sum, p) => sum + p.word_count, 0);
+  const readingMinutes = typeof book.reading_minutes === 'number'
+    ? book.reading_minutes
+    : allPages.reduce((sum, p) => sum + p.reading_minutes, 0);
   return {
     chapters: chapters.length,
     appendices: book.appendices.length,
     parts: book.has_parts ? book.parts.length : 0,
     notebooks,
-    totalPages: chapters.length + book.appendices.length,
+    totalPages: allPages.length,
+    wordCount,
+    readingMinutes,
   };
 }
 
 export function tagSlugMap(env: PageRenderEnv): Map<string, string> {
   return new Map(env.siteIr.tags.map((entry) => [entry.tag, entry.slug]));
+}
+
+export function GitHubSelectMenu({
+  label,
+  title,
+  items,
+  defaultValue = '',
+  filterName,
+  isSort = false,
+}: {
+  label: string;
+  title: string;
+  items: { value: string; label: string }[];
+  defaultValue?: string;
+  filterName?: string;
+  isSort?: boolean;
+}) {
+  return (
+    <details
+      className="tx-gh-select-menu"
+      data-gh-filter={filterName}
+      data-gh-sort={isSort ? '' : undefined}
+      data-gh-value={defaultValue}
+      data-gh-default={defaultValue}
+    >
+      <summary className="tx-gh-select-trigger" aria-haspopup="menu">
+        <span>{label}</span>
+        <GitHubIcon icon={TriangleDownIcon} />
+      </summary>
+      <div className="tx-gh-select-panel" role="menu" aria-label={title}>
+        <div className="tx-gh-select-modal">
+          <header className="tx-gh-select-header">
+            <span className="tx-gh-select-title">{title}</span>
+            <button type="button" className="tx-gh-select-close" aria-label="Close menu">
+              <GitHubIcon icon={XIcon} />
+            </button>
+          </header>
+          <div className="tx-gh-select-list">
+            {items.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="menuitemradio"
+                className="tx-gh-select-item"
+                data-gh-option={item.value}
+                aria-checked={item.value === defaultValue ? 'true' : 'false'}
+              >
+                <GitHubIcon icon={CheckIcon} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </details>
+  );
 }
 
 export function GitHubProfileAside({ env, current }: { env: PageRenderEnv; current: string }) {
@@ -108,28 +173,30 @@ export function GitHubListToolbar({
         <div className="tx-gh-list-controls">
           {filters.map((f) =>
             f.options.length > 0 ? (
-              <select
+              <GitHubSelectMenu
                 key={f.name}
-                className="tx-gh-list-select"
-                data-gh-filter={f.name}
-                aria-label={`Filter by ${f.label.toLowerCase()}`}
-                defaultValue=""
-              >
-                <option value="">{f.label}: All</option>
-                {f.options.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
+                label={f.label}
+                title={`Select ${f.label.toLowerCase()}`}
+                filterName={f.name}
+                items={[
+                  { value: '', label: 'All' },
+                  ...f.options.map((opt) => ({ value: opt, label: opt })),
+                ]}
+              />
             ) : null,
           )}
-          <select className="tx-gh-list-select" data-gh-sort aria-label={`Sort ${kind}`} defaultValue="default">
-            <option value="default">Sort: Default</option>
-            <option value="updated">Last updated</option>
-            <option value="name">Name</option>
-            <option value="metric">{kind === 'books' ? 'Chapters' : 'Reading time'}</option>
-          </select>
+          <GitHubSelectMenu
+            label="Sort"
+            title="Select order"
+            isSort
+            defaultValue="default"
+            items={[
+              { value: 'default', label: 'Default' },
+              { value: 'updated', label: 'Last updated' },
+              { value: 'name', label: 'Name' },
+              { value: 'metric', label: kind === 'books' ? 'Chapters' : 'Reading time' },
+            ]}
+          />
         </div>
       </div>
       <div className="tx-gh-list-status" hidden>
@@ -179,6 +246,18 @@ export function GitHubBookRowMeta({ env, book }: { env: PageRenderEnv; book: Boo
         <span className="tx-gh-meta-item">
           <GitHubIcon icon={FileCodeIcon} />
           {stats.notebooks} {stats.notebooks === 1 ? 'notebook' : 'notebooks'}
+        </span>
+      )}
+      {github.books.showReadingTime && stats.readingMinutes > 0 && (
+        <span className="tx-gh-meta-item">
+          <GitHubIcon icon={ClockIcon} />
+          {stats.readingMinutes} min read
+        </span>
+      )}
+      {github.books.showWordCount && stats.wordCount > 0 && (
+        <span className="tx-gh-meta-item">
+          <GitHubIcon icon={TypographyIcon} />
+          {stats.wordCount.toLocaleString('en-US')} words
         </span>
       )}
       {book.meta.author && (
@@ -249,14 +328,18 @@ export function GitHubPostRowMeta({ env, post }: { env: PageRenderEnv; post: Blo
         <i aria-hidden="true" style={{ backgroundColor: categoryColor(primary, github.categoryColors) }} />
         {primary || 'Uncategorized'}
       </span>
-      <span className="tx-gh-meta-item">
-        <GitHubIcon icon={ClockIcon} />
-        {post.reading_minutes} min read
-      </span>
-      <span className="tx-gh-meta-item">
-        <GitHubIcon icon={TypographyIcon} />
-        {post.word_count.toLocaleString('en-US')} words
-      </span>
+      {github.posts.showReadingTime && (
+        <span className="tx-gh-meta-item">
+          <GitHubIcon icon={ClockIcon} />
+          {post.reading_minutes} min read
+        </span>
+      )}
+      {github.posts.showWordCount && (
+        <span className="tx-gh-meta-item">
+          <GitHubIcon icon={TypographyIcon} />
+          {post.word_count.toLocaleString('en-US')} words
+        </span>
+      )}
       {updated ? (
         <time dateTime={post.meta.updated ?? undefined}>Updated on {updated}</time>
       ) : published ? (
@@ -291,5 +374,39 @@ export function GitHubWorkBadges({
         </span>
       )}
     </>
+  );
+}
+
+export function GitHubListPagination({
+  pagination,
+}: {
+  pagination: { enabled: boolean; pageSize: number };
+}) {
+  if (!pagination.enabled) return null;
+  return (
+    <div
+      className="tx-gh-only tx-gh-paginate-container"
+      data-gh-page-size={pagination.pageSize}
+      hidden
+    >
+      <nav className="tx-gh-pagination" aria-label="Pagination">
+        <button
+          type="button"
+          className="tx-gh-page-prev"
+          aria-label="Previous page"
+          aria-disabled="true"
+          disabled
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          className="tx-gh-page-next"
+          aria-label="Next page"
+        >
+          Next
+        </button>
+      </nav>
+    </div>
   );
 }

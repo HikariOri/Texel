@@ -359,6 +359,15 @@ fn compiles_full_v2_site_to_pure_deterministic_ir_v3_with_zero_html() {
     assert_eq!(analysis.parts.len(), 1);
     assert!(analysis.chapters.is_empty());
     assert_eq!(analysis.appendices.len(), 1);
+    assert_eq!(
+        analysis.word_count,
+        analysis.parts[0].chapters[0].word_count + analysis.appendices[0].word_count
+    );
+    assert_eq!(
+        analysis.reading_minutes,
+        analysis.parts[0].chapters[0].reading_minutes + analysis.appendices[0].reading_minutes
+    );
+    assert!(analysis.word_count > 0 && analysis.reading_minutes >= 2);
     assert_eq!(analysis.bibliography.len(), 1);
     // CSL bibliography entry has structured StyledSpanV3 (italic book title, zero raw HTML tags!).
     let bib_entry = &analysis.bibliography[0];
@@ -411,6 +420,8 @@ fn compiles_full_v2_site_to_pure_deterministic_ir_v3_with_zero_html() {
     assert!(linear.parts.is_empty());
     assert_eq!(linear.chapters.len(), 1);
     assert_eq!(linear.chapters[0].title, "矩阵与谱定理");
+    assert_eq!(linear.word_count, linear.chapters[0].word_count);
+    assert_eq!(linear.reading_minutes, linear.chapters[0].reading_minutes);
 
     // 6. Verify cross-work backlinks & graph degrees on `linear::thm-spectral`
     let bl = site

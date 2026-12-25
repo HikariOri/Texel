@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowLeftIcon, ClockIcon, FileDirectoryIcon, GitCommitIcon,
+  ClockIcon, FileDirectoryIcon, GitCommitIcon,
   PinIcon, SearchIcon, StackIcon, XCircleFillIcon,
 } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
@@ -9,7 +9,7 @@ import type { PageRenderEnv } from '../../ssg/pages.js';
 import type { BlogWorkIrV3 } from '../../types.js';
 import { categoryColor } from './category-color.js';
 import { githubAccount } from './profile-details.js';
-import { formatGitHubDate } from './works-list.js';
+import { formatGitHubDate, GitHubSelectMenu } from './works-list.js';
 
 export function groupTotals(posts: BlogWorkIrV3[]) {
   let words = 0;
@@ -66,20 +66,16 @@ export function GitHubTaxonomyToolbar({
           <div className="tx-gh-list-controls">
             {filters.map((f) =>
               f.options.length > 0 ? (
-                <select
+                <GitHubSelectMenu
                   key={f.name}
-                  className="tx-gh-list-select"
-                  data-gh-filter={f.name}
-                  aria-label={`Filter by ${f.label.toLowerCase()}`}
-                  defaultValue=""
-                >
-                  <option value="">{f.label}: All</option>
-                  {f.options.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
+                  label={f.label}
+                  title={`Select ${f.label.toLowerCase()}`}
+                  filterName={f.name}
+                  items={[
+                    { value: '', label: 'All' },
+                    ...f.options.map((opt) => ({ value: opt, label: opt })),
+                  ]}
+                />
               ) : null,
             )}
           </div>
@@ -110,15 +106,17 @@ export function GitHubArchiveYearHead({
   posts: BlogWorkIrV3[];
   children: React.ReactNode;
 }) {
-  if (!env.config.theme.github) return <>{children}</>;
+  const github = env.config.theme.github;
+  if (!github) return <>{children}</>;
   const { minutes } = groupTotals(posts);
+  const countLabel = posts.length === 1 ? '1 post' : `${posts.length} posts`;
   return (
     <div className="tx-gh-archive-head">
       <GitHubIcon icon={GitCommitIcon} />
       {children}
       <span className="tx-gh-only tx-gh-count">{posts.length}</span>
       <span className="tx-gh-only tx-gh-archive-stats">
-        {posts.length === 1 ? '1 post' : `${posts.length} posts`} · {minutes} min total
+        {github.posts.showReadingTime ? `${countLabel} · ${minutes} min total` : countLabel}
       </span>
       {year ? null : <span className="tx-gh-only tx-gh-badge">Undated</span>}
     </div>
@@ -141,10 +139,12 @@ export function GitHubArchiveItemMeta({ env, post }: { env: PageRenderEnv; post:
           <span>{post.options.series}</span>
         </span>
       )}
-      <span className="tx-gh-meta-item">
-        <GitHubIcon icon={ClockIcon} />
-        <span>{post.reading_minutes} min read</span>
-      </span>
+      {github.posts.showReadingTime && (
+        <span className="tx-gh-meta-item">
+          <GitHubIcon icon={ClockIcon} />
+          <span>{post.reading_minutes} min read</span>
+        </span>
+      )}
       {post.options.pinned && (
         <span className="tx-gh-badge tx-gh-badge-pinned">
           <GitHubIcon icon={PinIcon} size={12} />
@@ -203,12 +203,6 @@ export function GitHubGroupHeader({
           {group.posts.length} {group.posts.length === 1 ? 'post' : 'posts'}
           {latestFormatted ? ` · Updated ${latestFormatted}` : ''}
         </span>
-      </div>
-      <div className="tx-gh-doc-actions">
-        <a className="tx-gh-btn" href={indexHref}>
-          <GitHubIcon icon={ArrowLeftIcon} />
-          <span>{rootLabel}</span>
-        </a>
       </div>
     </div>
   );

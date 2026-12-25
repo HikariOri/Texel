@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { extractEngineConfig, loadConfig } from '../config.js';
+import { ConfigError, extractEngineConfig, loadConfig } from '../config.js';
 import { applyThemes, prepareThemes } from './theme-runtime.js';
 import { invokeEngine } from '../engine.js';
 import { createI18n, resolveLocale } from '../i18n.js';
@@ -179,9 +179,11 @@ export async function renderSiteFromIr(
   try {
     const resources = prepareThemes(absRoot,stagingDir,config.theme.extensions);
     const graphEnabled = config.graph.enabled;
-    // Copy static UI assets (theme.css, theme.js, texel.js, favicon.svg; graph.js & graph-canvas.js only when graph is enabled)
+    const hasCustomFavicon = Boolean(config.site.favicon);
+    // Copy static UI assets (theme.css, theme.js, texel.js; favicon.svg unless overridden; graph.js & graph-canvas.js only when graph is enabled)
     for (const file of fs.readdirSync(PKG_ASSETS_DIR)) {
       if (!graphEnabled && (file === 'graph.js' || file === 'graph-canvas.js')) continue;
+      if (hasCustomFavicon && file === 'favicon.svg') continue;
       if (file === 'presets.css') {
         const {preset, switcher} = config.theme;
         const shared = fs.readFileSync(path.join(PKG_ASSETS_DIR,file),'utf8');
@@ -202,8 +204,9 @@ export async function renderSiteFromIr(
       fs.copyFileSync(src, dst);
     }
 
-    // Copy optional branding assets (logo, banner, profile avatar) into content-hashed `assets/`
+    // Copy optional branding assets (logo, favicon, banner, profile avatar) into content-hashed `assets/`
     const logoAssetRel = copySiteMediaAsset(absRoot, config.site.logo, stagingDir);
+    const faviconAsset = copySiteFaviconAsset(absRoot, config.site.favicon, stagingDir);
     const bannerAssetRel = copySiteMediaAsset(absRoot, config.site.banner, stagingDir);
     const avatarAssetRel = copySiteMediaAsset(absRoot, config.site.profile?.avatar, stagingDir);
 
@@ -226,6 +229,7 @@ export async function renderSiteFromIr(
       math,
       highlights,
       logoAssetRel,
+      faviconAsset,
       bannerAssetRel,
       avatarAssetRel,
     };
@@ -330,6 +334,9 @@ export async function renderSiteFromIr(
       fs.writeFileSync(full, html, 'utf8');
     }
 
+    // Discard any unreferenced files in `assets/` (unused branding, custom theme assets, or stale artifacts)
+    pruneUnusedAssets(stagingDir);
+
     // Atomic swap staging -> outDir (preserving previous output on error, with transient Windows EBUSY retry)
     // Let pending terminal interrupts reach the panel before the atomic swap.
     if (opts.onStage) await new Promise<void>(resolve => setImmediate(resolve));
@@ -414,6 +421,86 @@ function copySiteMediaAsset(
   const outRel = `assets/${hash}.${ext}`;
   fs.writeFileSync(path.join(stagingDir, outRel), bytes);
   return outRel;
+}
+
+function faviconError(message: string): never {
+  throw new ConfigError({
+    code: 'E0002',
+    severity: 'error',
+    key: 'invalid_config_value',
+    params: { field: 'site.favicon' },
+    fallback_message: message,
+  });
+}
+
+function isSafeSvgFavicon(bytes: Buffer): boolean {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return false;
+  }
+  if (!/<svg(?:\s|>|\/)/i.test(text) || !(/<\/svg\s*>/i.test(text) || /<svg\b[^>]*\/\s*>/i.test(text))) {
+    return false;
+  }
+  if (/<!(?:doctype|entity)\b/i.test(text)) return false;
+  if (/<\s*(?:script|foreignobject|iframe|object|embed|applet)\b/i.test(text)) return false;
+  if (/\son[a-z]+\s*=/i.test(text)) return false;
+  if (/(?:javascript|vbscript)\s*:/i.test(text)) return false;
+  if (/@import\b/i.test(text)) return false;
+  if (/url\s*\(\s*["']?\s*(?!#)/i.test(text)) return false;
+  for (const match of text.matchAll(/(?:^|[\s])(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const target = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    if (!target.startsWith('#')) return false;
+  }
+  return true;
+}
+
+function copySiteFaviconAsset(
+  absRoot: string,
+  relPath: string | undefined,
+  stagingDir: string,
+): { relPath: string; mimeType: string } | undefined {
+  if (!relPath) return undefined;
+  if (path.isAbsolute(relPath) || /[:\\\0]/.test(relPath)) faviconError(`Invalid site.favicon path: ${relPath}`);
+  let full = absRoot;
+  for (const segment of relPath.split('/')) {
+    if (!segment || segment === '.' || segment === '..') faviconError(`Invalid site.favicon path: ${relPath}`);
+    full = path.join(full, segment);
+    if (!fs.existsSync(full)) faviconError(`Missing site.favicon file: ${relPath}`);
+    if (fs.lstatSync(full).isSymbolicLink()) faviconError(`Unsafe site.favicon symlink: ${relPath}`);
+  }
+  if (!fs.statSync(full).isFile()) faviconError(`Invalid site.favicon file: ${relPath}`);
+
+  const ext = path.extname(full).slice(1).toLowerCase();
+  const bytes = fs.readFileSync(full);
+  let mimeType: string;
+  if (ext === 'svg') {
+    if (!isSafeSvgFavicon(bytes)) faviconError(`Invalid or unsafe SVG site.favicon: ${relPath}`);
+    mimeType = 'image/svg+xml';
+  } else if (ext === 'png') {
+    if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+      faviconError(`Invalid PNG site.favicon: ${relPath}`);
+    }
+    mimeType = 'image/png';
+  } else if (ext === 'ico') {
+    const validIco =
+      bytes.length >= 6 &&
+      bytes[0] === 0 &&
+      bytes[1] === 0 &&
+      bytes[2] === 1 &&
+      bytes[3] === 0 &&
+      (bytes[4] !== 0 || bytes[5] !== 0);
+    if (!validIco) faviconError(`Invalid ICO site.favicon: ${relPath}`);
+    mimeType = 'image/x-icon';
+  } else {
+    faviconError(`Unsupported site.favicon extension: ${relPath}`);
+  }
+
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const outRel = `assets/${hash}.${ext}`;
+  fs.writeFileSync(path.join(stagingDir, outRel), bytes);
+  return { relPath: outRel, mimeType };
 }
 
 function emitSearchAndPreviewData(
@@ -539,10 +626,92 @@ function emitGraphData(stagingDir: string, router: SiteRouter, graphIr: GraphV3)
     edges: graphIr.edges,
     backlinks: graphIr.backlinks,
   };
-  fs.writeFileSync(path.join(stagingDir, 'graph.json'), JSON.stringify(enriched, null, 2), 'utf8');
+  fs.writeFileSync(path.join(stagingDir, 'graph.json'), JSON.stringify(enriched), 'utf8');
   fs.writeFileSync(
     path.join(stagingDir, 'graph-data.js'),
     `window.TEXEL_GRAPH = ${JSON.stringify(enriched)};\n`,
     'utf8',
   );
+}
+
+/**
+ * Remove any file under `<stagingDir>/assets/` that is not transitively referenced
+ * by any emitted HTML, XML, JS, JSON, or reachable CSS asset.
+ */
+function pruneUnusedAssets(stagingDir: string): void {
+  const assetsDir = path.join(stagingDir, 'assets');
+  if (!fs.existsSync(assetsDir)) return;
+
+  const reachable = new Set<string>();
+  const queue: string[] = [];
+
+  const mark = (relFromRoot: string) => {
+    const clean = path.posix.normalize(relFromRoot.replace(/\\/g, '/').replace(/^\/+/, ''));
+    if (!clean.startsWith('assets/') || clean.includes('..') || reachable.has(clean)) return;
+    const abs = path.join(stagingDir, clean);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+      reachable.add(clean);
+      queue.push(clean);
+    }
+  };
+
+  const scanTextForAssets = (text: string) => {
+    for (const match of text.matchAll(/assets\/[a-zA-Z0-9_./-]+/g)) {
+      const candidate = match[0].replace(/[.,;:]+$/, '');
+      mark(candidate);
+    }
+  };
+
+  // 1. Scan all root/page outputs outside `assets/`
+  const scanRoots = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full === assetsDir) continue;
+        scanRoots(full);
+      } else if (entry.isFile() && /\.(?:html|js|json|xml)$/i.test(entry.name)) {
+        scanTextForAssets(fs.readFileSync(full, 'utf8'));
+      }
+    }
+  };
+  scanRoots(stagingDir);
+
+  // 2. Follow transitive references inside reachable CSS/JS assets (e.g. KaTeX fonts, custom theme url(...))
+  while (queue.length > 0) {
+    const rel = queue.pop()!;
+    if (rel.endsWith('.css')) {
+      const css = fs.readFileSync(path.join(stagingDir, rel), 'utf8');
+      const cssDir = path.posix.dirname(rel);
+      for (const match of css.matchAll(/url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s]+))\s*\)/gi)) {
+        const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+        if (!raw || /^(?:data:|https?:|\/\/|#)/i.test(raw)) continue;
+        const target = raw.split(/[?#]/, 1)[0];
+        if (!target) continue;
+        mark(target.startsWith('assets/') ? target : path.posix.join(cssDir, target));
+      }
+    } else if (rel.endsWith('.js')) {
+      scanTextForAssets(fs.readFileSync(path.join(stagingDir, rel), 'utf8'));
+    }
+  }
+
+  // 3. Delete unreachable files and prune empty directories under `assets/`
+  const sweep = (dir: string): boolean => {
+    let keptAny = false;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (sweep(full)) keptAny = true;
+        else fs.rmdirSync(full);
+      } else if (entry.isFile()) {
+        const rel = path.relative(stagingDir, full).replace(/\\/g, '/');
+        if (reachable.has(rel)) {
+          keptAny = true;
+        } else {
+          fs.unlinkSync(full);
+        }
+      }
+    }
+    return keptAny;
+  };
+  sweep(assetsDir);
 }

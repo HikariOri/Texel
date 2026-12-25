@@ -51,6 +51,7 @@ export interface SiteConfig {
   base?: string;
   output?: string;
   logo?: string;
+  favicon?: string;
   banner?: string;
   profile?: SiteProfileConfig;
   description?: string;
@@ -180,6 +181,7 @@ export interface ResolvedTexelConfig {
     base: string;
     output: string;
     logo?: string;
+    favicon?: string;
     banner?: string;
     profile?: SiteProfileConfig;
     description?: string;
@@ -663,6 +665,8 @@ export interface BookWorkIrV3 {
   id: string;
   slug: string;
   meta: WorkMetaV3;
+  word_count: number;
+  reading_minutes: number;
   intro_blocks: BlockIrV3[];
   has_parts: boolean;
   parts: PartIrV3[];

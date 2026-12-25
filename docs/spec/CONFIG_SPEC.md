@@ -27,6 +27,7 @@ export default defineConfig({
     base: '/',                          // 部署子路径，默认 '/'
     output: 'dist',                     // 静态站点输出目录（项目根相对路径）
     logo: 'assets/logo.svg',
+    favicon: 'assets/favicon.svg',
     banner: 'assets/banner.svg',
     profile: {
       name: '林知',
@@ -122,7 +123,7 @@ export default defineConfig({
 
 公式使用站点本地资源在浏览器排版。保留 math.renderer 选择，旧配置请删除 math.mode，详见 [ADR 0056](../adr/0056-local-dynamic-math.md)。
 
-site.description 提供默认页面描述，文章摘要优先。site.url 为 HTTP(S) 源，不带凭据、查询、片段或部署子路径。设置后由 base 和页面路径生成 canonical。
+site.description 提供默认页面描述，文章摘要优先。site.url 为 HTTP(S) 源，不带凭据、查询、片段或部署子路径。设置后由 base 和页面路径生成 canonical。`site.favicon` 为可选项目内相对 POSIX 路径，支持 `.svg`、`.png`、`.ico`（详见 [ADR 0101](../adr/0101-site-favicon.md)），构建时校验路径安全、禁止符号链接、校验文件头/SVG 安全并输出内容哈希资产与对应 MIME 的 `<link rel="icon">`；省略时使用内置 `assets/favicon.svg`。
 
 site.profile 支持 location、avatarShape（circle、rounded、square）、stats（默认 false，统计文章、书籍、分类路径节点和博客标签）。social 数组在 links 后展示。每项需要非空 name，可选 icon（github、mail、wechat、qrcode），url 与 qrcode 二选一。链接仅允许 HTTP(S) 或 mailto，二维码限站点 assets/ 下的 PNG、JPEG、WebP，禁止越界及符号链接。
 
@@ -157,7 +158,7 @@ Texel v2 采用**约定目录 + YAML Frontmatter** 组织全部内容，无需�
 my-site/
 ├── texel.config.ts               # 全局站点与样式配置
 ├── references.bib                # 可选：全局参考文献
-├── assets/                       # 可选：全站共享资源（logo、banner、avatar 等）
+├── assets/                       # 可选：全站共享资源（logo、favicon、banner、avatar 等）
 ├── about/                        # 可选：关于页（也支持根目录 about.md）
 │   └── index.md
 ├── blogs/                        # 可选：博客文章根目录
