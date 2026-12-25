@@ -110,7 +110,8 @@ export function Journal({env}: {env: PageRenderEnv}) {
       {site.url && blog.dated.length > 0 && <><a href="rss.xml">RSS</a><a href="atom.xml">Atom</a></>}
     </nav>
   </>;
-  return <main data-tx-part="main" className="tx-journal">
+  const hasFolio = !!env.config.theme.folio;
+  return <main data-tx-part="main" className={hasFolio ? 'tx-journal tx-fl-hide' : 'tx-journal'}>
     <div className="tx-lead">
       <div>
         <h1>{site.subtitle || site.title}</h1>

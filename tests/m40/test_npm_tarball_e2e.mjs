@@ -226,7 +226,7 @@ async function main() {
       import github, { type GitHubOptions } from 'texel/themes/github';
       import folio, { type FolioOptions } from 'texel/themes/folio';
       const options = {colorScheme:'dark',lineNumbers:true,cards:{count:2}} satisfies GitHubOptions;
-      const folioOpts = {accent:'burgundy',measure:'wide',fontFamily:'serif',dropCap:true} satisfies FolioOptions;
+      const folioOpts = {accent:'vermilion',measure:'wide',fontFamily:'sans',home:{postCount:4}} satisfies FolioOptions;
       defineConfig({theme:defineThemeSet({initial:github.configure(options),alternatives:[folio.configure(folioOpts)]})});
       defineConfig({theme:paper.configure({measure:50}),previewIds:true,graph:{enabled:true}});
       // @ts-expect-error invalid private setting for this package

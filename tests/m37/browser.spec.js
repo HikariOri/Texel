@@ -289,10 +289,10 @@ test.describe('M37: Texel v2 React 19 SSG offline browser E2E', () => {
       expect(Math.abs(w - topbarWidths[0])).toBeLessThanOrEqual(2);
     }
 
-    // 2. Blog article is pure single-column with inline collapsible TOC & zero sidebars
+    // 2. Blog article has zero book sidebars and renders Folio's desktop outline rail + bibliography
     await page.goto(`${mathBase}/blog/texel-v2/index.html`, { waitUntil: 'load' });
     await expect(page.locator('#tx-book-sidebar')).toHaveCount(0);
-    await expect(page.locator('.tx-article-toc')).toBeVisible();
+    await expect(page.locator('.tx-fl-outline[data-tx-part="toc"]')).toBeVisible();
     await expect(page.locator('.tx-bibliography')).toBeVisible();
 
     // 3. Book chapter: local MathJax SVG, Shiki dual-theme + auto copy button, table styles, sidebar, islands

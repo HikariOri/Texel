@@ -5,10 +5,10 @@ import type { FolioAccentPreset, FolioFont, FolioMeasure, ResolvedFolioOptions }
 type Fail = (field: string) => never;
 
 const ACCENT_PRESETS: Record<FolioAccentPreset, { light: string; dark: string }> = {
-  prussian: { light: '#1f4e79', dark: '#7fb2e5' },
-  burgundy: { light: '#7c2335', dark: '#e393a3' },
-  forest: { light: '#1e5641', dark: '#7ecfa9' },
-  slate: { light: '#334155', dark: '#9fb2cc' },
+  cobalt: { light: '#1d4ed8', dark: '#60a5fa' },
+  vermilion: { light: '#d93829', dark: '#f87171' },
+  emerald: { light: '#0f766e', dark: '#34d399' },
+  carbon: { light: '#111827', dark: '#e5e7eb' },
 };
 
 const MEASURE_MAP: Record<FolioMeasure, string> = {
@@ -38,7 +38,7 @@ export function resolveFolio(input: unknown, fail: Fail): ResolvedFolioOptions {
   checkFields(
     input,
     '',
-    ['colorScheme', 'fontFamily', 'accent', 'darkAccent', 'measure', 'lineNumbers', 'codeTheme', 'dropCap'],
+    ['colorScheme', 'fontFamily', 'accent', 'darkAccent', 'measure', 'lineNumbers', 'codeTheme', 'home'],
     fail,
   );
 
@@ -47,12 +47,12 @@ export function resolveFolio(input: unknown, fail: Fail): ResolvedFolioOptions {
     return fail('colorScheme');
   }
 
-  const fontFamily = input.fontFamily ?? 'serif';
-  if (fontFamily !== 'serif' && fontFamily !== 'sans') {
+  const fontFamily = input.fontFamily ?? 'sans';
+  if (fontFamily !== 'sans' && fontFamily !== 'serif') {
     return fail('fontFamily');
   }
 
-  const rawAccent = input.accent ?? 'prussian';
+  const rawAccent = input.accent ?? 'cobalt';
   let accent: string;
   let derivedDark: string;
   if (typeof rawAccent === 'string' && Object.hasOwn(ACCENT_PRESETS, rawAccent)) {
@@ -102,8 +102,27 @@ export function resolveFolio(input: unknown, fail: Fail): ResolvedFolioOptions {
     }
   }
 
-  const dropCap = input.dropCap ?? false;
-  if (typeof dropCap !== 'boolean') return fail('dropCap');
+  let postCount = 6;
+  let showBooks = true;
+  let showAuthor = true;
+  if (input.home !== undefined) {
+    if (!plain(input.home)) return fail('home');
+    checkFields(input.home, 'home', ['postCount', 'showBooks', 'showAuthor'], fail);
+    if (input.home.postCount !== undefined) {
+      if (!Number.isInteger(input.home.postCount) || (input.home.postCount as number) < 1 || (input.home.postCount as number) > 12) {
+        return fail('home.postCount');
+      }
+      postCount = input.home.postCount as number;
+    }
+    if (input.home.showBooks !== undefined) {
+      if (typeof input.home.showBooks !== 'boolean') return fail('home.showBooks');
+      showBooks = input.home.showBooks;
+    }
+    if (input.home.showAuthor !== undefined) {
+      if (typeof input.home.showAuthor !== 'boolean') return fail('home.showAuthor');
+      showAuthor = input.home.showAuthor;
+    }
+  }
 
   return Object.freeze({
     colorScheme: colorScheme as ColorScheme,
@@ -113,6 +132,6 @@ export function resolveFolio(input: unknown, fail: Fail): ResolvedFolioOptions {
     measure,
     lineNumbers,
     codeTheme: Object.freeze({ light: codeLight, dark: codeDark }),
-    dropCap,
+    home: Object.freeze({ postCount, showBooks, showAuthor }),
   });
 }

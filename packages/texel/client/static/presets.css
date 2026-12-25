@@ -294,4 +294,4 @@ main.tx-book-main { width:100% }
 @media (prefers-reduced-motion:reduce) {
   ::view-transition-group(root),::view-transition-new(root),::view-transition-old(root) { animation:none }
 }
-.tx-gh-only { display:none }
+.tx-gh-only, .tx-fl-only { display:none }

@@ -1,13 +1,13 @@
 # @texel/theme-folio
 
-Official Texel Theme API v2 package for the **Folio** academic monograph & editorial press theme. Use in `texel.config.ts` with `texel` 0.2.0-alpha.0.
+Official Texel Theme API v2 package for the **Folio** Modern Swiss Editorial & Research Press theme. Use in `texel.config.ts` with `texel` 0.2.0-alpha.0.
 
 ```ts
 import theme from "@texel/theme-folio";
 export default { theme };
 ```
 
-To customize accent ink, reading measure, typography, code theme, line numbers, or drop caps, import from `texel/themes/folio`:
+To customize accent color, reading measure, typography, code theme, line numbers, or home page layout, import from `texel/themes/folio`:
 
 ```ts
 import folio from "texel/themes/folio";
@@ -15,14 +15,18 @@ import folio from "texel/themes/folio";
 export default {
   theme: folio.configure({
     colorScheme: "system",
-    fontFamily: "serif",
-    accent: "prussian", // 'prussian' | 'burgundy' | 'forest' | 'slate' | '#RRGGBB'
+    fontFamily: "sans", // 'sans' | 'serif'
+    accent: "cobalt", // 'cobalt' | 'vermilion' | 'emerald' | 'carbon' | '#RRGGBB'
     measure: "standard", // 'compact' | 'standard' | 'wide'
     lineNumbers: false,
     codeTheme: { light: "github-light", dark: "github-dark" },
-    dropCap: false,
+    home: {
+      postCount: 6,
+      showBooks: true,
+      showAuthor: true,
+    },
   }),
 };
 ```
 
-The bundled shorthand is `theme: "folio"`. This package provides the scoped archival-paper & observatory-dark stylesheet with Booktabs three-line tables, monograph theorem plates, hardcover bookshelf cards, and reduced-motion support.
+The bundled shorthand is `theme: "folio"`. This package provides the strictly scoped pure-white & obsidian-dark Swiss Editorial stylesheet paired with dedicated Folio home, filterable list toolbars, chapter mastheads, and 2-column blog post scrollspy outlines.

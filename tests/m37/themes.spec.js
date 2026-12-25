@@ -245,7 +245,7 @@ test('independent v2 skins scope styles, preserve choice and reject layout overr
   await expect(render(skin('bad','red',{slots:{home:()=>null}}))).rejects.toThrow(/bad.render/);
 });
 
-test('Folio academic monograph theme applies custom accent, measure, serif body, booktabs, theorem plates and zero overflow', async ({page}) => {
+test('Folio Swiss Editorial theme renders dedicated home, filterable lists, 2-col post outline, chapter masthead, booktabs and zero overflow', async ({page}) => {
   test.setTimeout(90000);
   build('playground');
   const {default: folio} = await import('../../packages/texel/dist/themes/folio.js');
@@ -254,11 +254,11 @@ test('Folio academic monograph theme applies custom accent, measure, serif body,
   const dir = 'target/m37/folio-' + process.pid;
   const theme = folio.configure({
     colorScheme: 'light',
-    fontFamily: 'serif',
-    accent: 'burgundy',
+    fontFamily: 'sans',
+    accent: 'vermilion',
     measure: 'wide',
     lineNumbers: true,
-    dropCap: true,
+    home: { postCount: 4 },
   });
   await texel.renderSiteFromIr(
     project,
@@ -279,16 +279,40 @@ test('Folio academic monograph theme applies custom accent, measure, serif body,
   await page.goto(rootUrl + 'index.html');
   await expect(page.locator('html')).toHaveAttribute('data-preset', 'folio');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('html')).toHaveAttribute('data-font', 'serif');
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'sans');
   await expect(page.locator('body')).toHaveAttribute('data-line-numbers', 'true');
-  await expect(page.locator('body')).toHaveAttribute('data-folio-dropcap', 'true');
-  // Burgundy accent (#7c2335) and Archival Cotton Paper (#faf8f4)
-  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#7c2335');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 244)');
+  // Pure gallery white (#ffffff) and Swiss Vermilion (#d93829)
+  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#d93829');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--tx-measure').trim())).toBe('52rem');
 
-  // Book chapter: theorem double-rule plate, booktabs three-line table, code plate without traffic lights
+  // Dedicated FolioHome structure: Masthead, Books showcase, 4 essay cards + category chips
+  await expect(page.locator('.tx-fl-home')).toBeVisible();
+  await expect(page.locator('.tx-fl-masthead')).toBeVisible();
+  await expect(page.locator('.tx-fl-book-grid .tx-fl-book-cell').first()).toBeVisible();
+  await expect(page.locator('[data-tx-part="card"]:visible')).toHaveCount(4);
+  const catBtn = page.locator('[data-fl-cat]').nth(1);
+  if (await catBtn.count()) {
+    await catBtn.click();
+    await expect(catBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.locator('[data-tx-part="card"]:visible').count()).toBeGreaterThan(0);
+    await page.locator('[data-fl-cat=""]').click();
+    await expect(page.locator('[data-tx-part="card"]:visible')).toHaveCount(4);
+  }
+
+  // Posts list offline toolbar search/filter
+  await page.goto(rootUrl + 'blog/index.html');
+  await expect(page.locator('[data-fl-toolbar]')).toBeVisible();
+  const totalPosts = await page.locator('[data-fl-list] > *:not([hidden])').count();
+  expect(totalPosts).toBeGreaterThan(1);
+  await page.locator('[data-fl-search-input]').fill('__no_match_xyz__');
+  await expect(page.locator('[data-fl-list] > *:not([hidden])')).toHaveCount(0);
+  await page.locator('[data-fl-clear]').click();
+  await expect(page.locator('[data-fl-list] > *:not([hidden])')).toHaveCount(totalPosts);
+
+  // Book chapter: Swiss masthead, clean theorem plate (top hairline, no left stripe), booktabs three-line table, dotless code bar
   await page.goto(rootUrl + 'books/notes/chapters/ch-limits.html');
+  await expect(page.locator('.tx-fl-reading-head')).toBeVisible();
   const thm = page.locator('.tx-env[data-env="theorem"]').first();
   await expect(thm).toBeVisible();
   expect(await thm.evaluate(el => getComputedStyle(el).borderLeftWidth)).toBe('0px');
@@ -301,15 +325,29 @@ test('Folio academic monograph theme applies custom accent, measure, serif body,
   const codeDot = await page.locator('.tx-code-bar').first().evaluate(el => getComputedStyle(el, '::before').display);
   expect(codeDot).toBe('none');
 
-  // Switch to dark mode -> Observatory Slate Night (#12151c) and dark burgundy accent (#e393a3)
+  // Blog post: 2-column reading layout with sticky right outline & hidden inline TOC on desktop
+  await page.goto(rootUrl + 'blog/knots/index.html');
+  await expect(page.locator('.tx-fl-post-layout')).toBeVisible();
+  await expect(page.locator('.tx-fl-post-aside')).toBeVisible();
+  await expect(page.locator('.tx-fl-outline a').first()).toBeVisible();
+  await expect(page.locator('.tx-article-toc')).toBeHidden();
+
+  // Switch to dark mode -> Obsidian Ink (#0b0c0f) and dark vermilion (#f87171)
   await page.locator('.tx-theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 21, 28)');
-  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#e393a3');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 12, 15)');
+  await expect(page.locator('html')).toHaveCSS('--tx-accent', '#f87171');
 
-  // Mobile 375px zero horizontal overflow on home, books, and chapter
+  // Mobile 375px zero horizontal overflow across all major Folio routes
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const route of ['index.html', 'books/index.html', 'books/notes/chapters/ch-markdown.html']) {
+  for (const route of [
+    'index.html',
+    'books/index.html',
+    'blog/index.html',
+    'blog/archives/index.html',
+    'books/notes/chapters/ch-markdown.html',
+    'blog/knots/index.html',
+  ]) {
     await page.goto(rootUrl + route);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(375);
   }

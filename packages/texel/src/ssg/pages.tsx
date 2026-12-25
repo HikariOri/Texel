@@ -12,6 +12,9 @@ import {
   GitHubArchiveItemMeta, GitHubArchiveYearHead, GitHubGroupHeader,
   GitHubSubcategories, GitHubTaxonomyToolbar,
 } from '../themes/github/taxonomy-views.js';
+import { FolioHome } from '../themes/folio/home.js';
+import { FolioListToolbar } from '../themes/folio/lists.js';
+import { FolioChapterMasthead, FolioPostAside } from '../themes/folio/reading.js';
 import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
@@ -187,8 +190,8 @@ function PageShell({
     const f = config.theme.folio;
     const folioTokens: Record<string, string> = {};
     const folioDarkTokens: Record<string, string> = {};
-    if (f.accent !== '#1f4e79') folioTokens['--dye'] = f.accent;
-    if (f.darkAccent !== '#7fb2e5') folioDarkTokens['--light'] = f.darkAccent;
+    if (f.accent !== '#1d4ed8') folioTokens['--dye'] = f.accent;
+    if (f.darkAccent !== '#60a5fa') folioDarkTokens['--light'] = f.darkAccent;
     if (f.measure !== '46rem') folioTokens['--measure'] = f.measure;
     if (Object.keys(folioTokens).length) {
       tokenCss += buildTokenOverrideCss(folioTokens, false, '[data-preset="folio"]');
@@ -222,7 +225,6 @@ function PageShell({
     'data-root-prefix': rootPrefix,
     'data-preview-ids': config.previewIds ? 'true' : undefined,
     'data-line-numbers': config.theme.code.lineNumbers ? 'true' : undefined,
-    'data-folio-dropcap': config.theme.folio?.dropCap ? 'true' : undefined,
     'data-math-renderer': config.math.renderer,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
@@ -423,6 +425,8 @@ export function renderHtmlDocument(element: React.ReactElement): string {
 
 export function renderHomePage(env: PageRenderEnv): string {
   const { config } = env;
+  const hasFolio = !!config.theme.folio;
+  const onlyFolio = hasFolio && !config.theme.switcher;
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -431,7 +435,14 @@ export function renderHomePage(env: PageRenderEnv): string {
       shellClass="tx-shell-home"
       activeNav="home"
     >
-      <Journal env={env}/>
+      {onlyFolio ? (
+        <FolioHome env={env} />
+      ) : (
+        <>
+          {hasFolio && <FolioHome env={env} />}
+          <Journal env={env}/>
+        </>
+      )}
     </PageShell>,
   );
 }
@@ -440,6 +451,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
   const books = env.siteIr.works.filter((w): w is BookWorkIrV3 => w.kind === 'book');
   const current = 'books/index.html';
   const github = !!env.config.theme.github;
+  const folio = !!env.config.theme.folio;
   const bookTags = [...new Set(books.flatMap((b) => b.meta.tags))].sort((a, b) => a.localeCompare(b));
   const tagSlugs = tagSlugMap(env);
   return renderHtmlDocument(
@@ -455,7 +467,17 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
         <div className={github ? 'tx-gh-works-page' : undefined}>
           <GitHubProfileAside env={env} current={current} />
           <div className={github ? 'tx-gh-works-col' : undefined}>
-            <h1>{ui(env.i18n,'books')}</h1>
+            <div className={folio ? 'tx-fl-page-head' : undefined}>
+              <h1>{ui(env.i18n,'books')}</h1>
+              {folio && (
+                <FolioListToolbar
+                  env={env}
+                  kind="books"
+                  filters={[{ name: 'tag', label: env.i18n.tUi('tags'), options: bookTags }]}
+                  total={books.length}
+                />
+              )}
+            </div>
             {github && (
               <GitHubListToolbar
                 kind="books"
@@ -463,7 +485,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
                 total={books.length}
               />
             )}
-            <div className="tx-work-list">
+            <div className="tx-work-list" data-fl-list={folio ? 'books' : undefined}>
               {books.map((b, idx) => {
                 const stats = bookChapterStats(b);
                 const bookHref = env.router.relativeHref(current, `books/${b.slug}/index.html`);
@@ -481,10 +503,24 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
                     data-gh-date={github ? (b.meta.updated || b.meta.date || '') : undefined}
                     data-gh-title-sort={github ? b.meta.title.toLowerCase() : undefined}
                     data-gh-metric={github ? String(stats.chapters) : undefined}
+                    data-fl-order={folio ? String(idx) : undefined}
+                    data-fl-search={folio ? searchText : undefined}
+                    data-fl-tags={folio && b.meta.tags.length ? `|${b.meta.tags.join('|')}|` : undefined}
+                    data-fl-title-sort={folio ? b.meta.title.toLowerCase() : undefined}
+                    data-fl-metric={folio ? String(stats.chapters) : undefined}
                   >
                     {b.meta.cover_asset_id &&
                       <img className="tx-book-cover" src={env.router.assetHref(current,'assets/'+b.meta.cover_asset_id)} alt=""/>}
                     <div className="tx-gh-row-main">
+                      {folio && (
+                        <div className="tx-fl-only tx-fl-item-kicker">
+                          <span>VOL. {String(idx + 1).padStart(2, '0')}</span>
+                          <span>
+                            {ui(env.i18n, (l) => l.tUi('chaptersCount').replace('{n}', String(stats.chapters)))}
+                            {stats.notebooks > 0 ? ` · ${stats.notebooks} NB` : ''}
+                          </span>
+                        </div>
+                      )}
                       <div className="tx-gh-row-head">
                         <h2>
                           <a href={bookHref} lang={b.meta.lang || undefined}>{b.meta.title}</a>
@@ -503,7 +539,7 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
                             const slug = tagSlugs.get(t);
                             return (
                               <li key={t} className="tx-tag">
-                                {github && slug ? (
+                                {(github || folio) && slug ? (
                                   <a href={env.router.relativeHref(current, 'tags/index.html', slug)}>{t}</a>
                                 ) : (
                                   t
@@ -558,6 +594,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
   const blogs = env.blog.posts;
   const current = 'blog/index.html';
   const github = !!env.config.theme.github;
+  const folio = !!env.config.theme.folio;
   const postCategories = [...new Set(blogs.map((p) => p.options.categories[0]).filter((c): c is string => Boolean(c)))]
     .sort((a, b) => a.localeCompare(b));
   const tagSlugs = tagSlugMap(env);
@@ -574,7 +611,17 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
         <div className={github ? 'tx-gh-works-page' : undefined}>
           <GitHubProfileAside env={env} current={current} />
           <div className={github ? 'tx-gh-works-col' : undefined}>
-            <h1>{ui(env.i18n,'blog')}</h1>
+            <div className={folio ? 'tx-fl-page-head' : undefined}>
+              <h1>{ui(env.i18n,'blog')}</h1>
+              {folio && (
+                <FolioListToolbar
+                  env={env}
+                  kind="posts"
+                  filters={[{ name: 'category', label: env.i18n.tUi('categories'), options: postCategories }]}
+                  total={blogs.length}
+                />
+              )}
+            </div>
             {github && (
               <GitHubListToolbar
                 kind="posts"
@@ -583,7 +630,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
               />
             )}
             <div className="tx-blog-layout">
-              <div className="tx-work-list">
+              <div className="tx-work-list" data-fl-list={folio ? 'posts' : undefined}>
                 {blogs.map((post, idx) => {
                   const postHref = env.router.relativeHref(current, `blog/${post.slug}/index.html`);
                   const searchText = [
@@ -604,6 +651,11 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
                       data-gh-date={github ? (post.meta.updated || post.meta.date || '') : undefined}
                       data-gh-title-sort={github ? post.meta.title.toLowerCase() : undefined}
                       data-gh-metric={github ? String(post.reading_minutes) : undefined}
+                      data-fl-order={folio ? String(idx) : undefined}
+                      data-fl-search={folio ? searchText : undefined}
+                      data-fl-category={folio ? (post.options.categories[0] ?? '') : undefined}
+                      data-fl-title-sort={folio ? post.meta.title.toLowerCase() : undefined}
+                      data-fl-metric={folio ? String(post.reading_minutes) : undefined}
                     >
                       {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
                       <div className="tx-gh-row-main">
@@ -660,6 +712,13 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
   const backlinks = collectPageBacklinks(env.siteIr, post.id, 'blog');
   const hasExplicitBib = post.blocks.some((b) => b.kind === 'bibliography_slot');
 
+  const folio = !!env.config.theme.folio;
+  const postLayoutClass =
+    github && folio ? 'tx-gh-post-layout tx-fl-post-layout'
+      : github ? 'tx-gh-post-layout'
+      : folio ? 'tx-fl-post-layout'
+      : undefined;
+
   return renderHtmlDocument(
     <PageShell
       env={env}
@@ -675,7 +734,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
     >
       <main data-tx-part="main" className="tx-post-main">
         <GitHubPostHeader env={env} current={current} post={post} graphHref={graphHref} />
-        <div className={github ? 'tx-gh-post-layout' : undefined}>
+        <div className={postLayoutClass}>
           <article className="tx-post-card">
             <GitHubBoxHead
               env={env}
@@ -733,6 +792,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
             </div>
           </article>
           <GitHubPostAside env={env} current={current} post={post} />
+          <FolioPostAside env={env} current={current} post={post} graphHref={graphHref} />
         </div>
       </main>
     </PageShell>,
@@ -1249,6 +1309,9 @@ export function renderBookChapterPage(
   };
   const backlinks = collectPageBacklinks(env.siteIr, book.id, chapter.id);
   const examples = book.slug === env.config.exampleBook;
+  const parentPart = book.has_parts
+    ? book.parts.find((p) => p.chapters.some((c) => c.id === chapter.id))
+    : undefined;
 
   return renderHtmlDocument(
     <PageShell
@@ -1273,6 +1336,17 @@ export function renderBookChapterPage(
               pageLabel={fileLabel}
               badge={isNotebook ? 'Notebook' : isAppendix ? 'Appendix' : 'Chapter'}
               isNotebook={isNotebook}
+              graphHref={graphHref}
+            />
+          )}
+          {!examples && (
+            <FolioChapterMasthead
+              env={env}
+              current={current}
+              book={book}
+              chapter={chapter}
+              partTitle={parentPart?.title}
+              isAppendix={isAppendix}
               graphHref={graphHref}
             />
           )}

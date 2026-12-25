@@ -21,6 +21,7 @@ import { initExamples } from '../lib/examples';
 import { initTabNavigation } from '../lib/navigation';
 import { initGitHubActivity } from '../lib/github-calendar';
 import { initGitHubList } from '../lib/github-list';
+import { initFolio } from '../lib/folio';
 import { initProfileClock } from '../lib/profile-clock';
 
 window.texelRenderPreview = populateRichPreview;
@@ -149,6 +150,7 @@ async function boot(): Promise<void> {
     initExamples(signal);
     initGitHubActivity(signal);
     initGitHubList(signal);
+    initFolio(signal);
     initProfileClock(signal);
     flushSync(renderIslands);
     const hash = decodeHashId(location.hash);

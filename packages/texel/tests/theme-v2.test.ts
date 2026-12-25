@@ -191,37 +191,37 @@ test('public counter configuration matches the engine input', () => {
   assert.deepEqual(extractEngineConfig(resolve({numbering})).numbering,numbering);
 });
 
-test('Folio monograph theme validates accents, measure, fontFamily, codeTheme, dropCap and never reaches Rust', () => {
+test('Folio Swiss Editorial theme validates accents, measure, fontFamily, codeTheme, home options and never reaches Rust', () => {
   const def = resolve({ theme: 'folio' });
   assert.equal(def.theme.preset, 'folio');
   assert.equal(def.theme.colorScheme, 'system');
-  assert.equal(def.theme.fontFamily, 'serif');
+  assert.equal(def.theme.fontFamily, 'sans');
   assert.equal(def.theme.code.lineNumbers, false);
   assert.deepEqual(def.theme.code.theme, { light: 'github-light', dark: 'github-dark' });
-  assert.equal(def.theme.folio?.accent, '#1f4e79');
-  assert.equal(def.theme.folio?.darkAccent, '#7fb2e5');
+  assert.equal(def.theme.folio?.accent, '#1d4ed8');
+  assert.equal(def.theme.folio?.darkAccent, '#60a5fa');
   assert.equal(def.theme.folio?.measure, '46rem');
-  assert.equal(def.theme.folio?.dropCap, false);
+  assert.deepEqual(def.theme.folio?.home, { postCount: 6, showBooks: true, showAuthor: true });
 
   const custom = resolve({
     theme: folio.configure({
       colorScheme: 'dark',
-      fontFamily: 'sans',
-      accent: 'burgundy',
+      fontFamily: 'serif',
+      accent: 'vermilion',
       measure: 'wide',
       lineNumbers: true,
       codeTheme: { light: 'vitesse-light', dark: 'vitesse-dark' },
-      dropCap: true,
+      home: { postCount: 4, showBooks: false, showAuthor: false },
     }),
   });
   assert.equal(custom.theme.colorScheme, 'dark');
-  assert.equal(custom.theme.fontFamily, 'sans');
+  assert.equal(custom.theme.fontFamily, 'serif');
   assert.equal(custom.theme.code.lineNumbers, true);
   assert.deepEqual(custom.theme.code.theme, { light: 'vitesse-light', dark: 'vitesse-dark' });
-  assert.equal(custom.theme.folio?.accent, '#7c2335');
-  assert.equal(custom.theme.folio?.darkAccent, '#e393a3');
+  assert.equal(custom.theme.folio?.accent, '#d93829');
+  assert.equal(custom.theme.folio?.darkAccent, '#f87171');
   assert.equal(custom.theme.folio?.measure, '52rem');
-  assert.equal(custom.theme.folio?.dropCap, true);
+  assert.deepEqual(custom.theme.folio?.home, { postCount: 4, showBooks: false, showAuthor: false });
 
   const hex = resolve({ theme: folio.configure({ accent: '#2c5f2d', darkAccent: '#8fd694', measure: 'compact' }) });
   assert.equal(hex.theme.folio?.accent, '#2c5f2d');
@@ -229,19 +229,20 @@ test('Folio monograph theme validates accents, measure, fontFamily, codeTheme, d
   assert.equal(hex.theme.folio?.measure, '41rem');
 
   // Isolation in ThemeSet: GitHub stays unaffected by Folio alternative config
-  const set = resolve({ theme: defineThemeSet({ initial: github, alternatives: [folio.configure({ accent: 'forest', lineNumbers: true })] }) });
+  const set = resolve({ theme: defineThemeSet({ initial: github, alternatives: [folio.configure({ accent: 'emerald', lineNumbers: true })] }) });
   assert.equal(set.theme.preset, 'github');
   assert.equal(set.theme.fontFamily, 'sans');
   assert.equal(set.theme.code.lineNumbers, false);
-  assert.equal(set.theme.folio?.accent, '#1e5641');
+  assert.equal(set.theme.folio?.accent, '#0f766e');
 
   // Engine payload never sees Folio options
   const enginePayload = JSON.stringify(extractEngineConfig(custom));
-  assert.equal(enginePayload.includes('burgundy'), false);
+  assert.equal(enginePayload.includes('vermilion'), false);
   assert.equal(enginePayload.includes('vitesse'), false);
-  assert.equal(enginePayload.includes('dropCap'), false);
+  assert.equal(enginePayload.includes('postCount'), false);
 
   for (const bad of [
+    { accent: 'burgundy' },
     { accent: 'neon' },
     { accent: '#fff' },
     { darkAccent: 'blue' },
@@ -249,7 +250,11 @@ test('Folio monograph theme validates accents, measure, fontFamily, codeTheme, d
     { fontFamily: 'mono' },
     { colorScheme: 'auto' },
     { lineNumbers: 'yes' },
-    { dropCap: 1 },
+    { dropCap: true },
+    { home: { postCount: 0 } },
+    { home: { postCount: 13 } },
+    { home: { showBooks: 'yes' } },
+    { home: { unknown: true } },
     { codeTheme: { light: '' } },
     { codeTheme: { unknown: 'x' } },
     { cards: { count: 4 } },

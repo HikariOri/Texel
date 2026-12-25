@@ -157,9 +157,12 @@ test('GitHub cards show consistent category colors and preserve other layouts', 
   for (const i of [1,2,4]) await expect(categories.nth(i).locator('i')).toHaveCSS('background-color','rgb(243, 75, 125)');
   await expect(cards.first().locator('time svg')).toBeVisible();
   await expect(cards.first().locator('small em')).toContainText('min');
-  await choose(page,'folio');
+  await choose(page,'atlas');
   await expect(categories.first()).toBeHidden();
   await expect(cards.first().locator('small > span').first()).toBeVisible();
+  await choose(page,'folio');
+  await expect(categories.first()).toBeHidden();
+  await expect(page.locator('.tx-fl-home [data-tx-part="card"]').first()).toBeVisible();
 });
 
 test('GitHub header control sizes and avatar ring', async ({page}) => {
@@ -213,7 +216,7 @@ test('preset picker, responsive layouts and shared page state', async ({page}) =
     await page.setViewportSize({width,height:850});
     for (const id of presets) {
       await choose(page,id);
-      await expect(page.locator('.tx-stories a').first()).toBeVisible();
+      await expect(page.locator(id === 'folio' ? '.tx-fl-home a' : '.tx-stories a').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth),id).toBeLessThanOrEqual(width);
     }
   }
