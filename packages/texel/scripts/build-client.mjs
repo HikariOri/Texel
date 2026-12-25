@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 function minifyCss(src) {
-  const root = postcss.parse(src);
+  const root = postcss.parse(src.replaceAll('\r\n', '\n'));
   root.walkComments((c) => {
     if (!c.text.startsWith('!') && c.text.trim() !== '@texel-presets') c.remove();
   });

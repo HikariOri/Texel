@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { verifyPackages } from '../../scripts/release-npm.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,6 +9,27 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
+const postcss = createRequire(path.join(ROOT, 'packages', 'texel', 'package.json'))('postcss');
+
+function minifyCss(src) {
+  const root = postcss.parse(src);
+  root.walkComments((c) => {
+    if (!c.text.startsWith('!') && c.text.trim() !== '@texel-presets') c.remove();
+  });
+  root.walk((node) => {
+    node.raws.before = '';
+    if ('between' in node.raws) node.raws.between = node.type === 'decl' ? ':' : '';
+    if ('after' in node.raws) node.raws.after = '';
+    if ('afterName' in node.raws && node.type === 'atrule') node.raws.afterName = ' ';
+    if (node.type === 'rule') {
+      node.selector = node.selector.replace(/\s*\n\s*/g, ' ').replace(/\s*,\s*/g, ',');
+      node.raws.semicolon = false;
+    } else if (node.type === 'decl') {
+      node.value = node.value.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+  });
+  return root.toString();
+}
 
 function hostTarget() {
   const key = `${process.platform}-${process.arch}`;
@@ -82,7 +104,7 @@ async function main() {
       const {default: theme} = await import(pathToFileURL(path.join(dest,'index.js')).href);
       assert.equal(theme.id,id);
       assert.ok(theme.stylesheet instanceof URL);
-      assert.equal(theme.css,fs.readFileSync(path.join(installedTexelDir,'dist/themes',id+'.css'),'utf8'));
+      assert.equal(minifyCss(theme.css.replaceAll('\r\n', '\n')), fs.readFileSync(path.join(installedTexelDir,'dist/themes',id+'.css'),'utf8').replaceAll('\r\n', '\n'));
     }
 
     // Verify licenses, third-party inventory, workers, assets, and NO `workspace:` protocol leaks!
@@ -253,8 +275,8 @@ async function main() {
       config.replace("theme: 'github'", "theme: gazette"));
     execFileSync(process.execPath, [installedTexelBin,'build','--project',userProject],
       { cwd:workDir, env:cleanEnv, encoding:'utf8' });
-    const css = fs.readFileSync(path.join(userProject,'dist/assets/presets.css'),'utf8');
-    assert.ok(css.includes(fs.readFileSync(path.join(nm,'@texel/theme-gazette/theme.css'),'utf8')));
+    const css = fs.readFileSync(path.join(userProject,'dist/assets/presets.css'),'utf8').replaceAll('\r\n', '\n');
+    assert.ok(css.includes(minifyCss(fs.readFileSync(path.join(nm,'@texel/theme-gazette/theme.css'),'utf8').replaceAll('\r\n', '\n'))));
     assert.ok(!css.includes('[data-preset=github]'));
 
     // 5. Verify exit codes (E0105 content error -> exit code 1)
