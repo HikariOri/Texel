@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarIcon, ClockIcon } from '@primer/octicons-react';
 import { Clock3, FileText } from 'lucide-react';
+import { RenderTitle } from '../../ssg/blocks.js';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import { ui } from '../../ssg/ui-language.js';
 import type { PageRenderEnv } from '../../ssg/pages.js';
@@ -19,7 +20,9 @@ export function StoryCards({env,sharedCount}: {env:PageRenderEnv; sharedCount:nu
         {p.meta.cover_asset_id && <img src={'assets/'+p.meta.cover_asset_id} alt=""/>}
         <div>
           <h3>
-            <span lang={p.meta.lang || undefined} data-gh-title={github ? p.meta.title : undefined}>{p.meta.title}</span>
+            <span lang={p.meta.lang || undefined} data-gh-title={github ? p.meta.title : undefined}>
+              <RenderTitle title={p.meta.title} inlines={p.meta.title_inlines} />
+            </span>
             {github && <span className="tx-gh-only tx-gh-badge-slot"><span className="tx-gh-badge">Post</span></span>}
           </h3>
           {p.meta.summary && <p>

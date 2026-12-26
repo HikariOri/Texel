@@ -120,6 +120,7 @@ pub fn compile_notebook_section(
                 heading_span: None,
                 id: section.id.clone(),
                 title: section.title.clone(),
+                title_inlines: Vec::new(),
                 source: section.source.clone(),
                 blocks: Vec::new(),
             },
@@ -146,6 +147,7 @@ pub fn compile_notebook_section(
                     heading_span: None,
                     id: section.id.clone(),
                     title: section.title.clone(),
+                    title_inlines: Vec::new(),
                     source: section.source.clone(),
                     blocks: Vec::new(),
                 },
@@ -192,6 +194,7 @@ pub fn compile_notebook_section(
                     heading_span: None,
                     id: section.id.clone(),
                     title: section.title.clone(),
+                    title_inlines: Vec::new(),
                     source: section.source.clone(),
                     blocks: Vec::new(),
                 },
@@ -238,6 +241,7 @@ pub fn compile_notebook_section(
                         heading_span: None,
                         id: section.id.clone(),
                         title: section.title.clone(),
+                        title_inlines: Vec::new(),
                         source: section.source.clone(),
                         blocks: Vec::new(),
                     },
@@ -398,6 +402,7 @@ pub fn compile_notebook_section(
             heading_span: None,
             id: section.id.clone(),
             title: section.title.clone(),
+            title_inlines: Vec::new(),
             source: section.source.clone(),
             blocks,
         },
@@ -551,6 +556,7 @@ fn lower_worker_output(
                     },
                     value: BlockKind::Equation {
                         tex: tex.to_owned(),
+                        title: Vec::new(),
                     },
                 });
             } else if let Some(html_raw) = data.get("text/html") {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, Network } from 'lucide-react';
+import { RenderTitle } from '../../ssg/blocks.js';
 import type { PageRenderEnv } from '../../ssg/pages.js';
 import type { BlogWorkIrV3, BookWorkIrV3, ChapterIrV3 } from '../../types.js';
 import { ui } from '../../ssg/ui-language.js';
@@ -29,7 +30,7 @@ export function FolioChapterMasthead({
       <nav className="tx-fl-crumb" aria-label="Breadcrumb">
         <a href={booksHref}>{ui(env.i18n, 'books')}</a>
         <span>/</span>
-        <a href={bookHref}>{book.meta.title}</a>
+        <a href={bookHref}><RenderTitle title={book.meta.title} inlines={book.meta.title_inlines} /></a>
         {partTitle && (
           <>
             <span>/</span>
@@ -85,7 +86,7 @@ export function FolioPostAside({
               <li key={t.anchor} data-level={t.level}>
                 <a href={`#${t.anchor}`}>
                   {t.number ? <span className="tx-fl-out-num">{t.number}</span> : null}
-                  <span>{t.title}</span>
+                  <span><RenderTitle title={t.title} inlines={t.title_inlines} /></span>
                 </a>
               </li>
             ))}

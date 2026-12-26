@@ -716,6 +716,9 @@ pub enum BlockKind {
     Environment {
         /// Registered environment name.
         env: String,
+        /// Optional parsed inline AST for `title="..."`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        title: Vec<Inline>,
         /// Nested semantic blocks.
         body: Vec<BlockIr>,
     },
@@ -723,6 +726,9 @@ pub enum BlockKind {
     Equation {
         /// TeX source without delimiters.
         tex: String,
+        /// Optional parsed inline AST for `title="..."`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        title: Vec<Inline>,
     },
     /// Standalone image or embedded media.
     Figure {
@@ -866,6 +872,9 @@ pub struct SectionIr {
     pub id: String,
     /// Display heading.
     pub title: String,
+    /// Optional parsed inline AST for headings containing rich formatting or math.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub title_inlines: Vec<Inline>,
     /// Original source ID, shared when splitting one Markdown chapter.
     pub source: String,
     /// Source heading if supplied by Markdown.

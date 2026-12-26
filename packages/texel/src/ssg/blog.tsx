@@ -13,6 +13,7 @@ import { publicUrl } from './publication.js';
 import React from 'react';
 import { createHash } from 'node:crypto';
 import { CodeXml, Mail, QrCode, MapPin, ArrowUpRight, Pin } from 'lucide-react';
+import { RenderTitle } from './blocks.js';
 import type { BlogWorkIrV3 as Post, SiteIrV3 } from '../types.js';
 import type { PageRenderEnv } from './pages.js';
 
@@ -86,7 +87,9 @@ export function GroupList({env,current,kind,group}: Props & {kind: Group['kind']
                 {github && kind === 'categories' && <GitHubIcon icon={FileIcon} />}
                 <div className="tx-gh-dir-main">
                   <div className="tx-gh-dir-title">
-                    <a href={href(url(post))} lang={post.meta.lang || undefined}>{post.meta.title}</a>
+                    <a href={href(url(post))} lang={post.meta.lang || undefined}>
+                      <RenderTitle title={post.meta.title} inlines={post.meta.title_inlines} />
+                    </a>
                     {github && post.options.pinned && (
                       <span className="tx-gh-only tx-gh-badge tx-gh-badge-pinned">
                         <GitHubIcon icon={PinIcon} size={12} />
@@ -265,7 +268,8 @@ export function SeriesNav({env,current,post}: Props & {post: Post}) {
     <div>{[-1,1].map(d => {
       const other = group.posts[i+d];
       return other && <a key={d} rel={d<0?'prev':'next'} href={href(url(other))}>
-        <small>{ui(env.i18n,d<0?'prevPost':'nextPost')}</small>{other.meta.title}
+        <small>{ui(env.i18n,d<0?'prevPost':'nextPost')}</small>
+        <RenderTitle title={other.meta.title} inlines={other.meta.title_inlines} />
       </a>;
     })}</div>
   </nav>;
@@ -367,12 +371,12 @@ export function PostFooter({env,current,post}: Props & {post: Post}) {
     {timeline.length > 1 && <nav className="tx-post-neighbors" {...uiAttr(env.i18n,'aria-label','blog')}>
       {[-1,1].map(d => {
         const p = timeline[i+d];
-        return p && <a key={d} href={href(p)}><small>{ui(env.i18n,d < 0 ? 'newer' : 'older')}</small>{p.meta.title}</a>;
+        return p && <a key={d} href={href(p)}><small>{ui(env.i18n,d < 0 ? 'newer' : 'older')}</small><RenderTitle title={p.meta.title} inlines={p.meta.title_inlines} /></a>;
       })}
     </nav>}
     {related.length > 0 && <section className="tx-related">
       <h2>{ui(env.i18n,'relatedPosts')}</h2>
-      <ul>{related.map(({p}) => <li key={p.id}><a href={href(p)}>{p.meta.title}</a></li>)}</ul>
+      <ul>{related.map(({p}) => <li key={p.id}><a href={href(p)}><RenderTitle title={p.meta.title} inlines={p.meta.title_inlines} /></a></li>)}</ul>
     </section>}
   </footer>;
 }

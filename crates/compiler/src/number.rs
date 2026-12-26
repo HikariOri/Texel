@@ -141,7 +141,7 @@ impl NumberState {
                         self.numbers.insert(block.meta.key.clone(), num);
                     }
                 }
-                BlockKind::Environment { env, body } => {
+                BlockKind::Environment { env, body, .. } => {
                     if block.meta.numbered {
                         self.assign_counter_number(&block.meta, env, ctx);
                     }

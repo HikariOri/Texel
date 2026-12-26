@@ -487,7 +487,7 @@ impl GraphWalker<'_> {
                         );
                     }
                 }
-                BlockKind::Environment { env, body } => {
+                BlockKind::Environment { env, body, .. } => {
                     let label = self.format_env_label(env, &block.meta);
                     self.env_stack.push(label);
                     self.walk_blocks(body, block_owner);
@@ -1167,7 +1167,7 @@ impl ReaderText<'_> {
                 buf.push_str(&self.blocks(body));
                 buf
             }
-            BlockKind::Equation { tex } => tex.trim().to_owned(),
+            BlockKind::Equation { tex, .. } => tex.trim().to_owned(),
             BlockKind::Figure { alt, caption, .. } => {
                 let cap = self.inlines(caption);
                 if cap.trim().is_empty() {

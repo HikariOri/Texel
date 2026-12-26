@@ -45,7 +45,7 @@ import type {
   SiteIrV3,
   TocItemV3,
 } from '../types.js';
-import { BacklinksSection, BibliographyList, Footnotes, RenderBlocks, type RenderCtx } from './blocks.js';
+import { BacklinksSection, BibliographyList, Footnotes, RenderBlocks, RenderTitle, type RenderCtx } from './blocks.js';
 import { collectFootnotes, type readerIndex } from './reading.js';
 import type { HighlightMap } from './highlight.js';
 import { framePolicy } from './media.js';
@@ -531,7 +531,9 @@ export function renderBookshelfPage(env: PageRenderEnv): string {
                       )}
                       <div className="tx-gh-row-head">
                         <h2>
-                          <a href={bookHref} lang={b.meta.lang || undefined}>{b.meta.title}</a>
+                          <a href={bookHref} lang={b.meta.lang || undefined}>
+                            <RenderTitle title={b.meta.title} inlines={b.meta.title_inlines} />
+                          </a>
                         </h2>
                         <GitHubWorkBadges env={env} kind="book" notebook={stats.notebooks > 0} />
                       </div>
@@ -674,7 +676,7 @@ export function renderBlogFeedPage(env: PageRenderEnv): string {
                         <div className="tx-gh-row-head">
                           <h2>
                             <a href={postHref} lang={post.meta.lang || undefined}>
-                              {post.meta.title}
+                              <RenderTitle title={post.meta.title} inlines={post.meta.title_inlines} />
                             </a>
                           </h2>
                           <GitHubWorkBadges env={env} kind="post" pinned={post.options.pinned} />
@@ -760,7 +762,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
             <div className="tx-gh-box-body">
               <header className="tx-post-header" id="sec-texel-post">
                 <PostInfo env={env} current={current} post={post}/>
-                <h1>{post.meta.title}</h1>
+                <h1><RenderTitle title={post.meta.title} inlines={post.meta.title_inlines} ctx={ctx} /></h1>
                 {post.meta.cover_asset_id && <img className="tx-cover" src={env.router.assetHref(current,'assets/'+post.meta.cover_asset_id)} alt=""/>}
                 <div className="tx-meta-line">
                   {post.meta.author ? <span>{post.meta.author}</span> : null}
@@ -785,7 +787,7 @@ export function renderBlogArticlePage(env: PageRenderEnv, post: BlogWorkIrV3): s
                       <li key={t.anchor} data-level={t.level}>
                         <a href={`#${t.anchor}`}>
                           {t.number ? `${t.number} ` : ''}
-                          {t.title}
+                          <RenderTitle title={t.title} inlines={t.title_inlines} />
                         </a>
                       </li>
                     ))}
@@ -878,7 +880,7 @@ export function renderArchivesPage(env: PageRenderEnv): string {
                           <time dateTime={p.meta.date ?? undefined}>{p.meta.date ? p.meta.date.slice(5) : '—'}</time>
                           <div className="tx-gh-archive-main">
                             <a href={env.router.relativeHref(current, `blog/${p.slug}/index.html`)} lang={p.meta.lang || undefined}>
-                              {p.meta.title}
+                              <RenderTitle title={p.meta.title} inlines={p.meta.title_inlines} />
                             </a>
                             <GitHubArchiveItemMeta env={env} post={p} />
                           </div>
@@ -1013,7 +1015,9 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
                 meta={`${about.word_count.toLocaleString('en-US')} words · ${about.reading_minutes} min read`}
               />
               <article className="tx-prose" data-tx-part="prose">
-                <h1 id="sec-texel-post">{displayTitle}</h1>
+                <h1 id="sec-texel-post">
+                  <RenderTitle title={displayTitle} inlines={about.title_inlines} ctx={ctx} />
+                </h1>
                 <RenderBlocks blocks={about.blocks} ctx={ctx} />
                 <Footnotes ctx={ctx}/>
                 <BibliographyList entries={about.bibliography} title={ui(env.i18n,'references')} />
@@ -1029,6 +1033,36 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
 // ---------------------------------------------------------------------------
 // 2. Book Reader Shell (Collapsible Left Sidebar + 45rem Prose + Right Outline)
 // ---------------------------------------------------------------------------
+
+function RenderPartHeading({ env, part, ctx }: { env: PageRenderEnv; part: PartIrV3; ctx?: RenderCtx }) {
+  const prefix = env.i18n.formatPartLabel(part.number);
+  return (
+    <>
+      {prefix ? `${prefix} ` : null}
+      <RenderTitle title={part.title} inlines={part.title_inlines} ctx={ctx} />
+    </>
+  );
+}
+
+function RenderChapterHeading({
+  env,
+  chapter,
+  isAppendix = false,
+  ctx,
+}: {
+  env: PageRenderEnv;
+  chapter: ChapterIrV3;
+  isAppendix?: boolean;
+  ctx?: RenderCtx;
+}) {
+  const prefix = env.i18n.formatChapterLabel(chapter.number, isAppendix);
+  return (
+    <>
+      {prefix ? `${prefix} ` : null}
+      <RenderTitle title={chapter.title} inlines={chapter.title_inlines} ctx={ctx} />
+    </>
+  );
+}
 
 function formatBookRowMetrics(env: PageRenderEnv, wordCount: number, readingMinutes: number): string {
   const books = env.config.theme.github?.books;
@@ -1082,7 +1116,7 @@ function BookSidebar({
             title={book.meta.title}
           >
             {github && <GitHubIcon icon={RepoIcon}/>}
-            <span>{book.meta.title}</span>
+            <span><RenderTitle title={book.meta.title} inlines={book.meta.title_inlines} /></span>
           </a>
           {ghTree && (
             <div className="tx-gh-only tx-gh-file-filter">
@@ -1120,7 +1154,7 @@ function BookSidebar({
                       title={partLabel}
                     >
                       {github && <GitHubIcon icon={FileDirectoryFillIcon}/>}
-                      <span>{partLabel}</span>
+                      <span><RenderPartHeading env={env} part={part} /></span>
                     </a>
                   </div>
                   <ul>
@@ -1137,7 +1171,7 @@ function BookSidebar({
                           title={chLabel}
                         >
                           {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                          <span>{chLabel}</span>
+                          <span><RenderChapterHeading env={env} chapter={ch} /></span>
                         </a>
                       </li>
                       );
@@ -1159,7 +1193,7 @@ function BookSidebar({
                     title={chLabel}
                   >
                     {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                    <span>{chLabel}</span>
+                    <span><RenderChapterHeading env={env} chapter={ch} /></span>
                   </a>
                 </li>
                 );
@@ -1177,7 +1211,7 @@ function BookSidebar({
                 title={appLabel}
               >
                 {github && <GitHubIcon icon={app.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                <span>{appLabel}</span>
+                <span><RenderChapterHeading env={env} chapter={app} isAppendix={true} /></span>
               </a>
             </li>
             );
@@ -1259,7 +1293,6 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
               <ol className="tx-contents tx-gh-dir-table">
                 {book.has_parts
                   ? book.parts.map((part) => {
-                      const partLabel = env.i18n.formatPartHeading(part.number, part.title);
                       const partWords = part.chapters.reduce((sum, ch) => sum + ch.word_count, 0);
                       const partMins = part.chapters.reduce((sum, ch) => sum + ch.reading_minutes, 0);
                       const partPreview = part.chapters.map((ch) => ch.title).slice(0, 2).join(' · ');
@@ -1272,7 +1305,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
                           <a href={env.router.relativeHref(current, env.router.pagePath(book.id, part.id))}>
                             <span className="tx-gh-dir-col-name">
                               <GitHubIcon icon={FileDirectoryFillIcon} />
-                              <span>{partLabel}</span>
+                              <span><RenderPartHeading env={env} part={part} /></span>
                             </span>
                             <span className="tx-gh-dir-col-desc">{partPreview}</span>
                             <span className="tx-gh-dir-col-meta">{partMeta}</span>
@@ -1281,14 +1314,13 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
                       );
                     })
                   : book.chapters.map((ch) => {
-                      const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
                       const chMeta = formatBookRowMetrics(env, ch.word_count, ch.reading_minutes);
                       return (
                         <li key={ch.id}>
                           <a href={env.router.relativeHref(current, env.router.pagePath(book.id, ch.id))}>
                             <span className="tx-gh-dir-col-name">
                               <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
-                              <span>{chLabel}</span>
+                              <span><RenderChapterHeading env={env} chapter={ch} /></span>
                             </span>
                             <span className="tx-gh-dir-col-desc">{ch.summary ?? ''}</span>
                             <span className="tx-gh-dir-col-meta">{chMeta}</span>
@@ -1297,14 +1329,13 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
                       );
                     })}
                 {book.appendices.map((app, i) => {
-                  const appLabel = env.i18n.formatChapterHeading(app.number, app.title, true);
                   const appMeta = formatBookRowMetrics(env, app.word_count, app.reading_minutes);
                   return (
                     <li key={app.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
                       <a href={env.router.relativeHref(current, env.router.pagePath(book.id, app.id))}>
                         <span className="tx-gh-dir-col-name">
                           <GitHubIcon icon={app.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
-                          <span>{appLabel}</span>
+                          <span><RenderChapterHeading env={env} chapter={app} isAppendix={true} /></span>
                         </span>
                         <span className="tx-gh-dir-col-desc">{app.summary ?? ''}</span>
                         <span className="tx-gh-dir-col-meta">{appMeta}</span>
@@ -1341,7 +1372,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
               ].filter(Boolean).join(' · ')}
             />
             <article className="tx-prose" data-tx-part="prose">
-              <h1>{book.meta.title}</h1>
+              <h1><RenderTitle title={book.meta.title} inlines={book.meta.title_inlines} ctx={ctx} /></h1>
               {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
               <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
               <Footnotes ctx={ctx}/>
@@ -1357,7 +1388,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
                       <li key={item.id}>
                         <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
                           {github && <GitHubIcon icon={icon} />}
-                          <span>{item.title}</span>
+                          <span><RenderTitle title={item.title} inlines={item.title_inlines} /></span>
                         </a>
                       </li>
                     );
@@ -1366,7 +1397,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
                     <li key={item.id} id={!github && i === 0 ? 'part-texel-appendices' : undefined}>
                       <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
                         {github && <GitHubIcon icon={item.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
-                        <span>{item.title}</span>
+                        <span><RenderTitle title={item.title} inlines={item.title_inlines} /></span>
                       </a>
                     </li>
                   ))}
@@ -1446,14 +1477,13 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
                   </a>
                 </li>
                 {part.chapters.map((ch) => {
-                  const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
                   const chMeta = formatBookRowMetrics(env, ch.word_count, ch.reading_minutes);
                   return (
                     <li key={ch.id}>
                       <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
                         <span className="tx-gh-dir-col-name">
                           <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
-                          <span>{chLabel}</span>
+                          <span><RenderChapterHeading env={env} chapter={ch} /></span>
                         </span>
                         <span className="tx-gh-dir-col-desc">{ch.summary ?? ''}</span>
                         <span className="tx-gh-dir-col-meta">{chMeta}</span>
@@ -1472,7 +1502,7 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
               meta={`${part.chapters.length} ${part.chapters.length === 1 ? 'chapter' : 'chapters'}`}
             />
             <article className="tx-prose" data-tx-part="prose">
-              <h1 id={part.id}>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
+              <h1 id={part.id}><RenderPartHeading env={env} part={part} ctx={ctx} /></h1>
               <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
               <Footnotes ctx={ctx}/>
               {(!github || switcher) && (
@@ -1481,7 +1511,7 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
                     <li key={ch.id}>
                       <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
                         {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
-                        <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
+                        <span><RenderChapterHeading env={env} chapter={ch} /></span>
                       </a>
                     </li>
                   ))}
@@ -1581,7 +1611,7 @@ export function renderBookChapterPage(
             )}
             <article className="tx-prose" data-tx-part="prose">
               <h1 id={chapter.id}>
-                {env.i18n.formatChapterHeading(chapter.number, chapter.title, isAppendix)}
+                <RenderChapterHeading env={env} chapter={chapter} isAppendix={isAppendix} ctx={ctx} />
               </h1>
               {chapter.tags.length > 0 ? (
                 <ul className="tx-tag-list">
@@ -1602,7 +1632,13 @@ export function renderBookChapterPage(
                 <section key={sec.id} id={sec.id} data-section-id={sec.id}>
                   <h2>
                     {sec.number ? <span className="tx-heading-num">{sec.number} </span> : null}
-                    {examples ? <a className="tx-example-link" href={'#' + sec.id}>{sec.title}</a> : sec.title}
+                    {examples ? (
+                      <a className="tx-example-link" href={'#' + sec.id}>
+                        <RenderTitle title={sec.title} inlines={sec.title_inlines} />
+                      </a>
+                    ) : (
+                      <RenderTitle title={sec.title} inlines={sec.title_inlines} ctx={ctx} />
+                    )}
                   </h2>
                   {examples ? <ExampleBlocks blocks={sec.blocks} ctx={ctx}/> : <RenderBlocks blocks={sec.blocks} ctx={ctx} />}
                 </section>
@@ -1624,7 +1660,7 @@ export function renderBookChapterPage(
                   {...uiAttr(env.i18n,'title','prevChapter')}
                 >
                   <span className="tx-pager-arrow">←</span>
-                  <span>{prev.title}</span>
+                  <span><RenderTitle title={prev.title} inlines={prev.title_inlines} /></span>
                 </a>
               ) : (
                 <span />
@@ -1634,7 +1670,7 @@ export function renderBookChapterPage(
                   href={env.router.relativeHref(current, `books/${book.slug}/chapters/${next.id}.html`)}
                   {...uiAttr(env.i18n,'title','nextChapter')}
                 >
-                  <span>{next.title}</span>
+                  <span><RenderTitle title={next.title} inlines={next.title_inlines} /></span>
                   <span className="tx-pager-arrow">→</span>
                 </a>
               ) : (
@@ -1653,7 +1689,7 @@ export function renderBookChapterPage(
                   <li key={item.anchor} data-level={item.level}>
                     <a href={`#${item.anchor}`}>
                       {item.number ? `${item.number} ` : ''}
-                      {item.title}
+                      <RenderTitle title={item.title} inlines={item.title_inlines} />
                     </a>
                   </li>
                 ))}

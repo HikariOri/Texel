@@ -24,6 +24,7 @@ const RELATION_KEYS: &[&str] = &[
 pub(crate) struct SectionSlice<'a> {
     pub input: Section,
     pub heading: Option<&'a SourceSpan>,
+    pub title_inlines: &'a [Inline],
     pub body: &'a [AstNode],
 }
 
@@ -60,11 +61,13 @@ pub fn lower_section(
     if slice.heading.is_some() {
         ctx.enter_section();
     }
+    let title_inlines = ctx.lower_inlines(slice.title_inlines);
     let blocks = ctx.lower_blocks(slice.body);
     let sec_ir = SectionIr {
         heading_span: slice.heading.cloned(),
         id: section.id.clone(),
         title: section.title.clone(),
+        title_inlines,
         source: section.source.clone(),
         blocks,
     };
@@ -347,7 +350,14 @@ impl<'a> LowerCtx<'a> {
                 "bibliography" => self.lower_bibliography(&node.span, children),
                 _ => {
                     let id = extract_id(attrs);
-                    let title = extract_string_attr(attrs, "title").map(|(s, _)| s);
+                    let (title_inlines, title) = match extract_string_attr(attrs, "title") {
+                        Some((raw, tspan)) => {
+                            let inlines = self.parse_caption_inlines(&raw, &tspan);
+                            let plain = plain_inline_text(&inlines);
+                            (inlines, Some(plain))
+                        }
+                        None => (Vec::new(), None),
+                    };
                     let numbered = extract_bool_attr(attrs, "numbered")
                         .unwrap_or_else(|| self.config.env_default_numbered(env));
                     let relations = extract_relations(attrs);
@@ -383,6 +393,7 @@ impl<'a> LowerCtx<'a> {
                         },
                         value: BlockKind::Environment {
                             env: env.clone(),
+                            title: title_inlines,
                             body,
                         },
                     })
@@ -390,7 +401,14 @@ impl<'a> LowerCtx<'a> {
             },
             Block::DisplayMath { tex, attrs } => {
                 let id = extract_id(attrs);
-                let title = extract_string_attr(attrs, "title").map(|(v, _)| v);
+                let (title_inlines, title) = match extract_string_attr(attrs, "title") {
+                    Some((raw, tspan)) => {
+                        let inlines = self.parse_caption_inlines(&raw, &tspan);
+                        let plain = plain_inline_text(&inlines);
+                        (inlines, Some(plain))
+                    }
+                    None => (Vec::new(), None),
+                };
                 let numbered = extract_bool_attr(attrs, "numbered").unwrap_or(true);
                 Some(BlockIr {
                     meta: Meta {
@@ -402,7 +420,10 @@ impl<'a> LowerCtx<'a> {
                         relations: Vec::new(),
                         custom_attrs: BTreeMap::new(),
                     },
-                    value: BlockKind::Equation { tex: tex.clone() },
+                    value: BlockKind::Equation {
+                        tex: tex.clone(),
+                        title: title_inlines,
+                    },
                 })
             }
             Block::Code { language, text } => Some(BlockIr {

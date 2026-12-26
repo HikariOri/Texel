@@ -69,29 +69,45 @@ export function prepareMath(siteIr: SiteIrV3) {
     }
   };
 
+  const collectTitle = (inlines?: InlineIrV3[] | null) => {
+    if (inlines && inlines.length > 0) collectInlines(inlines);
+  };
+  const collectChapter = (c: {
+    title_inlines?: InlineIrV3[] | null;
+    intro_blocks: BlockIrV3[];
+    sections: { title_inlines?: InlineIrV3[] | null; blocks: BlockIrV3[] }[];
+    toc: { title_inlines?: InlineIrV3[] | null }[];
+  }) => {
+    collectTitle(c.title_inlines);
+    collectBlocks(c.intro_blocks);
+    for (const s of c.sections) {
+      collectTitle(s.title_inlines);
+      collectBlocks(s.blocks);
+    }
+    for (const t of c.toc) collectTitle(t.title_inlines);
+  };
+
   for (const w of siteIr.works) {
+    collectTitle(w.meta.title_inlines);
     if (w.kind === 'book') {
       collectBlocks(w.intro_blocks);
       for (const p of w.parts) {
+        collectTitle(p.title_inlines);
         collectBlocks(p.intro_blocks);
-        for (const c of p.chapters) {
-          collectBlocks(c.intro_blocks);
-          for (const s of c.sections) collectBlocks(s.blocks);
-        }
+        for (const c of p.chapters) collectChapter(c);
       }
-      for (const c of w.chapters) {
-        collectBlocks(c.intro_blocks);
-        for (const s of c.sections) collectBlocks(s.blocks);
-      }
-      for (const c of w.appendices) {
-        collectBlocks(c.intro_blocks);
-        for (const s of c.sections) collectBlocks(s.blocks);
-      }
+      for (const c of w.chapters) collectChapter(c);
+      for (const c of w.appendices) collectChapter(c);
     } else {
+      for (const t of w.toc) collectTitle(t.title_inlines);
       collectBlocks(w.blocks);
     }
   }
-  if (siteIr.about) collectBlocks(siteIr.about.blocks);
+  if (siteIr.about) {
+    collectTitle(siteIr.about.title_inlines);
+    for (const t of siteIr.about.toc) collectTitle(t.title_inlines);
+    collectBlocks(siteIr.about.blocks);
+  }
 
   return { hasMath };
 }

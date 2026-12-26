@@ -27,34 +27,52 @@ pub fn parse_inline_fragment(
     text: &str,
     base_offset: usize,
 ) -> (Vec<Inline>, Vec<Diagnostic>) {
-    let synthetic = SourceFile::new(source_id, text.to_owned());
-    let (blocks, mut diags) = markdown::parse(&synthetic, 0..text.len());
+    if text.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    const PREFIX: &str = "x ";
+    let mut prefixed = String::with_capacity(PREFIX.len() + text.len());
+    prefixed.push_str(PREFIX);
+    prefixed.push_str(text);
+    let synthetic = SourceFile::new(source_id, prefixed);
+    let (blocks, mut diags) = markdown::parse(&synthetic, 0..synthetic.text.len());
     let mut inlines = Vec::new();
     for block in blocks {
         if let Block::Paragraph { children } = block.value {
             inlines.extend(children);
         }
     }
-    shift_inline_spans(&mut inlines, base_offset);
+    if let Some(first) = inlines.first_mut()
+        && let InlineKind::Text { text: first_text } = &mut first.value
+        && first_text.starts_with(PREFIX)
+    {
+        if first_text.len() == PREFIX.len() {
+            inlines.remove(0);
+        } else {
+            first_text.drain(..PREFIX.len());
+            first.span.start += PREFIX.len();
+        }
+    }
+    shift_inline_spans(&mut inlines, base_offset, PREFIX.len());
     for d in &mut diags {
         if let Some(span) = &mut d.primary {
-            span.start += base_offset;
-            span.end += base_offset;
+            span.start = span.start.saturating_sub(PREFIX.len()) + base_offset;
+            span.end = span.end.saturating_sub(PREFIX.len()) + base_offset;
         }
     }
     (inlines, diags)
 }
 
-fn shift_inline_spans(inlines: &mut [Inline], offset: usize) {
+fn shift_inline_spans(inlines: &mut [Inline], base_offset: usize, trim: usize) {
     for inline in inlines {
-        inline.span.start += offset;
-        inline.span.end += offset;
+        inline.span.start = inline.span.start.saturating_sub(trim) + base_offset;
+        inline.span.end = inline.span.end.saturating_sub(trim) + base_offset;
         match &mut inline.value {
             InlineKind::Emphasis { children }
             | InlineKind::Strong { children }
             | InlineKind::Strike { children }
             | InlineKind::Link { children, .. }
-            | InlineKind::Image { children, .. } => shift_inline_spans(children, offset),
+            | InlineKind::Image { children, .. } => shift_inline_spans(children, base_offset, trim),
             _ => {}
         }
     }

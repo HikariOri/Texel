@@ -1894,5 +1894,57 @@ test('GitHub Book uses full-bleed Files tree with Go to file filter, collapsible
   await expect(page.locator('.tx-prose .tx-contents')).toBeVisible();
 });
 
+test('inline math renders in environment titles, chapter/section headings, sidebar, directory table, and TOC', async ({page}) => {
+  mkdirSync('target/m37', {recursive:true});
+  const project = mkdtempSync('target/m37/math-titles-');
+  mkdirSync(`${project}/books/measure`, {recursive:true});
+  mkdirSync(`${project}/blogs/sigma`, {recursive:true});
+  writeFileSync(
+    `${project}/texel.config.ts`,
+    `import github from 'texel/themes/github';\nexport default { site: { title: 'Measure Notes', lang: 'zh-CN' }, math: { renderer: 'katex' }, theme: github };\n`,
+  );
+  writeFileSync(
+    `${project}/books/measure/index.md`,
+    "---\ntitle: '测度论与 $\\sigma$-代数'\nchapters:\n  - ch1.md\n---\n\n# 测度论与 $\\sigma$-代数\n\n简介。\n",
+  );
+  writeFileSync(
+    `${project}/books/measure/ch1.md`,
+    "---\ntitle: '生成的 $\\sigma$-代数'\n---\n\n# 生成的 $\\sigma$-代数\n\n## Borel $\\sigma$-代数\n\n### $\\sigma$-有限测度\n\n::: definition {#def-sigma title=\"生成的 $\\\\sigma$-代数与 Borel $\\\\sigma$-代数\"}\n设 $\\mathcal{C}$ 为子集族。\n:::\n",
+  );
+  writeFileSync(
+    `${project}/blogs/sigma/index.md`,
+    "---\ntitle: '关于 $\\sigma$-代数'\ndate: 2026-05-01\n---\n\n# 关于 $\\sigma$-代数\n\n## $\\sigma$-代数简介\n\n正文。\n",
+  );
+
+  execFileSync(process.execPath, ['packages/texel/dist/cli.js', 'build', '--project', project]);
+  const projBase = 'http://127.0.0.1:18765/' + project.replaceAll('\\','/') + '/dist/';
+
+  // Book Home: book h1, sidebar book & chapter links, and directory table all render KaTeX
+  await page.goto(projBase + 'books/measure/index.html');
+  await page.waitForSelector('body[data-math-ready]');
+  await expect(page.locator('.tx-prose > h1 .katex')).toHaveCount(1);
+  await expect(page.locator('#tx-book-sidebar .tx-sidebar-title .katex')).toHaveCount(1);
+  await expect(page.locator('#tx-book-sidebar .tx-sidebar-tree .katex')).toHaveCount(1);
+  await expect(page.locator('.tx-gh-dir-box .tx-gh-dir-col-name .katex')).toHaveCount(1);
+
+  // Chapter page: h1, h2, h3, right-rail TOC, and definition environment title all render KaTeX
+  await page.goto(projBase + 'books/measure/chapters/ch-ch1.html');
+  await page.waitForSelector('body[data-math-ready]');
+  await expect(page.locator('.tx-prose > h1 .katex')).toHaveCount(1);
+  await expect(page.locator('.tx-prose section > h2 .katex')).toHaveCount(1);
+  await expect(page.locator('.tx-prose section > h3 .katex')).toHaveCount(1);
+  await expect(page.locator('.tx-env-definition .tx-env-title .katex')).toHaveCount(2);
+  expect(await page.locator('.tx-env-definition .tx-env-title').innerText()).not.toContain('$\\sigma$');
+  await expect(page.locator('.tx-book-aside .tx-outline .katex')).toHaveCount(2);
+
+  // Blog post page: h1 and TOC render KaTeX
+  await page.goto(projBase + 'blog/sigma/index.html');
+  await page.waitForSelector('body[data-math-ready]');
+  await expect(page.locator('.tx-post-header > h1 .katex')).toHaveCount(1);
+  await expect(page.locator('.tx-article-toc .katex')).toHaveCount(1);
+});
+
+
+
 
 

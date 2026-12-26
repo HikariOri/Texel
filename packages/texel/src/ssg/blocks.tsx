@@ -209,6 +209,53 @@ function MathNode({ tex, display }: { tex: string; display: boolean }) {
   );
 }
 
+function RenderStaticTitleInlines({ inlines }: { inlines: InlineIrV3[] }) {
+  return (
+    <>
+      {inlines.map((item, idx) => {
+        switch (item.kind) {
+          case 'markup':
+            return <span key={idx} className="tx-markup">{item.value}</span>;
+          case 'text':
+            return <React.Fragment key={idx}>{item.value}</React.Fragment>;
+          case 'code':
+            return <code key={idx}>{item.value}</code>;
+          case 'math':
+            return <MathNode key={idx} tex={item.tex} display={false} />;
+          case 'emphasis':
+            return <em key={idx}><RenderStaticTitleInlines inlines={item.children} /></em>;
+          case 'strong':
+            return <strong key={idx}><RenderStaticTitleInlines inlines={item.children} /></strong>;
+          case 'strikethrough':
+            return <del key={idx}><RenderStaticTitleInlines inlines={item.children} /></del>;
+          case 'link':
+            return <RenderStaticTitleInlines key={idx} inlines={item.children} />;
+          case 'soft_break':
+            return <React.Fragment key={idx}> </React.Fragment>;
+          case 'hard_break':
+            return <br key={idx} />;
+          default:
+            return <React.Fragment key={idx}>{plainTextInlines([item])}</React.Fragment>;
+        }
+      })}
+    </>
+  );
+}
+
+export function RenderTitle({
+  title,
+  inlines,
+  ctx,
+}: {
+  title: string;
+  inlines?: InlineIrV3[] | null;
+  ctx?: RenderCtx;
+}) {
+  if (!inlines || inlines.length === 0) return <>{title}</>;
+  if (ctx) return <RenderInlines inlines={inlines} ctx={ctx} />;
+  return <RenderStaticTitleInlines inlines={inlines} />;
+}
+
 function alignToTextAlign(a: Alignment | undefined): React.CSSProperties['textAlign'] {
   if (a === 'left' || a === 'center' || a === 'right') return a;
   return undefined;

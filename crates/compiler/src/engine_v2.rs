@@ -221,7 +221,7 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             CompiledUnit::Chapter {
                 book_idx: *book_idx,
                 slot: *slot,
-                result,
+                result: result.map(Box::new),
                 assets: local_assets,
                 diags: local_diags,
             }
@@ -261,7 +261,8 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             } => {
                 assets.merge(local_assets);
                 diags.extend(local_diags);
-                if let Some((ch_ir, extra)) = result {
+                if let Some(boxed) = result {
+                    let (ch_ir, extra) = *boxed;
                     let book = &mut pending_books[book_idx];
                     book.chapter_meta.insert(ch_ir.id.clone(), extra);
                     match slot {
@@ -566,6 +567,7 @@ struct ChapterExtra {
     source_kind: SourceKindV3,
     tags: Vec<String>,
     summary: Option<String>,
+    title_inlines: Option<Vec<InlineIrV3>>,
 }
 
 struct StagedWork {
@@ -619,7 +621,7 @@ enum CompiledUnit {
     Chapter {
         book_idx: usize,
         slot: ChapterSlot,
-        result: Option<(ChapterIr, ChapterExtra)>,
+        result: Option<Box<(ChapterIr, ChapterExtra)>>,
         assets: AssetStore,
         diags: Vec<EngineDiagnosticV3>,
     },
@@ -961,6 +963,7 @@ fn discover_book_manifest(
         SectionSlice {
             input: intro_sec,
             heading: None,
+            title_inlines: &[],
             body: intro_ast,
         },
         &book_config,
@@ -1070,6 +1073,7 @@ fn discover_book_manifest(
                         source: part_idx_rel.clone(),
                     },
                     heading: None,
+                    title_inlines: &[],
                     body: part_intro_ast,
                 },
                 &book_config,
@@ -1180,11 +1184,13 @@ fn discover_book_manifest(
         }
     }
 
+    let title_inlines = parse_title_inlines_v3(&title.value, &index_rel, title.span.start);
     Some(PendingBook {
         id: work_id,
         slug: slug.to_owned(),
         meta: WorkMetaV3 {
             title: title.value,
+            title_inlines,
             subtitle,
             author,
             lang,
@@ -1297,6 +1303,7 @@ fn compile_atomic_chapter(
         );
         push_core_diags(&nb_diags, diags);
         let mut ch_title = peek_title;
+        let mut ch_title_inlines: Option<Vec<InlineIrV3>> = None;
         let mut body_blocks = sec_ir.blocks;
         if let Some(first) = body_blocks.first()
             && let BlockKind::Heading {
@@ -1306,8 +1313,12 @@ fn compile_atomic_chapter(
             let h1_text = plain_inline_text(children).trim().to_owned();
             if !h1_text.is_empty() {
                 ch_title = h1_text;
+                ch_title_inlines = inlines_to_title_v3(children);
                 body_blocks.remove(0);
             }
+        }
+        if ch_title_inlines.is_none() {
+            ch_title_inlines = parse_title_inlines_v3(&ch_title, &ch_rel, 0);
         }
         let sections = split_lowered_nb_sections(&ch_id, &ch_rel, &ch_title, body_blocks);
         return Some((
@@ -1323,6 +1334,7 @@ fn compile_atomic_chapter(
                 source_kind: SourceKindV3::Notebook,
                 tags: Vec::new(),
                 summary: None,
+                title_inlines: ch_title_inlines,
             },
         ));
     }
@@ -1359,7 +1371,7 @@ fn compile_atomic_chapter(
     reject_includes(nodes, &src, diags);
 
     // Chapter MUST start with a top-level `#` H1.
-    let (h1_text, h1_attrs, h1_span) = match nodes.first() {
+    let (h1_text, h1_children, h1_attrs, h1_span) = match nodes.first() {
         Some(AstNode {
             span,
             value:
@@ -1382,7 +1394,7 @@ fn compile_atomic_chapter(
                 ));
                 return None;
             }
-            (text, attrs.as_slice(), span.clone())
+            (text, children.as_slice(), attrs.as_slice(), span.clone())
         }
         _ => {
             diags.push(make_diag(
@@ -1400,7 +1412,7 @@ fn compile_atomic_chapter(
 
     // Optional frontmatter `title` MUST match `#` H1 if supplied.
     if let Some(ft) = &fm_title
-        && ft.value.trim() != h1_text
+        && !titles_match_inline(&ft.value, h1_children)
     {
         diags.push(make_diag(
             "E0105",
@@ -1428,6 +1440,7 @@ fn compile_atomic_chapter(
     let ch_id = explicit_id
         .or(h1_id)
         .unwrap_or_else(|| format!("ch-{}", sanitize_id_part(stem)));
+    let ch_title_inlines = inlines_to_title_v3(h1_children);
 
     // Partition remaining blocks at top-level `##` H2 (forbid a second top-level `#` H1).
     let rest = &nodes[1..];
@@ -1435,6 +1448,7 @@ fn compile_atomic_chapter(
     let mut intro_start = 0usize;
     let mut cur_id = format!("auto-intro-{ch_id}");
     let mut cur_title = h1_text.clone();
+    let mut cur_title_inlines: &[Inline] = &[];
     let mut cur_heading: Option<&SourceSpan> = None;
     let mut sec_ordinal = 0usize;
 
@@ -1467,6 +1481,7 @@ fn compile_atomic_chapter(
                                 source: ch_rel.clone(),
                             },
                             heading: cur_heading,
+                            title_inlines: cur_title_inlines,
                             body,
                         },
                         book_config,
@@ -1484,6 +1499,7 @@ fn compile_atomic_chapter(
                     .unwrap_or_else(|| format!("sec-{ch_id}-{sec_ordinal}"));
                 cur_id = sec_id;
                 cur_title = sec_title;
+                cur_title_inlines = children.as_slice();
                 cur_heading = Some(&node.span);
                 intro_start = idx + 1;
             }
@@ -1500,6 +1516,7 @@ fn compile_atomic_chapter(
                     source: ch_rel.clone(),
                 },
                 heading: cur_heading,
+                title_inlines: cur_title_inlines,
                 body: tail,
             },
             book_config,
@@ -1524,6 +1541,7 @@ fn compile_atomic_chapter(
             source_kind: SourceKindV3::Markdown,
             tags,
             summary,
+            title_inlines: ch_title_inlines,
         },
     ))
 }
@@ -1691,8 +1709,8 @@ fn discover_blog(
     let nodes = &doc.parsed.ast.blocks;
     reject_includes(nodes, &src, diags);
 
-    // Blog MUST start with `#` H1 matching Frontmatter `title` exactly!
-    let body_nodes = match nodes.first() {
+    // Blog MUST start with `#` H1 matching Frontmatter `title`!
+    let (body_nodes, title_inlines) = match nodes.first() {
         Some(AstNode {
             span,
             value: Block::Heading {
@@ -1700,7 +1718,7 @@ fn discover_blog(
             },
         }) => {
             let h1_text = plain_inline_text(children).trim().to_owned();
-            if h1_text != title.value.trim() {
+            if !titles_match_inline(&title.value, children) {
                 diags.push(make_diag(
                     "E0105",
                     Severity::Error,
@@ -1725,7 +1743,7 @@ fn discover_blog(
                     }],
                 ));
             }
-            &nodes[1..]
+            (&nodes[1..], inlines_to_title_v3(children))
         }
         _ => {
             diags.push(make_diag(
@@ -1751,7 +1769,10 @@ fn discover_blog(
                     location: loc(&src, title.span.start, title.span.end),
                 }],
             ));
-            nodes.as_slice()
+            (
+                nodes.as_slice(),
+                parse_title_inlines_v3(&title.value, &index_rel, title.span.start),
+            )
         }
     };
 
@@ -1780,6 +1801,7 @@ fn discover_blog(
                 source: index_rel.clone(),
             },
             heading: None,
+            title_inlines: &[],
             body: body_nodes,
         },
         &post_config,
@@ -1794,6 +1816,7 @@ fn discover_blog(
         slug: slug.to_owned(),
         meta: WorkMetaV3 {
             title: title.value.clone(),
+            title_inlines,
             subtitle: None,
             author,
             lang,
@@ -1891,7 +1914,7 @@ fn discover_about(
     let nodes = &doc.parsed.ast.blocks;
     reject_includes(nodes, &src, diags);
 
-    let (explicit_title, body_nodes) = match (&fm_title, nodes.first()) {
+    let (explicit_title, title_inlines, body_nodes) = match (fm_title, nodes.first()) {
         (
             Some(ft),
             Some(AstNode {
@@ -1902,7 +1925,7 @@ fn discover_about(
             }),
         ) => {
             let h1 = plain_inline_text(children).trim().to_owned();
-            if h1 != ft.value.trim() {
+            if !titles_match_inline(&ft.value, children) {
                 diags.push(make_diag(
                     "E0105",
                     Severity::Error,
@@ -1927,9 +1950,17 @@ fn discover_about(
                     }],
                 ));
             }
-            (Some(ft.value.trim().to_owned()), &nodes[1..])
+            (
+                Some(ft.value.trim().to_owned()),
+                inlines_to_title_v3(children),
+                &nodes[1..],
+            )
         }
-        (Some(ft), _) => (Some(ft.value.trim().to_owned()), nodes.as_slice()),
+        (Some(ft), _) => (
+            Some(ft.value.trim().to_owned()),
+            parse_title_inlines_v3(&ft.value, rel, ft.span.start),
+            nodes.as_slice(),
+        ),
         (
             None,
             Some(AstNode {
@@ -1940,9 +1971,13 @@ fn discover_about(
             }),
         ) => {
             let h1 = plain_inline_text(children).trim().to_owned();
-            (if h1.is_empty() { None } else { Some(h1) }, &nodes[1..])
+            (
+                if h1.is_empty() { None } else { Some(h1) },
+                inlines_to_title_v3(children),
+                &nodes[1..],
+            )
         }
-        (None, _) => (None, nodes.as_slice()),
+        (None, _) => (None, None, nodes.as_slice()),
     };
 
     let display_title = explicit_title.clone().unwrap_or_else(|| "About".to_owned());
@@ -1966,6 +2001,7 @@ fn discover_about(
                 source: rel.to_owned(),
             },
             heading: None,
+            title_inlines: &[],
             body: body_nodes,
         },
         &about_cfg,
@@ -1980,6 +2016,7 @@ fn discover_about(
         slug: "about".to_owned(),
         meta: WorkMetaV3 {
             title: display_title.clone(),
+            title_inlines,
             ..WorkMetaV3::default()
         },
         kind: StagedWorkKind::About {
@@ -2150,13 +2187,20 @@ fn assemble_v3_artifacts(
                                 )
                             })
                             .unwrap_or_default();
+                        let part_slug = part_slugs
+                            .get(&part.id)
+                            .cloned()
+                            .unwrap_or_else(|| part.id.clone());
+                        let part_title_inlines = parse_title_inlines_v3(
+                            &part.title,
+                            &format!("books/{}/{part_slug}/index.md", work.slug),
+                            0,
+                        );
                         parts_v3.push(PartIrV3 {
                             id: part.id.clone(),
-                            slug: part_slugs
-                                .get(&part.id)
-                                .cloned()
-                                .unwrap_or_else(|| part.id.clone()),
+                            slug: part_slug,
                             title: part.title.clone(),
+                            title_inlines: part_title_inlines,
                             number: part_num,
                             intro_blocks: p_intro,
                             chapters: chs_v3,
@@ -2333,6 +2377,7 @@ fn assemble_v3_artifacts(
         };
         AboutIrV3 {
             title: explicit_title,
+            title_inlines: about.meta.title_inlines.clone(),
             source,
             word_count: wc,
             reading_minutes: mins,
@@ -2468,11 +2513,26 @@ fn convert_chapter(
             intro_blocks.extend(blocks_v3);
         } else {
             let sec_num = ctx.numbers.get(&format!("sec:{}", sec.id)).cloned();
+            let sec_title_inlines = if sec.title_inlines.is_empty() {
+                None
+            } else {
+                let mut ref_ord = 0usize;
+                let mut cite_ord = 0usize;
+                let converted = convert_inlines(
+                    &sec.title_inlines,
+                    &sec.id,
+                    &mut ref_ord,
+                    &mut cite_ord,
+                    ctx,
+                );
+                rich_v3_inlines_opt(&converted)
+            };
             toc.push(TocItemV3 {
                 anchor: sec.id.clone(),
                 level: 2,
                 number: sec_num.clone(),
                 title: sec.title.clone(),
+                title_inlines: sec_title_inlines.clone(),
             });
             for sub in extract_toc_from_blocks(&blocks_v3) {
                 if sub.level >= 3 && sub.level <= 4 {
@@ -2494,6 +2554,7 @@ fn convert_chapter(
             sections_v3.push(SectionIrV3 {
                 id: sec.id.clone(),
                 title: sec.title.clone(),
+                title_inlines: sec_title_inlines,
                 number: sec_num,
                 level: 2,
                 blocks: blocks_v3,
@@ -2534,6 +2595,7 @@ fn convert_chapter(
             .map(|e| e.slug.clone())
             .unwrap_or_else(|| ch.id.clone()),
         title: ch.title.clone(),
+        title_inlines: extra.and_then(|e| e.title_inlines.clone()),
         number: ch_num,
         source: extra.map(|e| e.source.clone()).unwrap_or_else(|| {
             ch.sections
@@ -2644,13 +2706,18 @@ fn convert_single_block(
             level: *level,
             inlines: convert_inlines(children, section_id, ref_ord, cite_ord, ctx),
         },
-        BlockKind::Environment { env, body } => BlockIrV3::Environment {
-            meta,
-            env: env.clone(),
-            body: convert_blocks_inner(
-                body, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
-            ),
-        },
+        BlockKind::Environment { env, title, body } => {
+            if !title.is_empty() {
+                meta.title = Some(convert_inlines(title, section_id, ref_ord, cite_ord, ctx));
+            }
+            BlockIrV3::Environment {
+                meta,
+                env: env.clone(),
+                body: convert_blocks_inner(
+                    body, section_id, ref_ord, cite_ord, ctx, previews, work_id, page_id,
+                ),
+            }
+        }
         BlockKind::Callout {
             callout_kind,
             title,
@@ -2691,10 +2758,15 @@ fn convert_single_block(
                 })
                 .collect(),
         },
-        BlockKind::Equation { tex } => BlockIrV3::Equation {
-            meta,
-            tex: tex.clone(),
-        },
+        BlockKind::Equation { tex, title } => {
+            if !title.is_empty() {
+                meta.title = Some(convert_inlines(title, section_id, ref_ord, cite_ord, ctx));
+            }
+            BlockIrV3::Equation {
+                meta,
+                tex: tex.clone(),
+            }
+        }
         BlockKind::Table {
             caption,
             align,
@@ -3571,7 +3643,7 @@ fn check_optional_index_h1<'a>(
     }) = nodes.first()
     {
         let h1 = plain_inline_text(children).trim().to_owned();
-        if h1 != title.value.trim() {
+        if !titles_match_inline(&title.value, children) {
             diags.push(make_diag(
                 "E0105",
                 Severity::Error,
@@ -3599,6 +3671,135 @@ fn check_optional_index_h1<'a>(
         return &nodes[1..];
     }
     nodes
+}
+
+fn canonical_inline_text(inlines: &[Inline]) -> String {
+    let mut out = String::new();
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Text { text } | InlineKind::Markup { text } => out.push_str(text),
+            InlineKind::Code { text } => {
+                out.push('`');
+                out.push_str(text);
+                out.push('`');
+            }
+            InlineKind::Math { tex } => {
+                out.push('$');
+                out.push_str(tex);
+                out.push('$');
+            }
+            InlineKind::Emphasis { children }
+            | InlineKind::Strong { children }
+            | InlineKind::Strike { children }
+            | InlineKind::Link { children, .. }
+            | InlineKind::Image { children, .. } => {
+                out.push_str(&canonical_inline_text(children));
+            }
+            InlineKind::SoftBreak | InlineKind::HardBreak => out.push(' '),
+            InlineKind::Reference { raw } | InlineKind::Citation { raw } => out.push_str(raw),
+            InlineKind::FootnoteRef { .. } | InlineKind::TaskMarker { .. } => {}
+        }
+    }
+    out
+}
+
+fn titles_match_inline(frontmatter_raw: &str, heading_inlines: &[Inline]) -> bool {
+    let fm_trimmed = frontmatter_raw.trim();
+    let heading_canonical = canonical_inline_text(heading_inlines);
+    if fm_trimmed == heading_canonical.trim() {
+        return true;
+    }
+    let (fm_inlines, _) = texel_parser::parse_inline_fragment("", fm_trimmed, 0);
+    if canonical_inline_text(&fm_inlines).trim() == heading_canonical.trim() {
+        return true;
+    }
+    let has_math = heading_inlines
+        .iter()
+        .any(|i| matches!(i.value, InlineKind::Math { .. }));
+    !has_math && fm_trimmed == plain_inline_text(heading_inlines).trim()
+}
+
+fn convert_title_inlines(inlines: &[Inline]) -> Vec<InlineIrV3> {
+    let mut out = Vec::with_capacity(inlines.len());
+    for inline in inlines {
+        match &inline.value {
+            InlineKind::Markup { text } => out.push(InlineIrV3::Markup {
+                value: text.clone(),
+            }),
+            InlineKind::Text { text } => out.push(InlineIrV3::Text {
+                value: text.clone(),
+            }),
+            InlineKind::Code { text } => out.push(InlineIrV3::Code {
+                value: text.clone(),
+            }),
+            InlineKind::Math { tex } => out.push(InlineIrV3::Math {
+                tex: tex.clone(),
+                span: inline.span.clone(),
+            }),
+            InlineKind::Emphasis { children } => out.push(InlineIrV3::Emphasis {
+                children: convert_title_inlines(children),
+            }),
+            InlineKind::Strong { children } => out.push(InlineIrV3::Strong {
+                children: convert_title_inlines(children),
+            }),
+            InlineKind::Strike { children } => out.push(InlineIrV3::Strikethrough {
+                children: convert_title_inlines(children),
+            }),
+            InlineKind::Link {
+                destination,
+                title,
+                children,
+            } => out.push(InlineIrV3::Link {
+                href: destination.clone(),
+                external: destination.starts_with("http://") || destination.starts_with("https://"),
+                title: (!title.is_empty()).then(|| title.clone()),
+                children: convert_title_inlines(children),
+            }),
+            InlineKind::SoftBreak => out.push(InlineIrV3::SoftBreak),
+            InlineKind::HardBreak => out.push(InlineIrV3::HardBreak),
+            InlineKind::Reference { raw } | InlineKind::Citation { raw } => {
+                out.push(InlineIrV3::Text { value: raw.clone() });
+            }
+            InlineKind::Image { children, .. } => {
+                out.push(InlineIrV3::Text {
+                    value: plain_inline_text(children),
+                });
+            }
+            InlineKind::FootnoteRef { .. } | InlineKind::TaskMarker { .. } => {}
+        }
+    }
+    out
+}
+
+fn rich_v3_inlines_opt(inlines: &[InlineIrV3]) -> Option<Vec<InlineIrV3>> {
+    inlines
+        .iter()
+        .any(|i| !matches!(i, InlineIrV3::Text { .. }))
+        .then(|| inlines.to_vec())
+}
+
+fn inlines_to_title_v3(inlines: &[Inline]) -> Option<Vec<InlineIrV3>> {
+    let converted = convert_title_inlines(inlines);
+    rich_v3_inlines_opt(&converted)
+}
+
+fn parse_title_inlines_v3(
+    raw: &str,
+    source_id: &str,
+    base_offset: usize,
+) -> Option<Vec<InlineIrV3>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || (!trimmed.contains('$')
+            && !trimmed.contains('`')
+            && !trimmed.contains('*')
+            && !trimmed.contains('_')
+            && !trimmed.contains('~'))
+    {
+        return None;
+    }
+    let (inlines, _) = texel_parser::parse_inline_fragment(source_id, trimmed, base_offset);
+    inlines_to_title_v3(&inlines)
 }
 
 fn reject_includes(_nodes: &[AstNode], _src: &SourceFile, _diags: &mut Vec<EngineDiagnosticV3>) {
@@ -3891,6 +4092,7 @@ fn split_lowered_nb_sections(
     let mut sections = Vec::new();
     let mut cur_id = format!("auto-intro-{ch_id}");
     let mut cur_title = ch_title.to_owned();
+    let mut cur_title_inlines: Vec<Inline> = Vec::new();
     let mut cur_blocks = Vec::new();
     let mut ord = 0usize;
 
@@ -3903,6 +4105,7 @@ fn split_lowered_nb_sections(
                 sections.push(SectionIr {
                     id: cur_id,
                     title: cur_title,
+                    title_inlines: std::mem::take(&mut cur_title_inlines),
                     source: ch_rel.to_owned(),
                     heading_span: None,
                     blocks: std::mem::take(&mut cur_blocks),
@@ -3915,6 +4118,7 @@ fn split_lowered_nb_sections(
                 .clone()
                 .unwrap_or_else(|| format!("sec-{ch_id}-{ord}"));
             cur_title = plain_inline_text(children).trim().to_owned();
+            cur_title_inlines = children.clone();
         } else {
             cur_blocks.push(blk);
         }
@@ -3923,6 +4127,7 @@ fn split_lowered_nb_sections(
         sections.push(SectionIr {
             id: cur_id,
             title: cur_title,
+            title_inlines: cur_title_inlines,
             source: ch_rel.to_owned(),
             heading_span: None,
             blocks: cur_blocks,
@@ -4069,6 +4274,7 @@ fn extract_toc_from_blocks(blocks: &[BlockIrV3]) -> Vec<TocItemV3> {
                 level: *level,
                 number: meta.number.clone(),
                 title: plain_text_of_v3_inlines(inlines),
+                title_inlines: rich_v3_inlines_opt(inlines),
             });
         }
     }
@@ -5155,5 +5361,101 @@ Beta\n\
             );
             let _ = fs::remove_dir_all(&root);
         }
+    }
+
+    #[test]
+    fn inline_math_in_environment_and_heading_titles_parses_to_math_inlines() {
+        let root = make_temp_project("math-titles");
+        write(
+            &root,
+            "books/measure/index.md",
+            "---\ntitle: '测度论与 $\\sigma$-代数'\nchapters:\n  - ch1.md\n---\n\n# 测度论与 $\\sigma$-代数\n\n简介。\n",
+        );
+        write(
+            &root,
+            "books/measure/ch1.md",
+            "---\ntitle: '生成的 $\\sigma$-代数'\n---\n\n# 生成的 $\\sigma$-代数\n\n## Borel $\\sigma$-代数\n\n### $\\sigma$-有限测度\n\n::: definition {#def-sigma title=\"生成的 $\\\\sigma$-代数与 Borel $\\\\sigma$-代数\"}\n设 $\\mathcal{C}$ 为子集族。\n:::\n",
+        );
+        write(
+            &root,
+            "blogs/sigma/index.md",
+            "---\ntitle: '关于 $\\sigma$-代数'\ndate: 2026-05-01\n---\n\n# 关于 $\\sigma$-代数\n\n正文。\n",
+        );
+
+        let res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(res.ok, "expected clean compile, got: {:?}", res.diagnostics);
+        let ir = res.site_ir.expect("site_ir");
+        let book = ir
+            .works
+            .iter()
+            .find_map(|w| match w {
+                WorkIrV3::Book(b) => Some(b),
+                _ => None,
+            })
+            .expect("book");
+        let has_sigma = |inlines: &[InlineIrV3]| {
+            inlines
+                .iter()
+                .any(|i| matches!(i, InlineIrV3::Math { tex, .. } if tex == "\\sigma"))
+        };
+        assert!(
+            book.meta.title_inlines.as_deref().is_some_and(has_sigma),
+            "expected Math(\\sigma) in book title_inlines, got: {:?}",
+            book.meta.title_inlines
+        );
+        let ch = &book.chapters[0];
+        assert!(
+            ch.title_inlines.as_deref().is_some_and(has_sigma),
+            "expected Math(\\sigma) in chapter title_inlines, got: {:?}",
+            ch.title_inlines
+        );
+        let sec = &ch.sections[0];
+        assert!(
+            sec.title_inlines.as_deref().is_some_and(has_sigma),
+            "expected Math(\\sigma) in section title_inlines, got: {:?}",
+            sec.title_inlines
+        );
+        assert!(
+            ch.toc.len() == 2
+                && ch
+                    .toc
+                    .iter()
+                    .all(|t| t.title_inlines.as_deref().is_some_and(has_sigma)),
+            "expected Math(\\sigma) in all TOC title_inlines, got: {:?}",
+            ch.toc
+        );
+        let env_title = sec
+            .blocks
+            .iter()
+            .find_map(|b| match b {
+                BlockIrV3::Environment { meta, .. } => meta.title.as_ref(),
+                _ => None,
+            })
+            .expect("env title");
+        assert!(
+            has_sigma(env_title),
+            "expected Math(\\sigma) in environment title, got: {env_title:?}"
+        );
+        let blog = ir
+            .works
+            .iter()
+            .find_map(|w| match w {
+                WorkIrV3::Blog(b) => Some(b),
+                _ => None,
+            })
+            .expect("blog");
+        assert!(
+            blog.meta.title_inlines.as_deref().is_some_and(has_sigma),
+            "expected Math(\\sigma) in blog title_inlines, got: {:?}",
+            blog.meta.title_inlines
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 }

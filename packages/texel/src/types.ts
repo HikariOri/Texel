@@ -435,6 +435,7 @@ export interface AssetsManifestV3 {
 
 export interface WorkMetaV3 {
   title: string;
+  title_inlines?: InlineIrV3[] | null;
   subtitle?: string | null;
   author?: string | null;
   lang?: string | null;
@@ -451,6 +452,7 @@ export interface TocItemV3 {
   level: number;
   number?: string | null;
   title: string;
+  title_inlines?: InlineIrV3[] | null;
 }
 
 export interface TagTargetV3 {
@@ -629,6 +631,7 @@ export type InlineIrV3 =
 export interface SectionIrV3 {
   id: string;
   title: string;
+  title_inlines?: InlineIrV3[] | null;
   number?: string | null;
   level: number;
   blocks: BlockIrV3[];
@@ -638,6 +641,7 @@ export interface ChapterIrV3 {
   id: string;
   slug: string;
   title: string;
+  title_inlines?: InlineIrV3[] | null;
   number?: string | null;
   source: string;
   source_kind: 'markdown' | 'notebook';
@@ -655,6 +659,7 @@ export interface PartIrV3 {
   id: string;
   slug: string;
   title: string;
+  title_inlines?: InlineIrV3[] | null;
   number?: string | null;
   intro_blocks: BlockIrV3[];
   chapters: ChapterIrV3[];
@@ -700,6 +705,7 @@ export type WorkIrV3 = BookWorkIrV3 | BlogWorkIrV3;
 
 export interface AboutIrV3 {
   title?: string | null;
+  title_inlines?: InlineIrV3[] | null;
   source: string;
   word_count: number;
   reading_minutes: number;

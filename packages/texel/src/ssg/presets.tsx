@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { PageRenderEnv } from './pages.js';
 import type { BookWorkIrV3 } from '../types.js';
+import { RenderTitle } from './blocks.js';
 import { ProfileDetails } from './blog.js';
 
 export function PresetPicker({env}: {env: PageRenderEnv}) {
@@ -55,7 +56,7 @@ export function PostBrowser({env,current}: Props) {
         const route = env.router.pagePath(p.id,'blog');
         return <a key={p.id} data-section={p.options.categories[0] ?? ''}
           data-keywords={p.meta.tags.join(' ')} aria-current={route === current ? 'page' : undefined}
-          href={env.router.relativeHref(current,route)}>{p.meta.title}<time>{p.meta.date}</time></a>;
+          href={env.router.relativeHref(current,route)}><RenderTitle title={p.meta.title} inlines={p.meta.title_inlines} /><time>{p.meta.date}</time></a>;
       })}
       <p hidden role="status">{ui(env.i18n,'noMatches')}</p>
     </div>
@@ -89,7 +90,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
           <a href={router.pagePath(b.id,'index')}>
             <Folder className="tx-repo-icon" size={17}/>
             {b.meta.cover_asset_id && <img src={'assets/'+b.meta.cover_asset_id} alt=""/>}
-            <div><h3>{b.meta.title}</h3>
+            <div><h3><RenderTitle title={b.meta.title} inlines={b.meta.title_inlines} /></h3>
               <p>{b.meta.subtitle}</p>
               <small>{ui(env.i18n,l=>l.tUi('chaptersCount').replace('{n}',String(list.length)))}</small>
             </div>
@@ -98,7 +99,7 @@ export function Journal({env}: {env: PageRenderEnv}) {
             href={router.pagePath(b.id,c.id)}>
             {c.source_kind === 'notebook' && <NotebookPen size={15}/>}
             {c.source_kind === 'markdown' && <FileText className="tx-repo-icon" size={15}/>}
-            {c.title}{c.source_kind === 'notebook' && ' · Notebook'}<ArrowUpRight size={14}/>
+            <RenderTitle title={c.title} inlines={c.title_inlines} />{c.source_kind === 'notebook' && ' · Notebook'}<ArrowUpRight size={14}/>
           </a>)}
         </div>;
       })}

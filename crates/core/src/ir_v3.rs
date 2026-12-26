@@ -134,6 +134,9 @@ pub struct SiteIrV3 {
 pub struct WorkMetaV3 {
     /// Display title.
     pub title: String,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
     /// Optional subtitle.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle: Option<String>,
@@ -212,6 +215,9 @@ pub struct PartIrV3 {
     pub slug: String,
     /// Part display title.
     pub title: String,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
     /// Formatted part number (e.g. `"I"`), or `None` when numbering is disabled.
     pub number: Option<String>,
     /// Optional intro blocks from `<part>/index.md` body.
@@ -229,6 +235,9 @@ pub struct ChapterIrV3 {
     pub slug: String,
     /// Chapter title from `#` H1 (matching optional Frontmatter `title`).
     pub title: String,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
     /// Formatted chapter number (e.g. `"1"` or `"A"` for appendix).
     pub number: Option<String>,
     /// Project-relative POSIX source path.
@@ -271,6 +280,9 @@ pub struct SectionIrV3 {
     pub id: String,
     /// Section title text.
     pub title: String,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
     /// Formatted section number (e.g. `"1.1"`).
     pub number: Option<String>,
     /// Always `2` for chapter sections.
@@ -326,6 +338,9 @@ pub struct BlogWorkIrV3 {
 pub struct AboutIrV3 {
     /// Optional explicit title from Frontmatter / `#` H1 (`None` falls back to frontend i18n).
     pub title: Option<String>,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
     /// Project-relative POSIX source path.
     pub source: String,
     /// Deterministic word count.
@@ -351,6 +366,9 @@ pub struct TocItemV3 {
     pub number: Option<String>,
     /// Plain heading title text.
     pub title: String,
+    /// Optional rich inline title AST (populated when title contains math or inline formatting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_inlines: Option<Vec<InlineIrV3>>,
 }
 
 /// Aggregated tag index entry across books, chapters, and blogs.
