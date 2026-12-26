@@ -541,7 +541,7 @@
   /* Books & Posts repository-style index views */
   & main.tx-gh-works-main {
     --gh-pane:296px;
-    width:min(100% - 64px,1216px); max-width:none; margin:32px auto 0; padding:0 0 48px;
+    width:min(100% - 64px,1216px); max-width:none; margin:24px auto 0; padding:0 0 48px;
     border:0; border-radius:0; font:400 14px/1.5 var(--tx-font-sans); color:var(--tx-fg);
   }
   & .tx-gh-works-page { display:block; max-width:1012px; margin:0 auto }
@@ -549,6 +549,7 @@
     display:grid; grid-template-columns:var(--gh-pane) minmax(0,1fr); gap:24px; max-width:none; align-items:start;
   }
   & .tx-gh-profile-aside { display:block; min-width:0 }
+  & .tx-gh-profile-aside .tx-author { margin-top:16px }
   & .tx-gh-works-col { min-width:0 }
   & .tx-gh-works-col > h1:not(.tx-gh-detail-title),
   & .tx-gh-works-col > .tx-fl-page-head { display:none }
@@ -557,29 +558,26 @@
     display:flex; flex-wrap:wrap; align-items:center; gap:8px;
     padding-bottom:16px; border-bottom:1px solid var(--tx-border-subtle);
   }
-  & .tx-gh-list-search-wrap {
-    flex:1 1 240px; min-width:0; display:flex; align-items:center; height:32px; padding:0 12px;
-    border:1px solid var(--tx-border); border-radius:6px; background:var(--tx-bg); color:var(--tx-muted);
-  }
-  & .tx-gh-list-search-wrap:focus-within {
-    border-color:var(--gh-focus); outline:2px solid var(--gh-focus); outline-offset:-1px;
-  }
+  & .tx-gh-list-search-wrap { flex:1 1 240px; min-width:0; display:block }
   & .tx-gh-list-search {
-    flex:1; min-width:0; height:100%; padding:0; border:0; background:none;
-    color:var(--tx-fg); font:400 14px/20px var(--tx-font-sans); outline:none; box-shadow:none;
+    display:block; width:100%; height:32px; padding:5px 12px;
+    border:1px solid var(--tx-border); border-radius:6px; background:var(--tx-bg);
+    color:var(--tx-fg); font:400 14px/20px var(--tx-font-sans); appearance:none;
   }
-  & .tx-gh-list-search:is(:focus,:focus-visible) { outline:none; box-shadow:none }
-  & .tx-gh-list-search::placeholder { color:var(--tx-muted) }
+  & .tx-gh-list-search:is(:focus,:focus-visible) {
+    border-color:var(--gh-focus); outline:2px solid var(--gh-focus); outline-offset:-1px; box-shadow:none;
+  }
+  & .tx-gh-list-search::placeholder { color:var(--tx-muted); opacity:1 }
   & .tx-gh-list-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
   & .tx-gh-select-menu { position:relative }
   & .tx-gh-select-trigger {
-    list-style:none; display:inline-flex; align-items:center; gap:4px; height:32px; padding:0 12px;
+    list-style:none; display:inline-flex; align-items:center; gap:0; height:32px; padding:5px 16px;
     border:1px solid var(--tx-border); border-radius:6px; background:var(--gh-control); color:var(--tx-fg);
     font:500 14px/20px var(--tx-font-sans); cursor:pointer; user-select:none; white-space:nowrap;
   }
   & .tx-gh-select-trigger::-webkit-details-marker { display:none }
   & .tx-gh-select-trigger:hover, & .tx-gh-select-menu[open] > .tx-gh-select-trigger { background:var(--gh-control-hover) }
-  & .tx-gh-select-trigger > svg { color:var(--tx-muted); margin-right:-4px }
+  & .tx-gh-select-trigger > svg { color:currentColor; opacity:.8; margin:2px -4px 0 0 }
   & .tx-gh-select-panel { position:absolute; top:100%; right:0; z-index:99; padding:0 }
   & .tx-gh-select-panel.is-align-left { right:auto; left:0 }
   & .tx-gh-select-modal {
