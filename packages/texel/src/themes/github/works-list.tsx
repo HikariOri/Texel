@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   BookIcon, CalendarIcon, CheckIcon, ClockIcon, FileCodeIcon, FileDirectoryIcon,
-  PersonIcon, PinIcon, SearchIcon, TriangleDownIcon, TypographyIcon, XCircleFillIcon, XIcon,
+  PersonIcon, PinIcon, TriangleDownIcon, TypographyIcon, XCircleFillIcon, XIcon,
 } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import { ProfileDetails } from '../../ssg/blog.js';
@@ -156,12 +156,11 @@ export function GitHubListToolbar({
   total: number;
 }) {
   const singular = kind === 'books' ? 'book' : 'post';
-  const placeholder = kind === 'books' ? 'Find a book…' : 'Find a post…';
+  const placeholder = kind === 'books' ? 'Find a book...' : 'Find a post...';
   return (
     <div className="tx-gh-only tx-gh-list-head" data-gh-list-kind={kind} data-gh-list-total={total}>
       <div className="tx-gh-list-toolbar">
         <div className="tx-gh-list-search-wrap">
-          <GitHubIcon icon={SearchIcon} />
           <input
             type="search"
             className="tx-gh-list-search"

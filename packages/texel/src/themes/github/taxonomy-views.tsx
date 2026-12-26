@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   ClockIcon, FileDirectoryIcon, GitCommitIcon,
-  PinIcon, SearchIcon, StackIcon, XCircleFillIcon,
+  PinIcon, StackIcon, XCircleFillIcon,
 } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
 import type { BlogGroup } from '../../ssg/blog.js';
@@ -35,12 +35,12 @@ export function GitHubTaxonomyToolbar({
 }) {
   const placeholder =
     kind === 'archives'
-      ? 'Find in archives…'
+      ? 'Find in archives...'
       : kind === 'categories'
-        ? 'Find a category…'
+        ? 'Find a category...'
         : kind === 'series'
-          ? 'Find a series…'
-          : 'Find a tag…';
+          ? 'Find a series...'
+          : 'Find a tag...';
   const emptyNoun =
     kind === 'archives'
       ? 'archived posts'
@@ -53,7 +53,6 @@ export function GitHubTaxonomyToolbar({
     <div className="tx-gh-only tx-gh-list-head" data-gh-list-kind={kind} data-gh-list-total={total}>
       <div className="tx-gh-list-toolbar">
         <div className="tx-gh-list-search-wrap">
-          <GitHubIcon icon={SearchIcon} />
           <input
             type="search"
             className="tx-gh-list-search"
