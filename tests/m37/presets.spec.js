@@ -1824,6 +1824,7 @@ test('GitHub reader matches Primer .markdown-body typography, nested lists, bloc
   await sortMenu.locator('.tx-gh-select-item[data-gh-option="name"]').click();
   await expect(sortMenu).not.toHaveAttribute('open', '');
   await expect(sortMenu.locator('.tx-gh-select-item[data-gh-option="name"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.tx-gh-list-status')).toBeHidden();
   await sortMenu.locator('> summary').click();
   await sortMenu.locator('.tx-gh-select-close').click();
   await expect(sortMenu).not.toHaveAttribute('open', '');

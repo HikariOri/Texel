@@ -205,7 +205,7 @@ export function initGitHubList(signal: AbortSignal) {
       dirBox.hidden = visible === 0;
     }
 
-    const filtered = query.length > 0 || activeFilters.length > 0 || sortMode !== 'default';
+    const filtered = query.length > 0 || activeFilters.length > 0;
     if (status && summary) {
       status.hidden = !filtered;
       if (filtered) {
