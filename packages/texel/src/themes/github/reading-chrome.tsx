@@ -2,7 +2,7 @@ import React from 'react';
 import {
   BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileIcon,
   HistoryIcon, LawIcon, PersonIcon, PinIcon, RepoIcon, RssIcon,
-  ShareAndroidIcon, StackIcon, TypographyIcon,
+  ShareAndroidIcon, SidebarExpandIcon, StackIcon, TypographyIcon,
 } from '@primer/octicons-react';
 import type { Icon } from '@primer/octicons-react';
 import { GitHubIcon } from '../../ssg/github-icon.js';
@@ -234,6 +234,14 @@ export function GitHubBookHeader({
   return (
     <div className="tx-gh-only tx-gh-doc-header">
       <div className="tx-gh-doc-crumb">
+        <button
+          type="button"
+          className="tx-gh-files-expand"
+          aria-label="Expand files"
+          title="Expand files"
+        >
+          <GitHubIcon icon={SidebarExpandIcon} />
+        </button>
         <GitHubIcon icon={isNotebook ? FileCodeIcon : RepoIcon} />
         <a href={env.router.relativeHref(current, 'index.html')}>{account}</a>
         <span className="tx-gh-doc-sep" aria-hidden="true">/</span>

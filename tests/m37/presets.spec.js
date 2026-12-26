@@ -1830,4 +1830,69 @@ test('GitHub reader matches Primer .markdown-body typography, nested lists, bloc
   await expect(sortMenu).not.toHaveAttribute('open', '');
 });
 
+test('GitHub Book uses full-bleed Files tree with Go to file filter, collapsible parts, and directory table above README', async ({page}) => {
+  await page.setViewportSize({width:1920, height:1080});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(base+'books/notes/index.html');
+
+  // 1. Full-bleed viewport shell: sidebar docked flush at x=0, no wasted side margins
+  const sidebarBox = await page.locator('#tx-book-sidebar').boundingBox();
+  const shellBox = await page.locator('.tx-book-shell').boundingBox();
+  const mainBox = await page.locator('main.tx-book-main').boundingBox();
+  expect(Math.round(sidebarBox.x)).toBe(0);
+  expect(Math.round(shellBox.width)).toBe(1920);
+  expect(mainBox.width).toBeGreaterThan(1400);
+
+  // 2. GitHub Files header, collapse/expand toggles, Go to file live filter, and collapsible Part tree
+  await expect(page.locator('.tx-gh-files-bar')).toBeVisible();
+  await expect(page.locator('.tx-gh-files-expand')).toBeHidden();
+  await page.locator('.tx-gh-files-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-sidebar', 'collapsed');
+  await expect(page.locator('.tx-gh-files-expand')).toBeVisible();
+  await page.locator('.tx-gh-files-expand').click();
+  await expect(page.locator('html')).toHaveAttribute('data-sidebar', 'open');
+  await expect(page.locator('.tx-gh-files-expand')).toBeHidden();
+
+  const fileFilter = page.locator('.tx-gh-file-search');
+  await expect(fileFilter).toBeVisible();
+  const partToggle = page.locator('.tx-sidebar-part .tx-gh-tree-toggle').first();
+  const partList = page.locator('.tx-sidebar-part > ul').first();
+  await expect(partToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(partList).toBeVisible();
+  await partToggle.click();
+  await expect(partToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(partList).toBeHidden();
+  await partToggle.click();
+  await expect(partToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(partList).toBeVisible();
+
+  await fileFilter.fill('导数');
+  await expect(page.locator('.tx-sidebar-tree a:visible')).toHaveCount(2);
+  await fileFilter.fill('');
+  expect(await page.locator('.tx-sidebar-tree a:visible').count()).toBeGreaterThan(3);
+
+  // 3. Directory table renders ABOVE README.md card on Book Home
+  const dirBox = page.locator('.tx-gh-dir-box');
+  const docBox = page.locator('.tx-gh-doc-box');
+  await expect(dirBox).toBeVisible();
+  await expect(docBox).toBeVisible();
+  const dirRect = await dirBox.boundingBox();
+  const docRect = await docBox.boundingBox();
+  expect(dirRect.y + dirRect.height).toBeLessThanOrEqual(docRect.y + 1);
+  await expect(dirBox.locator('.tx-gh-dir-head')).toContainText('Name');
+
+  // 4. Part page directory table starts with `..` parent link back to Book Home
+  await dirBox.locator('.tx-contents a').first().click();
+  await expect(page.locator('.tx-gh-dir-box .tx-gh-dir-parent a')).toHaveText('..');
+  await page.locator('.tx-gh-dir-box .tx-gh-dir-parent a').click();
+  await expect(page).toHaveURL(base+'books/notes/index.html');
+
+  // 5. Switching to Source hides GitHub Files chrome and directory table cleanly
+  await choose(page, 'source');
+  await expect(page.locator('.tx-gh-files-bar')).toBeHidden();
+  await expect(page.locator('.tx-gh-dir-box')).toBeHidden();
+  await expect(page.locator('.tx-prose .tx-contents')).toBeVisible();
+});
+
+
 

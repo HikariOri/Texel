@@ -19,9 +19,10 @@ import { githubUi, ui, uiAttr } from './ui-language.js';
 import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
 import {
-  ArchiveIcon, BookIcon, RepoIcon, FileIcon, FileCodeIcon, FileDirectoryIcon, TagIcon, StackIcon,
+  ArchiveIcon, BookIcon, ChevronDownIcon, ChevronRightIcon, RepoIcon, FileIcon, FileCodeIcon,
+  FileDirectoryFillIcon, FileDirectoryIcon, TagIcon, StackIcon,
   PersonIcon, CodeIcon, MarkGithubIcon, ThreeBarsIcon, SearchIcon, CommandPaletteIcon,
-  MoonIcon, SunIcon, ShareAndroidIcon, SidebarExpandIcon,
+  MoonIcon, SunIcon, ShareAndroidIcon, SidebarCollapseIcon, SidebarExpandIcon,
 } from '@primer/octicons-react';
 import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
@@ -1029,6 +1030,14 @@ export function renderAboutPage(env: PageRenderEnv, about: AboutIrV3): string {
 // 2. Book Reader Shell (Collapsible Left Sidebar + 45rem Prose + Right Outline)
 // ---------------------------------------------------------------------------
 
+function formatBookRowMetrics(env: PageRenderEnv, wordCount: number, readingMinutes: number): string {
+  const books = env.config.theme.github?.books;
+  return [
+    books?.showWordCount && wordCount > 0 ? `${wordCount.toLocaleString('en-US')} words` : null,
+    books?.showReadingTime && readingMinutes > 0 ? `${readingMinutes} min read` : null,
+  ].filter(Boolean).join(' · ');
+}
+
 function BookSidebar({
   env,
   book,
@@ -1036,6 +1045,7 @@ function BookSidebar({
   activeChapterId,
   activePartId,
   activeRefs,
+  isExamples,
 }: {
   env: PageRenderEnv;
   book: BookWorkIrV3;
@@ -1043,33 +1053,80 @@ function BookSidebar({
   activeChapterId?: string;
   activePartId?: string;
   activeRefs?: boolean;
+  isExamples?: boolean;
 }) {
   const bookIndex = `books/${book.slug}/index.html`;
   const github = !!env.config.theme.github;
+  const ghTree = github && !isExamples;
+  const refsLabel = ui(env.i18n, 'references');
   return (
     <>
       <aside id="tx-book-sidebar" className="tx-book-sidebar" {...uiAttr(env.i18n,'aria-label','bookNav')}>
         <div className="tx-sidebar-inner">
+          {ghTree && (
+            <div className="tx-gh-only tx-gh-files-bar">
+              <button
+                type="button"
+                className="tx-gh-files-toggle"
+                aria-label="Collapse files"
+                title="Collapse files"
+              >
+                <GitHubIcon icon={SidebarCollapseIcon} />
+              </button>
+              <span className="tx-gh-files-heading">Files</span>
+            </div>
+          )}
           <a
             className={currentHtmlPath === bookIndex ? 'tx-sidebar-title is-active' : 'tx-sidebar-title'}
             href={env.router.relativeHref(currentHtmlPath, bookIndex)}
+            title={book.meta.title}
           >
             {github && <GitHubIcon icon={RepoIcon}/>}
             <span>{book.meta.title}</span>
           </a>
+          {ghTree && (
+            <div className="tx-gh-only tx-gh-file-filter">
+              <GitHubIcon icon={SearchIcon} />
+              <input
+                type="search"
+                className="tx-gh-file-search"
+                placeholder="Go to file"
+                aria-label="Go to file"
+                autoComplete="off"
+              />
+            </div>
+          )}
           <ul className="tx-sidebar-tree">
           {book.has_parts
-            ? book.parts.map((part) => (
+            ? book.parts.map((part) => {
+                const partLabel = env.i18n.formatPartHeading(part.number, part.title);
+                return (
                 <li key={part.id} className="tx-sidebar-part">
-                  <a
-                    className={activePartId === part.id ? 'tx-sidebar-part-link is-active' : 'tx-sidebar-part-link'}
-                    href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
-                  >
-                    {github && <GitHubIcon icon={FileDirectoryIcon}/>}
-                    <span>{env.i18n.formatPartHeading(part.number, part.title)}</span>
-                  </a>
+                  <div className="tx-gh-part-row">
+                    {ghTree && (
+                      <button
+                        type="button"
+                        className="tx-gh-only tx-gh-tree-toggle"
+                        aria-expanded="true"
+                        aria-label={`Toggle ${partLabel}`}
+                      >
+                        <GitHubIcon icon={ChevronDownIcon} size={12} />
+                        <GitHubIcon icon={ChevronRightIcon} size={12} />
+                      </button>
+                    )}
+                    <a
+                      className={activePartId === part.id ? 'tx-sidebar-part-link is-active' : 'tx-sidebar-part-link'}
+                      href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
+                      title={partLabel}
+                    >
+                      {github && <GitHubIcon icon={FileDirectoryFillIcon}/>}
+                      <span>{partLabel}</span>
+                    </a>
+                  </div>
                   <ul>
-                    {part.chapters.map((ch) => (
+                    {part.chapters.map((ch) => {
+                      const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
+                      return (
                       <li key={ch.id}>
                         <a
                           className={activeChapterId === ch.id ? 'is-active' : undefined}
@@ -1077,16 +1134,21 @@ function BookSidebar({
                             currentHtmlPath,
                             `books/${book.slug}/chapters/${ch.id}.html`,
                           )}
+                          title={chLabel}
                         >
                           {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                          <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
+                          <span>{chLabel}</span>
                         </a>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </li>
-              ))
-            : book.chapters.map((ch) => (
+                );
+              })
+            : book.chapters.map((ch) => {
+                const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
+                return (
                 <li key={ch.id}>
                   <a
                     className={activeChapterId === ch.id ? 'is-active' : undefined}
@@ -1094,13 +1156,17 @@ function BookSidebar({
                       currentHtmlPath,
                       `books/${book.slug}/chapters/${ch.id}.html`,
                     )}
+                    title={chLabel}
                   >
                     {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                    <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
+                    <span>{chLabel}</span>
                   </a>
                 </li>
-              ))}
-          {book.appendices.map((app) => (
+                );
+              })}
+          {book.appendices.map((app) => {
+            const appLabel = env.i18n.formatChapterHeading(app.number, app.title, true);
+            return (
             <li key={app.id}>
               <a
                 className={activeChapterId === app.id ? 'is-active' : undefined}
@@ -1108,20 +1174,23 @@ function BookSidebar({
                   currentHtmlPath,
                   `books/${book.slug}/chapters/${app.id}.html`,
                 )}
+                title={appLabel}
               >
                 {github && <GitHubIcon icon={app.source_kind === 'notebook' ? FileCodeIcon : FileIcon}/>}
-                <span>{env.i18n.formatChapterHeading(app.number, app.title, true)}</span>
+                <span>{appLabel}</span>
               </a>
             </li>
-          ))}
+            );
+          })}
           {book.bibliography.length > 0 ? (
             <li>
               <a
                 className={activeRefs ? 'is-active' : undefined}
                 href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/references.html`)}
+                {...uiAttr(env.i18n, 'title', 'references')}
               >
                 {github && <GitHubIcon icon={BookIcon}/>}
-                <span>{ui(env.i18n,'references')}</span>
+                <span>{refsLabel}</span>
               </a>
             </li>
           ) : null}
@@ -1137,6 +1206,7 @@ function BookSidebar({
 export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): string {
   const current = `books/${book.slug}/index.html`;
   const github = !!env.config.theme.github;
+  const switcher = env.config.theme.switcher;
   const stats = bookChapterStats(book);
   const ctx: RenderCtx = {
     currentHtmlPath: current,
@@ -1177,6 +1247,88 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
             book={book}
             badge={stats.notebooks > 0 ? 'Book · Notebook' : 'Book'}
           />
+          {github && (
+            <section className="tx-gh-only tx-gh-dir-box" aria-label="Book contents">
+              <div className="tx-gh-dir-head">
+                <span className="tx-gh-dir-head-name">Name</span>
+                <span className="tx-gh-dir-head-desc">Summary</span>
+                <span className="tx-gh-dir-head-meta">
+                  {`${stats.chapters} ${stats.chapters === 1 ? 'chapter' : 'chapters'}`}
+                </span>
+              </div>
+              <ol className="tx-contents tx-gh-dir-table">
+                {book.has_parts
+                  ? book.parts.map((part) => {
+                      const partLabel = env.i18n.formatPartHeading(part.number, part.title);
+                      const partWords = part.chapters.reduce((sum, ch) => sum + ch.word_count, 0);
+                      const partMins = part.chapters.reduce((sum, ch) => sum + ch.reading_minutes, 0);
+                      const partPreview = part.chapters.map((ch) => ch.title).slice(0, 2).join(' · ');
+                      const partMeta = [
+                        `${part.chapters.length} ${part.chapters.length === 1 ? 'chapter' : 'chapters'}`,
+                        formatBookRowMetrics(env, partWords, partMins),
+                      ].filter(Boolean).join(' · ');
+                      return (
+                        <li key={part.id}>
+                          <a href={env.router.relativeHref(current, env.router.pagePath(book.id, part.id))}>
+                            <span className="tx-gh-dir-col-name">
+                              <GitHubIcon icon={FileDirectoryFillIcon} />
+                              <span>{partLabel}</span>
+                            </span>
+                            <span className="tx-gh-dir-col-desc">{partPreview}</span>
+                            <span className="tx-gh-dir-col-meta">{partMeta}</span>
+                          </a>
+                        </li>
+                      );
+                    })
+                  : book.chapters.map((ch) => {
+                      const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
+                      const chMeta = formatBookRowMetrics(env, ch.word_count, ch.reading_minutes);
+                      return (
+                        <li key={ch.id}>
+                          <a href={env.router.relativeHref(current, env.router.pagePath(book.id, ch.id))}>
+                            <span className="tx-gh-dir-col-name">
+                              <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
+                              <span>{chLabel}</span>
+                            </span>
+                            <span className="tx-gh-dir-col-desc">{ch.summary ?? ''}</span>
+                            <span className="tx-gh-dir-col-meta">{chMeta}</span>
+                          </a>
+                        </li>
+                      );
+                    })}
+                {book.appendices.map((app, i) => {
+                  const appLabel = env.i18n.formatChapterHeading(app.number, app.title, true);
+                  const appMeta = formatBookRowMetrics(env, app.word_count, app.reading_minutes);
+                  return (
+                    <li key={app.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
+                      <a href={env.router.relativeHref(current, env.router.pagePath(book.id, app.id))}>
+                        <span className="tx-gh-dir-col-name">
+                          <GitHubIcon icon={app.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
+                          <span>{appLabel}</span>
+                        </span>
+                        <span className="tx-gh-dir-col-desc">{app.summary ?? ''}</span>
+                        <span className="tx-gh-dir-col-meta">{appMeta}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+                {book.bibliography.length > 0 ? (
+                  <li key="references">
+                    <a href={env.router.relativeHref(current, `books/${book.slug}/references.html`)}>
+                      <span className="tx-gh-dir-col-name">
+                        <GitHubIcon icon={BookIcon} />
+                        <span>{ui(env.i18n, 'references')}</span>
+                      </span>
+                      <span className="tx-gh-dir-col-desc" />
+                      <span className="tx-gh-dir-col-meta">
+                        {`${book.bibliography.length} ${book.bibliography.length === 1 ? 'entry' : 'entries'}`}
+                      </span>
+                    </a>
+                  </li>
+                ) : null}
+              </ol>
+            </section>
+          )}
           <div className="tx-gh-doc-box">
             <GitHubBoxHead
               env={env}
@@ -1193,31 +1345,33 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
               {book.meta.subtitle ? <p className="tx-work-subtitle">{book.meta.subtitle}</p> : null}
               <RenderBlocks blocks={book.intro_blocks} ctx={ctx} />
               <Footnotes ctx={ctx}/>
-              <ol className="tx-contents">
-                {(book.has_parts ? book.parts : book.chapters).map((item) => {
-                  const icon = book.has_parts
-                    ? FileDirectoryIcon
-                    : 'source_kind' in item && item.source_kind === 'notebook'
-                      ? FileCodeIcon
-                      : FileIcon;
-                  return (
-                    <li key={item.id}>
+              {(!github || switcher) && (
+                <ol className="tx-contents" data-gh-hidden={github ? '' : undefined}>
+                  {(book.has_parts ? book.parts : book.chapters).map((item) => {
+                    const icon = book.has_parts
+                      ? FileDirectoryIcon
+                      : 'source_kind' in item && item.source_kind === 'notebook'
+                        ? FileCodeIcon
+                        : FileIcon;
+                    return (
+                      <li key={item.id}>
+                        <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
+                          {github && <GitHubIcon icon={icon} />}
+                          <span>{item.title}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                  {book.appendices.map((item, i) => (
+                    <li key={item.id} id={!github && i === 0 ? 'part-texel-appendices' : undefined}>
                       <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
-                        {github && <GitHubIcon icon={icon} />}
+                        {github && <GitHubIcon icon={item.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
                         <span>{item.title}</span>
                       </a>
                     </li>
-                  );
-                })}
-                {book.appendices.map((item, i) => (
-                  <li key={item.id} id={i === 0 ? 'part-texel-appendices' : undefined}>
-                    <a href={env.router.relativeHref(current, env.router.pagePath(book.id, item.id))}>
-                      {github && <GitHubIcon icon={item.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
-                      <span>{item.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
+                  ))}
+                </ol>
+              )}
             </article>
           </div>
         </main>
@@ -1229,6 +1383,7 @@ export function renderBookHomePage(env: PageRenderEnv, book: BookWorkIrV3): stri
 export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part: PartIrV3): string {
   const current = `books/${book.slug}/parts/${part.id}.html`;
   const github = !!env.config.theme.github;
+  const switcher = env.config.theme.switcher;
   const graphFocus = `${book.id}::${part.id}`;
   const graphHref = env.config.graph.enabled
     ? `${env.router.relativeHref(current, 'graph.html')}?focus=${encodeURIComponent(graphFocus)}`
@@ -1267,6 +1422,48 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
             badge="Part"
             graphHref={graphHref}
           />
+          {github && (
+            <section className="tx-gh-only tx-gh-dir-box" aria-label="Part contents">
+              <div className="tx-gh-dir-head">
+                <span className="tx-gh-dir-head-name">Name</span>
+                <span className="tx-gh-dir-head-desc">Summary</span>
+                <span className="tx-gh-dir-head-meta">
+                  {`${part.chapters.length} ${part.chapters.length === 1 ? 'chapter' : 'chapters'}`}
+                </span>
+              </div>
+              <ul className="tx-toc tx-gh-dir-table">
+                <li className="tx-gh-dir-parent">
+                  <a
+                    href={env.router.relativeHref(current, `books/${book.slug}/index.html`)}
+                    aria-label="Parent directory"
+                  >
+                    <span className="tx-gh-dir-col-name">
+                      <GitHubIcon icon={FileDirectoryFillIcon} />
+                      <span>..</span>
+                    </span>
+                    <span className="tx-gh-dir-col-desc" />
+                    <span className="tx-gh-dir-col-meta" />
+                  </a>
+                </li>
+                {part.chapters.map((ch) => {
+                  const chLabel = env.i18n.formatChapterHeading(ch.number, ch.title, false);
+                  const chMeta = formatBookRowMetrics(env, ch.word_count, ch.reading_minutes);
+                  return (
+                    <li key={ch.id}>
+                      <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
+                        <span className="tx-gh-dir-col-name">
+                          <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />
+                          <span>{chLabel}</span>
+                        </span>
+                        <span className="tx-gh-dir-col-desc">{ch.summary ?? ''}</span>
+                        <span className="tx-gh-dir-col-meta">{chMeta}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <div className="tx-gh-doc-box">
             <GitHubBoxHead
               env={env}
@@ -1278,16 +1475,18 @@ export function renderBookPartPage(env: PageRenderEnv, book: BookWorkIrV3, part:
               <h1 id={part.id}>{env.i18n.formatPartHeading(part.number, part.title)}</h1>
               <RenderBlocks blocks={part.intro_blocks} ctx={ctx} />
               <Footnotes ctx={ctx}/>
-              <ul className="tx-toc" data-tx-part="toc">
-                {part.chapters.map((ch) => (
-                  <li key={ch.id}>
-                    <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
-                      {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
-                      <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              {(!github || switcher) && (
+                <ul className="tx-toc" data-tx-part="toc" data-gh-hidden={github ? '' : undefined}>
+                  {part.chapters.map((ch) => (
+                    <li key={ch.id}>
+                      <a href={env.router.relativeHref(current, `books/${book.slug}/chapters/${ch.id}.html`)}>
+                        {github && <GitHubIcon icon={ch.source_kind === 'notebook' ? FileCodeIcon : FileIcon} />}
+                        <span>{env.i18n.formatChapterHeading(ch.number, ch.title, false)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </article>
           </div>
         </main>
@@ -1344,7 +1543,7 @@ export function renderBookChapterPage(
       graphFocus={graphFocus}
     >
       <div className={examples ? 'tx-book-shell tx-examples' : 'tx-book-shell'}>
-        <BookSidebar env={env} book={book} currentHtmlPath={current} activeChapterId={chapter.id} />
+        <BookSidebar env={env} book={book} currentHtmlPath={current} activeChapterId={chapter.id} isExamples={examples} />
         <main data-tx-part="main" className="tx-book-main">
           {!examples && (
             <GitHubBookHeader

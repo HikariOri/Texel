@@ -231,7 +231,9 @@ export function initBookSidebar(): void {
   if (!sidebar) return;
   const root = document.documentElement;
   const body = document.body;
-  const toggles = Array.from(document.querySelectorAll<HTMLButtonElement>('.tx-sidebar-toggle'));
+  const toggles = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.tx-sidebar-toggle, .tx-gh-files-toggle, .tx-gh-files-expand'),
+  );
   const backdrop = document.querySelector<HTMLElement>('.tx-sidebar-backdrop');
   const resizer = sidebar.querySelector<HTMLElement>('.tx-sidebar-resizer');
   const COLLAPSE_KEY = 'texel-sidebar-collapsed';
@@ -286,6 +288,52 @@ export function initBookSidebar(): void {
     if (!isMobile()) setMobileOpen(false);
     syncAria();
   });
+
+  sidebar.querySelectorAll<HTMLButtonElement>('.tx-gh-tree-toggle').forEach((btn) => {
+    const partItem = btn.closest<HTMLElement>('.tx-sidebar-part');
+    const childList = partItem?.querySelector<HTMLElement>(':scope > ul');
+    if (!childList) return;
+    btn.addEventListener('click', () => {
+      const nextExpanded = btn.getAttribute('aria-expanded') === 'false';
+      btn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+      childList.hidden = !nextExpanded;
+    });
+  });
+
+  const fileSearch = sidebar.querySelector<HTMLInputElement>('.tx-gh-file-search');
+  if (fileSearch) {
+    const treeItems = Array.from(sidebar.querySelectorAll<HTMLElement>('.tx-sidebar-tree > li'));
+    const applyFilter = (): void => {
+      const query = fileSearch.value.trim().toLowerCase();
+      treeItems.forEach((item) => {
+        if (item.classList.contains('tx-sidebar-part')) {
+          const partLink = item.querySelector<HTMLElement>('.tx-sidebar-part-link');
+          const toggle = item.querySelector<HTMLButtonElement>('.tx-gh-tree-toggle');
+          const childList = item.querySelector<HTMLElement>(':scope > ul');
+          const childItems = childList ? Array.from(childList.querySelectorAll<HTMLElement>(':scope > li')) : [];
+          if (!query) {
+            item.hidden = false;
+            childItems.forEach((child) => { child.hidden = false; });
+            if (childList) childList.hidden = toggle?.getAttribute('aria-expanded') === 'false';
+            return;
+          }
+          const partMatch = (partLink?.textContent ?? '').toLowerCase().includes(query);
+          let anyChildMatch = false;
+          childItems.forEach((child) => {
+            const match = partMatch || (child.textContent ?? '').toLowerCase().includes(query);
+            child.hidden = !match;
+            if (match) anyChildMatch = true;
+          });
+          item.hidden = !(partMatch || anyChildMatch);
+          if (childList) childList.hidden = !anyChildMatch;
+        } else {
+          item.hidden = query ? !(item.textContent ?? '').toLowerCase().includes(query) : false;
+        }
+      });
+    };
+    fileSearch.addEventListener('input', applyFilter);
+    fileSearch.addEventListener('search', applyFilter);
+  }
 
   function setWidth(px: number): void {
     const clamped = Math.max(210, Math.min(420, Math.round(px)));
