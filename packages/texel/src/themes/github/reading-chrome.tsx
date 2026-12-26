@@ -1,7 +1,7 @@
 import React from 'react';
 import {
-  BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileIcon,
-  HistoryIcon, LawIcon, PersonIcon, PinIcon, RepoIcon, RssIcon,
+  ArrowUpIcon, BookIcon, CalendarIcon, ClockIcon, FileCodeIcon, FileIcon,
+  HistoryIcon, LawIcon, ListUnorderedIcon, PersonIcon, PinIcon, RepoIcon, RssIcon,
   ShareAndroidIcon, SidebarExpandIcon, StackIcon, TypographyIcon,
 } from '@primer/octicons-react';
 import type { Icon } from '@primer/octicons-react';
@@ -17,11 +17,13 @@ export function GitHubBoxHead({
   icon = BookIcon,
   label,
   meta,
+  hasOutline,
 }: {
   env: PageRenderEnv;
   icon?: Icon;
   label: string;
   meta?: string;
+  hasOutline?: boolean;
 }) {
   if (!env.config.theme.github) return null;
   return (
@@ -30,7 +32,23 @@ export function GitHubBoxHead({
         <GitHubIcon icon={icon} />
         <span>{label}</span>
       </span>
-      {meta && <span className="tx-gh-box-meta">{meta}</span>}
+      {(meta || hasOutline) && (
+        <div className="tx-gh-box-tools">
+          {meta && <span className="tx-gh-box-meta">{meta}</span>}
+          {hasOutline && (
+            <button
+              type="button"
+              className="tx-gh-outline-toggle"
+              aria-label="Outline"
+              title="Outline"
+              aria-expanded="false"
+              aria-controls="tx-book-outline"
+            >
+              <GitHubIcon icon={ListUnorderedIcon} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -215,6 +233,8 @@ export function GitHubBookHeader({
   env,
   current,
   book,
+  partLabel,
+  partHref,
   pageLabel,
   badge,
   isNotebook,
@@ -223,6 +243,8 @@ export function GitHubBookHeader({
   env: PageRenderEnv;
   current: string;
   book: BookWorkIrV3;
+  partLabel?: string;
+  partHref?: string;
   pageLabel?: string;
   badge?: string;
   isNotebook?: boolean;
@@ -248,6 +270,12 @@ export function GitHubBookHeader({
         {pageLabel ? (
           <>
             <a href={bookHref}>{book.slug}</a>
+            {partLabel && partHref && (
+              <>
+                <span className="tx-gh-doc-sep" aria-hidden="true">/</span>
+                <a href={partHref}>{partLabel}</a>
+              </>
+            )}
             <span className="tx-gh-doc-sep" aria-hidden="true">/</span>
             <strong>{pageLabel}</strong>
           </>
@@ -256,14 +284,23 @@ export function GitHubBookHeader({
         )}
         <span className="tx-gh-badge">{badge ?? 'Book'}</span>
       </div>
-      {graphHref && (
-        <div className="tx-gh-doc-actions">
+      <div className="tx-gh-doc-actions">
+        <button
+          type="button"
+          className="tx-gh-btn tx-gh-back-top"
+          aria-label="Back to top"
+          title="Back to top"
+        >
+          <GitHubIcon icon={ArrowUpIcon} />
+          <span>Top</span>
+        </button>
+        {graphHref && (
           <a className="tx-gh-btn" href={graphHref}>
             <GitHubIcon icon={ShareAndroidIcon} />
             <span>Graph</span>
           </a>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

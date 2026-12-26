@@ -289,16 +289,112 @@ export function initBookSidebar(): void {
     syncAria();
   });
 
+  const treeEl = sidebar.querySelector<HTMLElement>('.tx-sidebar-tree');
+  const bookTitleLink = sidebar.querySelector<HTMLAnchorElement>('.tx-sidebar-title[href]');
+  const bookStateKey = (() => {
+    try {
+      const url = bookTitleLink ? new URL(bookTitleLink.href, window.location.href) : window.location;
+      return `texel-sidebar-state:${url.pathname}`;
+    } catch {
+      return `texel-sidebar-state:${window.location.pathname}`;
+    }
+  })();
+
+  interface SidebarTreeState {
+    scrollTop: number;
+    collapsed: string[];
+  }
+
+  const readTreeState = (): SidebarTreeState | null => {
+    try {
+      const raw = window.sessionStorage.getItem(bookStateKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<SidebarTreeState>;
+      return {
+        scrollTop: typeof parsed.scrollTop === 'number' && Number.isFinite(parsed.scrollTop) ? parsed.scrollTop : 0,
+        collapsed: Array.isArray(parsed.collapsed) ? parsed.collapsed.filter((v): v is string => typeof v === 'string') : [],
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const partKeyOf = (partItem: HTMLElement): string => {
+    const link = partItem.querySelector<HTMLAnchorElement>('.tx-sidebar-part-link[href]');
+    if (!link) return (partItem.querySelector('.tx-sidebar-part-link')?.textContent ?? '').trim();
+    try {
+      return new URL(link.href, window.location.href).pathname;
+    } catch {
+      return link.getAttribute('href') ?? '';
+    }
+  };
+
+  const writeTreeState = (): void => {
+    if (!treeEl) return;
+    const collapsed: string[] = [];
+    sidebar.querySelectorAll<HTMLElement>('.tx-sidebar-part').forEach((partItem) => {
+      const toggle = partItem.querySelector<HTMLButtonElement>(':scope > .tx-gh-part-row > .tx-gh-tree-toggle');
+      if (toggle?.getAttribute('aria-expanded') === 'false') {
+        const key = partKeyOf(partItem);
+        if (key) collapsed.push(key);
+      }
+    });
+    try {
+      window.sessionStorage.setItem(
+        bookStateKey,
+        JSON.stringify({ scrollTop: Math.round(treeEl.scrollTop), collapsed }),
+      );
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const savedTreeState = readTreeState();
+  const collapsedSet = new Set(savedTreeState?.collapsed ?? []);
+
   sidebar.querySelectorAll<HTMLButtonElement>('.tx-gh-tree-toggle').forEach((btn) => {
     const partItem = btn.closest<HTMLElement>('.tx-sidebar-part');
     const childList = partItem?.querySelector<HTMLElement>(':scope > ul');
-    if (!childList) return;
+    if (!partItem || !childList) return;
+    const containsActive = Boolean(partItem.querySelector('.is-active'));
+    if (!containsActive && collapsedSet.has(partKeyOf(partItem))) {
+      btn.setAttribute('aria-expanded', 'false');
+      childList.hidden = true;
+    }
     btn.addEventListener('click', () => {
       const nextExpanded = btn.getAttribute('aria-expanded') === 'false';
       btn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
       childList.hidden = !nextExpanded;
+      writeTreeState();
     });
   });
+
+  if (treeEl) {
+    if (savedTreeState && savedTreeState.scrollTop > 0) {
+      treeEl.scrollTop = savedTreeState.scrollTop;
+    }
+    const activeItem =
+      treeEl.querySelector<HTMLElement>('.tx-gh-part-row.is-active, a.is-active');
+    if (activeItem) {
+      const treeRect = treeEl.getBoundingClientRect();
+      const itemRect = activeItem.getBoundingClientRect();
+      if (treeRect.height > 0 && (itemRect.top < treeRect.top + 8 || itemRect.bottom > treeRect.bottom - 8)) {
+        const delta = itemRect.top - treeRect.top - (treeRect.height - itemRect.height) / 2;
+        treeEl.scrollTop = Math.max(0, treeEl.scrollTop + delta);
+      }
+    }
+    let treeScrollTimer: number | undefined;
+    treeEl.addEventListener('scroll', () => {
+      if (treeScrollTimer) window.clearTimeout(treeScrollTimer);
+      treeScrollTimer = window.setTimeout(writeTreeState, 120);
+    }, { passive: true });
+    sidebar.addEventListener('click', (ev) => {
+      if ((ev.target as Element | null)?.closest?.('a[href]')) {
+        writeTreeState();
+      }
+    });
+    window.addEventListener('pagehide', writeTreeState);
+  }
 
   const fileSearch = sidebar.querySelector<HTMLInputElement>('.tx-gh-file-search');
   if (fileSearch) {
@@ -333,15 +429,26 @@ export function initBookSidebar(): void {
     };
     fileSearch.addEventListener('input', applyFilter);
     fileSearch.addEventListener('search', applyFilter);
+    if (fileSearch.value) applyFilter();
   }
 
-  function setWidth(px: number): void {
-    const clamped = Math.max(210, Math.min(420, Math.round(px)));
+  function sidebarMaxWidth(): number {
+    if (root.dataset.preset === 'github') {
+      return Math.max(420, Math.min(Math.round(window.innerWidth * 0.6), window.innerWidth - 360));
+    }
+    return 420;
+  }
+
+  function setWidth(px: number, persist = true): void {
+    const minW = root.dataset.preset === 'github' ? 220 : 210;
+    const clamped = Math.max(minW, Math.min(sidebarMaxWidth(), Math.round(px)));
     root.style.setProperty('--tx-sidebar-w', `${clamped}px`);
-    try {
-      window.localStorage.setItem(WIDTH_KEY, String(clamped));
-    } catch {
-      /* ignore */
+    if (persist) {
+      try {
+        window.localStorage.setItem(WIDTH_KEY, String(clamped));
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -366,6 +473,15 @@ export function initBookSidebar(): void {
     resizer.addEventListener('pointerup', endDrag);
     resizer.addEventListener('pointercancel', endDrag);
     resizer.addEventListener('lostpointercapture', endDrag);
+    resizer.addEventListener('dblclick', () => {
+      if (isMobile()) return;
+      root.style.removeProperty('--tx-sidebar-w');
+      try {
+        window.localStorage.removeItem(WIDTH_KEY);
+      } catch {
+        /* ignore */
+      }
+    });
     resizer.addEventListener('keydown', (ev) => {
       if (isMobile()) return;
       const cur = sidebar.getBoundingClientRect().width;
@@ -377,6 +493,147 @@ export function initBookSidebar(): void {
         ev.preventDefault();
       }
     });
+  }
+
+  // Keep GitHub split-pane sidebar/outline fitted cleanly between the scrolling topbar and viewport bottom,
+  // and mark the book doc header as stuck once scrolled so the Top button and sticky box header align cleanly.
+  const shell = sidebar.closest<HTMLElement>('.tx-book-shell:not(.tx-examples)');
+  const topbar = document.querySelector<HTMLElement>('.tx-topbar');
+  const footer = document.querySelector<HTMLElement>('.tx-footer');
+  const docHeader = shell?.querySelector<HTMLElement>('.tx-gh-doc-header') ?? null;
+  const backTopBtn = docHeader?.querySelector<HTMLButtonElement>('.tx-gh-back-top') ?? null;
+  if (backTopBtn) {
+    backTopBtn.addEventListener('click', () => {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  }
+
+  let paneFrame = 0;
+  const syncGitHubPaneMetrics = (): void => {
+    paneFrame = 0;
+    if (!shell) return;
+    const visibleTop = topbar ? Math.max(0, Math.round(topbar.getBoundingClientRect().bottom)) : 0;
+    const visibleBottom = footer
+      ? Math.max(0, Math.round(window.innerHeight - footer.getBoundingClientRect().top))
+      : 0;
+    root.style.setProperty('--tx-gh-pane-top', `${visibleTop}px`);
+    root.style.setProperty('--tx-gh-pane-bottom', `${visibleBottom}px`);
+    if (docHeader) {
+      const headerRect = docHeader.getBoundingClientRect();
+      root.style.setProperty('--tx-gh-sticky-header-h', `${Math.round(headerRect.height)}px`);
+      const stuck = root.dataset.preset === 'github' && visibleTop === 0 && window.scrollY > 12;
+      if (stuck) docHeader.dataset.stuck = 'true';
+      else delete docHeader.dataset.stuck;
+    }
+    const inlineW = parseFloat(root.style.getPropertyValue('--tx-sidebar-w'));
+    if (Number.isFinite(inlineW) && inlineW > sidebarMaxWidth()) {
+      setWidth(inlineW, false);
+    }
+  };
+  const schedulePaneMetrics = (): void => {
+    if (!paneFrame) paneFrame = window.requestAnimationFrame(syncGitHubPaneMetrics);
+  };
+  if (shell) {
+    syncGitHubPaneMetrics();
+    window.addEventListener('scroll', schedulePaneMetrics, { passive: true });
+    window.addEventListener('resize', schedulePaneMetrics, { passive: true });
+    window.addEventListener('load', syncGitHubPaneMetrics);
+    window.addEventListener('pageshow', syncGitHubPaneMetrics);
+    document.addEventListener('tx-theme-change', syncGitHubPaneMetrics);
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(schedulePaneMetrics);
+      if (topbar) ro.observe(topbar);
+      if (footer) ro.observe(footer);
+      if (docHeader) ro.observe(docHeader);
+    }
+  }
+
+  // GitHub collapsible right-hand Outline drawer for book chapters
+  const outlineAside = document.getElementById('tx-book-outline');
+  if (outlineAside) {
+    const OUTLINE_KEY = 'texel-gh-outline';
+    const outlineToggles = Array.from(document.querySelectorAll<HTMLButtonElement>('.tx-gh-outline-toggle'));
+    const outlineClose = outlineAside.querySelector<HTMLButtonElement>('.tx-gh-outline-close');
+    const outlineBackdrop = document.querySelector<HTMLElement>('.tx-gh-outline-backdrop');
+    const outlineSearch = outlineAside.querySelector<HTMLInputElement>('.tx-gh-outline-search');
+    const outlineEmpty = outlineAside.querySelector<HTMLElement>('.tx-gh-outline-empty');
+    const mqOutlineOverlay = window.matchMedia?.('(max-width: 1012px)') ?? null;
+    const isOutlineOverlay = () => Boolean(mqOutlineOverlay?.matches);
+
+    const syncOutlineAria = (): void => {
+      const open = isOutlineOverlay()
+        ? body.classList.contains('tx-gh-outline-mobile-open')
+        : root.getAttribute('data-gh-outline') === 'open';
+      outlineToggles.forEach((btn) => {
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+      });
+      if (outlineBackdrop) {
+        outlineBackdrop.hidden = !(isOutlineOverlay() && body.classList.contains('tx-gh-outline-mobile-open'));
+      }
+    };
+
+    const setOutlineOpen = (open: boolean, persist = true): void => {
+      if (isOutlineOverlay()) {
+        body.classList.toggle('tx-gh-outline-mobile-open', open);
+        syncOutlineAria();
+        return;
+      }
+      if (open) root.setAttribute('data-gh-outline', 'open');
+      else root.removeAttribute('data-gh-outline');
+      if (persist) {
+        try {
+          window.localStorage.setItem(OUTLINE_KEY, open ? 'open' : 'closed');
+        } catch {
+          /* ignore */
+        }
+      }
+      syncOutlineAria();
+    };
+
+    outlineToggles.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const currentlyOpen = isOutlineOverlay()
+          ? body.classList.contains('tx-gh-outline-mobile-open')
+          : root.getAttribute('data-gh-outline') === 'open';
+        setOutlineOpen(!currentlyOpen);
+      });
+    });
+    outlineClose?.addEventListener('click', () => setOutlineOpen(false));
+    outlineBackdrop?.addEventListener('click', () => setOutlineOpen(false, false));
+    outlineAside.addEventListener('click', (ev) => {
+      if (isOutlineOverlay() && (ev.target as Element | null)?.closest?.('a[href]')) {
+        setOutlineOpen(false, false);
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && body.classList.contains('tx-gh-outline-mobile-open')) {
+        setOutlineOpen(false, false);
+      }
+    });
+    mqOutlineOverlay?.addEventListener?.('change', () => {
+      if (!isOutlineOverlay()) body.classList.remove('tx-gh-outline-mobile-open');
+      syncOutlineAria();
+    });
+
+    if (outlineSearch) {
+      const headingItems = Array.from(outlineAside.querySelectorAll<HTMLElement>('.tx-outline-list > li'));
+      const filterHeadings = (): void => {
+        const query = outlineSearch.value.trim().toLowerCase();
+        let visible = 0;
+        headingItems.forEach((li) => {
+          const match = !query || (li.textContent ?? '').toLowerCase().includes(query);
+          li.hidden = !match;
+          if (match) visible += 1;
+        });
+        if (outlineEmpty) outlineEmpty.hidden = visible > 0 || !query;
+      };
+      outlineSearch.addEventListener('input', filterHeadings);
+      outlineSearch.addEventListener('search', filterHeadings);
+    }
+
+    syncOutlineAria();
   }
 
   syncAria();
@@ -421,11 +678,18 @@ export function initBookAsideSpy(): void {
 
   const updateSpy = () => {
     const topbar = document.querySelector<HTMLElement>('.tx-topbar');
-    const stickyBottom =
+    const stickyTopbarBottom =
       topbar && getComputedStyle(topbar).position === 'sticky'
         ? Math.ceil(topbar.getBoundingClientRect().bottom)
         : 0;
-    const cutoff = Math.max(115, stickyBottom + 24);
+    const bookBoxHead = document.querySelector<HTMLElement>('.tx-book-shell:not(.tx-examples) .tx-gh-doc-box > .tx-gh-box-head');
+    const stickyBookBottom =
+      document.documentElement.dataset.preset === 'github' &&
+      bookBoxHead &&
+      getComputedStyle(bookBoxHead).position === 'sticky'
+        ? Math.ceil(bookBoxHead.getBoundingClientRect().bottom)
+        : 0;
+    const cutoff = Math.max(115, stickyTopbarBottom + 24, stickyBookBottom + 24);
     for (const { targets } of groups) {
       let active = targets[0];
       for (const pair of targets) {

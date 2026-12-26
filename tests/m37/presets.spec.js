@@ -1887,7 +1887,73 @@ test('GitHub Book uses full-bleed Files tree with Go to file filter, collapsible
   await page.locator('.tx-gh-dir-box .tx-gh-dir-parent a').click();
   await expect(page).toHaveURL(base+'books/notes/index.html');
 
+  // 4b. Split-pane sidebar fits viewport cleanly, keeps Files/Go-to-file pinned while tree scrolls, and resizes wide (>420px)
+  const topbarBox = await page.locator('.tx-topbar').boundingBox();
+  const fittedSidebarBox = await page.locator('#tx-book-sidebar').boundingBox();
+  expect(Math.abs((topbarBox.height + fittedSidebarBox.height) - 1080)).toBeLessThanOrEqual(4);
+  await expect(page.locator('#tx-book-sidebar .tx-sidebar-tree')).toHaveCSS('overscroll-behavior-y', 'contain');
+  const resizer = page.locator('#tx-book-sidebar .tx-sidebar-resizer');
+  const resizerBox = await resizer.boundingBox();
+  await page.mouse.move(resizerBox.x + resizerBox.width / 2, resizerBox.y + 120);
+  await page.mouse.down();
+  await page.mouse.move(720, resizerBox.y + 120, { steps: 6 });
+  await page.mouse.up();
+  const resizedBox = await page.locator('#tx-book-sidebar').boundingBox();
+  expect(resizedBox.width).toBeGreaterThan(600);
+  await page.reload();
+  const reloadedBox = await page.locator('#tx-book-sidebar').boundingBox();
+  expect(reloadedBox.width).toBeGreaterThan(600);
+  await page.locator('#tx-book-sidebar .tx-sidebar-resizer').dblclick();
+  await expect.poll(async () => Math.round((await page.locator('#tx-book-sidebar').boundingBox()).width)).toBe(300);
+
+  // 4c. Chapter page preserves Part breadcrumb segment, has collapsible Outline drawer with Filter headings, plus sticky header & Top button
+  await page.goto(base+'books/notes/chapters/ch-limits.html');
+  const partCrumb = page.locator('.tx-gh-doc-crumb a', { hasText: 'part-analysis' });
+  await expect(partCrumb).toBeVisible();
+  await expect(partCrumb).toHaveAttribute('href', '../parts/part-analysis.html');
+  const outlineToggle = page.locator('.tx-gh-box-head .tx-gh-outline-toggle');
+  const outlineAside = page.locator('#tx-book-outline');
+  await expect(outlineToggle).toBeVisible();
+  await expect(outlineToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(outlineAside).toBeHidden();
+  await outlineToggle.click();
+  await expect(outlineToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(outlineAside).toBeVisible();
+  await expect(outlineAside.locator('.tx-gh-outline-heading')).toHaveText('Outline');
+  const outlineSearch = outlineAside.locator('.tx-gh-outline-search');
+  await expect(outlineSearch).toBeVisible();
+  const totalOutlineItems = await outlineAside.locator('.tx-outline-list > li').count();
+  expect(totalOutlineItems).toBeGreaterThan(0);
+  const firstHeadingText = (await outlineAside.locator('.tx-outline-list > li a').first().innerText()).trim();
+  await outlineSearch.fill('___nonexistent_heading___');
+  await expect(outlineAside.locator('.tx-outline-list > li:visible')).toHaveCount(0);
+  await expect(outlineAside.locator('.tx-gh-outline-empty')).toBeVisible();
+  await outlineSearch.fill(firstHeadingText.slice(0, 4));
+  expect(await outlineAside.locator('.tx-outline-list > li:visible').count()).toBeGreaterThanOrEqual(1);
+  await outlineSearch.fill('');
+  // Scrolling down to the very bottom (footer visible) must NOT push Files header above y=0
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('.tx-gh-doc-header')).toHaveAttribute('data-stuck', 'true');
+  await expect.poll(async () => Math.round((await page.locator('#tx-book-sidebar').boundingBox()).y)).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => Math.round((await page.locator('#tx-book-sidebar .tx-gh-files-bar').boundingBox()).y)).toBeGreaterThanOrEqual(0);
+  const backTop = page.locator('.tx-gh-doc-header .tx-gh-back-top');
+  await expect(backTop).toBeVisible();
+  await backTop.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(10);
+  await outlineAside.locator('.tx-gh-outline-close').click();
+  await expect(outlineAside).toBeHidden();
+  await expect(outlineToggle).toHaveAttribute('aria-expanded', 'false');
+
+  // 4d. Collapsed Part state persists across chapter navigation, while active chapter's Part auto-expands
+  const secondPartToggle = page.locator('.tx-sidebar-part .tx-gh-tree-toggle').nth(1);
+  await secondPartToggle.click();
+  await expect(secondPartToggle).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.tx-sidebar-part').first().locator('ul a').nth(1).click();
+  await expect(page.locator('.tx-sidebar-part .tx-gh-tree-toggle').nth(1)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.tx-sidebar-part .tx-gh-tree-toggle').first()).toHaveAttribute('aria-expanded', 'true');
+
   // 5. Switching to Source hides GitHub Files chrome and directory table cleanly
+  await page.goto(base+'books/notes/index.html');
   await choose(page, 'source');
   await expect(page.locator('.tx-gh-files-bar')).toBeHidden();
   await expect(page.locator('.tx-gh-dir-box')).toBeHidden();

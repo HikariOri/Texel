@@ -20,9 +20,9 @@ import { type blogIndex, GroupList, PostInfo, SeriesNav } from './blog.js';
 import React from 'react';
 import {
   ArchiveIcon, BookIcon, ChevronDownIcon, ChevronRightIcon, RepoIcon, FileIcon, FileCodeIcon,
-  FileDirectoryFillIcon, FileDirectoryIcon, TagIcon, StackIcon,
+  FileDirectoryFillIcon, FileDirectoryIcon, FileDirectoryOpenFillIcon, FilterIcon, TagIcon, StackIcon,
   PersonIcon, CodeIcon, MarkGithubIcon, ThreeBarsIcon, SearchIcon, CommandPaletteIcon,
-  MoonIcon, SunIcon, ShareAndroidIcon, SidebarCollapseIcon, SidebarExpandIcon,
+  MoonIcon, SunIcon, ShareAndroidIcon, SidebarCollapseIcon, SidebarExpandIcon, XIcon,
 } from '@primer/octicons-react';
 import { Menu, Moon, Network, PanelLeft, Search, Sun, Type } from 'lucide-react';
 import { Journal, PostBrowser, PresetPicker } from './presets.js';
@@ -1097,46 +1097,48 @@ function BookSidebar({
     <>
       <aside id="tx-book-sidebar" className="tx-book-sidebar" {...uiAttr(env.i18n,'aria-label','bookNav')}>
         <div className="tx-sidebar-inner">
-          {ghTree && (
-            <div className="tx-gh-only tx-gh-files-bar">
-              <button
-                type="button"
-                className="tx-gh-files-toggle"
-                aria-label="Collapse files"
-                title="Collapse files"
-              >
-                <GitHubIcon icon={SidebarCollapseIcon} />
-              </button>
-              <span className="tx-gh-files-heading">Files</span>
-            </div>
-          )}
-          <a
-            className={currentHtmlPath === bookIndex ? 'tx-sidebar-title is-active' : 'tx-sidebar-title'}
-            href={env.router.relativeHref(currentHtmlPath, bookIndex)}
-            title={book.meta.title}
-          >
-            {github && <GitHubIcon icon={RepoIcon}/>}
-            <span><RenderTitle title={book.meta.title} inlines={book.meta.title_inlines} /></span>
-          </a>
-          {ghTree && (
-            <div className="tx-gh-only tx-gh-file-filter">
-              <GitHubIcon icon={SearchIcon} />
-              <input
-                type="search"
-                className="tx-gh-file-search"
-                placeholder="Go to file"
-                aria-label="Go to file"
-                autoComplete="off"
-              />
-            </div>
-          )}
+          <div className="tx-gh-files-top">
+            {ghTree && (
+              <div className="tx-gh-only tx-gh-files-bar">
+                <button
+                  type="button"
+                  className="tx-gh-files-toggle"
+                  aria-label="Collapse files"
+                  title="Collapse files"
+                >
+                  <GitHubIcon icon={SidebarCollapseIcon} />
+                </button>
+                <span className="tx-gh-files-heading">Files</span>
+              </div>
+            )}
+            <a
+              className={currentHtmlPath === bookIndex ? 'tx-sidebar-title is-active' : 'tx-sidebar-title'}
+              href={env.router.relativeHref(currentHtmlPath, bookIndex)}
+              title={book.meta.title}
+            >
+              {github && <GitHubIcon icon={RepoIcon}/>}
+              <span><RenderTitle title={book.meta.title} inlines={book.meta.title_inlines} /></span>
+            </a>
+            {ghTree && (
+              <div className="tx-gh-only tx-gh-file-filter">
+                <GitHubIcon icon={SearchIcon} />
+                <input
+                  type="search"
+                  className="tx-gh-file-search"
+                  placeholder="Go to file"
+                  aria-label="Go to file"
+                  autoComplete="off"
+                />
+              </div>
+            )}
+          </div>
           <ul className="tx-sidebar-tree">
           {book.has_parts
             ? book.parts.map((part) => {
                 const partLabel = env.i18n.formatPartHeading(part.number, part.title);
                 return (
                 <li key={part.id} className="tx-sidebar-part">
-                  <div className="tx-gh-part-row">
+                  <div className={activePartId === part.id ? 'tx-gh-part-row is-active' : 'tx-gh-part-row'}>
                     {ghTree && (
                       <button
                         type="button"
@@ -1153,6 +1155,7 @@ function BookSidebar({
                       href={env.router.relativeHref(currentHtmlPath, `books/${book.slug}/parts/${part.id}.html`)}
                       title={partLabel}
                     >
+                      {github && <GitHubIcon icon={FileDirectoryOpenFillIcon}/>}
                       {github && <GitHubIcon icon={FileDirectoryFillIcon}/>}
                       <span><RenderPartHeading env={env} part={part} /></span>
                     </a>
@@ -1534,6 +1537,7 @@ export function renderBookChapterPage(
   isAppendix = false,
 ): string {
   const current = `books/${book.slug}/chapters/${chapter.id}.html`;
+  const github = !!env.config.theme.github;
   const bibTarget =
     chapter.bibliography.length > 0 ? current : `books/${book.slug}/references.html`;
   const graphFocus = `${book.id}::${chapter.id}`;
@@ -1580,6 +1584,8 @@ export function renderBookChapterPage(
               env={env}
               current={current}
               book={book}
+              partLabel={parentPart?.id}
+              partHref={parentPart ? env.router.relativeHref(current, `books/${book.slug}/parts/${parentPart.id}.html`) : undefined}
               pageLabel={fileLabel}
               badge={isNotebook ? 'Notebook' : isAppendix ? 'Appendix' : 'Chapter'}
               isNotebook={isNotebook}
@@ -1607,6 +1613,7 @@ export function renderBookChapterPage(
                   env.config.theme.github?.books.showWordCount ? `${chapter.word_count.toLocaleString('en-US')} words` : null,
                   env.config.theme.github?.books.showReadingTime ? `${chapter.reading_minutes} min read` : null,
                 ].filter(Boolean).join(' · ') || undefined}
+                hasOutline={chapter.toc.length > 0}
               />
             )}
             <article className="tx-prose" data-tx-part="prose">
@@ -1681,21 +1688,50 @@ export function renderBookChapterPage(
         </main>
 
         {!examples && chapter.toc.length > 0 ? (
-          <aside className="tx-book-aside" {...uiAttr(env.i18n,'aria-label','outline')}>
-            <nav className="tx-outline" data-tx-part="toc">
-              <div className="tx-outline-title">{ui(env.i18n,'outline')}</div>
-              <ul>
-                {chapter.toc.map((item: TocItemV3) => (
-                  <li key={item.anchor} data-level={item.level}>
-                    <a href={`#${item.anchor}`}>
-                      {item.number ? `${item.number} ` : ''}
-                      <RenderTitle title={item.title} inlines={item.title_inlines} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          </aside>
+          <>
+            <aside id="tx-book-outline" className="tx-book-aside" {...uiAttr(env.i18n,'aria-label','outline')}>
+              <nav className="tx-outline" data-tx-part="toc">
+                {github && (
+                  <>
+                    <div className="tx-gh-only tx-gh-outline-head">
+                      <span className="tx-gh-outline-heading">Outline</span>
+                      <button
+                        type="button"
+                        className="tx-gh-outline-close"
+                        aria-label="Close outline"
+                        title="Close outline"
+                      >
+                        <GitHubIcon icon={XIcon} />
+                      </button>
+                    </div>
+                    <div className="tx-gh-only tx-gh-outline-filter">
+                      <GitHubIcon icon={FilterIcon} />
+                      <input
+                        type="search"
+                        className="tx-gh-outline-search"
+                        placeholder="Filter headings"
+                        aria-label="Filter headings"
+                        autoComplete="off"
+                      />
+                    </div>
+                  </>
+                )}
+                <div className="tx-outline-title">{ui(env.i18n,'outline')}</div>
+                <ul className="tx-outline-list">
+                  {chapter.toc.map((item: TocItemV3) => (
+                    <li key={item.anchor} data-level={item.level}>
+                      <a href={`#${item.anchor}`}>
+                        {item.number ? `${item.number} ` : ''}
+                        <RenderTitle title={item.title} inlines={item.title_inlines} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {github && <p className="tx-gh-only tx-gh-outline-empty" hidden>No matching headings</p>}
+              </nav>
+            </aside>
+            {github && <div className="tx-gh-only tx-gh-outline-backdrop" hidden />}
+          </>
         ) : null}
       </div>
     </PageShell>,

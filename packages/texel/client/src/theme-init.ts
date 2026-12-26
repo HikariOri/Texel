@@ -6,6 +6,7 @@ import { swapUiLabels } from './lib/i18n';
   const FONT_KEY = 'texel-font';
   const SIDEBAR_COLLAPSE_KEY = 'texel-sidebar-collapsed';
   const SIDEBAR_WIDTH_KEY = 'texel-sidebar-width';
+  const GH_OUTLINE_KEY = 'texel-gh-outline';
   const root = document.documentElement;
   const PRESET_KEY = 'texel-preset';
   const presets = root.dataset.presets?.split(' ');
@@ -103,8 +104,14 @@ import { swapUiLabels } from './lib/i18n';
   if (readStore(SIDEBAR_COLLAPSE_KEY) === 'true') {
     root.setAttribute('data-sidebar', 'collapsed');
   }
+  if (readStore(GH_OUTLINE_KEY) === 'open') {
+    root.setAttribute('data-gh-outline', 'open');
+  }
   const savedW = Number(readStore(SIDEBAR_WIDTH_KEY));
-  if (savedW >= 210 && savedW <= 420) {
+  const maxW = root.dataset.preset === 'github'
+    ? Math.max(420, Math.min(Math.round(window.innerWidth * 0.6), window.innerWidth - 360))
+    : 420;
+  if (savedW >= 210 && savedW <= maxW) {
     root.style.setProperty('--tx-sidebar-w', `${Math.round(savedW)}px`);
   }
 
