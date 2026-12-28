@@ -15,8 +15,10 @@ use crate::fs_safe::{
     sha256_hex,
 };
 use crate::lower::{SectionSlice, extract_id, lower_section, plain_inline_text};
+use crate::math_macros::{CompiledMathMacros, MacroConfigError, MacroExpandError};
 use crate::notebook::compile_notebook_section;
 use crate::resolve::{collect, resolve_indexed};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -130,6 +132,17 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         diags.push(*d);
         return fail_report(true, diags);
     }
+
+    let compiled_macros = match CompiledMathMacros::compile(&req.config.math.macros) {
+        Ok(m) => m,
+        Err(errs) => {
+            for err in errs {
+                diags.push(macro_config_error_diag(err));
+            }
+            sort_diagnostics(&mut diags);
+            return fail_report(true, diags);
+        }
+    };
 
     let base_config = build_internal_config(&req.config);
     let config_hash = compute_config_hash(&req.config);
@@ -497,11 +510,19 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
 
     // 6. Build pure IR v3, GraphV3, SearchIndexV3, AssetsManifestV3 (ZERO HTML, ZERO `.html` hrefs).
     let (site_ir, graph, search) = assemble_v3_artifacts(
+        &req.project_root,
+        &canon_root,
         &config_hash,
         req.config.graph.max_local_nodes,
+        &compiled_macros,
         &resolved_works,
         resolved_about.as_ref(),
+        &mut diags,
     );
+    sort_diagnostics(&mut diags);
+    if has_errors(&diags) {
+        return fail_report(false, diags);
+    }
     let assets_manifest = build_assets_manifest(&assets);
     let diag_report = DiagnosticsReportV3 {
         schema_version: IR_V3_SCHEMA_VERSION,
@@ -2046,12 +2067,18 @@ fn discover_about(
 // Assemble Pure IR v3, GraphV3, SearchIndexV3
 // ---------------------------------------------------------------------------
 
+#[allow(clippy::too_many_arguments)]
 fn assemble_v3_artifacts(
+    project_root: &Path,
+    canon_root: &Path,
     config_hash: &str,
     max_local_nodes: usize,
+    compiled_macros: &CompiledMathMacros,
     resolved_works: &[(StagedWork, ResolvedBook, BibV3Resolution)],
     resolved_about: Option<&(StagedWork, ResolvedBook, BibV3Resolution)>,
+    diags: &mut Vec<EngineDiagnosticV3>,
 ) -> (SiteIrV3, GraphV3, SearchIndexV3) {
+    let math_expander = MathExpanderCtx::new(project_root, canon_root, compiled_macros);
     // 1. Build global logical symbol lookup table (qualified ID -> SymbolEntryV3).
     let mut global_symbols: BTreeMap<String, SymbolEntryV3> = BTreeMap::new();
     let mut local_to_qualified: BTreeMap<(String, String), SymbolEntryV3> = BTreeMap::new();
@@ -2101,6 +2128,7 @@ fn assemble_v3_artifacts(
             bib_v3,
             global_symbols: &global_symbols,
             local_to_qualified: &local_to_qualified,
+            math_expander: &math_expander,
         };
 
         match &work.kind {
@@ -2191,11 +2219,12 @@ fn assemble_v3_artifacts(
                             .get(&part.id)
                             .cloned()
                             .unwrap_or_else(|| part.id.clone());
-                        let part_title_inlines = parse_title_inlines_v3(
-                            &part.title,
-                            &format!("books/{}/{part_slug}/index.md", work.slug),
-                            0,
-                        );
+                        let part_title_inlines =
+                            math_expander.expand_inline_v3_opt(parse_title_inlines_v3(
+                                &part.title,
+                                &format!("books/{}/{part_slug}/index.md", work.slug),
+                                0,
+                            ));
                         parts_v3.push(PartIrV3 {
                             id: part.id.clone(),
                             slug: part_slug,
@@ -2239,10 +2268,13 @@ fn assemble_v3_artifacts(
                         (wc + ch.word_count, mins + ch.reading_minutes)
                     });
 
+                let mut book_meta = work.meta.clone();
+                book_meta.title_inlines =
+                    math_expander.expand_inline_v3_opt(book_meta.title_inlines);
                 works_v3.push(WorkIrV3::Book(BookWorkIrV3 {
                     id: work.id.clone(),
                     slug: work.slug.clone(),
-                    meta: work.meta.clone(),
+                    meta: book_meta,
                     word_count: book_word_count,
                     reading_minutes: book_reading_minutes,
                     intro_blocks: intro_v3,
@@ -2301,11 +2333,14 @@ fn assemble_v3_artifacts(
                     &mut graph_nodes,
                     &mut search_items,
                 );
+                let mut blog_meta = work.meta.clone();
+                blog_meta.title_inlines =
+                    math_expander.expand_inline_v3_opt(blog_meta.title_inlines);
                 works_v3.push(WorkIrV3::Blog(BlogWorkIrV3 {
                     options: options.clone(),
                     id: work.id.clone(),
                     slug: work.slug.clone(),
-                    meta: work.meta.clone(),
+                    meta: blog_meta,
                     source: source.clone(),
                     word_count: wc,
                     reading_minutes: mins,
@@ -2340,6 +2375,7 @@ fn assemble_v3_artifacts(
             bib_v3,
             global_symbols: &global_symbols,
             local_to_qualified: &local_to_qualified,
+            math_expander: &math_expander,
         };
         let sec = &resolved.book.parts[0].chapters[0].sections[0];
         let blocks_v3 = convert_blocks(
@@ -2377,7 +2413,7 @@ fn assemble_v3_artifacts(
         };
         AboutIrV3 {
             title: explicit_title,
-            title_inlines: about.meta.title_inlines.clone(),
+            title_inlines: math_expander.expand_inline_v3_opt(about.meta.title_inlines.clone()),
             source,
             word_count: wc,
             reading_minutes: mins,
@@ -2463,7 +2499,197 @@ fn assemble_v3_artifacts(
         schema_version: IR_V3_SCHEMA_VERSION,
         items: search_items,
     };
+    diags.extend(math_expander.into_diags());
     (site_ir, graph, search)
+}
+
+struct MathExpanderCtx<'a> {
+    project_root: &'a Path,
+    canon_root: &'a Path,
+    macros: &'a CompiledMathMacros,
+    diags: RefCell<Vec<EngineDiagnosticV3>>,
+    sources: RefCell<BTreeMap<String, Option<SourceFile>>>,
+}
+
+impl<'a> MathExpanderCtx<'a> {
+    fn new(project_root: &'a Path, canon_root: &'a Path, macros: &'a CompiledMathMacros) -> Self {
+        Self {
+            project_root,
+            canon_root,
+            macros,
+            diags: RefCell::new(Vec::new()),
+            sources: RefCell::new(BTreeMap::new()),
+        }
+    }
+
+    fn expand_tex(&self, tex: &str, span: &SourceSpan) -> String {
+        if self.macros.is_empty() {
+            return tex.to_owned();
+        }
+        match self.macros.expand(tex) {
+            Ok(expanded) => expanded,
+            Err(err) => {
+                let primary = self.resolve_span_location(span);
+                self.diags
+                    .borrow_mut()
+                    .push(macro_expand_error_diag(err, primary));
+                tex.to_owned()
+            }
+        }
+    }
+
+    fn expand_inline_v3(&self, inlines: &mut [InlineIrV3]) {
+        if self.macros.is_empty() {
+            return;
+        }
+        for inline in inlines {
+            match inline {
+                InlineIrV3::Math { tex, span } => {
+                    *tex = self.expand_tex(tex, span);
+                }
+                InlineIrV3::Emphasis { children }
+                | InlineIrV3::Strong { children }
+                | InlineIrV3::Strikethrough { children }
+                | InlineIrV3::Link { children, .. } => {
+                    self.expand_inline_v3(children);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn expand_inline_v3_opt(&self, inlines: Option<Vec<InlineIrV3>>) -> Option<Vec<InlineIrV3>> {
+        inlines.map(|mut items| {
+            self.expand_inline_v3(&mut items);
+            items
+        })
+    }
+
+    fn resolve_span_location(&self, span: &SourceSpan) -> Option<SourceLocationV3> {
+        if span.source.is_empty() {
+            return None;
+        }
+        let mut cache = self.sources.borrow_mut();
+        let src_opt = cache.entry(span.source.clone()).or_insert_with(|| {
+            read_safe_utf8(self.project_root, self.canon_root, &span.source)
+                .ok()
+                .map(|text| SourceFile::new(&span.source, text))
+        });
+        let position = src_opt.as_ref().and_then(|src| src.position(span.start));
+        Some(SourceLocationV3 {
+            file: span.source.clone(),
+            start: span.start,
+            end: span.end,
+            position,
+            cell: span.cell.clone(),
+        })
+    }
+
+    fn into_diags(self) -> Vec<EngineDiagnosticV3> {
+        self.diags.into_inner()
+    }
+}
+
+fn macro_config_error_diag(err: MacroConfigError) -> EngineDiagnosticV3 {
+    match err {
+        MacroConfigError::InvalidName { raw } => make_diag(
+            "E0002",
+            Severity::Error,
+            "invalid_math_macro_name",
+            BTreeMap::from([("name".into(), raw.clone())]),
+            format!(
+                "Invalid math macro name `{raw}`: expected an ASCII control word (letters A-Z/a-z, with optional single leading `\\`)"
+            ),
+            None,
+            Vec::new(),
+        ),
+        MacroConfigError::DuplicateName { name } => make_diag(
+            "E0002",
+            Severity::Error,
+            "duplicate_math_macro_name",
+            BTreeMap::from([("name".into(), name.clone())]),
+            format!(
+                "Duplicate math macro definition for `\\{name}` (e.g. both `{name}` and `\\{name}` were specified)"
+            ),
+            None,
+            Vec::new(),
+        ),
+        MacroConfigError::InvalidBody { name, detail } => make_diag(
+            "E0002",
+            Severity::Error,
+            "invalid_math_macro_body",
+            BTreeMap::from([
+                ("name".into(), name.clone()),
+                ("detail".into(), detail.clone()),
+            ]),
+            format!("Invalid math macro body for `\\{name}`: {detail}"),
+            None,
+            Vec::new(),
+        ),
+        MacroConfigError::Cycle { cycle } => {
+            let formatted = cycle
+                .iter()
+                .map(|n| format!("\\{n}"))
+                .collect::<Vec<_>>()
+                .join(" -> ");
+            make_diag(
+                "E0002",
+                Severity::Error,
+                "math_macro_cycle",
+                BTreeMap::from([("cycle".into(), formatted.clone())]),
+                format!("Cyclic math macro definition detected: {formatted}"),
+                None,
+                Vec::new(),
+            )
+        }
+    }
+}
+
+fn macro_expand_error_diag(
+    err: MacroExpandError,
+    primary: Option<SourceLocationV3>,
+) -> EngineDiagnosticV3 {
+    match err {
+        MacroExpandError::MissingArgument {
+            name,
+            expected,
+            found,
+        } => make_diag(
+            "E0107",
+            Severity::Error,
+            "math_macro_missing_argument",
+            BTreeMap::from([
+                ("name".into(), name.clone()),
+                ("expected".into(), expected.to_string()),
+                ("found".into(), found.to_string()),
+            ]),
+            format!(
+                "Math macro `\\{name}` expects {expected} argument(s), but only {found} provided"
+            ),
+            primary,
+            Vec::new(),
+        ),
+        MacroExpandError::UnclosedArgument { name } => make_diag(
+            "E0107",
+            Severity::Error,
+            "math_macro_unclosed_argument",
+            BTreeMap::from([("name".into(), name.clone())]),
+            format!("Unclosed `{{...}}` argument while expanding math macro `\\{name}`"),
+            primary,
+            Vec::new(),
+        ),
+        MacroExpandError::ExpansionLimitExceeded { limit } => make_diag(
+            "E0107",
+            Severity::Error,
+            "math_macro_expansion_limit",
+            BTreeMap::from([("limit".into(), limit.to_string())]),
+            format!(
+                "Math macro expansion exceeded limit ({limit} expansions); check for recursive macro arguments"
+            ),
+            primary,
+            Vec::new(),
+        ),
+    }
 }
 
 struct ConvertCtx<'a> {
@@ -2473,6 +2699,7 @@ struct ConvertCtx<'a> {
     bib_v3: &'a BibV3Resolution,
     global_symbols: &'a BTreeMap<String, SymbolEntryV3>,
     local_to_qualified: &'a BTreeMap<(String, String), SymbolEntryV3>,
+    math_expander: &'a MathExpanderCtx<'a>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2595,7 +2822,9 @@ fn convert_chapter(
             .map(|e| e.slug.clone())
             .unwrap_or_else(|| ch.id.clone()),
         title: ch.title.clone(),
-        title_inlines: extra.and_then(|e| e.title_inlines.clone()),
+        title_inlines: ctx
+            .math_expander
+            .expand_inline_v3_opt(extra.and_then(|e| e.title_inlines.clone())),
         number: ch_num,
         source: extra.map(|e| e.source.clone()).unwrap_or_else(|| {
             ch.sections
@@ -2764,7 +2993,7 @@ fn convert_single_block(
             }
             BlockIrV3::Equation {
                 meta,
-                tex: tex.clone(),
+                tex: ctx.math_expander.expand_tex(tex, &blk.meta.span),
             }
         }
         BlockKind::Table {
@@ -2987,7 +3216,7 @@ fn convert_inlines(
                 value: text.clone(),
             }),
             InlineKind::Math { tex } => out.push(InlineIrV3::Math {
-                tex: tex.clone(),
+                tex: ctx.math_expander.expand_tex(tex, &inline.span),
                 span: inline.span.clone(),
             }),
             InlineKind::Emphasis { children } => out.push(InlineIrV3::Emphasis {
@@ -4601,6 +4830,7 @@ fn diag_key_for_code(code: &str) -> &'static str {
         "E0104" => "unsupported_nesting",
         "E0105" => "heading_mismatch",
         "E0106" => "include_removed_in_v2",
+        "E0107" => "math_macro_error",
         "E0201" => "unresolved_reference",
         "E0202" => "duplicate_id",
         "E0204" => "invalid_proof_target",
@@ -5456,6 +5686,176 @@ Beta\n\
             "expected Math(\\sigma) in blog title_inlines, got: {:?}",
             blog.meta.title_inlines
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn expands_math_macros_at_compile_time_across_all_ir_locations() {
+        let root = make_temp_project("math-macros-expand");
+        write(
+            &root,
+            "books/analysis/index.md",
+            "---\ntitle: '实数集 $\\RR$ 导论'\nchapters:\n  - ch1.md\n---\n\n# 实数集 $\\RR$ 导论\n\n前言中的 $\\eps > 0$。\n",
+        );
+        write(
+            &root,
+            "books/analysis/ch1.md",
+            "---\ntitle: '范数 $\\norm{x}$ 与 $\\RR$'\n---\n\n# 范数 $\\norm{x}$ 与 $\\RR$\n\n## 内积 $\\ip{x}{y}$\n\n::: definition {#def-norm title=\"范数 $\\\\norm{x}$\"}\n对任意 $x \\in \\RR$，定义 $\\normsq{x} = \\ip{x}{x}$。\n:::\n\n$$\n\\norm{x} = \\sqrt{\\ip{x}{x}} + \\eps\n$$ {#eq-norm}\n",
+        );
+        write(
+            &root,
+            "blogs/notes/index.md",
+            "---\ntitle: '关于 $\\RR$'\ndate: 2026-05-02\n---\n\n# 关于 $\\RR$\n\n文章中的 $\\norm{v}$。\n",
+        );
+
+        let mut cfg = EngineConfig::default();
+        cfg.math.macros = BTreeMap::from([
+            ("RR".into(), r"\mathbb{R}".into()),
+            ("eps".into(), r"\varepsilon".into()),
+            ("norm".into(), r"\left\lVert #1 \right\rVert".into()),
+            ("ip".into(), r"\langle #1, #2 \rangle".into()),
+            ("normsq".into(), r"\norm{#1}^2".into()),
+        ]);
+
+        let res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: cfg,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(res.ok, "expected clean compile, got: {:?}", res.diagnostics);
+        let ir = res.site_ir.expect("site_ir");
+        let search = res.search.expect("search");
+
+        let book = ir
+            .works
+            .iter()
+            .find_map(|w| match w {
+                WorkIrV3::Book(b) => Some(b),
+                _ => None,
+            })
+            .expect("book");
+        let has_math = |inlines: &[InlineIrV3], target: &str| {
+            inlines
+                .iter()
+                .any(|i| matches!(i, InlineIrV3::Math { tex, .. } if tex == target))
+        };
+        assert!(
+            book.meta
+                .title_inlines
+                .as_deref()
+                .is_some_and(|i| has_math(i, r"\mathbb{R}"))
+        );
+        let ch = &book.chapters[0];
+        assert!(
+            ch.title_inlines
+                .as_deref()
+                .is_some_and(|i| has_math(i, r"\left\lVert x \right\rVert"))
+        );
+        let sec = &ch.sections[0];
+        assert!(
+            sec.title_inlines
+                .as_deref()
+                .is_some_and(|i| has_math(i, r"\langle x, y \rangle"))
+        );
+        let eq_tex = sec
+            .blocks
+            .iter()
+            .find_map(|b| match b {
+                BlockIrV3::Equation { tex, .. } => Some(tex.as_str()),
+                _ => None,
+            })
+            .expect("equation");
+        assert_eq!(
+            eq_tex.trim(),
+            r"\left\lVert x \right\rVert = \sqrt{\langle x, x \rangle} + \varepsilon"
+        );
+        // Preview & search index also receive expanded TeX.
+        let eq_preview = ir.previews.get("analysis::eq-norm").expect("eq preview");
+        assert!(matches!(
+            eq_preview.blocks.first(),
+            Some(BlockIrV3::Equation { tex, .. }) if tex.contains(r"\left\lVert x \right\rVert")
+        ));
+        assert!(
+            search
+                .items
+                .iter()
+                .any(|it| it.id == "analysis::eq-norm" && it.text.contains(r"\varepsilon"))
+        );
+
+        let blog = ir
+            .works
+            .iter()
+            .find_map(|w| match w {
+                WorkIrV3::Blog(b) => Some(b),
+                _ => None,
+            })
+            .expect("blog");
+        assert!(
+            blog.meta
+                .title_inlines
+                .as_deref()
+                .is_some_and(|i| has_math(i, r"\mathbb{R}"))
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_invalid_and_cyclic_math_macros_and_missing_args() {
+        let root = make_temp_project("math-macros-errors");
+        write(
+            &root,
+            "blogs/bad/index.md",
+            "---\ntitle: '测试'\ndate: 2026-05-03\n---\n\n# 测试\n\n缺少参数 $\\ip{x}$。\n",
+        );
+
+        // 1. Cyclic macro config -> E0002 (config_error = true)
+        let mut cyc_cfg = EngineConfig::default();
+        cyc_cfg.math.macros =
+            BTreeMap::from([("A".into(), r"\B".into()), ("B".into(), r"\A".into())]);
+        let cyc_res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: cyc_cfg,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(!cyc_res.ok);
+        assert!(cyc_res.config_error);
+        assert!(
+            cyc_res
+                .diagnostics
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "E0002" && d.key == "math_macro_cycle")
+        );
+
+        // 2. Missing argument during expansion -> E0107 with source location
+        let mut missing_cfg = EngineConfig::default();
+        missing_cfg.math.macros = BTreeMap::from([("ip".into(), r"\langle #1, #2 \rangle".into())]);
+        let missing_res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: missing_cfg,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(!missing_res.ok);
+        assert!(!missing_res.config_error);
+        let diag = missing_res
+            .diagnostics
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "E0107" && d.key == "math_macro_missing_argument")
+            .expect("missing argument diagnostic");
+        let primary = diag.primary.as_ref().expect("primary location");
+        assert_eq!(primary.file, "blogs/bad/index.md");
+        assert!(primary.position.is_some());
+
         let _ = fs::remove_dir_all(&root);
     }
 }

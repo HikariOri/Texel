@@ -60,7 +60,7 @@ export default defineConfig({
     lineNumbers: false,                 // 是否显示代码行号
   }),
 
-  // ── 数学公式（宏与严格校验传给 Rust；渲染与打包由前端完成） ──
+  // ── 数学公式（宏在 Rust 编译期校验并展开；渲染与打包由前端完成） ──
   math: {
     renderer: 'mathjax',                // 'mathjax' | 'katex'（均通过 pnpm 本地依赖提供）
     font: 'newcm',                      // MathJax 字体：'newcm' | 'tex'
@@ -68,6 +68,7 @@ export default defineConfig({
     macros: {
       NN: '\\mathbb{N}',
       RR: '\\mathbb{R}',
+      norm: '\\left\\lVert #1 \\right\\rVert', // 支持无参与 #1..#9 带参宏（编译期展开）
     },
   },
 

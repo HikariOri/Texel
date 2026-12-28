@@ -37,7 +37,7 @@ flowchart LR
 | `number` | IR + 编号配置 → 确定性编号 | 按作品、Part、章、节顺序稳定分配编号 |
 | `resolve` | 符号表 + `.bib` → 解析引用、反链与结构化 CSL 文献 | 无悬空引用（`E0201`）；未选中作品可降级为 `preview_only` |
 | `graph` | 引用 + 显式关系 → `graph.json` | 校验端点有效；检测 `depends_on` 依赖环（`W0601`） |
-| `emit` | Resolved 数据 → `.texel/ir/*.json` + 资产 | 原子替换；零 HTML/CSS/JS；任意 `error` 阻断发布 |
+| `emit` | Resolved 数据 → `.texel/ir/*.json` + 资产 | 编译期校验并展开 `math.macros`（无参与 `#1`..`#9` 带参宏，非法配置报 `E0002`，展开错误报 `E0107`）；原子替换；零 HTML/CSS/JS；任意 `error` 阻断发布 |
 
 ### Stage 2：Node.js CLI 与 React 19 SSG（`texel`）
 
@@ -47,7 +47,7 @@ flowchart LR
 4. **代码高亮与公式处理**：
    - 使用 `shiki` 在构建期完成代码块语法高亮（零客户端高亮 JS，自动输出亮/暗双主题 token）。
    - 使用通过 `pnpm` 引入的本地 `katex` 或 `mathjax`：
-     - 通过 math.renderer 选择 KaTeX 或 MathJax。浏览器从站点本地加载脚本和字体，无需 CDN。MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。禁用 JavaScript 时显示 TeX 源码。
+     - 通过 math.renderer 选择 KaTeX 或 MathJax。项目 `math.macros` 已在 Stage 1 由 `texel-engine` 编译期展开为标准 TeX（[ADR 0109](../adr/0109-compile-time-math-macros.md)），前端不再注入全局宏字典。浏览器从站点本地加载脚本和字体，无需 CDN。MathJax 公式可右键选择 Copy to Clipboard → TeX Commands。KaTeX 使用选中复制，按 Ctrl+C 或 ⌘C。禁用 JavaScript 时显示 TeX 源码。
      - 交互媒体只在读者激活后创建 iframe。SSG 按页面声明精确的 frame-src 来源，不预取第三方资源。
 5. **React 19 SSG 与交互岛打包**：
    - 将逻辑页 ID 映射为最终静态路由（首页、书架、书首页、Part 页、章页、博客列表、文章页、归档、标签、关于、知识图谱），用 React 19 预渲染静态 HTML。

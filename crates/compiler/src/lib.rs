@@ -15,6 +15,7 @@ mod format;
 pub mod fs_safe;
 mod graph;
 mod lower;
+mod math_macros;
 mod notebook;
 mod notebook_proc;
 mod notebook_trust;

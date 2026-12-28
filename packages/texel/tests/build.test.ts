@@ -61,7 +61,10 @@ export default {
   i18n: { defaultLocale: '${locale}' },
   math: {
     renderer: '${renderer}',
-    macros: { '\\\\RR': '\\\\mathbb{R}' },
+    macros: {
+      '\\\\RR': '\\\\mathbb{R}',
+      norm: '\\\\left\\\\lVert #1 \\\\right\\\\rVert',
+    },
   },
   bibliography: { sources: ['bib/refs.bib'] },
   ${graphEnabled !== undefined ? `graph: { enabled: ${graphEnabled} },` : ''}
@@ -137,7 +140,7 @@ tags:
 :::
 
 ::: theorem {#thm-complete title="完备性定理"}
-实数集 $\\RR$ 中每个柯西列都收敛，见 @def-cauchy。
+实数集 $\\RR$ 中每个柯西列都收敛，且满足 $\\norm{x_n - x} \\to 0$，见 @def-cauchy。
 :::
 
 $$
@@ -278,8 +281,14 @@ test.describe('M37: React 19 SSG (`texel build`) + Shiki + local KaTeX/MathJax',
       const chFiles = fs.readdirSync(chDir).filter((f) => f.endsWith('.html'));
       assert.equal(chFiles.length, 1, `expected 1 chapter HTML, got ${chFiles.join(', ')}`);
       const chHtml = fs.readFileSync(path.join(chDir, chFiles[0]), 'utf8');
-      // 1. Static MathJax SVG embedded directly, with macro \RR expanded
+      // 1. Compile-time macro expansion in IR/HTML (zero runtime data-math-macros)
       assert.ok(chHtml.includes('data-tex="'));
+      assert.ok(chHtml.includes('\\mathbb{R}'), 'expected \\RR expanded at compile time');
+      assert.ok(
+        chHtml.includes('\\left\\lVert x_n - x \\right\\rVert'),
+        'expected parameterized \\norm{#1} expanded at compile time',
+      );
+      assert.ok(!chHtml.includes('data-math-macros='), 'must not emit runtime data-math-macros');
       assert.ok(chHtml.includes('assets/mathjax/tex-svg.js'));
       // 2. Shiki dual-theme highlight spans
       assert.ok(chHtml.includes('class="shiki'), 'missing Shiki highlighted block');

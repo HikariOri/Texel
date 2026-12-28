@@ -236,7 +236,7 @@ includeDrafts: false,
 | i18n.defaultLocale | 默认 zh-CN，内置 en、ja，支持自定义。作品 lang 可覆盖。 |
 | i18n.locales[语言] | ui、env、kind、callout、diagnostics 均为键到文案的字典。templates 可覆盖 part、chapter、appendix、section 字符串。 |
 | math.renderer、font | mathjax 或 katex。MathJax 字体 newcm 或 tex。官网显式选用 katex。 |
-| math.strict、macros | 严格检查开关与 TeX 宏字典，例如 `{ RR: '\\mathbb{R}' }`。 |
+| math.strict、macros | 严格检查开关与编译期展开的 TeX 宏字典（支持无参与 `#1`..`#9` 带参宏），例如 `{ RR: '\\mathbb{R}', norm: '\\left\\lVert #1 \\right\\rVert' }`。 |
 | numbering.part、chapter | 分部默认 roman，也可用 arabic。章节目前仅支持 global（全书连续编号）。 |
 | numbering.counters[计数器名] | 按名称覆盖，三个字段都要填写。scope 可取 book、part、chapter、section。format 为编号模板，例如 `'{chapter}.{section}.{n}'`。members 为非空的共享计数成员数组，跨计数器不可重名。 |
 | environments[环境名] | numbered 默认为 true。counter 可指定计数器。attributes[属性名] 提供必填的 type（string、bool、int）和可选的 required 布尔标记。 |

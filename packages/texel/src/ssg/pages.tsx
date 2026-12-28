@@ -230,7 +230,6 @@ function PageShell({
     'data-math-renderer': config.math.renderer,
     'data-math-font': config.math.font,
     'data-math-strict': String(config.math.strict),
-    'data-math-macros': JSON.stringify(config.math.macros),
     'data-mathjax-src': needsMathJaxLocalJs
       ? router.assetHref(currentHtmlPath, 'assets/mathjax/tex-svg.js')
       : undefined,

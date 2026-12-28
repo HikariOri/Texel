@@ -465,8 +465,35 @@ function closestKey(needle: string, allowed: readonly string[]): string | null {
 function normalizeMathMacros(raw: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) {
-    const bare = k.replace(/^\\+/, '');
-    if (bare) out[bare] = v;
+    const bare = k.startsWith('\\') ? k.slice(1) : k;
+    if (!bare || !/^[A-Za-z]+$/.test(bare)) {
+      throw new ConfigError({
+        code: 'E0002',
+        severity: 'error',
+        key: 'invalid_math_macro_name',
+        params: { name: k },
+        fallback_message: `Invalid math macro name \`${k}\`: expected an ASCII control word (letters A-Z/a-z, with optional single leading \`\\\`)`,
+      });
+    }
+    if (typeof v !== 'string') {
+      throw new ConfigError({
+        code: 'E0002',
+        severity: 'error',
+        key: 'invalid_config_value',
+        params: { field: `math.macros.${k}`, value: String(v) },
+        fallback_message: `Invalid value \`${String(v)}\` for \`math.macros.${k}\` (expected a string)`,
+      });
+    }
+    if (Object.prototype.hasOwnProperty.call(out, bare)) {
+      throw new ConfigError({
+        code: 'E0002',
+        severity: 'error',
+        key: 'duplicate_math_macro_name',
+        params: { name: bare },
+        fallback_message: `Duplicate math macro definition for \`\\${bare}\``,
+      });
+    }
+    out[bare] = v;
   }
   return out;
 }

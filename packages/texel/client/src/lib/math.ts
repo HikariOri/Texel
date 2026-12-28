@@ -73,11 +73,7 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-function renderKatex(nodes: HTMLElement[], strict: boolean, rawMacros: Record<string, string>): number {
-  const baseMacros: Record<string, string> = Object.create(null);
-  Object.keys(rawMacros).forEach((key) => {
-    baseMacros[`\\${key}`] = rawMacros[key];
-  });
+function renderKatex(nodes: HTMLElement[], strict: boolean): number {
   const katexApi = window.katex;
   let errorCount = 0;
   nodes.forEach((el) => {
@@ -91,7 +87,6 @@ function renderKatex(nodes: HTMLElement[], strict: boolean, rawMacros: Record<st
         strict: strict ? 'error' : 'ignore',
         maxExpand: 1000,
         throwOnError: true,
-        macros: { ...baseMacros },
       });
     } catch (err) {
       errorCount += 1;
@@ -103,7 +98,7 @@ function renderKatex(nodes: HTMLElement[], strict: boolean, rawMacros: Record<st
 
 let mathJaxReadyPromise: Promise<void> | null = null;
 
-function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
+function ensureMathJax(): Promise<void> {
   if (mathJaxReadyPromise) return mathJaxReadyPromise;
   const localSrc = document.body.dataset.mathjaxSrc?.trim() || '';
   if (!localSrc) return Promise.reject(new Error('Missing local MathJax runtime'));
@@ -113,7 +108,6 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
     output: { font: 'mathjax-tex' },
     tex: {
       tags: 'none',
-      macros: rawMacros,
       inlineMath: [['\\(', '\\)']],
       displayMath: [['\\[', '\\]']],
     },
@@ -153,10 +147,10 @@ function ensureMathJax(rawMacros: Record<string, string>): Promise<void> {
   return mathJaxReadyPromise;
 }
 
-async function renderMathJax(nodes: HTMLElement[], rawMacros: Record<string, string>): Promise<number> {
+async function renderMathJax(nodes: HTMLElement[]): Promise<number> {
   let errorCount = 0;
   try {
-    await ensureMathJax(rawMacros);
+    await ensureMathJax();
   } catch (err) {
     nodes.forEach((el) => {
       errorCount += 1;
@@ -190,14 +184,8 @@ export async function renderMathInContainer(container: ParentNode | null): Promi
   if (subNodes.length === 0) return 0;
   const renderer = body.dataset.mathRenderer || 'mathjax';
   const strict = body.dataset.mathStrict !== 'false';
-  let rawMacros: Record<string, string> = {};
-  try {
-    rawMacros = JSON.parse(body.dataset.mathMacros || '{}');
-  } catch {
-    rawMacros = {};
-  }
   if (renderer === 'katex') {
-    return renderKatex(subNodes, strict, rawMacros);
+    return renderKatex(subNodes, strict);
   }
-  return renderMathJax(subNodes, rawMacros);
+  return renderMathJax(subNodes);
 }

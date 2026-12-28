@@ -92,6 +92,26 @@ export default {
       (err: unknown) =>
         err instanceof ConfigError && err.diagnostic.key === 'unsafe_url_scheme',
     );
+    assert.throws(
+      () =>
+        validateAndNormalizeConfig({
+          math: { macros: { R1: '\\mathbb{R}' } },
+        }),
+      (err: unknown) =>
+        err instanceof ConfigError &&
+        err.diagnostic.code === 'E0002' &&
+        err.diagnostic.key === 'invalid_math_macro_name',
+    );
+    assert.throws(
+      () =>
+        validateAndNormalizeConfig({
+          math: { macros: { RR: '\\mathbb{R}', '\\RR': '\\mathbf{R}' } },
+        }),
+      (err: unknown) =>
+        err instanceof ConfigError &&
+        err.diagnostic.code === 'E0002' &&
+        err.diagnostic.key === 'duplicate_math_macro_name',
+    );
   });
 
   it('supports custom locale overrides without touching Rust', () => {
