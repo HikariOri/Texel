@@ -720,7 +720,6 @@ fn resolve_inlines(
                             ),
                             Some(inline.span.clone()),
                         ));
-                        continue;
                     }
                     let label =
                         format_ref_label(sym, parsed.format, parsed.text.as_deref(), config, zh);
@@ -866,6 +865,7 @@ fn missing_target_diag(
         ),
         Some(span.clone()),
     );
+    diag.target = Some(target.to_owned());
     let mut candidates: Vec<(usize, &str)> = symbols
         .keys()
         .map(|k| (levenshtein(target, k), k.as_str()))

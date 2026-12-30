@@ -14,7 +14,7 @@ use texel_compiler::engine_v2::{EngineCompileRequest, run_engine};
 use texel_compiler::fs_safe::{check_root_dir, read_safe_utf8, resolve_no_symlink};
 use texel_compiler::{format_markdown, trust_notebook};
 use texel_core::ir_v3::{
-    DiagnosticsReportV3, EngineConfig, EngineDiagnosticV3, IR_V3_SCHEMA_VERSION,
+    CompilerMode, DiagnosticsReportV3, EngineConfig, EngineDiagnosticV3, IR_V3_SCHEMA_VERSION,
 };
 use texel_core::{Severity, SourceFile};
 
@@ -54,6 +54,12 @@ enum Commands {
         /// Include works and chapters marked `draft: true`.
         #[arg(long = "include-drafts")]
         include_drafts: bool,
+        /// Override compiler mode to strict.
+        #[arg(long, conflicts_with = "loose")]
+        strict: bool,
+        /// Override compiler mode to loose.
+        #[arg(long, conflicts_with = "strict")]
+        loose: bool,
         /// Number of parallel compilation workers (`1` forces serial; omitted defaults to auto).
         #[arg(short = 'j', long, value_parser = parse_positive_jobs)]
         jobs: Option<usize>,
@@ -81,6 +87,12 @@ enum Commands {
         /// Include works and chapters marked `draft: true`.
         #[arg(long = "include-drafts")]
         include_drafts: bool,
+        /// Override compiler mode to strict.
+        #[arg(long, conflicts_with = "loose")]
+        strict: bool,
+        /// Override compiler mode to loose.
+        #[arg(long, conflicts_with = "strict")]
+        loose: bool,
         /// Number of parallel compilation workers (`1` forces serial; omitted defaults to auto).
         #[arg(short = 'j', long, value_parser = parse_positive_jobs)]
         jobs: Option<usize>,
@@ -127,6 +139,8 @@ fn load_config(
     config_stdin: bool,
     config_file: Option<&PathBuf>,
     include_drafts: bool,
+    strict: bool,
+    loose: bool,
 ) -> Result<EngineConfig, Box<EngineDiagnosticV3>> {
     let mut cfg = if config_stdin {
         let mut raw = String::new();
@@ -164,6 +178,11 @@ fn load_config(
     };
     if include_drafts {
         cfg.include_drafts = true;
+    }
+    if strict {
+        cfg.compiler.mode = CompilerMode::Strict;
+    } else if loose {
+        cfg.compiler.mode = CompilerMode::Loose;
     }
     if cfg.notebook.max_concurrency == Some(0) {
         return Err(Box::new(config_diag(
@@ -244,23 +263,26 @@ fn run_cli() -> ExitCode {
             execute,
             no_cache,
             include_drafts,
+            strict,
+            loose,
             jobs,
             json,
         } => {
-            let cfg = match load_config(config_stdin, config.as_ref(), include_drafts) {
-                Ok(c) => c,
-                Err(d) => {
-                    emit_cli_result(
-                        false,
-                        &DiagnosticsReportV3 {
-                            schema_version: IR_V3_SCHEMA_VERSION,
-                            diagnostics: vec![*d],
-                        },
-                        json,
-                    );
-                    return ExitCode::from(2);
-                }
-            };
+            let cfg =
+                match load_config(config_stdin, config.as_ref(), include_drafts, strict, loose) {
+                    Ok(c) => c,
+                    Err(d) => {
+                        emit_cli_result(
+                            false,
+                            &DiagnosticsReportV3 {
+                                schema_version: IR_V3_SCHEMA_VERSION,
+                                diagnostics: vec![*d],
+                            },
+                            json,
+                        );
+                        return ExitCode::from(2);
+                    }
+                };
             let report = run_engine(&EngineCompileRequest {
                 project_root: project,
                 out_ir: Some(out_ir),
@@ -285,23 +307,26 @@ fn run_cli() -> ExitCode {
             execute,
             no_cache,
             include_drafts,
+            strict,
+            loose,
             jobs,
             json,
         } => {
-            let cfg = match load_config(config_stdin, config.as_ref(), include_drafts) {
-                Ok(c) => c,
-                Err(d) => {
-                    emit_cli_result(
-                        false,
-                        &DiagnosticsReportV3 {
-                            schema_version: IR_V3_SCHEMA_VERSION,
-                            diagnostics: vec![*d],
-                        },
-                        json,
-                    );
-                    return ExitCode::from(2);
-                }
-            };
+            let cfg =
+                match load_config(config_stdin, config.as_ref(), include_drafts, strict, loose) {
+                    Ok(c) => c,
+                    Err(d) => {
+                        emit_cli_result(
+                            false,
+                            &DiagnosticsReportV3 {
+                                schema_version: IR_V3_SCHEMA_VERSION,
+                                diagnostics: vec![*d],
+                            },
+                            json,
+                        );
+                        return ExitCode::from(2);
+                    }
+                };
             let report = run_engine(&EngineCompileRequest {
                 project_root: project,
                 out_ir: None,

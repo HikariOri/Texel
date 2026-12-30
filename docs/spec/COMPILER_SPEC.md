@@ -35,9 +35,9 @@ flowchart LR
 | `lower` | AST → 语义 IR | 校验自定义块/Callout/图组/视频/表格属性；样式属性作为 `meta.attrs` 纯元数据透传 |
 | `collect` | IR → 全局与作品符号表 | 显式 ID 唯一（`E0202`） |
 | `number` | IR + 编号配置 → 确定性编号 | 按作品、Part、章、节顺序稳定分配编号 |
-| `resolve` | 符号表 + `.bib` → 解析引用、反链与结构化 CSL 文献 | 无悬空引用（`E0201`）；未选中作品可降级为 `preview_only` |
+| `resolve` | 符号表 + `.bib` → 解析引用、反链与结构化 CSL 文献 | 严格模式下无悬空引用（`E0201`）与缺失文献（`E0401`）；未选中作品可降级为 `preview_only`；支持对比 `.texel/cache/symbol-history.json` 识别改名（`unresolved_reference_renamed` + `symbol_renamed_here`）与删除（`unresolved_reference_removed`）（[ADR 0110](../adr/0110-compiler-history-diff-and-modes.md)） |
 | `graph` | 引用 + 显式关系 → `graph.json` | 校验端点有效；检测 `depends_on` 依赖环（`W0601`） |
-| `emit` | Resolved 数据 → `.texel/ir/*.json` + 资产 | 编译期校验并展开 `math.macros`（无参与 `#1`..`#9` 带参宏，非法配置报 `E0002`，展开错误报 `E0107`）；原子替换；零 HTML/CSS/JS；任意 `error` 阻断发布 |
+| `emit` | Resolved 数据 → `.texel/ir/*.json` + 资产 | 编译期校验并展开 `math.macros`（无参与 `#1`..`#9` 带参宏，非法配置报 `E0002`，展开错误报 `E0107`）；支持 `strict` / `loose` 编译模式（宽松模式将可恢复写作错误降级为 `warning` 并输出无断链回退节点，安全/路径/配置/语法/资产硬错误永不降级）；原子替换；零 HTML/CSS/JS；任意 `error` 阻断发布 |
 
 ### Stage 2：Node.js CLI 与 React 19 SSG（`texel`）
 
@@ -61,14 +61,14 @@ flowchart LR
 `texel-engine` 是一个无状态、纯 CLI 的底层二进制，不对终端用户直接暴露，仅由 Node 主包调用：
 
 ```bash
-texel-engine compile --project <PATH> --out-ir <DIR> --config-stdin
-texel-engine check   --project <PATH> --config-stdin
+texel-engine compile --project <PATH> --out-ir <DIR> --config-stdin [--strict | --loose]
+texel-engine check   --project <PATH> --config-stdin [--strict | --loose]
 texel-engine format  --project <PATH> --file <REL_PATH> [--check | --write]
 texel-engine trust   --project <PATH> <REL_NOTEBOOK_PATH>
 ```
 
 - **退出码**：`0` 成功（可含 warning）；`1` 文档/语义/执行错误；`2` CLI 参数/配置/系统错误；`130` 取消。
-- **确定性与并发**：支持并行解析各章文件，编号与输出按固定顺序归并；缓存存放在 `.texel/cache/`，可随时删除重建且全量/增量输出逐字节一致。
+- **确定性与并发**：支持并行解析各章文件，编号与输出按固定顺序归并；缓存（含符号历史快照 `.texel/cache/symbol-history.json`）存放在 `.texel/cache/`，可随时删除重建且全量/增量输出逐字节一致；历史快照仅丰富诊断提示，绝不改变 IR 产物。
 
 ---
 
@@ -117,7 +117,7 @@ npm create texel my-site
 | `texel format <file>` | 中英文与数学排版自动格式化（预览 / `--check` / `--write`） |
 | `texel trust <notebook>` | 显式授权受信任的 `.ipynb` 文件用于 `--execute` |
 
-常用选项：`--project <PATH>`、`-j, --jobs <N>`（`build`/`check` 并发工作线程数，`1` 为强制串行，默认自动封顶）、`--execute`、`--no-cache`、`--json`、`--locale <LOCALE>`、`--dry-run`（用于 `new` 系列创作命令）。
+常用选项：`--project <PATH>`、`--strict` / `--loose`（`build`/`check`/`dev` 互斥覆盖 `compiler.mode`）、`-j, --jobs <N>`（`build`/`check` 并发工作线程数，`1` 为强制串行，默认自动封顶）、`--execute`、`--no-cache`、`--json`、`--locale <LOCALE>`、`--dry-run`（用于 `new` 系列创作命令）。
 
 > **确定性并发不变量（ADR 0052）**：Rust 引擎对所有 `.md` 单章/博客及 `.ipynb` 采用「串行发现 → 受限并发编译 → 按原声明顺序确定性归并」模式；同一 `.ipynb` 内所有单元格保持单内核顺序执行，不同 `.ipynb` 在 `--execute` 下受 `notebook.maxConcurrency` 并发限流。任意 `--jobs` 值产出字节级一致的 IR v3 与 `dist/`。
 

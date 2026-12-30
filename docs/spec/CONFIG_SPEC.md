@@ -11,7 +11,7 @@
 
 配置按职责清晰分为两组：
 - **前端与样式层配置**（`site`、`exampleBook`、`previewSource`、`previewIds`、`showRelations`、`i18n`、`theme`、`graph.enabled`）：仅由 Node SSG / React 前端消费，不传给 Rust 引擎。
-- **编译器层配置**（`math.macros`、`numbering`、`environments`、`bibliography`、`notebook`、`graph.maxLocalNodes`）：由 Node CLI 提取并序列化为 JSON，通过 stdin 传给 `texel-engine`。
+- **编译器层配置**（`compiler.mode`、`math.macros`、`numbering`、`environments`、`bibliography`、`notebook`、`graph.maxLocalNodes`）：由 Node CLI 提取并序列化为 JSON，通过 stdin 传给 `texel-engine`。
 
 ### 1.1 完整示例
 
@@ -40,6 +40,11 @@ export default defineConfig({
     },
     nav: 'auto',                        // 'auto' | Array<{ label: string; href: string }>
     footer: '© 2026 林知 · CC BY 4.0',
+  },
+
+  // ── 编译器模式（传给 Rust 编译引擎，ADR 0110） ───────────────
+  compiler: {
+    mode: 'strict',                     // 'strict'（默认，严格阻断） | 'loose'（宽松模式，可恢复写作错误降级为警告）
   },
 
   // ── 阅读器与演示开关（顶层平铺，前端消费） ───────────────────

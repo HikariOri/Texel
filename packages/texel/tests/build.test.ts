@@ -451,4 +451,71 @@ date: 2026-12-16
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  test('`texel build --loose` renders unresolved renamed refs and missing citations cleanly with warnings', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'texel-loose-build-'));
+    try {
+      writeSampleV2Project(tmp);
+      const chPath = path.join(tmp, 'books', 'analysis', 'part1', 'ch01-limits.md');
+      const seeded = fs.readFileSync(chPath, 'utf8') + '\n见 @ref(eq-euler)。\n';
+      fs.writeFileSync(chPath, seeded, 'utf8');
+
+      // 1. Clean initial build seeds `.texel/cache/symbol-history.json`
+      const first = execFileSync(
+        process.execPath,
+        [CLI_PATH, 'build', '--project', tmp, '--json'],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, TEXEL_ENGINE_BIN: ENGINE_BIN },
+        },
+      );
+      assert.equal(JSON.parse(first).ok, true);
+
+      // 2. Rename an equation ID in ch01-limits.md and add a missing citation without updating @ref
+      assert.ok(seeded.includes('{#eq-euler}'), 'fixture should define #eq-euler');
+      const mutated =
+        seeded.replace('{#eq-euler}', '{#eq-euler-limit-renamed}') +
+        '\n缺失文献 [@missing2026]。\n';
+      fs.writeFileSync(chPath, mutated, 'utf8');
+
+      // 3. Loose build succeeds (exit 0), emits E0201 rename warning + E0401 warning, and renders safe spans
+      const looseOut = execFileSync(
+        process.execPath,
+        [CLI_PATH, 'build', '--project', tmp, '--loose', '--json'],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, TEXEL_ENGINE_BIN: ENGINE_BIN },
+        },
+      );
+      const parsed = JSON.parse(looseOut);
+      assert.equal(parsed.ok, true);
+      assert.ok(
+        parsed.diagnostics.some(
+          (d: { code: string; severity: string; key: string; params?: Record<string, string> }) =>
+            d.code === 'E0201' &&
+            d.severity === 'warning' &&
+            d.key === 'unresolved_reference_renamed' &&
+            d.params?.renamed_to === 'eq-euler-limit-renamed',
+        ),
+        `expected E0201 rename warning in ${JSON.stringify(parsed.diagnostics)}`,
+      );
+      assert.ok(
+        parsed.diagnostics.some(
+          (d: { code: string; severity: string }) => d.code === 'E0401' && d.severity === 'warning',
+        ),
+        'expected E0401 warning for missing citation',
+      );
+
+      const chaptersDir = path.join(tmp, 'dist', 'books', 'analysis', 'chapters');
+      const chapterFiles = fs.readdirSync(chaptersDir).filter((f) => f.endsWith('.html'));
+      assert.equal(chapterFiles.length, 1);
+      const chHtml = fs.readFileSync(path.join(chaptersDir, chapterFiles[0]), 'utf8');
+      assert.ok(chHtml.includes('tx-ref-unresolved'), 'expected unresolved ref fallback span');
+      assert.ok(chHtml.includes('[? eq-euler]'), 'expected unresolved ref fallback text');
+      assert.ok(chHtml.includes('tx-cite-unresolved'), 'expected unresolved citation fallback span');
+      assert.ok(chHtml.includes('[? missing2026]'), 'expected unresolved citation fallback text');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

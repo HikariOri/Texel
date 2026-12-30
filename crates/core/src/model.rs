@@ -79,6 +79,9 @@ pub struct Diagnostic {
     pub hint: Option<String>,
     /// Display coordinates computed for the primary span, when available.
     pub position: Option<Position>,
+    /// Optional machine-readable unresolved target ID or citation key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
 impl Diagnostic {
@@ -94,6 +97,7 @@ impl Diagnostic {
             related_positions: vec![],
             hint: None,
             position: None,
+            target: None,
         }
     }
     /// Create a non-blocking diagnostic with the given code, message and optional location.

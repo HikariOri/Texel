@@ -14,6 +14,7 @@ mod format;
 /// Safe project-root path resolution and symlink/traversal guards.
 pub mod fs_safe;
 mod graph;
+mod history;
 mod lower;
 mod math_macros;
 mod notebook;

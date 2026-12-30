@@ -47,6 +47,7 @@ export default github.configure({
 
 | 路径 | 默认 | 用法 |
 | --- | --- | --- |
+| compiler.mode | `'strict'` | 编译器严格程度：`'strict'`（默认，语义/引用/文献/标题/数学宏错误阻断构建）或 `'loose'`（宽松模式，将上述可恢复写作错误降级为警告并渲染无断链回退占位，安全/路径/配置/语法/资产硬错误永不降级）。可用 CLI `--strict` / `--loose` 临时覆盖（[ADR 0110](../adr/0110-compiler-history-diff-and-modes.md)）。 |
 | exampleBook | 未设置 | 示例书目录名，例如 syntax。允许英文字母、数字、下划线和短横线。匹配的公开书提供语法目录和源码对照。自动导航会增加入口，手写导航需自行添加。 |
 | previewSource | auto | 引用预览来源。auto 同章隐藏、同书跨章显示章名、跨作品显示作品及章节名。always 总是展示完整来源，never 始终隐藏。 |
 | previewIds | false | 引用预览显示标识符，适合核对引用。 |

@@ -19,6 +19,11 @@ export type PartNumberStyle = 'roman' | 'arabic';
 export type ChapterNumberMode = 'global';
 export type CounterScope = 'book' | 'part' | 'chapter' | 'section';
 export type Severity = 'error' | 'warning';
+export type CompilerMode = 'strict' | 'loose';
+
+export interface CompilerConfig {
+  mode?: CompilerMode;
+}
 
 export interface ProfileLink {
   label: string;
@@ -156,6 +161,7 @@ export interface OfficialThemePackage<Id extends ThemePreset = ThemePreset> {
  */
 export interface TexelUserConfig {
   site?: SiteConfig;
+  compiler?: CompilerConfig;
   exampleBook?: string;
   previewSource?: PreviewSourceMode;
   previewIds?: boolean;
@@ -189,6 +195,9 @@ export interface ResolvedTexelConfig {
     license?: BlogLicense;
     nav: 'auto' | NavItem[];
     footer?: string;
+  };
+  compiler: {
+    mode: CompilerMode;
   };
   exampleBook?: string;
   previewSource: PreviewSourceMode;
@@ -251,6 +260,9 @@ export interface ResolvedTexelConfig {
  * Compiler-only JSON payload sent to `texel-engine --config-stdin`.
  */
 export interface EngineConfigPayload {
+  compiler: {
+    mode: CompilerMode;
+  };
   math: {
     strict: boolean;
     macros: Record<string, string>;
@@ -608,7 +620,7 @@ export interface ResolvedRefItemV3 {
   target_kind: string;
   number?: string | null;
   title?: string | null;
-  availability: 'linked' | 'preview_only';
+  availability: 'linked' | 'preview_only' | 'unresolved';
 }
 
 export type InlineIrV3 =

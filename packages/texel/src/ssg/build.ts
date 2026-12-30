@@ -16,6 +16,7 @@ import type {
   AssetsManifestV3,
   BookWorkIrV3,
   ChapterIrV3,
+  CompilerMode,
   DiagnosticsReportV3,
   GraphV3,
   ResolvedTexelConfig,
@@ -52,6 +53,7 @@ export interface BuildOptions {
   execute?: boolean;
   noCache?: boolean;
   includeDrafts?: boolean;
+  compilerMode?: CompilerMode;
   jobs?: number;
   locale?: string;
 }
@@ -88,6 +90,9 @@ export async function buildSite(
   const loaded = await loadConfig(absRoot);
   const config: ResolvedTexelConfig = {
     ...loaded.config,
+    compiler: {
+      mode: opts.compilerMode ?? loaded.config.compiler.mode,
+    },
     site: {
       ...loaded.config.site,
       output: opts.outDir ?? loaded.config.site.output,

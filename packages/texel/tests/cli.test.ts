@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,20 +21,15 @@ function mkTempProject(prefix: string): string {
 }
 
 function runCli(args: string[]): { status: number; stdout: string; stderr: string } {
-  try {
-    const stdout = execFileSync(process.execPath, [CLI_PATH, ...args], {
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    return { status: 0, stdout, stderr: '' };
-  } catch (err) {
-    const e = err as { status?: number; stdout?: string; stderr?: string };
-    return {
-      status: e.status ?? 1,
-      stdout: e.stdout ?? '',
-      stderr: e.stderr ?? '',
-    };
-  }
+  const res = spawnSync(process.execPath, [CLI_PATH, ...args], {
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  return {
+    status: res.status ?? 1,
+    stdout: res.stdout ?? '',
+    stderr: res.stderr ?? '',
+  };
 }
 
 describe('M36: texel.config.ts loader and validation', () => {
@@ -225,6 +220,85 @@ describe('M36: end-to-end npm CLI (`new`, `check`, trilingual diagnostics, `grap
       const jaRes = runCli(['check', '--project', dir, '--locale', 'ja']);
       assert.equal(jaRes.status, 1);
       assert.ok(jaRes.stderr.includes('Frontmatter の title `正确标题` と一致しません'), jaRes.stderr);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('validates compiler.mode config and reports trilingual history rename hints across strict and loose modes', () => {
+    assert.equal(validateAndNormalizeConfig({}).compiler.mode, 'strict');
+    assert.equal(validateAndNormalizeConfig({ compiler: { mode: 'loose' } }).compiler.mode, 'loose');
+    assert.equal(
+      extractEngineConfig(validateAndNormalizeConfig({ compiler: { mode: 'loose' } })).compiler.mode,
+      'loose',
+    );
+    assert.throws(
+      () => validateAndNormalizeConfig({ compiler: { mode: 'relaxed' as never } }),
+      (err: unknown) =>
+        err instanceof ConfigError &&
+        err.diagnostic.code === 'E0002' &&
+        err.diagnostic.key === 'invalid_config_enum',
+    );
+    assert.throws(
+      () => validateAndNormalizeConfig({ compiler: { extra: true } as never }),
+      (err: unknown) => err instanceof ConfigError && err.diagnostic.code === 'E0002',
+    );
+
+    const dir = mkTempProject('history-modes');
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'texel.config.ts'),
+        `export default {\n  site: { title: 'History & Mode Test' },\n  compiler: { mode: 'loose' },\n};\n`,
+        'utf8',
+      );
+      fs.mkdirSync(path.join(dir, 'books', 'math'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'books', 'math', 'index.md'),
+        `---\ntitle: 数学\nchapters:\n  - ch1.md\n  - ch2.md\n---\n`,
+        'utf8',
+      );
+      fs.writeFileSync(
+        path.join(dir, 'books', 'math', 'ch1.md'),
+        `# 第一章\n\n$$\ne^{i\\pi} + 1 = 0\n$$ {#eq-euler}\n`,
+        'utf8',
+      );
+      fs.writeFileSync(
+        path.join(dir, 'books', 'math', 'ch2.md'),
+        `# 第二章\n\n见 @ref(eq-euler)。\n`,
+        'utf8',
+      );
+
+      // Conflicting flags exit 2
+      assert.equal(runCli(['check', '--project', dir, '--strict', '--loose']).status, 2);
+
+      // 1. Clean initial check writes `.texel/cache/symbol-history.json`
+      const clean = runCli(['check', '--project', dir, '--strict', '--json']);
+      assert.equal(clean.status, 0, clean.stderr);
+
+      // 2. Rename equation ID without updating @ref(eq-euler)
+      fs.writeFileSync(
+        path.join(dir, 'books', 'math', 'ch1.md'),
+        `# 第一章\n\n$$\ne^{i\\pi} + 1 = 0\n$$ {#eq-complex-identity}\n`,
+        'utf8',
+      );
+
+      // 3. Config defaults to loose -> succeeds (exit 0) with warning & rename hint!
+      const looseZh = runCli(['check', '--project', dir, '--locale', 'zh-CN']);
+      assert.equal(looseZh.status, 0, looseZh.stderr);
+      assert.ok(looseZh.stderr.includes('warning[E0201]'), looseZh.stderr);
+      assert.ok(looseZh.stderr.includes('eq-complex-identity'), looseZh.stderr);
+      assert.ok(looseZh.stderr.includes('历史对比检测到该对象可能已重命名为'), looseZh.stderr);
+
+      // 4. --strict overrides config's loose mode -> fails (exit 1) with localized hints in en & ja
+      const strictEn = runCli(['check', '--project', dir, '--strict', '--locale', 'en']);
+      assert.equal(strictEn.status, 1);
+      assert.ok(strictEn.stderr.includes('error[E0201]'), strictEn.stderr);
+      assert.ok(strictEn.stderr.includes('history diff indicates it was likely renamed to `eq-complex-identity`'), strictEn.stderr);
+      assert.ok(strictEn.stderr.includes('Likely renamed definition `eq-complex-identity` is located here'), strictEn.stderr);
+
+      const strictJa = runCli(['check', '--project', dir, '--strict', '--locale', 'ja']);
+      assert.equal(strictJa.status, 1);
+      assert.ok(strictJa.stderr.includes('`eq-complex-identity` に改名された可能性があります'), strictJa.stderr);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

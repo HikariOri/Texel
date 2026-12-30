@@ -5,7 +5,7 @@ import pc from 'picocolors';
 import { ConfigError, extractEngineConfig, loadConfig } from '../config.js';
 import { createI18n, formatDiagnosticTerminal, resolveLocale } from '../i18n.js';
 import { buildSite, renderSiteFromIr } from '../ssg/build.js';
-import type { EngineDiagnosticV3, ResolvedTexelConfig } from '../types.js';
+import type { CompilerMode, EngineDiagnosticV3, ResolvedTexelConfig } from '../types.js';
 import { startPreviewServer, type RunningPreviewServer } from './preview.js';
 
 export interface DevServerOptions {
@@ -14,6 +14,7 @@ export interface DevServerOptions {
   outDir?: string;
   execute?: boolean;
   includeDrafts?: boolean;
+  compilerMode?: CompilerMode;
   locale?: string;
   debounceMs?: number;
   quiet?: boolean;
@@ -176,6 +177,9 @@ export async function startDevServer(
   function resolveConfigWithOverrides(base: ResolvedTexelConfig): ResolvedTexelConfig {
     return {
       ...base,
+      compiler: {
+        mode: opts.compilerMode ?? base.compiler.mode,
+      },
       site: {
         ...base.site,
         output: opts.outDir ?? base.site.output,
@@ -248,6 +252,7 @@ export async function startDevServer(
             outDir: config.site.output,
             execute: opts.execute,
             includeDrafts: opts.includeDrafts,
+            compilerMode: config.compiler.mode,
             locale,
           });
 
@@ -279,6 +284,12 @@ export async function startDevServer(
         broadcast(lastErrorPayload);
         opts.onBuild?.(evt);
         return evt;
+      }
+
+      if (!opts.quiet && result.diagnostics.diagnostics.length > 0) {
+        for (const d of result.diagnostics.diagnostics) {
+          console.error(formatDiagnosticTerminal(d, absRoot, i18n));
+        }
       }
 
       lastEngineConfigJson = nextEngineConfigJson;

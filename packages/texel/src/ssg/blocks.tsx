@@ -144,6 +144,20 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
             return (
               <React.Fragment key={idx}>
                 {item.items.map((refItem, rIdx) => {
+                  if (refItem.availability === 'unresolved') {
+                    const fallbackLabel = item.custom_text || `[? ${refItem.target_id}]`;
+                    return (
+                      <React.Fragment key={rIdx}>
+                        {rIdx > 0 ? sep : null}
+                        <span
+                          className="tx-ref tx-unavailable tx-ref-unresolved"
+                          data-target={refItem.target_id}
+                        >
+                          {fallbackLabel}
+                        </span>
+                      </React.Fragment>
+                    );
+                  }
                   const label = item.custom_text
                     ? item.custom_text
                     : item.format === 'number'
@@ -177,6 +191,13 @@ export function RenderInlines({ inlines, ctx }: { inlines: InlineIrV3[]; ctx: Re
           case 'citation': {
             const firstKey = item.keys[0] ?? '';
             const firstAnchor = item.anchors[0] ?? '';
+            if (!firstAnchor) {
+              return (
+                <span key={idx} className="tx-cite tx-unavailable tx-cite-unresolved" data-bib-key={firstKey}>
+                  <StyledSpans spans={item.rendered} />
+                </span>
+              );
+            }
             const destPath = ctx.bibTargetHtmlPath ?? ctx.currentHtmlPath;
             const href = ctx.router.relativeHref(ctx.currentHtmlPath, destPath, firstAnchor);
             const entries = item.keys.map((key,i)=>{

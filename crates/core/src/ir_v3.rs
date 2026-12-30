@@ -20,6 +20,8 @@ pub const IR_V3_SCHEMA_VERSION: u32 = 3;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EngineConfig {
+    /// Compiler execution mode (`strict` or `loose`).
+    pub compiler: EngineCompilerConfig,
     /// Math parsing and macro configuration.
     pub math: EngineMathConfig,
     /// Numbering rules for parts, chapters, sections, and counters.
@@ -35,6 +37,25 @@ pub struct EngineConfig {
     /// Whether to include works/chapters marked `draft: true` (used by `texel dev`).
     #[serde(alias = "includeDrafts")]
     pub include_drafts: bool,
+}
+
+/// Compiler diagnostic strictness mode.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CompilerMode {
+    /// Strict publication mode (default): semantic/reference/citation/heading errors block output.
+    #[default]
+    Strict,
+    /// Permissive authoring mode: recoverable authoring diagnostics downgrade to warnings with deterministic fallbacks.
+    Loose,
+}
+
+/// Compiler mode configuration consumed by `texel-engine`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct EngineCompilerConfig {
+    /// Active compilation strictness mode (`strict` or `loose`).
+    pub mode: CompilerMode,
 }
 
 /// Math configuration consumed by the Rust engine.

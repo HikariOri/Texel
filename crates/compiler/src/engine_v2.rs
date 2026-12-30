@@ -14,10 +14,14 @@ use crate::fs_safe::{
     check_root_dir, is_symlink_or_reparse, paths_overlap, read_safe_utf8, resolve_no_symlink,
     sha256_hex,
 };
+use crate::history::{
+    HistoryMatch, SymbolHistorySnapshot, build_symbol_snapshot, load_symbol_history,
+    match_missing_target, save_symbol_history,
+};
 use crate::lower::{SectionSlice, extract_id, lower_section, plain_inline_text};
 use crate::math_macros::{CompiledMathMacros, MacroConfigError, MacroExpandError};
 use crate::notebook::compile_notebook_section;
-use crate::resolve::{collect, resolve_indexed};
+use crate::resolve::{collect, levenshtein, resolve_indexed};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -132,6 +136,26 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         diags.push(*d);
         return fail_report(true, diags);
     }
+
+    let prev_history = if req.no_cache {
+        None
+    } else {
+        match load_symbol_history(&req.project_root, &canon_root) {
+            Ok(h) => h,
+            Err(msg) => {
+                diags.push(make_diag(
+                    "E0003",
+                    Severity::Error,
+                    "symlink_not_allowed",
+                    BTreeMap::from([("path".into(), ".texel/cache/symbol-history.json".into())]),
+                    msg,
+                    None,
+                    Vec::new(),
+                ));
+                return fail_report(true, diags);
+            }
+        }
+    };
 
     let compiled_macros = match CompiledMathMacros::compile(&req.config.math.macros) {
         Ok(m) => m,
@@ -380,8 +404,12 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         &mut diags,
     );
 
+    apply_compiler_mode(&mut diags, req.config.compiler.mode);
     if has_errors(&diags) {
-        let cfg_err = diags.iter().any(|d| d.code == "E0002" || d.code == "E0003");
+        populate_missing_positions(&mut diags, &req.project_root, &canon_root);
+        let cfg_err = diags
+            .iter()
+            .any(|d| d.severity == Severity::Error && (d.code == "E0002" || d.code == "E0003"));
         return fail_report(cfg_err, diags);
     }
 
@@ -408,12 +436,32 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         }
     }
 
+    // Build deterministic current symbol snapshot (used for history rename/removal comparison
+    // and persisted to `.texel/cache/symbol-history.json` on clean success).
+    let (current_snapshot, current_symbol_spans) = build_symbol_snapshot(
+        &canon_root,
+        works_staged
+            .iter()
+            .map(|w| (w.id.as_str(), &w.book_ir, &w.config))
+            .chain(
+                about_staged
+                    .iter()
+                    .map(|a| (a.id.as_str(), &a.book_ir, &a.config)),
+            ),
+    );
+
     // 5. Pass 2: resolve references, citations (structured StyledSpanV3), and graph edges per work.
     let mut resolved_works: Vec<(StagedWork, ResolvedBook, BibV3Resolution)> = Vec::new();
     for (work, idx) in works_staged.into_iter().zip(work_indices) {
         let mut ext_for_work = external_symbols.clone();
         // Remove self-qualified entries from external map? Keep them so `work::id` works too!
         ext_for_work.retain(|_, _| true);
+        let candidate_ids: Vec<String> = idx
+            .symbols
+            .keys()
+            .chain(ext_for_work.keys())
+            .cloned()
+            .collect();
         let bib_v3 = resolve_bibliography_v3(
             &work.book_ir,
             &work.bib_sources,
@@ -427,11 +475,7 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             &canon_root,
         );
         for d in &bib_v3.diagnostics {
-            diags.push(from_core_diag(
-                d,
-                diag_key_for_code(&d.code),
-                BTreeMap::new(),
-            ));
+            diags.push(convert_bib_diag(d));
         }
         // Clear bib sources on internal config so v1 resolve_indexed doesn't duplicate E0401/E0402.
         let mut resolve_cfg = work.config.clone();
@@ -449,16 +493,25 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             if d.code == "E0401" || d.code == "E0402" {
                 continue;
             }
-            diags.push(from_core_diag(
+            diags.push(convert_resolve_diag(
                 d,
-                diag_key_for_code(&d.code),
-                BTreeMap::new(),
+                &work.id,
+                &candidate_ids,
+                prev_history.as_ref(),
+                &current_snapshot,
+                &current_symbol_spans,
             ));
         }
         resolved_works.push((work, resolved, bib_v3));
     }
 
     let resolved_about = if let (Some(about), Some(idx)) = (about_staged, about_index) {
+        let candidate_ids: Vec<String> = idx
+            .symbols
+            .keys()
+            .chain(external_symbols.keys())
+            .cloned()
+            .collect();
         let bib_v3 = resolve_bibliography_v3(
             &about.book_ir,
             &about.bib_sources,
@@ -469,11 +522,7 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             &canon_root,
         );
         for d in &bib_v3.diagnostics {
-            diags.push(from_core_diag(
-                d,
-                diag_key_for_code(&d.code),
-                BTreeMap::new(),
-            ));
+            diags.push(convert_bib_diag(d));
         }
         let mut resolve_cfg = about.config.clone();
         resolve_cfg.bibliography.sources.clear();
@@ -489,10 +538,13 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
             if d.code == "E0401" || d.code == "E0402" {
                 continue;
             }
-            diags.push(from_core_diag(
+            diags.push(convert_resolve_diag(
                 d,
-                diag_key_for_code(&d.code),
-                BTreeMap::new(),
+                &about.id,
+                &candidate_ids,
+                prev_history.as_ref(),
+                &current_snapshot,
+                &current_symbol_spans,
             ));
         }
         Some((about, resolved, bib_v3))
@@ -500,6 +552,8 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         None
     };
 
+    populate_missing_positions(&mut diags, &req.project_root, &canon_root);
+    apply_compiler_mode(&mut diags, req.config.compiler.mode);
     sort_diagnostics(&mut diags);
     if has_errors(&diags) {
         let cfg_err = diags
@@ -519,6 +573,8 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         resolved_about.as_ref(),
         &mut diags,
     );
+    populate_missing_positions(&mut diags, &req.project_root, &canon_root);
+    apply_compiler_mode(&mut diags, req.config.compiler.mode);
     sort_diagnostics(&mut diags);
     if has_errors(&diags) {
         return fail_report(false, diags);
@@ -545,6 +601,29 @@ pub fn run_engine(req: &EngineCompileRequest) -> EngineCompileReport {
         failed_diags.push(*err_diag);
         sort_diagnostics(&mut failed_diags);
         return fail_report(true, failed_diags);
+    }
+
+    // 8. Persist symbol history snapshot for future rename/removal diagnostics when cache is enabled.
+    // In loose mode, preserve an existing baseline while unresolved references remain so rename hints
+    // stay active across repeated edits until all references are repaired.
+    if !req.no_cache {
+        let has_unresolved_refs = diag_report.diagnostics.iter().any(|d| d.code == "E0201");
+        if (prev_history.is_none() || !has_unresolved_refs)
+            && let Err(msg) = save_symbol_history(&req.project_root, &current_snapshot)
+        {
+            let mut failed_diags = diag_report.diagnostics;
+            failed_diags.push(make_diag(
+                "E0003",
+                Severity::Error,
+                "io_error",
+                BTreeMap::new(),
+                msg,
+                None,
+                Vec::new(),
+            ));
+            sort_diagnostics(&mut failed_diags);
+            return fail_report(true, failed_diags);
+        }
     }
 
     EngineCompileReport {
@@ -3275,8 +3354,49 @@ fn convert_inlines(
                     .to_owned();
                 let custom_text = parsed.as_ref().and_then(|p| p.text.clone());
 
+                let resolved_items: BTreeMap<&str, &ResolvedRefItem> = ctx
+                    .refs_by_occ
+                    .get(occ.as_str())
+                    .map(|r| r.items.iter().map(|it| (it.target.as_str(), it)).collect())
+                    .unwrap_or_default();
+
                 let mut items = Vec::new();
-                if let Some(resolved_ref) = ctx.refs_by_occ.get(occ.as_str()) {
+                if let Some(p) = &parsed {
+                    for target in &p.targets {
+                        if let Some(item) = resolved_items.get(target.as_str()) {
+                            let sym_entry = ctx.global_symbols.get(&item.target).or_else(|| {
+                                ctx.local_to_qualified
+                                    .get(&(ctx.work_id.to_owned(), item.target.clone()))
+                            });
+                            if let Some(sym) = sym_entry {
+                                items.push(ResolvedRefItemV3 {
+                                    target_id: sym.id.clone(),
+                                    target_work: sym.work_id.clone(),
+                                    target_page: sym.page_id.clone(),
+                                    target_anchor: sym.anchor.clone(),
+                                    target_kind: sym.kind.clone(),
+                                    number: sym.number.clone(),
+                                    title: sym.title.clone(),
+                                    availability: match item.availability {
+                                        Availability::Published => "linked".into(),
+                                        Availability::PreviewOnly => "preview_only".into(),
+                                    },
+                                });
+                                continue;
+                            }
+                        }
+                        items.push(ResolvedRefItemV3 {
+                            target_id: target.clone(),
+                            target_work: ctx.work_id.to_owned(),
+                            target_page: String::new(),
+                            target_anchor: String::new(),
+                            target_kind: "unresolved".into(),
+                            number: None,
+                            title: None,
+                            availability: "unresolved".into(),
+                        });
+                    }
+                } else if let Some(resolved_ref) = ctx.refs_by_occ.get(occ.as_str()) {
                     for item in &resolved_ref.items {
                         let sym_entry = ctx.global_symbols.get(&item.target).or_else(|| {
                             ctx.local_to_qualified
@@ -3305,7 +3425,7 @@ fn convert_inlines(
                     custom_text,
                 });
             }
-            InlineKind::Citation { .. } => {
+            InlineKind::Citation { raw } => {
                 let occ = format!("{section_id}:cite:{}", *cite_ord);
                 *cite_ord += 1;
                 if let Some(cite) = ctx.bib_v3.citations.get(&occ) {
@@ -3314,6 +3434,29 @@ fn convert_inlines(
                         keys: cite.keys.clone(),
                         anchors: cite.anchors.clone(),
                         rendered: cite.spans.clone(),
+                    });
+                } else {
+                    let fallback_keys: Vec<String> =
+                        match texel_parser::citations::parse_citation(raw, &inline.span) {
+                            Ok(parsed) if !parsed.is_empty() => {
+                                parsed.into_iter().map(|i| i.key).collect()
+                            }
+                            _ => vec![raw.trim().to_owned()],
+                        };
+                    let label = format!("[? {}]", fallback_keys.join(", "));
+                    out.push(InlineIrV3::Citation {
+                        locators: Vec::new(),
+                        keys: fallback_keys,
+                        anchors: Vec::new(),
+                        rendered: vec![StyledSpanV3 {
+                            text: label,
+                            bold: false,
+                            italic: false,
+                            superscript: false,
+                            subscript: false,
+                            small_caps: false,
+                            href: None,
+                        }],
                     });
                 }
             }
@@ -4870,11 +5013,206 @@ fn push_core_diags(diags: &[Diagnostic], out: &mut Vec<EngineDiagnosticV3>) {
     }
 }
 
+fn convert_bib_diag(d: &Diagnostic) -> EngineDiagnosticV3 {
+    let mut params = BTreeMap::new();
+    if d.code == "E0401"
+        && let Some(key) = &d.target
+    {
+        params.insert("key".into(), key.clone());
+    }
+    from_core_diag(d, diag_key_for_code(&d.code), params)
+}
+
+fn fuzzy_id_suggestion(target: &str, candidates: &[String]) -> Option<String> {
+    let mut ranked: Vec<(usize, &str)> = candidates
+        .iter()
+        .map(|k| (levenshtein(target, k), k.as_str()))
+        .filter(|(dist, _)| *dist <= 4)
+        .collect();
+    ranked.sort();
+    ranked.dedup_by(|a, b| a.1 == b.1);
+    let top: Vec<&str> = ranked.into_iter().take(3).map(|(_, id)| id).collect();
+    if top.is_empty() {
+        None
+    } else {
+        Some(top.join(", "))
+    }
+}
+
+fn convert_resolve_diag(
+    d: &Diagnostic,
+    work_id: &str,
+    candidate_ids: &[String],
+    prev_history: Option<&SymbolHistorySnapshot>,
+    current_snapshot: &SymbolHistorySnapshot,
+    current_spans: &BTreeMap<String, SourceSpan>,
+) -> EngineDiagnosticV3 {
+    if d.code == "E0201"
+        && let Some(target) = &d.target
+    {
+        let mut base = from_core_diag(d, "unresolved_reference", BTreeMap::new());
+        if let Some(prev) = prev_history {
+            match match_missing_target(work_id, target, prev, current_snapshot, current_spans) {
+                HistoryMatch::Renamed {
+                    new_display_id,
+                    kind,
+                    source,
+                    new_span,
+                    ..
+                } => {
+                    base.key = "unresolved_reference_renamed".into();
+                    base.params = BTreeMap::from([
+                        ("target".into(), target.clone()),
+                        ("renamed_to".into(), new_display_id.clone()),
+                        ("kind".into(), kind),
+                        ("source".into(), source.clone()),
+                    ]);
+                    base.fallback_message = format!(
+                        "Reference target `{target}` not found; history diff indicates it was likely renamed to `{new_display_id}` in {source}"
+                    );
+                    if let Some(sp) = new_span {
+                        base.related.push(RelatedLocationV3 {
+                            key: "symbol_renamed_here".into(),
+                            params: BTreeMap::from([
+                                ("old_id".into(), target.clone()),
+                                ("new_id".into(), new_display_id.clone()),
+                            ]),
+                            fallback_message: format!(
+                                "Likely renamed definition `{new_display_id}` is located here"
+                            ),
+                            location: SourceLocationV3 {
+                                file: sp.source,
+                                start: sp.start,
+                                end: sp.end,
+                                position: None,
+                                cell: sp.cell,
+                            },
+                        });
+                    }
+                    return base;
+                }
+                HistoryMatch::AmbiguousRename {
+                    candidates,
+                    previous_source,
+                } => {
+                    let joined = candidates.join(", ");
+                    base.key = "unresolved_reference_removed".into();
+                    base.params = BTreeMap::from([
+                        ("target".into(), target.clone()),
+                        ("previous_source".into(), previous_source.clone()),
+                        ("suggestion".into(), joined.clone()),
+                    ]);
+                    base.fallback_message = format!(
+                        "Reference target `{target}` not found (previously defined in {previous_source}); possible renamed targets: `{joined}`"
+                    );
+                    return base;
+                }
+                HistoryMatch::Removed {
+                    previous_source,
+                    kind,
+                } => {
+                    base.key = "unresolved_reference_removed".into();
+                    let mut params = BTreeMap::from([
+                        ("target".into(), target.clone()),
+                        ("previous_source".into(), previous_source.clone()),
+                        ("kind".into(), kind),
+                    ]);
+                    if let Some(sugg) = fuzzy_id_suggestion(target, candidate_ids) {
+                        params.insert("suggestion".into(), sugg.clone());
+                        base.fallback_message = format!(
+                            "Reference target `{target}` not found (previously defined in {previous_source}, now removed); did you mean `{sugg}`?"
+                        );
+                    } else {
+                        base.fallback_message = format!(
+                            "Reference target `{target}` not found (previously defined in {previous_source}, now removed)"
+                        );
+                    }
+                    base.params = params;
+                    return base;
+                }
+                HistoryMatch::Unknown => {}
+            }
+        }
+        let mut params = BTreeMap::from([("target".into(), target.clone())]);
+        if let Some(sugg) = fuzzy_id_suggestion(target, candidate_ids) {
+            params.insert("suggestion".into(), sugg.clone());
+            base.fallback_message =
+                format!("Reference target `{target}` not found; did you mean `{sugg}`?");
+        } else {
+            base.fallback_message = format!("Reference target `{target}` not found");
+        }
+        base.params = params;
+        return base;
+    }
+    from_core_diag(d, diag_key_for_code(&d.code), BTreeMap::new())
+}
+
+fn is_downgradable_in_loose_mode(diag: &EngineDiagnosticV3) -> bool {
+    if diag.severity != Severity::Error {
+        return false;
+    }
+    match diag.code.as_str() {
+        "E0102" | "E0103" => true,
+        "E0105" => matches!(
+            diag.key.as_str(),
+            "title_mismatch" | "missing_blog_h1" | "heading_mismatch" | "duplicate_chapter_h1"
+        ),
+        "E0107" => true,
+        "E0201" | "E0204" | "E0205" => true,
+        "E0401" => true,
+        "E0002" => diag.key == "unknown_frontmatter_key",
+        _ => false,
+    }
+}
+
+fn apply_compiler_mode(diags: &mut [EngineDiagnosticV3], mode: CompilerMode) {
+    if mode != CompilerMode::Loose {
+        return;
+    }
+    for d in diags.iter_mut() {
+        if is_downgradable_in_loose_mode(d) {
+            d.severity = Severity::Warning;
+        }
+    }
+}
+
+fn populate_missing_positions(
+    diags: &mut [EngineDiagnosticV3],
+    project_root: &Path,
+    canon_root: &Path,
+) {
+    let mut file_cache: BTreeMap<String, Option<SourceFile>> = BTreeMap::new();
+    let resolve_loc = |loc: &mut SourceLocationV3,
+                       cache: &mut BTreeMap<String, Option<SourceFile>>| {
+        if loc.position.is_some() || loc.file.is_empty() || loc.cell.is_some() {
+            return;
+        }
+        let src_opt = cache.entry(loc.file.clone()).or_insert_with(|| {
+            read_safe_utf8(project_root, canon_root, &loc.file)
+                .ok()
+                .map(|text| SourceFile::new(&loc.file, text))
+        });
+        if let Some(src) = src_opt {
+            let clamped = loc.start.min(src.text.len());
+            loc.position = src.position(clamped);
+        }
+    };
+
+    for diag in diags.iter_mut() {
+        if let Some(primary) = diag.primary.as_mut() {
+            resolve_loc(primary, &mut file_cache);
+        }
+        for rel in diag.related.iter_mut() {
+            resolve_loc(&mut rel.location, &mut file_cache);
+        }
+    }
+}
+
 fn has_errors(diags: &[EngineDiagnosticV3]) -> bool {
     diags.iter().any(|d| d.severity == Severity::Error)
 }
 
-fn sort_diagnostics(diags: &mut [EngineDiagnosticV3]) {
+fn sort_diagnostics(diags: &mut Vec<EngineDiagnosticV3>) {
     diags.sort_by(|a, b| {
         let a_file = a.primary.as_ref().map(|p| p.file.as_str()).unwrap_or("");
         let b_file = b.primary.as_ref().map(|p| p.file.as_str()).unwrap_or("");
@@ -4884,7 +5222,10 @@ fn sort_diagnostics(diags: &mut [EngineDiagnosticV3]) {
             .cmp(b_file)
             .then(a_start.cmp(&b_start))
             .then(a.code.cmp(&b.code))
+            .then(a.key.cmp(&b.key))
+            .then(a.fallback_message.cmp(&b.fallback_message))
     });
+    diags.dedup();
 }
 
 fn fail_report(
@@ -5855,6 +6196,354 @@ Beta\n\
         let primary = diag.primary.as_ref().expect("primary location");
         assert_eq!(primary.file, "blogs/bad/index.md");
         assert!(primary.position.is_some());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn history_diff_detects_renamed_and_removed_equation_ids_deterministically() {
+        let root = make_temp_project("history-diff");
+        write(
+            &root,
+            "books/analysis/index.md",
+            "---\ntitle: '分析'\nchapters:\n  - ch1.md\n  - ch2.md\n---\n",
+        );
+        write(
+            &root,
+            "books/analysis/ch1.md",
+            "# 第一章\n\n## 恒等式\n\n$$\ne^{i\\pi} + 1 = 0\n$$ {#eq-euler}\n",
+        );
+        write(
+            &root,
+            "books/analysis/ch2.md",
+            "# 第二章\n\n见 @ref(eq-euler)。\n",
+        );
+        write(
+            &root,
+            "blogs/note/index.md",
+            "---\ntitle: '随笔'\ndate: 2026-06-01\n---\n\n# 随笔\n\n跨作品引用 @ref(analysis::eq-euler)。\n",
+        );
+
+        // 1. Initial successful compile writes `.texel/cache/symbol-history.json` with zero host paths.
+        let r1 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: false,
+            jobs: Some(1),
+        });
+        assert!(r1.ok, "initial compile failed: {:?}", r1.diagnostics);
+        let hist_path = root.join(".texel/cache/symbol-history.json");
+        assert!(
+            hist_path.exists(),
+            "expected symbol history snapshot at {}",
+            hist_path.display()
+        );
+        let hist_raw = fs::read_to_string(&hist_path).expect("read history");
+        assert!(
+            !hist_raw.contains(&root.to_string_lossy().to_string()),
+            "history cache must not leak private absolute host paths"
+        );
+
+        // 2. Rename equation ID to a completely unrelated identifier (Levenshtein >> 4) without updating refs.
+        write(
+            &root,
+            "books/analysis/ch1.md",
+            "# 第一章\n\n## 恒等式\n\n$$\ne^{i\\pi} + 1 = 0\n$$ {#eq-fundamental-bridge-identity}\n",
+        );
+        let r2 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: false,
+            jobs: Some(1),
+        });
+        assert!(!r2.ok);
+        let local_diag = r2
+            .diagnostics
+            .diagnostics
+            .iter()
+            .find(|d| {
+                d.code == "E0201"
+                    && d.primary
+                        .as_ref()
+                        .is_some_and(|p| p.file == "books/analysis/ch2.md")
+            })
+            .expect("local unresolved ref diag");
+        assert_eq!(local_diag.key, "unresolved_reference_renamed");
+        assert_eq!(
+            local_diag.params.get("target").map(String::as_str),
+            Some("eq-euler")
+        );
+        assert_eq!(
+            local_diag.params.get("renamed_to").map(String::as_str),
+            Some("eq-fundamental-bridge-identity")
+        );
+        assert_eq!(
+            local_diag.params.get("source").map(String::as_str),
+            Some("books/analysis/ch1.md")
+        );
+        assert!(
+            local_diag
+                .primary
+                .as_ref()
+                .and_then(|p| p.position.as_ref())
+                .is_some()
+        );
+        let rel = local_diag
+            .related
+            .iter()
+            .find(|r| r.key == "symbol_renamed_here")
+            .expect("expected related location pointing to renamed symbol");
+        assert_eq!(rel.location.file, "books/analysis/ch1.md");
+        assert!(rel.location.position.is_some());
+
+        let cross_diag = r2
+            .diagnostics
+            .diagnostics
+            .iter()
+            .find(|d| {
+                d.code == "E0201"
+                    && d.primary
+                        .as_ref()
+                        .is_some_and(|p| p.file == "blogs/note/index.md")
+            })
+            .expect("cross-work unresolved ref diag");
+        assert_eq!(cross_diag.key, "unresolved_reference_renamed");
+        assert_eq!(
+            cross_diag.params.get("renamed_to").map(String::as_str),
+            Some("analysis::eq-fundamental-bridge-identity")
+        );
+
+        // 3. Failed compile preserves previous baseline so re-running still reports the rename hint.
+        let r3 = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: false,
+            jobs: Some(1),
+        });
+        assert!(!r3.ok);
+        assert!(
+            r3.diagnostics
+                .diagnostics
+                .iter()
+                .any(|d| d.key == "unresolved_reference_renamed"
+                    && d.params.get("renamed_to").map(String::as_str)
+                        == Some("eq-fundamental-bridge-identity"))
+        );
+
+        // 4. `--no-cache` bypasses history lookup.
+        let r_nocache = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(!r_nocache.ok);
+        assert!(
+            r_nocache
+                .diagnostics
+                .diagnostics
+                .iter()
+                .all(|d| d.key == "unresolved_reference")
+        );
+
+        // 5. Deleting the equation entirely reports `unresolved_reference_removed`.
+        write(
+            &root,
+            "books/analysis/ch1.md",
+            "# 第一章\n\n## 恒等式\n\n已删除。\n",
+        );
+        let r_removed = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: false,
+            jobs: Some(1),
+        });
+        assert!(!r_removed.ok);
+        let rem_diag = r_removed
+            .diagnostics
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "E0201")
+            .expect("removed ref diag");
+        assert_eq!(rem_diag.key, "unresolved_reference_removed");
+        assert_eq!(
+            rem_diag.params.get("previous_source").map(String::as_str),
+            Some("books/analysis/ch1.md")
+        );
+
+        // 6. IR byte-level determinism: with history vs `--no-cache` emit identical `site-ir.json`.
+        write(
+            &root,
+            "books/analysis/ch1.md",
+            "# 第一章\n\n## 恒等式\n\n$$\ne^{i\\pi} + 1 = 0\n$$ {#eq-fundamental-bridge-identity}\n",
+        );
+        write(
+            &root,
+            "books/analysis/ch2.md",
+            "# 第二章\n\n见 @ref(eq-fundamental-bridge-identity)。\n",
+        );
+        write(
+            &root,
+            "blogs/note/index.md",
+            "---\ntitle: '随笔'\ndate: 2026-06-01\n---\n\n# 随笔\n\n跨作品引用 @ref(analysis::eq-fundamental-bridge-identity)。\n",
+        );
+        let out_a = root.join(".texel/ir-a");
+        let out_b = root.join(".texel/ir-b");
+        let ok_a = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_a.clone()),
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: false,
+            jobs: Some(1),
+        });
+        let ok_b = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: Some(out_b.clone()),
+            config: EngineConfig::default(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(ok_a.ok && ok_b.ok);
+        assert_eq!(
+            fs::read(out_a.join("site-ir.json")).unwrap(),
+            fs::read(out_b.join("site-ir.json")).unwrap(),
+            "site-ir.json must remain byte-for-byte deterministic regardless of history cache"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn compiler_modes_strict_vs_loose_and_hard_errors() {
+        let root = make_temp_project("compiler-modes");
+        write(
+            &root,
+            "refs.bib",
+            "@book{knuth1984,\n  author = {Donald E. Knuth},\n  title = {The TeXbook},\n  year = {1984},\n}\n",
+        );
+        write(
+            &root,
+            "blogs/draft/index.md",
+            "---\ntitle: '草稿标题'\ndate: 2026-06-02\nextra_legacy: true\n---\n\n# 另一个标题\n\n$$\na^2 + b^2 = c^2\n$$ {#eq-pythagoras}\n\n引用 @ref(eq-missing)、合法文献 [@knuth1984]、缺失文献 [@missing2026]、缺参宏 $\\ip{x}$。\n",
+        );
+
+        let mut strict_cfg = EngineConfig::default();
+        strict_cfg.bibliography.sources = vec!["refs.bib".into()];
+        strict_cfg.math.macros = BTreeMap::from([("ip".into(), r"\langle #1, #2 \rangle".into())]);
+        strict_cfg.compiler.mode = CompilerMode::Strict;
+
+        let strict_res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: strict_cfg.clone(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(!strict_res.ok, "strict mode must fail on authoring errors");
+        assert!(
+            strict_res
+                .diagnostics
+                .diagnostics
+                .iter()
+                .any(|d| d.severity == Severity::Error && d.code == "E0105")
+        );
+
+        let mut loose_cfg = strict_cfg;
+        loose_cfg.compiler.mode = CompilerMode::Loose;
+        let loose_res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: loose_cfg.clone(),
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(
+            loose_res.ok,
+            "loose mode should succeed with warnings: {:?}",
+            loose_res.diagnostics
+        );
+        let diags = &loose_res.diagnostics.diagnostics;
+        assert!(diags.iter().all(|d| d.severity == Severity::Warning));
+        for expected_code in ["E0002", "E0105", "E0201", "E0401", "E0107"] {
+            assert!(
+                diags.iter().any(|d| d.code == expected_code),
+                "expected downgraded warning {expected_code} in {diags:?}"
+            );
+        }
+
+        // Verify fallback IR nodes in loose mode: unresolved ref & fallback citation + valid bibliography
+        let ir = loose_res.site_ir.expect("site_ir in loose mode");
+        let blog = ir
+            .works
+            .iter()
+            .find_map(|w| match w {
+                WorkIrV3::Blog(b) => Some(b),
+                _ => None,
+            })
+            .expect("blog");
+        assert!(
+            !blog.bibliography.is_empty(),
+            "valid citation @cite(knuth1984) should still produce bibliography in loose mode"
+        );
+        let para_inlines: Vec<&InlineIrV3> = blog
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                BlockIrV3::Paragraph { inlines } => Some(inlines.iter()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert!(para_inlines.iter().any(|i| matches!(
+            i,
+            InlineIrV3::Ref { items, .. }
+                if items.iter().any(|it| it.target_id == "eq-missing" && it.availability == "unresolved")
+        )));
+        assert!(para_inlines.iter().any(|i| matches!(
+            i,
+            InlineIrV3::Citation { keys, anchors, .. }
+                if keys == &vec!["missing2026".to_string()] && anchors.is_empty()
+        )));
+
+        // Hard structural error (unclosed block E0101) must STILL fail in loose mode!
+        write(
+            &root,
+            "blogs/broken/index.md",
+            "---\ntitle: '坏块'\ndate: 2026-06-03\n---\n\n# 坏块\n\n::: theorem {#thm-unclosed}\n没有闭合\n",
+        );
+        let hard_res = run_engine(&EngineCompileRequest {
+            project_root: root.clone(),
+            out_ir: None,
+            config: loose_cfg,
+            execute: false,
+            no_cache: true,
+            jobs: Some(1),
+        });
+        assert!(
+            !hard_res.ok,
+            "hard syntax/structural error E0101 must never be downgraded in loose mode"
+        );
+        assert!(
+            hard_res
+                .diagnostics
+                .diagnostics
+                .iter()
+                .any(|d| d.severity == Severity::Error && d.code == "E0101")
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

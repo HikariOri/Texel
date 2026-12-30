@@ -205,7 +205,7 @@ export interface ResolvedRefItem {
   target_kind: string;                 // "theorem" | "equation" | "figure" | "table" | "section" | ...
   number: string | null;               // 例如 "1.1.1"（标签词 "定理"/"Theorem" 由前端 i18n 拼接！）
   title: string | null;
-  availability: 'linked' | 'preview_only';
+  availability: 'linked' | 'preview_only' | 'unresolved'; // 'unresolved' 仅在 compiler.mode='loose' 下用于无断链回退展示
 }
 
 export interface StyledSpan {
@@ -237,11 +237,11 @@ export interface StyledSpan {
 export interface EngineDiagnostic {
   code: string;                        // 如 "E0105", "E0201", "W0601"
   severity: 'error' | 'warning';
-  key: string;                         // 稳定语义键，如 "title_mismatch", "unknown_callout_kind"
-  params: Record<string, string>;      // 模板参数，如 { frontmatter_title: "...", heading_title: "..." }
+  key: string;                         // 稳定语义键，如 "title_mismatch", "unresolved_reference_renamed", "unresolved_reference_removed"
+  params: Record<string, string>;      // 模板参数，如 { target: "...", renamed_to: "...", source: "..." }
   fallback_message: string;            // 英文兜底说明（供无字典或调试场景使用）
   primary: SourceLocation | null;      // 文件相对路径、字节区间、1-based 行列号
-  related: RelatedLocation[];          // 关联位置（每项含 key + params + location）
+  related: RelatedLocation[];          // 关联位置（每项含 key + params + location，如 "symbol_renamed_here"）
 }
 ```
 

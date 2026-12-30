@@ -380,8 +380,6 @@ pub(crate) fn resolve_bibliography_v3(
         let scope_occs = &by_scope[&scope_key];
         let mut driver = BibliographyDriver::new();
         let mut valid_occs: Vec<(&RawCiteOccurrence, Vec<String>, Vec<String>)> = Vec::new();
-        let mut missing_in_scope = false;
-
         for occ in scope_occs {
             let mut hay_items = Vec::with_capacity(occ.items.len());
             let mut keys = Vec::with_capacity(occ.items.len());
@@ -389,13 +387,14 @@ pub(crate) fn resolve_bibliography_v3(
             let mut occ_ok = true;
             for item in &occ.items {
                 let Some(entry) = library.get(&item.key) else {
-                    diagnostics.push(Diagnostic::error(
+                    let mut diag = Diagnostic::error(
                         "E0401",
                         format!("Bibliography entry not found: {}", item.key),
                         Some(occ.span.clone()),
-                    ));
+                    );
+                    diag.target = Some(item.key.clone());
+                    diagnostics.push(diag);
                     occ_ok = false;
-                    missing_in_scope = true;
                     continue;
                 };
                 let locator = item.locator.as_ref().map(|(kind, payload)| {
@@ -415,7 +414,7 @@ pub(crate) fn resolve_bibliography_v3(
             }
         }
 
-        if missing_in_scope || valid_occs.is_empty() {
+        if valid_occs.is_empty() {
             continue;
         }
 

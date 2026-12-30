@@ -13,8 +13,15 @@ import { createBlog, createBook, createChapter, createPart } from './new.js';
 import { startDevServer } from './server/dev.js';
 import { startPreviewServer } from './server/preview.js';
 import { buildSite } from './ssg/build.js';
-import type { EngineDiagnosticV3, GraphV3 } from './types.js';
+import type { CompilerMode, EngineDiagnosticV3, GraphV3 } from './types.js';
 import { IR_V3_SCHEMA_VERSION } from './types.js';
+
+function resolveCompilerModeFlag(opts: { strict?: boolean; loose?: boolean }): CompilerMode | undefined | 'conflict' {
+  if (opts.strict && opts.loose) return 'conflict';
+  if (opts.strict) return 'strict';
+  if (opts.loose) return 'loose';
+  return undefined;
+}
 
 function parseJobsFlag(raw: string | undefined): number | undefined | 'invalid' {
   if (raw === undefined) return undefined;
@@ -165,6 +172,8 @@ program
   .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
   .option('--no-cache', 'Bypass incremental engine & math caches')
   .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--strict', 'Use strict compiler mode (overrides texel.config.ts compiler.mode)', false)
+  .option('--loose', 'Use loose compiler mode (downgrade recoverable authoring errors to warnings)', false)
   .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics and build summary', false)
   .option('--locale <locale>', 'Override UI and diagnostic language (zh-CN, en, ja, or custom)')
@@ -176,10 +185,18 @@ async function runBuild(opts: {
   execute: boolean;
   cache: boolean;
   includeDrafts: boolean;
+  strict?: boolean;
+  loose?: boolean;
   jobs?: string;
   json: boolean;
   locale?: string;
 }, panel?: ReturnType<typeof buildPanel>) {
+  const compilerMode = resolveCompilerModeFlag(opts);
+  if (compilerMode === 'conflict') {
+    console.error(pc.red('error[E0002]: Cannot specify both --strict and --loose'));
+    process.exitCode = 2;
+    return;
+  }
   const parsedJobs = parseJobsFlag(opts.jobs);
   if (parsedJobs === 'invalid') {
     console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
@@ -206,6 +223,7 @@ async function runBuild(opts: {
       execute: opts.execute,
       noCache: !opts.cache,
       includeDrafts: opts.includeDrafts,
+      compilerMode,
       jobs: parsedJobs,
       locale: opts.locale,
     });
@@ -260,6 +278,8 @@ program
   .option('--output <dir>', 'Output directory override')
   .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
   .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--strict', 'Use strict compiler mode (overrides texel.config.ts compiler.mode)', false)
+  .option('--loose', 'Use loose compiler mode (downgrade recoverable authoring errors to warnings)', false)
   .option('--locale <locale>', 'Override UI and diagnostic language')
   .action(
     async (opts: {
@@ -269,8 +289,16 @@ program
       output?: string;
       execute: boolean;
       includeDrafts: boolean;
+      strict?: boolean;
+      loose?: boolean;
       locale?: string;
     }) => {
+      const compilerMode = resolveCompilerModeFlag(opts);
+      if (compilerMode === 'conflict') {
+        console.error(pc.red('error[E0002]: Cannot specify both --strict and --loose'));
+        process.exitCode = 2;
+        return;
+      }
       const port = Number.parseInt(opts.port, 10);
       if (!Number.isFinite(port) || port < 0 || port > 65535) {
         console.error(pc.red(`error[E0002]: Invalid port: ${opts.port}`));
@@ -283,6 +311,7 @@ program
         outDir: opts.output,
         execute: opts.execute,
         includeDrafts: opts.includeDrafts,
+        compilerMode,
         locale: opts.locale,
       });
       console.log(pc.cyan(`Texel dev server listening at ${running.url}`));
@@ -350,6 +379,8 @@ program
   .option('--execute', 'Execute explicitly trusted Jupyter notebooks', false)
   .option('--no-cache', 'Bypass incremental caches')
   .option('--include-drafts', 'Include draft works and chapters', false)
+  .option('--strict', 'Use strict compiler mode (overrides texel.config.ts compiler.mode)', false)
+  .option('--loose', 'Use loose compiler mode (downgrade recoverable authoring errors to warnings)', false)
   .option('-j, --jobs <n>', 'Parallel compilation worker count (positive integer; 1 forces serial)')
   .option('--json', 'Emit machine-readable JSON diagnostics', false)
   .option('--locale <locale>', 'Override diagnostic language (zh-CN, en, ja, or custom)')
@@ -360,10 +391,18 @@ async function runCheck(opts: {
   execute: boolean;
   cache: boolean;
   includeDrafts: boolean;
+  strict?: boolean;
+  loose?: boolean;
   jobs?: string;
   json: boolean;
   locale?: string;
 }, panel?: typeof import('./tui.js').diagnosticPanel) {
+  const compilerMode = resolveCompilerModeFlag(opts);
+  if (compilerMode === 'conflict') {
+    console.error(pc.red('error[E0002]: Cannot specify both --strict and --loose'));
+    process.exitCode = 2;
+    return;
+  }
   const parsedJobs = parseJobsFlag(opts.jobs);
   if (parsedJobs === 'invalid') {
     console.error(pc.red(`error[E0002]: Invalid --jobs value: ${opts.jobs} (expected a positive integer)`));
@@ -383,6 +422,9 @@ async function runCheck(opts: {
   const i18n = createI18n(locale, loaded.config.i18n.locales);
   const engineCfg = extractEngineConfig({
     ...loaded.config,
+    compiler: {
+      mode: compilerMode ?? loaded.config.compiler.mode,
+    },
     includeDrafts: loaded.config.includeDrafts || opts.includeDrafts,
   });
 

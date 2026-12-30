@@ -21,6 +21,7 @@ const CONFIG_FILENAMES = [
 
 const TOP_LEVEL_KEYS = [
   'site',
+  'compiler',
   'exampleBook',
   'previewSource',
   'previewIds',
@@ -280,6 +281,18 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
     });
   }
 
+  const rawCompiler = user.compiler;
+  if (rawCompiler !== undefined) {
+    if (!plain(rawCompiler)) fail('compiler');
+    for (const key of Object.keys(rawCompiler)) {
+      if (key !== 'mode') fail('compiler.' + key);
+    }
+  }
+  const compilerMode = rawCompiler?.mode ?? 'strict';
+  if (compilerMode !== 'strict' && compilerMode !== 'loose') {
+    throw invalidEnum('compiler.mode', String(compilerMode), ['strict', 'loose']);
+  }
+
   return {
     site: {
       title: user.site?.title ?? 'Texel Notes',
@@ -295,6 +308,9 @@ export function validateAndNormalizeConfig(raw: unknown, fileLabel = 'texel.conf
       license,
       nav: user.site?.nav ?? 'auto',
       footer: user.site?.footer,
+    },
+    compiler: {
+      mode: compilerMode,
     },
     exampleBook,
     previewSource,
@@ -354,6 +370,9 @@ export function extractEngineConfig(cfg: ResolvedTexelConfig): EngineConfigPaylo
     };
   }
   const payload: EngineConfigPayload = {
+    compiler: {
+      mode: cfg.compiler.mode,
+    },
     math: {
       strict: cfg.math.strict,
       macros: cfg.math.macros,
